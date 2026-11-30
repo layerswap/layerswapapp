@@ -73,7 +73,9 @@ const context = createSwapContext({
           : state.preparation.promise,
       }
     } },
-    '@/lib/depositActionGas': { estimateDepositActionGas: async () => state.depositGas },
+    '@/lib/depositActionGas': { estimateDepositActionGas: async (...args) => state.estimateDepositGas
+      ? state.estimateDepositGas(...args)
+      : state.depositGas },
     '@/hooks/useWithdrawalProvider': { useWithdrawalProvider: () => state.provider },
     '@/helpers/gasless': { isGaslessCapableRoute: () => false },
     '@/lib/extendedRoutes/registry': { resolveExtendedRoutePlan: () => undefined },
@@ -106,6 +108,32 @@ function setDepositGas(gas) {
     amount: Number(values.amount),
   }]
   state.depositGas = { gas, token }
+}
+
+function setDepositFeesByRequest(fees) {
+  const feesByAction = new Map()
+  const estimatedAmounts = []
+  state.request = async params => {
+    const action = {
+      type: 'transfer',
+      step: 'deposit',
+      status: 'action_required',
+      to_address: `deposit-${state.created.length}`,
+      amount: Number(params.amount),
+    }
+    state.depositActions = [action]
+    feesByAction.set(action, fees[state.created.length - 1])
+  }
+  state.estimateDepositGas = async (actions, sent) => {
+    const action = actions?.[0]
+    assert.equal(action?.amount, Number(sent.amount), 'estimate the action for the amount being sent')
+    estimatedAmounts.push(sent.amount)
+    // Key by the returned action so reusing the first swap's action also fails.
+    const gas = feesByAction.get(action)
+    assert.ok(gas, 'each created swap must have its own deposit fee')
+    return gas
+  }
+  return estimatedAmounts
 }
 
 beforeEach(async () => {
@@ -475,6 +503,55 @@ test('a replacement that still falls short proposes an amount instead of creatin
   assert.equal(data.depositGasFloor, undefined)
   assert.equal(data.presetRevisionProposal.amount, '0.891')
   assert.deepEqual(state.announced, [])
+})
+
+test('a higher replacement fee proposes the real payable amount without accepting either swap or creating a third', async () => {
+  state.prepare = createPresetPreparation({ token, balance: 1, gas: 0.09 }).startPresetPreparation
+  const replacementGas = { gas: 0.11, token }
+  const estimatedAmounts = setDepositFeesByRequest([{ gas: 0.1, token }, replacementGas])
+
+  // The first fee reduces 0.9 to 0.898 within the automatic revision threshold.
+  // The replacement's higher fee leaves only 0.8878 after the 2% fee buffer.
+  await act(() => assert.rejects(updates.createSwap(values, {}), amountPresets.AmountPresetChangedError))
+
+  assert.deepEqual(state.created.map(request => request.amount), ['0.9', '0.898'])
+  assert.deepEqual(estimatedAmounts, ['0.9', '0.898'])
+  assert.equal(data.swapBasicData.requested_amount, '0.9')
+  assert.equal(data.depositGasFloor, undefined)
+  assert.deepEqual(data.presetRevisionProposal, {
+    amount: '0.8878',
+    message: amountPresets.DEPOSIT_FEE_ADJUSTMENT_MESSAGE,
+    floor: {
+      scope: amountPresets.amountPresetGasFloorScope(values.amountPresetSource, network.name, token.symbol),
+      gas: replacementGas,
+    },
+  })
+  assert.deepEqual(state.announced, [])
+  assert.deepEqual(state.history, [])
+  assert.deepEqual(state.lifecycle.map(event => event.step), ['swap_creation_started', 'swap_creation_failed'])
+  assert.equal(state.lifecycle.at(-1).outcome, 'blocked')
+  assert.equal(state.lifecycle.at(-1).reasonCode, 'amount_adjustment_required')
+})
+
+test('a lower replacement fee accepts only the replacement without increasing its amount and records its own fee', async () => {
+  state.prepare = createPresetPreparation({ token, balance: 1, gas: 0.09 }).startPresetPreparation
+  const replacementGas = { gas: 0.09, token }
+  const estimatedAmounts = setDepositFeesByRequest([{ gas: 0.1, token }, replacementGas])
+
+  await act(() => updates.createSwap(values, {}))
+
+  assert.deepEqual(state.created.map(request => request.amount), ['0.9', '0.898'])
+  assert.deepEqual(estimatedAmounts, ['0.9', '0.898'])
+  assert.equal(data.swapBasicData.requested_amount, '0.898', 'cheaper replacement fees cannot increase the sent amount')
+  assert.equal(data.presetRevisionProposal, undefined)
+  assert.deepEqual(data.depositGasFloor, {
+    scope: amountPresets.amountPresetGasFloorScope(values.amountPresetSource, network.name, token.symbol),
+    gas: replacementGas,
+  })
+  assert.deepEqual(state.announced, ['created-2'])
+  assert.deepEqual(state.history, ['created-2'])
+  assert.deepEqual(state.lifecycle.map(event => event.step), ['swap_creation_started', 'swap_created'])
+  assert.equal(state.lifecycle.at(-1).requestedAmount, '0.898')
 })
 
 test('a failed request does not commit a small amount revision', async () => {
