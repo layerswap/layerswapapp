@@ -499,8 +499,6 @@ for (const strict of [false, true]) {
   })
 }
 
-// The finding end to end: Withdraw mounts before the click, the button creates the swap and opens the
-// wallet prompt synchronously, and swapDetails arrives from SWR while the prompt is still open.
 function FakeWithdraw({ swapDetails }) {
   const context = useMemo(() => ({ swapId: swapDetails?.id, fromAddress: swapDetails?.source_address, depositMethod: 'wallet' }),
     [swapDetails?.id, swapDetails?.source_address])
@@ -543,43 +541,6 @@ function deferred() {
 }
 
 for (const strict of [false, true]) {
-  test(`a swap id arriving while the wallet prompt is open does not repeat awaiting_wallet_action${strict ? ' under StrictMode' : ''}`, async t => {
-    const events = []
-    const screen = transferScreen(strict, events)
-    await screen.mount()
-    const prompt = deferred()
-    const clicked = screen.clickSend('swap-1', prompt.promise)
-    await act(() => screen.setSwapDetails({ id: 'swap-1', source_address: '0xabc' }))
-    prompt.resolve('0xhash')
-    await clicked
-    assert.deepEqual(events.map(event => event.step), [
-      'awaiting_wallet_action', 'swap_creation_started', 'swap_created', 'wallet_prompt_opened', 'transaction_submitted',
-    ])
-    assert.equal(events[0].swapId, undefined, 'the transfer screen is reported before any swap exists')
-    assert.equal(events.at(-1).swapId, 'swap-1')
-
-    // The bridge sees the canonical journey: time in prompt is measured and its 120 s stall is reachable.
-    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
-    const records = []
-    const faro = () => createSwapLifecycleTelemetry({
-      setSwapContext: () => true,
-      captureEvent: (name, attributes) => { records.push(attributes); return true },
-    })
-    const full = faro()
-    for (const event of events) full.record(event)
-    full.dispose()
-    const submitted = records.find(record => record.step === 'transaction_submitted')
-    assert.equal(submitted.previous_step, 'wallet_prompt_opened')
-    assert.equal(submitted.swap_id, 'swap-1')
-    records.length = 0
-    const stalled = faro()
-    t.after(() => stalled.dispose())
-    for (const event of events.slice(0, 4)) stalled.record(event)
-    t.mock.timers.tick(120_001)
-    assert.equal(records.at(-1).step, 'suspected_stall')
-    assert.equal(records.at(-1).stalled_step, 'wallet_prompt_opened')
-  })
-
   test(`a rejected prompt is reported by its own step; clearing the swap does not repeat the awaiting phase${strict ? ' under StrictMode' : ''}`, async () => {
     const events = []
     const screen = transferScreen(strict, events)

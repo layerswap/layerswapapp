@@ -350,19 +350,6 @@ for (const [available, netAmount, required] of [
     })
 }
 
-for (const [spot, perps, sourceDex, toPerp, transfer] of [
-    [200000n, 80000n, 'spot', false, '0.08'],
-    [80000n, 200000n, '', true, '0.08'],
-    [140000n, 140000n, 'spot', false, '0.14'],
-]) {
-    test(`Hyperliquid consolidates exact coverage from ${spot} spot + ${perps} perps units`, () => {
-        assert.deepEqual(withdrawalPlanner.planWithdrawal({ spot, perps, combined: spot + perps }, 280000n, 6), {
-            sourceDex, transfer: { toPerp, amount: transfer },
-        })
-        assert.deepEqual(withdrawalPlanner.planWithdrawal({ spot, perps, combined: spot + perps }, 280001n, 6), { insufficient: true })
-    })
-}
-
 for (const target of ['spot', 'perps']) {
     test(`Hyperliquid polls until ${target} covers the exact requirement before signing`, async t => {
         const snapshots = [

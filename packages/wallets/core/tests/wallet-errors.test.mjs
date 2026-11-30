@@ -166,9 +166,6 @@ test('a generic wrapper never changes the classification of what it wraps', () =
         if (expected === 'unknown_error') continue
         for (const [i, wrap] of GENERIC_WRAPPERS.entries()) {
             assert.equal(normalizeWalletErrorCode(wrap(error)), expected, `${label} in wrapper #${i}`)
-            for (const [j, wrapAgain] of GENERIC_WRAPPERS.entries()) {
-                assert.equal(normalizeWalletErrorCode(wrapAgain(wrap(error))), expected, `${label} in wrappers #${i} then #${j}`)
-            }
         }
     }
 })

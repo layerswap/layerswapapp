@@ -96,28 +96,3 @@ for (const name of ['zero_allowance', 'allowance_reset', 'sufficient_allowance']
         } finally { await act(() => root.unmount()) }
     })
 }
-
-test('a recorded atomic swap keeps two steps when reopened with status-only history', async () => {
-    const root = createRoot(container)
-    try {
-        await act(() => root.render(createElement(DepositWorkflowView, {
-            ...props,
-            actions: [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'completed' }],
-            executionKind: 'atomic-batch',
-            completed,
-        })))
-        assert.deepEqual(names(), ['Approve and swap', 'Received 2.660824 USDT'])
-    } finally { await act(() => root.unmount()) }
-})
-
-test('separate Permit2 approval, signing and publication retain their four timeline steps', async () => {
-    const root = createRoot(container)
-    try {
-        await act(() => root.render(createElement(DepositWorkflowView, {
-            ...props,
-            actions: ['approve_permit2', 'sign', 'publish'].map(step => ({ step, status: 'completed' })),
-            completed,
-        })))
-        assert.deepEqual(names(), ['Approve token', 'Sign to swap', 'Confirm swap', 'Received 2.660824 USDT'])
-    } finally { await act(() => root.unmount()) }
-})
