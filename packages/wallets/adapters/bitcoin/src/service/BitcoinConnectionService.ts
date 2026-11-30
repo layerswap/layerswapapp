@@ -1,4 +1,4 @@
-import { AppSettings } from '@layerswap/utils';
+import { isTestnetApi } from '@layerswap/utils';
 import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { WalletConnectionProvider, WalletConnectionService, WalletModalConnector } from "@layerswap/wallet-core/types";
 import { walletIconResolver } from "@layerswap/wallet-core";
@@ -123,7 +123,7 @@ export class BitcoinConnectionService<Network extends LayerswapNetwork = Layersw
             const network = this._networks.find(item => supported.includes(item.name ?? ''))
             if (!network) throw new Error('Network not found')
 
-            const isTestnet = AppSettings.isTestnet()
+            const isTestnet = isTestnetApi()
             if (address && !isBitcoinAddressValid(address, isTestnet)) {
                 await disconnect(config, { connector })
                 throw new Error(`Please switch the network in your wallet to ${isTestnet ? 'Testnet' : 'Mainnet'} and click connect again`)

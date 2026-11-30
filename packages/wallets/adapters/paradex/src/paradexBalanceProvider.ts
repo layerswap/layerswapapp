@@ -7,7 +7,7 @@ export class ParadexBalanceProvider extends BalanceProvider {
     }
 
     fetchBalance: BalanceProvider['fetchBalance'] = async (address, network) => {
-        // const environment = AppSettings.ApiVersion === 'testnet' ? 'testnet' : 'prod'
+        // const environment = isTestnetApi() ? 'testnet' : 'prod'
         // const config = await Paradex.Config.fetch(environment);
 
 

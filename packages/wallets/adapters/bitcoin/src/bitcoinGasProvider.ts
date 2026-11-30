@@ -1,5 +1,5 @@
 import { buildPsbt } from "./transferProvider/transactionBuilder/buildPsbt";
-import { JsonRpcClient, formatUnits, AppSettings } from "@layerswap/utils";
+import { JsonRpcClient, formatUnits, isTestnetApi } from "@layerswap/utils";
 import { ErrorHandler, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
 import { GasProps, GasWithToken, GasProvider } from "@layerswap/widget-types";
 
@@ -13,7 +13,7 @@ export class BitcoinGasProvider implements GasProvider {
         if (!address) throw new Error("No address provided")
         if (!amount) throw new Error("No amount provided")
 
-        const version = AppSettings.isTestnet() ? 'testnet' : 'mainnet';
+        const version = isTestnetApi() ? 'testnet' : 'mainnet';
         const bitcoinAddress = recipientAddress || version == 'testnet' ? 'tb1q5dc7f552h57tfepls66tgkta8wwjpha3ktw45s': 'bc1plxa9q77gz9r33g8pd4c2ygzezchjffuedtzdrkclyceseyw8v80qasmquf'
         const rpcClient = new JsonRpcClient(network.node_url);
 

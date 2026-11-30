@@ -1,5 +1,5 @@
 import { TokenBalance, BalanceProvider, NetworkType } from "@layerswap/widget-types";
-import { retry, AppSettings } from "@layerswap/utils";
+import { retry, isTestnetApi } from "@layerswap/utils";
 import axios from "axios";
 
 interface Utxo {
@@ -50,7 +50,7 @@ export class BitcoinBalanceProvider extends BalanceProvider {
 }
 
 async function fetchUtxos(address: string, timeoutMs?: number): Promise<Utxo[]> {
-    const url = `https://mempool.space${AppSettings.isTestnet() ? '/testnet' : ''}/api/address/${address}/utxo`;
+    const url = `https://mempool.space${isTestnetApi() ? '/testnet' : ''}/api/address/${address}/utxo`;
     //TODO: use fetch and unisntall axios
     const utxosData = await axios.get<Utxo[]>(url, { timeout: timeoutMs ?? 60000 })
     const utxos = utxosData.data;

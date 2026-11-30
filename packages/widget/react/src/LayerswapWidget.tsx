@@ -6,7 +6,7 @@ import type { WidgetProps } from '@layerswap/widget-js';
 import { RemoteWidgetHost, type RemoteHostCallbacks } from './remoteWidgetHost.js';
 
 /** Wallet provider ids matching what the remote's `getDefaultProviders()` emits. */
-export type { WalletProviderId } from '@layerswap/widget-js';
+export type { DefaultWalletProviderId, WalletProviderId } from '@layerswap/widget-js';
 
 /**
  * Shape of the props the CDN remote's widget export accepts — the shared

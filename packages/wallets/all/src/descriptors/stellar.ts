@@ -1,7 +1,6 @@
 import { NetworkType, type WalletConnectConfig } from '@layerswap/widget-types'
-import type { WalletProviderDescriptor } from '@layerswap/wallet-core/types'
 import { stellarWalletConnectChain } from '@layerswap/wallet-stellar'
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from './defineWalletDescriptor'
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from './defineWalletDescriptor'
 import { readStorageJson } from './persistedSession'
 
 const STELLAR_SESSION_KEY = 'layerswap:stellar-wallet'
@@ -14,7 +13,7 @@ type StellarPersistedSession = {
 export function createStellarDescriptor(
     walletConnect?: WalletConnectConfig,
     options?: DescriptorNetworkOptions,
-): WalletProviderDescriptor {
+): DefaultWalletDescriptor {
     const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'stellar',

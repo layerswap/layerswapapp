@@ -1,4 +1,4 @@
-import { AppSettings } from '@layerswap/utils'
+import { isTestnetApi } from '@layerswap/utils'
 import { Asset, StrKey } from '@stellar/stellar-sdk'
 import type { LayerswapNetwork, LayerswapToken } from '@layerswap/widget-types'
 
@@ -6,7 +6,7 @@ export const STELLAR_PUBLIC_PASSPHRASE = 'Public Global Stellar Network ; Septem
 export const STELLAR_TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015'
 
 export function resolveStellarNetworkPassphrase(network: LayerswapNetwork): string {
-    const expected = AppSettings.isTestnet() ? STELLAR_TESTNET_PASSPHRASE : STELLAR_PUBLIC_PASSPHRASE
+    const expected = isTestnetApi() ? STELLAR_TESTNET_PASSPHRASE : STELLAR_PUBLIC_PASSPHRASE
     const configured = network.chain_id
     if (!configured) throw new Error('Stellar network passphrase is missing from chain_id')
     if (configured !== expected) throw new Error('Stellar network passphrase does not match the network ID')

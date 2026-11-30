@@ -1,6 +1,6 @@
 import { TransferProvider, TransferProps, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
 import { getAccount } from '@bigmi/client'
-import { JsonRpcClient, AppSettings } from "@layerswap/utils";
+import { JsonRpcClient, isTestnetApi } from "@layerswap/utils";
 import { sendTransaction } from "./sendTransaction"
 import { toTransferError } from "./toTransferError"
 import { getBitcoinConfig } from "../service/getBitcoinConfig"
@@ -26,7 +26,7 @@ export function createBitcoinTransfer(): TransferProvider {
             }
 
             const rpcClient = new JsonRpcClient(network.node_url)
-            const isTestnet = AppSettings.isTestnet()
+            const isTestnet = isTestnetApi()
             const publicClient = config.getClient()
 
             try {

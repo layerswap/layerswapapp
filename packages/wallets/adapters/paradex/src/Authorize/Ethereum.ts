@@ -1,10 +1,10 @@
 import { providers } from 'ethers'
 import * as Paradex from "@paradex/sdk";
 import { TypedData } from '../lib/types';
-import { AppSettings } from "@layerswap/utils";
+import { isTestnetApi } from "@layerswap/utils";
 
 export default async function AuhorizeEthereum(ethersSigner: providers.JsonRpcSigner) {
-    const environment = AppSettings.isTestnet() ? 'testnet' : 'prod'
+    const environment = isTestnetApi() ? 'testnet' : 'prod'
     const config = await Paradex.Config.fetch(environment);
 
     function ethersSignerAdapter(signer: typeof ethersSigner) {

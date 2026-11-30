@@ -1,4 +1,4 @@
-import AppSettings from '@/AppSettings';
+import { isTestnetApi } from '@/environment';
 import { NetworkType } from '@layerswap/widget-types';
 import { validate, Network as BtcNetwork } from 'bitcoin-address-validation';
 import { AddressSelectionMode, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
@@ -24,7 +24,7 @@ export class BitcoinAddressUtilsProvider implements AddressUtilsProvider {
         if (!network) {
             return validate(address, BtcNetwork.mainnet) || validate(address, BtcNetwork.testnet);
         }
-        const isTestnet = AppSettings.isTestnet();
+        const isTestnet = isTestnetApi();
         return validate(address, isTestnet ? BtcNetwork.testnet : BtcNetwork.mainnet);
     }
 

@@ -5,11 +5,14 @@ export type {
   WidgetProps,
   WalletDefaults,
   WalletProviderId,
+  DefaultWalletProviderId,
   DepositWidgetProps,
   DepositConfig,
   DepositMethodId,
+  BuiltInDepositMethodId,
   SupportedDestination,
 } from './config';
+export { BUILT_IN_DEPOSIT_METHODS, DEFAULT_WALLET_PROVIDER_IDS } from './config';
 export { NetworkType } from './network';
 export type { Refuel, AvailableSourceNetworkTypes, GaslessStandard } from './network';
 export { SwapStatus } from './SwapStatus';
@@ -53,6 +56,7 @@ export type {
   WalletErrorReasonCode,
 } from './logEvents';
 export type { ChainCapabilities, InternalConnector, Wallet, WalletCapabilities, WalletConnectConfig, WalletConnectLink } from './wallet';
+export type { TonClientConfig, ImtblPassportConfig } from './walletProviderConfigs';
 export { capabilitiesForChain } from './walletCapabilities';
 export { ActionMessageType } from './actionMessage';
 export { GasCalculation } from './GasCalculation';

@@ -1,4 +1,4 @@
-import { type Wallet } from '@layerswap/widget-types';
+import { type ExtendedRouteProvider, type Wallet } from "@layerswap/widget-types";
 import { useMemo } from "react";
 import useFormRoutes from "@/hooks/useFormRoutes";
 import useWallet from "@/hooks/useWallet";
@@ -8,7 +8,6 @@ import { getKey, useBalanceStore } from "@/stores/balanceStore";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { useDepositSelection } from "../depositSelectionContext";
-import { DepositMethodId } from "../depositMethods";
 import { pickSourceToken, useMergedSourceRoutes } from "./useSourceRoute";
 
 type ExtendedDepositOption = {
@@ -46,7 +45,7 @@ type ExtendedDepositOption = {
  * card whenever `present` — showing a loading state, then enabling or disabling
  * it — so it is never hidden by reachability.
  */
-export function useExtendedDepositOption(providerId: DepositMethodId): ExtendedDepositOption {
+export function useExtendedDepositOption(providerId: ExtendedRouteProvider["id"]): ExtendedDepositOption {
     const mergedSources = useMergedSourceRoutes();
     const { destination, destinationToken } = useDepositSelection();
     const { wallets } = useWallet();

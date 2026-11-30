@@ -75,7 +75,7 @@ function loadSource(path, imports = {}) {
             }),
             '@layerswap/utils': {
                 ...loadSource('../../../utils/src/truncateDecimals.ts'),
-                AppSettings: loadSource('../../../utils/src/AppSettings.ts').default,
+                ...loadSource('../../../utils/src/environment.ts'),
             },
             '@layerswap/widget-types': loadSource('../../types/src/network.ts'),
         });

@@ -1,8 +1,7 @@
 import { NetworkType } from '@layerswap/widget-types'
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
 import type { WalletConnectConfig } from "@layerswap/wallet-evm"
 import { solanaWalletConnectChain } from '@layerswap/wallet-svm'
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { hasStorageKey } from "./persistedSession"
 
 /**
@@ -11,7 +10,7 @@ import { hasStorageKey } from "./persistedSession"
  * by `SolanaWalletConnectAdapter` (~138 KB parsed) out of the host's entry
  * chunk.
  */
-export function createSVMDescriptor(walletConnectConfigs?: WalletConnectConfig, options?: DescriptorNetworkOptions): WalletProviderDescriptor {
+export function createSVMDescriptor(walletConnectConfigs?: WalletConnectConfig, options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
     const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'solana',

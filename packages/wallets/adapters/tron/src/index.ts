@@ -1,4 +1,4 @@
-import { AppSettings } from '@layerswap/utils';
+import { isTestnetApi } from '@layerswap/utils';
 import type { WalletConnectionStore, WalletConnectionProviderProps } from "@layerswap/wallet-core/types"
 import type { WalletProvider, WalletInitContext, BaseWalletProviderConfig } from "@layerswap/wallet-core/types"
 import { LazyBalanceProvider, NetworkType, type LayerswapNetwork } from "@layerswap/widget-types";
@@ -38,7 +38,7 @@ export function createTronProvider<Network extends LayerswapNetwork = LayerswapN
 
     const defaultBalanceProviders = [
         new LazyBalanceProvider(
-            (n) => (n.type === NetworkType.Tron && !AppSettings.isTestnet()),
+            (n) => (n.type === NetworkType.Tron && !isTestnetApi()),
             () => import("./tronBalanceProvider").then(m => new m.TronBalanceProvider())
         )
     ]

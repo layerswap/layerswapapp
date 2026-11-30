@@ -1,17 +1,14 @@
-import { AppSettings } from '@layerswap/utils';
+import { isTestnetApi } from '@layerswap/utils';
 import type { WalletConnectionStore, WalletConnectionProviderProps } from "@layerswap/wallet-core/types"
 import type { WalletProvider, WalletInitContext, BaseWalletProviderConfig } from "@layerswap/wallet-core/types"
-import { LazyBalanceProvider, NetworkType, type LayerswapNetwork } from "@layerswap/widget-types";
+import { LazyBalanceProvider, NetworkType, type LayerswapNetwork, type TonClientConfig } from "@layerswap/widget-types";
 import { TonGasProvider } from "./tonGasProvider"
 import { createTonTransfer } from "./transferProvider/createTonTransfer"
 import { createTonConnection } from "./service/createTonConnection"
 import { initTonProvider } from "./init"
 import { id } from "./constants"
 
-export type TonClientConfig = {
-    tonApiKey: string
-    manifestUrl: string
-}
+export type { TonClientConfig }
 
 export type TONProviderConfig<Network extends LayerswapNetwork = LayerswapNetwork> = BaseWalletProviderConfig<Network> & {
     tonConfigs?: TonClientConfig
@@ -45,7 +42,7 @@ export function createTONProvider<Network extends LayerswapNetwork = LayerswapNe
 
     const defaultBalanceProviders = [
         new LazyBalanceProvider(
-            (n) => (n.type === NetworkType.TON && !AppSettings.isTestnet()),
+            (n) => (n.type === NetworkType.TON && !isTestnetApi()),
             () => import("./tonBalanceProvider").then(m => new m.TonBalanceProvider(tonConfigs?.tonApiKey))
         ),
     ]

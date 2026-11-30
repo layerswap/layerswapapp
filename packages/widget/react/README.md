@@ -103,8 +103,8 @@ All common props are optional. Types can be imported from `@layerswap/widget-rea
 | `callbacks` | `WidgetCallbacks` | Widget errors, telemetry, and swap events. |
 | `wagmiConfig` | `wagmi/Config` | Share your app's EVM wallet connection. |
 | `walletDefaults` | `WalletDefaults` | Configure WalletConnect, TON, and Immutable Passport. |
-| `walletProvidersConfig.include` | `WalletProviderId[]` | Use only these wallet providers, e.g. `['evm', 'solana']`. |
-| `walletProvidersConfig.exclude` | `WalletProviderId[]` | Remove providers after applying `include`. |
+| `walletProvidersConfig.include` | `DefaultWalletProviderId[]` | Use only these wallet providers, e.g. `['evm', 'solana']`. |
+| `walletProvidersConfig.exclude` | `DefaultWalletProviderId[]` | Remove providers after applying `include`. |
 | `fallback` | `ReactNode` | Content shown during loading or after an outer render failure. |
 | `onReady` | `() => void` | Called once when the widget mounts. |
 | `onError` | `(error: unknown) => void` | Load failures and errors caught by the outer render boundary. |
