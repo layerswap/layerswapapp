@@ -7,6 +7,8 @@ import type { WalletProvider, WalletWrapper } from "@/types/provider";
 import { createWalletProvidersRegistry, type WalletProvidersRegistry } from "@/lib/walletConnect/walletProvidersRegistry";
 import { createDescriptorStubStore } from "@/lib/walletConnect/descriptorStubStore";
 import { WalletDescriptorLoaderContext } from "@/lib/walletConnect/walletDescriptorLoader";
+import { retryChunkLoad } from "@/lib/chunkLoadRecovery";
+import { scheduleWalletPreload } from "@/lib/walletConnect/scheduleWalletPreload";
 
 type RegistryEntry = { id: string; store: StoreApi<WalletConnectionProvider> }
 
@@ -56,7 +58,7 @@ export function DescriptorHydrationBoundary<Network>({
         if (existing) return existing
         const descriptor = walletProviders.find(p => isWalletProviderDescriptor(p) && p.id === id) as WalletProviderDescriptor<Network> | undefined
         if (!descriptor) return
-        const p = descriptor.loadProvider().then(real => {
+        const p = retryChunkLoad(() => descriptor.loadProvider()).then(real => {
             setLoadedById(prev => {
                 if (prev.has(id)) return prev
                 const next = new Map(prev)
@@ -93,6 +95,12 @@ export function DescriptorHydrationBoundary<Network>({
             }
         })
     }, [walletProviders, loadById])
+
+    // Prepare every configured wallet after the app has loaded. Interaction
+    // and session restoration can still start earlier through the same loader.
+    useEffect(() => scheduleWalletPreload(() => {
+        void loadAll()
+    }), [loadAll])
 
     const loaderValue = useMemo(() => ({ loadById, loadAll }), [loadById, loadAll])
 
