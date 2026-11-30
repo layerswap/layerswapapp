@@ -331,7 +331,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
         base + 'Presentation/WalletActionTransition.tsx',
         {
             'framer-motion': motionModule,
-            '@layerswap/ui-kit': hydrated,
+            '@layerswap/ui-kit/internal': hydrated,
         },
     );
     const decimals = loadSource('../../../utils/src/truncateDecimals.ts');

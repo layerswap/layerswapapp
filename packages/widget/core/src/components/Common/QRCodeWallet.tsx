@@ -1,9 +1,9 @@
 import { FC } from "react"
-import { StyledQRCode } from "@layerswap/ui-kit";
+import { StyledQRCode } from "@layerswap/ui-kit/internal";
 import { classNames } from "../utils/classNames";
 import { QrCode } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@layerswap/ui-kit";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit";
+import { Popover, PopoverContent, PopoverTrigger } from "@layerswap/ui-kit/internal";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit/internal";
 import { motion } from "framer-motion";
 
 type QRCodeModalProps = {

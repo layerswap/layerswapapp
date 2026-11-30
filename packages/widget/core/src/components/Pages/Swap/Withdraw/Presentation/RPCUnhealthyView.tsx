@@ -3,7 +3,7 @@ import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import { Check, CopyIcon } from 'lucide-react';
 import { type FC } from 'react';
 import { ButtonWrapper } from './WalletActionsView';

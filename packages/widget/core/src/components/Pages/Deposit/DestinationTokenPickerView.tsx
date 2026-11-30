@@ -5,7 +5,7 @@ import {
     Popover,
     PopoverContent,
     PopoverTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import TokenChainBadge from './_shared/TokenChainBadge';
 import PickerTriggerContent from './_shared/PickerTriggerContent';
 import type { ResolvedDestination } from './DestinationTokenPicker';

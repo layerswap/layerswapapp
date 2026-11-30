@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
-import React, { StrictMode, act, createElement } from 'react'
+import { StrictMode, act, createElement } from 'react'
 import { JSDOM } from 'jsdom'
-import { loadSource } from './helpers/source.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>')
 const previous = Object.getOwnPropertyDescriptors(globalThis)
@@ -22,7 +21,7 @@ after(() => {
     }
 })
 
-const { useWalletProviderInits } = loadSource('components/Wallet/WalletProviders/useWalletProviderInits.ts', { react: React })
+const { useWalletProviderInits } = await import('../dist/esm/context/walletProviderLifecycle.js')
 
 function Inits({ providers }) {
     useWalletProviderInits(providers, 'Layerswap')

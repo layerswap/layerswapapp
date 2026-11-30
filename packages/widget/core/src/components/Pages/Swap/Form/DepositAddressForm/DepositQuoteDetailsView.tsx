@@ -7,12 +7,12 @@ import {
     AccordionContent,
     AccordionItem,
     AccordionTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 
 type RowWrapperProps = {
     title: string;

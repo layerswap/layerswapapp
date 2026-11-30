@@ -1,6 +1,6 @@
 import { type Wallet } from '@layerswap/widget-types';
 import { FC, useCallback, useEffect } from "react";
-import { ConnectorsList } from "@layerswap/ui-kit";
+import { InlineConnectorsList, LayerSwapLogoSmall } from "@layerswap/ui-kit/internal";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
 import { useDepositStep } from "../depositStepContext";
 import { useDepositSelection } from "../depositSelectionContext";
@@ -8,7 +8,6 @@ import { useSelectSwapAccount } from "@/context/swapAccounts";
 import useWallet from "@/hooks/useWallet";
 import { isExtendedSourceNetwork } from "@/lib/extendedRoutes/registry";
 import AppSettings from "@/lib/AppSettings";
-import LayerSwapLogoSmall from "@/components/Icons/layerSwapLogoSmall";
 
 /**
  * Inline presentation of the wallet-connect UI, rendered as a deposit step so
@@ -66,14 +65,12 @@ const ConnectStep: FC = () => {
     }, [destinationReady, push, back, replace, presetSourceNetwork, selectSourceAccount]);
 
     return (
-        <div className="openpicker flex flex-col min-h-0 w-full h-[373px]">
-            <ConnectorsList
-                providers={providers}
-                onFinish={handleFinish}
-                enablePortal={AppSettings.ThemeData?.enablePortal}
-                brandMark={<LayerSwapLogoSmall className="w-11 h-auto" />}
-            />
-        </div>
+        <InlineConnectorsList
+            providers={providers}
+            onFinish={handleFinish}
+            enablePortal={AppSettings.ThemeData?.enablePortal}
+            brandMark={<LayerSwapLogoSmall className="w-11 h-auto" />}
+        />
     );
 };
 

@@ -1,4 +1,4 @@
-import type { ThemeColor } from '@/Models/Theme';
+import type { ThemeColor } from '@layerswap/widget-types';
 
 type Rgb = [number, number, number];
 

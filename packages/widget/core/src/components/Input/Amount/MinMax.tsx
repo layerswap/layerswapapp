@@ -4,7 +4,7 @@ import { NetworkRoute, Token } from "@layerswap/widget-types";
 import React, { useEffect, useId, useMemo, useRef } from "react";
 import { LayoutGroup, motion } from "framer-motion";
 import { resolveMaxAllowedAmount } from "./helpers";
-import { Tooltip, TooltipContent, TooltipTrigger, useHydratedReducedMotion } from "@layerswap/ui-kit";
+import { Tooltip, TooltipContent, TooltipTrigger, useHydratedReducedMotion } from "@layerswap/ui-kit/internal";
 import { useSelectedAccount } from "@/context/swapAccounts";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { useBalance } from "@/lib/balances/useBalance";

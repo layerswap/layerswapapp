@@ -1,8 +1,8 @@
 import { FC } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
-import IconButton from '@/components/Buttons/iconButton';
+import IconButton from '../buttons/IconButton';
 
-export type DepositHeaderViewProps = {
+export type PanelHeaderViewProps = {
     title?: string;
     canGoBack?: boolean;
     showClose?: boolean;
@@ -10,8 +10,8 @@ export type DepositHeaderViewProps = {
     onClose?: () => void;
 };
 
-export const DepositHeaderView: FC<DepositHeaderViewProps> = ({
-    title = 'Deposit',
+export const PanelHeaderView: FC<PanelHeaderViewProps> = ({
+    title,
     canGoBack,
     showClose,
     onBack,

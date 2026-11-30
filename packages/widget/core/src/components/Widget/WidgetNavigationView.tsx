@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft, MenuIcon } from 'lucide-react';
-import { WalletIcon } from '@layerswap/ui-kit';
-import IconButton from '../Buttons/iconButton';
+import { WalletIcon } from '@layerswap/ui-kit/internal';
+import { IconButton } from "@layerswap/ui-kit/internal";
 export function WidgetBackButton({ onClick }: { onClick?: () => void }) {
     return (
         <div className="ml-0">

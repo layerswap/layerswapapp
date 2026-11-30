@@ -2,21 +2,21 @@
 import React, { lazy, Suspense, useEffect } from "react";
 import { ChevronLeft } from "lucide-react";
 import clsx from "clsx";
-import { ensureRegistryBrowseLoaded, WalletProvidersRegistryProvider, useWalletProvidersRegistry, useWalletDescriptorLoader } from "@layerswap/wallet-core";
+import { WalletProvidersRegistryProvider, useWalletProvidersRegistry } from "@layerswap/wallet-core";
 import { isMobile } from "@layerswap/utils";
 import { useSettingsState } from "./settings";
 import VaulDrawer from "@/components/Modal/vaulModal";
-import IconButton from "@/components/Buttons/iconButton";
+import { IconButton } from "@layerswap/ui-kit/internal";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
 import AppSettings from "@/lib/AppSettings";
 import { filterSourceNetworks } from "@/helpers/filterSourceNetworks";
 import useWallet from "@/hooks/useWallet";
-import LayerSwapLogoSmall from "@/components/Icons/layerSwapLogoSmall";
+import { LayerSwapLogoSmall } from "@layerswap/ui-kit/internal";
 import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
 
 export { useWalletProvidersReady } from "@layerswap/wallet-core"
 
-const ConnectorsList = lazy(() => import("@layerswap/ui-kit").then(module => ({ default: module.ConnectorsList })));
+const ConnectorsList = lazy(() => import("@layerswap/ui-kit/internal").then(module => ({ default: module.ConnectorsList })));
 
 const ConnectorsListFallback: React.FC = () => (
     <div className="flex h-full w-full items-center justify-center py-10">
@@ -42,7 +42,6 @@ const ConnectModalHost: React.FC<{ settings: ReturnType<typeof useSettingsState>
     const walletProvidersRegistry = useWalletProvidersRegistry();
     const { providers } = useWallet()
     const { goBack, onFinish, open, setOpen, presentation, selectedConnector, selectedMultiChainConnector, placement, dismissible, topContent, fullHeight, hideHeader } = useConnectModal()
-    const { loadAll } = useWalletDescriptorLoader()
 
     // `AvailableSourceNetworkTypes` is read by `helpers/routes.ts` to decide
     // which source-network types are reachable. It depends on each provider's
@@ -64,15 +63,6 @@ const ConnectModalHost: React.FC<{ settings: ReturnType<typeof useSettingsState>
         recompute()
         return walletProvidersRegistry.subscribe(recompute)
     }, [settings, networks, isMobilePlatform, walletProvidersRegistry])
-
-    // Opening the modal can beat background preloading, so hydrate any pending
-    // descriptors now. Warm registry browsing again after hydration because
-    // it creates namespace stores that did not exist when the modal opened.
-    useEffect(() => {
-        if (!open) return
-        ensureRegistryBrowseLoaded()
-        void loadAll().then(() => ensureRegistryBrowseLoaded())
-    }, [open, loadAll])
 
     return (
         <VaulDrawer

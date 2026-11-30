@@ -20,13 +20,13 @@ import {
     Popover,
     PopoverContent,
     PopoverTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
-} from '@layerswap/ui-kit';
-import { ImageWithFallback } from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
+import { ImageWithFallback } from '@layerswap/ui-kit/internal';
 import { Address } from '@/lib/address/Address';
 import { getExplorerUrl } from '@layerswap/utils';
 import clsx from 'clsx';

@@ -12,7 +12,7 @@ import ExchangeAmountField from "@/components/Input/Amount/ExchangeAmountField";
 import Address from "@/components/Input/Address";
 import { ChevronDown } from "lucide-react";
 import { Address as AddressClass } from "@/lib/address/Address";
-import { ExtendedAddress } from "@layerswap/ui-kit";
+import { ExtendedAddress } from "@layerswap/ui-kit/internal";
 import MinMax from "@/components/Input/Amount/MinMax";
 import { transformFormValuesToQuoteArgs, useQuoteData } from "@/hooks/useFee";
 import { useReportFormQuote } from "@/context/formQuote";
@@ -26,9 +26,9 @@ import { useCallbacks } from "@/context/callbackProvider";
 import QuoteDetails from "./FeeDetails";
 import DepositMethodComponent from "./FeeDetails/DepositMethod";
 import { AddressGroup } from "@/components/Input/Address/AddressPicker";
-import { ImageWithFallback } from "@layerswap/ui-kit";
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 import { ExchangeReceiveAmount } from "@/components/Input/Amount/ExchangeReceiveAmount";
-import { AddressIcon } from "@layerswap/ui-kit";
+import { AddressIcon } from "@layerswap/ui-kit/internal";
 
 type Props = {
     partner?: Partner;

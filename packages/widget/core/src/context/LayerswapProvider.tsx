@@ -27,6 +27,7 @@ import { ErrorProvider } from "./ErrorProvider";
 import { DescriptorHydrationBoundary } from "@layerswap/wallet-core";
 import { registerWidgetErrorLogger } from "@/lib/ErrorHandler";
 import { captureWidgetInteraction } from '@/lib/widgetTelemetry';
+import { PortalContainerProvider, type PortalContainers } from "@layerswap/ui-kit/internal";
 
 registerWidgetErrorLogger();
 
@@ -224,6 +225,12 @@ const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callb
 }
 
 export const LayerswapProvider: typeof LayerswapProviderComponent = (props) => {
+    const enablePortal = props.config?.theme?.enablePortal === true
+    const portalContainers = useMemo<PortalContainers>(() => ({
+        getContainer: () => document.getElementById('widget'),
+        getBodyContainer: () => document.getElementById('widget_body'),
+        enablePortal,
+    }), [enablePortal])
     return (
         <>
             <ColorSchema themeData={props.config?.theme} />
@@ -232,9 +239,11 @@ export const LayerswapProvider: typeof LayerswapProviderComponent = (props) => {
                 onChangeCapture={captureWidgetInteraction}
                 style={{ backgroundColor: 'transparent', height: '100%', width: '100%' }}
                 className="layerswap-styles">
-                <LayerswapProviderComponent  {...props}>
-                    {props.children}
-                </LayerswapProviderComponent>
+                <PortalContainerProvider value={portalContainers}>
+                    <LayerswapProviderComponent  {...props}>
+                        {props.children}
+                    </LayerswapProviderComponent>
+                </PortalContainerProvider>
             </div >
         </>
 

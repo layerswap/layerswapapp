@@ -1,0 +1,61 @@
+"use client";
+import { useMemo, useRef, type ReactElement, type ReactNode } from "react";
+import { useWindowDimensions } from "@layerswap/utils/react";
+import { Dialog, DialogContent, DialogTrigger } from "../shadcn/dialog";
+import { FamilyDrawer, type ViewsRegistry } from "./family-drawer/FamilyDrawer";
+
+export type ResponsiveModalProps = {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    /** A single element that opens the modal when clicked. */
+    trigger: ReactElement;
+    /** The hosted view. It supplies its own surface. */
+    children: ReactNode;
+};
+
+/**
+ * A centered dialog on desktop and a draggable bottom sheet on mobile. The
+ * hosted view supplies its own surface, and outside clicks don't dismiss it.
+ */
+export function ResponsiveModal({ open, onOpenChange, trigger, children }: ResponsiveModalProps) {
+    const { isMobile } = useWindowDimensions();
+
+    // The drawer view must stay the same component across renders, or the
+    // hosted flow remounts and loses its state; it reads children through a ref.
+    const childrenRef = useRef(children);
+    childrenRef.current = children;
+    const drawerViews = useMemo<ViewsRegistry>(
+        () => ({
+            default: function ResponsiveModalView() {
+                return <>{childrenRef.current}</>;
+            },
+        }),
+        [],
+    );
+
+    if (isMobile) {
+        return (
+            <FamilyDrawer
+                bare
+                closeOnOutsideClick={false}
+                open={open}
+                onOpenChange={onOpenChange}
+                trigger={trigger}
+                views={drawerViews}
+            />
+        );
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogTrigger asChild>{trigger}</DialogTrigger>
+            <DialogContent
+                onInteractOutside={(e) => e.preventDefault()}
+                showCloseButton={false}
+                className="!p-0 !bg-transparent !ring-0 !gap-0 sm:!max-w-md *:min-w-0"
+            >
+                {children}
+            </DialogContent>
+        </Dialog>
+    );
+}

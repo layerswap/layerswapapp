@@ -1,7 +1,7 @@
 import { useMeasure } from "@uidotdev/usehooks";
 import { motion } from "framer-motion";
 import { ReactNode, useEffect, useState } from "react";
-import { useHydratedReducedMotion } from "@layerswap/ui-kit";
+import { useHydratedReducedMotion } from "../lib/useHydratedReducedMotion";
 
 type ResizablePanelProps = {
     children: ReactNode;
@@ -24,7 +24,7 @@ type ResizablePanelProps = {
     transitionKey?: string | number;
 };
 
-export default function ResizablePanel({ children, className, transitionKey }: ResizablePanelProps) {
+export function ResizablePanel({ children, className, transitionKey }: ResizablePanelProps) {
     const [ref, { height }] = useMeasure();
     const reducedMotion = useHydratedReducedMotion();
     const stepMode = transitionKey !== undefined;

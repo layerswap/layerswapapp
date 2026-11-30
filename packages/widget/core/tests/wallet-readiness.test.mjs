@@ -104,7 +104,7 @@ const hooks = registerHooks({
     if (context.parentURL?.endsWith('/components/Pages/Swap/Withdraw/Wallet/index.js')) {
       if (specifier.endsWith('/RPCUnhealthyMessage')) return { url: 'data:text/javascript,export default () => %22RPC unhealthy%22', shortCircuit: true }
       if (specifier === '@layerswap/wallet-core') return { url: providerReadinessUrl, shortCircuit: true }
-      if (specifier === '@layerswap/ui-kit' || mockedDependencies.some(path => specifier.endsWith(path))) {
+      if (specifier === '@layerswap/ui-kit/internal' || mockedDependencies.some(path => specifier.endsWith(path))) {
         return { url: mockUrl, shortCircuit: true }
       }
     }

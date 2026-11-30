@@ -123,7 +123,7 @@ const { useGaslessPreferenceStore } = loadSource('stores/gaslessPreferenceStore.
 const motion = {
     '../Processing/StepsComponent': { StepsPanelProvider: childrenOnly },
     'framer-motion': { motion: { div: childrenOnly, span: childrenOnly }, AnimatePresence: childrenOnly, useIsPresent: () => true },
-    '@layerswap/ui-kit': { useHydratedReducedMotion: () => false },
+    '@layerswap/ui-kit/internal': { useHydratedReducedMotion: () => false },
     './swapFlowAnimation': loadSource(`${withdraw}Presentation/swapFlowAnimation.ts`),
 };
 const transition = loadSource(`${withdraw}Presentation/WalletExecutionTransition.tsx`, motion);
@@ -367,7 +367,7 @@ test('live recipient visibility preserves disconnected destinations and respects
         'lucide-react': { ChevronDown: empty },
     });
     const { SummaryRow } = loadSource(`${fees}SwapQuote/SummaryRow.tsx`, {
-        '@layerswap/ui-kit': { ExtendedAddress: empty },
+        '@layerswap/ui-kit/internal': { ExtendedAddress: empty },
         '@/context/depositSettings': { useDepositSettings: () => ({ showDestinationAddress }) },
         '@/context/settings': { useInitialSettings: () => ({}) },
         '@/lib/address/Address': { Address: { isValid: () => false } },
@@ -507,7 +507,7 @@ test('compact quote controls retain their nodes and cached values without gas or
         '@/lib/gases/useSWRGas': gasHook,
         '@/lib/nft/useSWRNftBalance': nftHook,
         '@/stores/gaslessPreferenceStore': { useGaslessPreferenceStore },
-        '@layerswap/ui-kit': { ExtendedAddress: empty },
+        '@layerswap/ui-kit/internal': { ExtendedAddress: empty },
         '@/lib/address/Address': { Address: { isValid: () => false } },
     };
     const gasFees = loadSource(`${fees}SwapQuote/DetailedEstimates.tsx`, {

@@ -108,7 +108,7 @@ const { SendTransactionView } = loadSource('components/Pages/Swap/Withdraw/Prese
   './ProgressPanelView': { ProgressPanelView: noop },
   './walletProgress': { getWalletProgress: noop, getWalletWorkflowState: () => ({}) },
   './WalletExecutionTransition': { WalletExecutionTransition: ({ controls }) => controls },
-  '@layerswap/ui-kit': { WalletIcon: noop }, 'lucide-react': { Loader2: noop },
+  '@layerswap/ui-kit/internal': { WalletIcon: noop }, 'lucide-react': { Loader2: noop },
   '../../Form/SecondaryComponents/validationError/constants': {},
   '../../Form/SecondaryComponents/validationError/ErrorDismissButton': { default: noop },
   '../../Form/SecondaryComponents/validationError/ErrorDisplay': errorDisplay,

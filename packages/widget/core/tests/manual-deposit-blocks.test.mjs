@@ -67,7 +67,7 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@/lib/address/Address': { Address: { isValid: () => false } },
   '@/stores/addressBookStore': { useAddressName: () => undefined },
   '@layerswap/utils/react': { useCopyClipboard: () => [false, () => { state.copies++ }] },
-  '@layerswap/ui-kit': { CopyButton: empty, ExtendedAddress: empty },
+  '@layerswap/ui-kit/internal': { CopyButton: empty, ExtendedAddress: empty },
   '../Form/FeeDetails': { default: empty },
   './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, sourceSelector }) => createElement('section', null, 'Amount and quote', sourceSelector, depositAddress || 'Loading address') },
   './QuoteUpdate': { handleLimitsUpdate: () => { throw new Error('Declined network change') } },

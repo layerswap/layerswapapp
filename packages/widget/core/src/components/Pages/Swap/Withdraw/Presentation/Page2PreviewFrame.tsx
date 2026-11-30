@@ -11,8 +11,8 @@ import {
     DrawerBodyView,
     DrawerBackdropView,
     DrawerHandleView,
-} from '@/components/Modal/DrawerPresentation';
-import { WidgetFrame, WidgetHeaderView } from '@/components/Widget/WidgetFrame';
+} from '@layerswap/ui-kit/internal';
+import { WidgetFrame, WidgetHeaderView } from '@layerswap/ui-kit/internal';
 import {
     WidgetBackButton,
     WidgetMenuButton,

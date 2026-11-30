@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
-import { useHydratedReducedMotion } from '@layerswap/ui-kit';
+import { useHydratedReducedMotion } from '@layerswap/ui-kit/internal';
 import type { ReactNode } from 'react';
 
 /** Animate action changes; the enclosing workflow owns the initial appearance. */

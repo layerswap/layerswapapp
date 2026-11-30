@@ -1,5 +1,5 @@
 import React, { ComponentProps, forwardRef } from 'react'
-import { classNames } from '../utils/classNames'
+import { classNames } from '@layerswap/utils'
 
 interface IconButtonProps extends Omit<ComponentProps<'button'>, 'color' | 'ref'> {
     icon?: React.ReactNode

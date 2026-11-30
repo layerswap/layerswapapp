@@ -272,7 +272,7 @@ function createWorkflow({
             WalletExecutionTransition: ({ workflow, controls }) =>
                 createElement(Fragment, null, workflow, controls),
         },
-        '@layerswap/ui-kit': { WalletIcon: noop },
+        '@layerswap/ui-kit/internal': { WalletIcon: noop },
         'lucide-react': { Loader2: noop },
         '../../Form/SecondaryComponents/validationError/constants': {},
         '../../Form/SecondaryComponents/validationError/ErrorDismissButton': { default: noop },
@@ -346,7 +346,7 @@ function createWorkflow({
             },
         },
         react: mounted ? React : { useState, useRef: initial => useState({ current: initial })[0], useMemo: fn => fn(), useCallback: fn => fn, useEffect: noop },
-        '@layerswap/ui-kit': { WalletIcon: noop },
+        '@layerswap/ui-kit/internal': { WalletIcon: noop },
         '@/components/Buttons/submitButton': { default: noop },
         '@/hooks/useWallet': { default: () => ({ wallets: state.disconnected ? [] : [wallet], provider: state.provider }) },
         '@/hooks/useWithdrawalProvider': { useWithdrawalProvider: () => undefined },
@@ -2828,7 +2828,7 @@ for (const scenario of [
         const flow = createWorkflow({ mounted: true })
         const { SpecializedWithdrawalView } = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/SpecializedWithdrawalView.tsx', {
             '../TransferBlock': flow.blockBoundary,
-            '@layerswap/ui-kit': { WalletIcon: () => null },
+            '@layerswap/ui-kit/internal': { WalletIcon: () => null },
             'lucide-react': { Loader2: () => null },
             '../messages/Message': { default: ({ header }) => createElement('p', null, header) },
             '../messages/TransactionMessages': { ActionMessages: { WalletMismatchMessage: () => createElement('p', null, 'Wrong account') } },

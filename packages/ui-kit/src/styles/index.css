@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@config '../../tailwind.config.js';
+@source "../";

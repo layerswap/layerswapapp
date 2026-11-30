@@ -1,9 +1,9 @@
 import { Address } from '@/lib/address/Address';
 import { shortenString } from '@layerswap/utils';
-import { ImageWithFallback } from '@layerswap/ui-kit';
+import { ImageWithFallback } from '@layerswap/ui-kit/internal';
 import type { Network, Wallet } from '@layerswap/widget-types';
 import type { ReactNode } from 'react';
-import { AddressIconView } from '@layerswap/ui-kit';
+import { AddressIconView } from '@layerswap/ui-kit/internal';
 import { AddressDetailsView } from './AddressDetailsView';
 
 export type RecipientPresentation = {

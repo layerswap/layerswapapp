@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { forwardRef, type ReactNode, type HTMLAttributes } from 'react';
 import { motion } from 'framer-motion';
-import IconButton from '../Buttons/iconButton';
+import IconButton from "../../buttons/IconButton";
 import { X } from 'lucide-react';
 
 export function drawerSurfaceClasses({

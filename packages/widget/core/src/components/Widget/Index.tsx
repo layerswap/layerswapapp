@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 import { default as Content } from './Content';
 import { default as Footer } from './Footer';
 import AppSettings from "@/lib/AppSettings";
-import { WidgetFrame } from "./WidgetFrame";
+import { WidgetFrame } from "@layerswap/ui-kit/internal";
 import { useSettingsState } from "@/exports";
 
 type Props = {

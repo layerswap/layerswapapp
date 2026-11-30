@@ -1,33 +1,11 @@
 'use client'
-import { FC, ReactNode, createElement, useMemo, createContext, useContext } from "react"
+import { FC, ReactNode, useMemo, createContext, useContext } from "react"
 import { WalletProvidersProvider } from "@/context/walletProviders";
-import { useWalletProviderInits } from "./useWalletProviderInits";
+import { useWalletProviderInits, WalletProviderWrappers } from "@layerswap/wallet-core";
 import { WalletModalProvider } from "../WalletModal";
 import { WidgetWalletListAdapters } from "../WalletComponents/walletListAdapters";
 import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
 import { isWalletProviderDescriptor } from "@layerswap/wallet-core/types"
-
-const DynamicProviderWrapper: FC<{
-    providers: WalletWrapper[],
-    children: ReactNode,
-    appName: string | undefined
-}> = ({ providers, children, appName }) => {
-    const createNestedProviders = (providers: WalletWrapper[], currentChildren: ReactNode): ReactNode => {
-        if (providers.length === 0) return currentChildren;
-
-        const [currentProvider, ...remainingProviders] = providers;
-
-        if (!currentProvider.wrapper) {
-            return createNestedProviders(remainingProviders, currentChildren);
-        }
-
-        const wrapperProps = { children: createNestedProviders(remainingProviders, currentChildren), appName };
-
-        return createElement(currentProvider.wrapper, wrapperProps);
-    };
-
-    return <>{createNestedProviders(providers, children)}</>;
-};
 
 /**
  * WalletsProviders - Dynamically renders wallet provider wrappers and runs
@@ -58,7 +36,7 @@ const WalletsProviders: FC<{
     return (
         <WalletProvidersListContext.Provider value={walletProviders}>
             <WalletModalProvider>
-                <DynamicProviderWrapper
+                <WalletProviderWrappers
                     providers={realProviders}
                     appName={appName}
                 >
@@ -67,7 +45,7 @@ const WalletsProviders: FC<{
                             {children}
                         </WalletProvidersProvider>
                     </WidgetWalletListAdapters>
-                </DynamicProviderWrapper>
+                </WalletProviderWrappers>
             </WalletModalProvider>
         </WalletProvidersListContext.Provider>
     )

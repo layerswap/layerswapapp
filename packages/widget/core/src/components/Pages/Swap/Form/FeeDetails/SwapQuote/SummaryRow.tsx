@@ -1,4 +1,4 @@
-import { ExtendedAddress } from '@layerswap/ui-kit';
+import { ExtendedAddress } from '@layerswap/ui-kit/internal';
 import { useDepositSettings } from '@/context/depositSettings';
 import { useInitialSettings } from '@/context/settings';
 import { Address } from '@/lib/address/Address';

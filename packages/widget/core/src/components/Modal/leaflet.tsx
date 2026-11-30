@@ -2,7 +2,7 @@ import { Dispatch, PropsWithChildren, SetStateAction, useCallback, useEffect, us
 import type { JSX } from 'react'
 import { motion, useAnimation } from "framer-motion";
 import { forwardRef } from 'react';
-import IconButton from '../Buttons/iconButton';
+import { IconButton } from "@layerswap/ui-kit/internal";
 import { X } from 'lucide-react';
 import useWindowDimensions from '../../hooks/useWindowDimensions';
 

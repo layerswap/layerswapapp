@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import ResizablePanel from '@/components/Common/ResizablePanel';
+import { ResizablePanel } from './ResizablePanel';
 
-export function DepositLayoutView({
+export function PanelLayoutView({
     header,
     children,
     footer,
