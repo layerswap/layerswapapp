@@ -45,6 +45,12 @@ const CSS = `
   }
 }
 .fd-overlay[data-visible="true"] { opacity: 1; }
+.fd-layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 62;
+}
 
 .fd-panel {
   position: fixed;

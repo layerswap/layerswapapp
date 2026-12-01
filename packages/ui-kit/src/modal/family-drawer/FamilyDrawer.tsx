@@ -28,6 +28,7 @@ import React, {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { PortalContainerProvider, usePortalContainers, type PortalContainers } from "../../lib/portal";
 import { CLOSE_MS } from "./familyDrawerConstants";
 import { useInjectStyles } from "./familyDrawerStyles";
 import { useFamilyDrawerViewMorph } from "./useFamilyDrawerViewMorph";
@@ -127,6 +128,13 @@ export function FamilyDrawer({
   const [ready, setReady] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
+  // Popovers opened from the sheet portal here: above it, and outside its overflow clip.
+  const layerRef = useRef<HTMLDivElement>(null);
+  const parentPortals = usePortalContainers();
+  const nestedPortals = useMemo<PortalContainers>(
+    () => ({ ...parentPortals, getOverlayContainer: () => layerRef.current }),
+    [parentPortals],
+  );
   // restore focus to whatever was focused before opening
   const lastFocused = useRef<HTMLElement | null>(null);
 
@@ -253,7 +261,9 @@ export function FamilyDrawer({
                       animation: `fd-enter ${opacityDuration}s var(--fd-fade) both`,
                     }}
                   >
-                    <CurrentView />
+                    <PortalContainerProvider value={nestedPortals}>
+                      <CurrentView />
+                    </PortalContainerProvider>
                   </div>
                   {ExitingView && (
                     <div
@@ -265,12 +275,15 @@ export function FamilyDrawer({
                         animation: `fd-exit ${opacityDuration}s var(--fd-fade) both`,
                       }}
                     >
-                      <ExitingView />
+                      <PortalContainerProvider value={nestedPortals}>
+                        <ExitingView />
+                      </PortalContainerProvider>
                     </div>
                   )}
                 </div>
               </div>
             </div>
+            <div ref={layerRef} className="fd-layer" />
           </div>,
           document.body
         )}

@@ -1,5 +1,5 @@
 import { type Wallet } from '@layerswap/widget-types';
-import { createContext, type Dispatch, type ReactNode, type SetStateAction, useCallback, useContext, useEffect, useMemo, useState, } from "react"
+import { createContext, type Dispatch, type ReactNode, type SetStateAction, useCallback, useContext, useEffect, useMemo, useRef, useState, } from "react"
 import { connectModalStore, ensureRegistryBrowseLoaded, useWalletDescriptorLoader } from "@layerswap/wallet-core"
 import type { WalletConnectionProvider, WalletModalConnector } from "@layerswap/wallet-core/types";
 
@@ -16,7 +16,7 @@ type ConnectModalContextType = {
     setSelectedConnector: Dispatch<SetStateAction<WalletModalConnector | undefined>>
     selectedMultiChainConnector: WalletModalConnector | undefined
     setSelectedMultiChainConnector: (connector: WalletModalConnector | undefined) => void
-    /** Opens the connect flow and resolves with the connected wallet, or `undefined` when cancelled. */
+    /** Opens the connect flow and resolves with the connected wallet, or `undefined` when cancelled, superseded by another `connect`, or unmounted. */
     connect: (provider?: WalletConnectionProvider) => Promise<Wallet | undefined>
     /** Resolves the pending `connect` with `undefined` and closes. */
     cancel: () => void
@@ -37,31 +37,41 @@ export function WalletModalProvider({ children }: { children: ReactNode }) {
     const [selectedProvider, setSelectedProvider] = useState<ModalWalletProvider | undefined>()
     const [selectedConnector, setSelectedConnector] = useState<WalletModalConnector | undefined>()
     const [selectedMultiChainConnector, setSelectedMultiChainConnector] = useState<WalletModalConnector | undefined>()
-    const [resolveConnection, setResolveConnection] = useState<((wallet: Wallet | undefined) => void) | undefined>()
+    const pendingConnection = useRef<((wallet: Wallet | undefined) => void) | undefined>(undefined)
     const [open, setOpen] = useState(false)
     const [isWalletModalOpen, setIsWalletModalOpen] = useState(false)
     const [presentation, setPresentation] = useState<ConnectPresentation>("modal")
     const { loadAll } = useWalletDescriptorLoader()
 
-    const connect = useCallback((provider?: WalletConnectionProvider) => {
-        setPresentation("modal")
-        setOpen(true)
-        return new Promise<Wallet | undefined>(resolve => {
-            setSelectedProvider(provider)
-            setResolveConnection(() => resolve)
-        })
+    const settlePending = useCallback((wallet: Wallet | undefined) => {
+        const pending = pendingConnection.current
+        pendingConnection.current = undefined
+        pending?.(wallet)
     }, [])
 
-    const resolve = useCallback((wallet: Wallet | undefined) => {
-        setResolveConnection(current => {
-            current?.(wallet)
-            return undefined
+    const connect = useCallback((provider?: WalletConnectionProvider) => {
+        settlePending(undefined)
+        setPresentation("modal")
+        setOpen(true)
+        setSelectedProvider(provider)
+        return new Promise<Wallet | undefined>(resolve => {
+            pendingConnection.current = resolve
         })
+    }, [settlePending])
+
+    const resolve = useCallback((wallet: Wallet | undefined) => {
+        settlePending(wallet)
         setSelectedConnector(undefined)
         setSelectedMultiChainConnector(undefined)
         setSelectedProvider(undefined)
         setOpen(false)
-    }, [])
+    }, [settlePending])
+
+    useEffect(() => () => {
+        settlePending(undefined)
+        connectModalStore._syncOpen(false)
+        connectModalStore._syncSelectedConnector(undefined)
+    }, [settlePending])
 
     const cancel = useCallback(() => resolve(undefined), [resolve])
     const onFinish = useCallback((wallet?: Wallet) => resolve(wallet), [resolve])

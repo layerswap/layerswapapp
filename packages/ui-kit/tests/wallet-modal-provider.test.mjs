@@ -40,3 +40,19 @@ test('connect opens the flow for wallet adapters and resolves with the finished 
 
     await act(() => root.unmount())
 })
+
+test('a superseded or unmounted connect settles with undefined and clears the open flag', async () => {
+    let flow
+    const Capture = () => { flow = useConnectModal(); return null }
+    const root = createRoot(document.createElement('div'))
+    await act(() => root.render(createElement(WalletModalProvider, null, createElement(Capture))))
+
+    let first, second
+    await act(async () => { first = flow.connect() })
+    await act(async () => { second = flow.connect() })
+    assert.equal(await first, undefined)
+
+    await act(() => root.unmount())
+    assert.equal(await second, undefined)
+    assert.equal(connectModalStore.getSnapshot().isWalletModalOpen, false)
+})

@@ -68,7 +68,8 @@ export const LayerswapConnect = forwardRef<LayerswapConnectHandle, LayerswapConn
     }, [])
 
     // Wallet providers read the environment while they are created, so set it during render.
-    if (version) setApiVersion(version)
+    // Always set, so an omitted version doesn't inherit an earlier mount's.
+    setApiVersion(version ?? "mainnet")
 
     const themeCss = useMemo(() => `:root {${themeCssVariables(theme)}}`, [theme])
     // Kept above the provider wrappers: a lazy provider that adds one remounts everything below them.

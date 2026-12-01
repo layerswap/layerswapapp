@@ -8,6 +8,8 @@ export type PortalContainers = {
     getBodyContainer?: () => HTMLElement | null
     /** On mobile, portal drawers to the page instead of the container. */
     enablePortal?: boolean
+    /** Popovers and tooltips only: overrides `getContainer`, e.g. to stack above a sheet. */
+    getOverlayContainer?: () => HTMLElement | null
 }
 
 const DEFAULT_CONTAINERS: PortalContainers = { getContainer: () => null }
@@ -27,7 +29,9 @@ export function usePortalContainers(): PortalContainers {
     return useContext(PortalContainerContext)
 }
 
+/** The popover/tooltip target. */
 export function usePortalContainer(): HTMLElement | null {
-    const { getContainer } = useContext(PortalContainerContext)
-    return typeof document !== 'undefined' ? getContainer() : null
+    const { getContainer, getOverlayContainer } = useContext(PortalContainerContext)
+    if (typeof document === 'undefined') return null
+    return getOverlayContainer?.() ?? getContainer()
 }
