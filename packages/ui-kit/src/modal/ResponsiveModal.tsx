@@ -11,15 +11,17 @@ export type ResponsiveModalProps = {
     trigger: ReactElement;
     /** The dialog's accessible name. */
     title: string;
+    /** Close when clicking outside. Off by default, so flows like a deposit can't be dismissed by accident. */
+    closeOnOutsideClick?: boolean;
     /** The hosted view. It supplies its own surface. */
     children: ReactNode;
 };
 
 /**
  * A centered dialog on desktop and a draggable bottom sheet on mobile. The
- * hosted view supplies its own surface, and outside clicks don't dismiss it.
+ * hosted view supplies its own surface.
  */
-export function ResponsiveModal({ open, onOpenChange, trigger, title, children }: ResponsiveModalProps) {
+export function ResponsiveModal({ open, onOpenChange, trigger, title, closeOnOutsideClick = false, children }: ResponsiveModalProps) {
     const { isMobile } = useWindowDimensions();
 
     // The drawer view must stay the same component across renders, or the
@@ -39,7 +41,7 @@ export function ResponsiveModal({ open, onOpenChange, trigger, title, children }
         return (
             <FamilyDrawer
                 bare
-                closeOnOutsideClick={false}
+                closeOnOutsideClick={closeOnOutsideClick}
                 open={open}
                 onOpenChange={onOpenChange}
                 trigger={trigger}
@@ -52,7 +54,7 @@ export function ResponsiveModal({ open, onOpenChange, trigger, title, children }
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogTrigger asChild>{trigger}</DialogTrigger>
             <DialogContent
-                onInteractOutside={(e) => e.preventDefault()}
+                onInteractOutside={closeOnOutsideClick ? undefined : (e) => e.preventDefault()}
                 showCloseButton={false}
                 aria-describedby={undefined}
                 className="!p-0 !bg-transparent !ring-0 !gap-0 sm:!max-w-md *:min-w-0"

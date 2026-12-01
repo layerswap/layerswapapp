@@ -192,6 +192,7 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
                 onOpenChange={(next) => next ? requestOpen() : requestClose()}
                 trigger={trigger}
                 title={header.title}
+                closeOnOutsideClick
             >
                 <ConnectPanelView frameId="layerswap-connect" header={header} onBack={onBack} showClose onClose={requestClose} transitionKey={transitionKey}>
                     <ConnectBodyView view={view} wallets={wallets} connectors={connectors} />
