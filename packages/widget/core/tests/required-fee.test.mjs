@@ -52,8 +52,6 @@ test('exact fee inputs preserve recipient, memo, amount and cache identity on an
   assert.deepEqual(key, ['/gases/sender/source/NATIVE/0.00009363', null, 'recipient', '22911311;', '0'])
   assert.equal(transferGas.resolveTransferGas(action, { name: 'other' }, token, 'sender'), undefined)
   assert.equal(transferGas.resolveTransferGas(action, network, token, 'other'), undefined)
-  assert.equal(transferGas.transferFeeChanged({ token, gas: 338 / unit }, { token, gas: 637 / unit }), true)
-  assert.equal(transferGas.transferFeeChanged({ token, gas: 637 / unit }, { token, gas: 637 / unit }), false)
 })
 
 

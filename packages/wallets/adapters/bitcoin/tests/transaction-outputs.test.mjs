@@ -184,51 +184,57 @@ test('the gas provider prices the sender memo, including dust absorbed into the 
   })
 })
 
-test('the reviewed fee belongs to the exact PSBT passed to the signer', async () => {
+test('Bitcoin cancellation during preparation stops signing through the transfer provider', async () => {
   const { sendTransaction } = await import('../dist/esm/transferProvider/sendTransaction.js')
-  const reviewRequired = new Error('fee review required')
-  const cancelled = new Error('wallet rejected')
-  let reviewedFee
-  let feeReads = 0
+  const widgetTypes = await import('@layerswap/widget-types')
+  const walletRejected = new Error('wallet rejected')
   let signingRequests = 0
-  let walletPrompts = 0
-  const connector = {
-    getProvider: async () => ({
-      request: async ({ params }) => {
-        signingRequests++
-        assert.equal(walletPrompts, signingRequests)
-        const psbt = Psbt.fromHex(params.psbt)
-        assert.equal(psbt.txOutputs[0].value, 8005n)
-        const inputTotal = psbt.data.inputs.reduce((sum, input) => sum + input.witnessUtxo.value, 0n)
-        const outputTotal = psbt.txOutputs.reduce((sum, output) => sum + output.value, 0n)
-        assert.equal(inputTotal - outputTotal, reviewedFee)
-        throw cancelled
-      },
-    }),
+  const connector = { getProvider: async () => ({ request: async () => {
+    signingRequests++
+    throw walletRejected
+  } }) }
+  const dependencies = {
+    '@layerswap/widget-types': widgetTypes,
+    '@bigmi/client': { getAccount: () => ({ connector }) },
+    '@layerswap/utils': {
+      JsonRpcClient: class {},
+      KnownInternalNames: (await import('@layerswap/utils/known-ids')).default,
+    },
+    './sendTransaction': { sendTransaction },
+    './toTransferError': { toTransferError: error => error },
+    '../service/getBitcoinConfig': { getBitcoinConfig: () => ({}) },
+    '../service/connectedPublicKey': { connectedPublicKey: () => undefined },
   }
+  const source = readFileSync(new URL('../src/transferProvider/createBitcoinTransfer.ts', import.meta.url), 'utf8')
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  })
+  const module = { exports: {} }
+  new Function('require', 'module', 'exports', outputText)(name => {
+    assert.ok(name in dependencies, name)
+    return dependencies[name]
+  }, module, module.exports)
+  const provider = module.exports.createBitcoinTransfer()
+
   await withUtxo(10000, async () => {
     const original = axios.get
-    axios.get = async url => {
-      if (!url.endsWith('/fees/recommended')) return original(url)
-      return { data: { economyFee: ++feeReads, minimumFee: 1 } }
-    }
     try {
-      const transfer = {
-        amount: 0.00008005, userAddress, depositAddress, callData: '22911311;', connector,
-        onWalletPrompt: () => { walletPrompts++ },
+      for (const cancel of [true, false]) {
+        const controller = new AbortController()
+        axios.get = async url => {
+          if (url.endsWith('/fees/recommended')) return { data: { economyFee: 1, minimumFee: 1 } }
+          const response = await original(url)
+          if (cancel && url.endsWith('/hex')) controller.abort()
+          return response
+        }
+        await assert.rejects(provider.executeTransfer({
+          network: { name: 'BITCOIN_MAINNET', type: widgetTypes.NetworkType.Bitcoin },
+          selectedWallet: { address: userAddress },
+          amount: 0.00008005, depositAddress, callData: '22911311;',
+          onWalletPrompt: () => controller.signal.throwIfAborted(),
+        }), error => error === (cancel ? controller.signal.reason : walletRejected))
+        assert.equal(signingRequests, cancel ? 0 : 1)
       }
-      await assert.rejects(sendTransaction({
-        ...transfer,
-        reviewFee: async () => { throw reviewRequired },
-      }), error => error === reviewRequired)
-      assert.equal(signingRequests, 0)
-      assert.equal(walletPrompts, 0)
-      await assert.rejects(sendTransaction({
-        ...transfer,
-        reviewFee: async fee => { reviewedFee = fee },
-      }), error => error === cancelled)
-      assert.equal(signingRequests, 1)
-      assert.equal(feeReads, 2)
     } finally {
       axios.get = original
     }
@@ -266,57 +272,4 @@ test('a wallet that changes the prepared transaction is rejected before broadcas
       }
     })
   }
-})
-
-test('Bitcoin fee review uses the transfer token when the action network omits its token', async () => {
-  const widgetTypes = await import('@layerswap/widget-types')
-  const { sendTransaction } = await import('../dist/esm/transferProvider/sendTransaction.js')
-  const source = readFileSync(new URL('../src/transferProvider/createBitcoinTransfer.ts', import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
-  const reviewRequired = new widgetTypes.TransferFeeReviewRequired()
-  let walletPrompts = 0
-  const connector = { getProvider: async () => ({ request: async () => assert.fail('unexpected signing request') }) }
-  const deps = {
-    '@layerswap/widget-types': widgetTypes,
-    '@bigmi/client': { getAccount: () => ({ connector }) },
-    '@layerswap/utils/common': await import('@layerswap/utils/common'),
-    '@layerswap/utils': {
-      JsonRpcClient: class {},
-      KnownInternalNames: (await import('@layerswap/utils/known-ids')).default,
-    },
-    './sendTransaction': { sendTransaction },
-    './toTransferError': { toTransferError: error => error },
-    '../service/getBitcoinConfig': { getBitcoinConfig: () => ({}) },
-    '../service/connectedPublicKey': { connectedPublicKey: () => undefined },
-  }
-  const module = { exports: {} }
-  new Function('require', 'module', 'exports', outputText)(name => {
-    assert.ok(name in deps, name)
-    return deps[name]
-  }, module, module.exports)
-  const token = { symbol: 'BTC', decimals: 8 }
-  const provider = module.exports.createBitcoinTransfer()
-  await withUtxo(10000, async () => {
-    const original = axios.get
-    axios.get = async url => url.endsWith('/fees/recommended')
-      ? { data: { economyFee: 1, minimumFee: 1 } } : original(url)
-    try {
-      await assert.rejects(provider.executeTransfer({
-        network: { name: 'BITCOIN_MAINNET', type: widgetTypes.NetworkType.Bitcoin },
-        selectedWallet: { address: userAddress },
-        token, amount: 0.00009534, amountInBaseUnits: '9535', depositAddress, callData: '22911311;',
-        onWalletPrompt: () => { walletPrompts++ },
-        reviewFee: async fee => {
-          assert.equal(fee.token, token)
-          assert.equal(fee.gas, 0.00000465)
-          throw reviewRequired
-        },
-      }), error => error === reviewRequired)
-      assert.equal(walletPrompts, 0)
-    } finally {
-      axios.get = original
-    }
-  })
 })

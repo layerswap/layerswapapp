@@ -147,29 +147,35 @@ for (const [callData, expectedData] of [[null, '0x'], [undefined, '0x'], ['', '0
   })
 }
 
-for (const [network, reportsWalletPrompt] of [[{ name: 'BITCOIN_MAINNET', type: 'bitcoin' }, false], [{ name: 'CUSTOM_MAINNET', type: 'custom' }, true]]) {
-  test(`wallet prompt ownership follows the provider capability on ${network.name}`, async () => {
-    const lifecycle = []
-    const states = []
+for (const phase of ['preparing', 'signing']) {
+  test(`transfer cancellation during ${phase} reaches the adapter without losing an opened request's receipt`, async () => {
+    const controller = new AbortController()
+    const entered = Promise.withResolvers()
+    const resume = Promise.withResolvers()
+    const receipts = []
     const ctx = {
-      ...calldataContext('0x', network),
-      setActionStateText: text => states.push(text),
-      onLifecycle: event => lifecycle.push(event),
-      reportsWalletPrompt: received => {
-        assert.equal(received.name, network.name)
-        return reportsWalletPrompt
-      },
+      ...calldataContext('', { name: 'CUSTOM_MAINNET' }),
+      signal: controller.signal,
+      setSwapTransaction: (...args) => receipts.push(args),
     }
-    await executeWalletTransfer(ctx, async props => {
-      assert.equal(typeof props.onWalletPrompt, reportsWalletPrompt ? 'function' : 'undefined')
-      assert.equal(lifecycle.filter(event => event.step === 'wallet_prompt_opened').length, reportsWalletPrompt ? 0 : 1)
-      props.onWalletPrompt?.()
-      assert.equal(lifecycle.filter(event => event.step === 'wallet_prompt_opened').length, 1)
-      return 'hash'
+    const transfer = executeWalletTransfer(ctx, async ({ onWalletPrompt }) => {
+      assert.equal(typeof onWalletPrompt, 'function')
+      entered.resolve()
+      if (phase === 'signing') onWalletPrompt()
+      await resume.promise
+      if (phase === 'preparing') onWalletPrompt()
+      return 'transaction-hash'
     })
-    assert.deepEqual(states.slice(0, reportsWalletPrompt ? 2 : 1), reportsWalletPrompt
-      ? ['Preparing transaction…', 'Confirm in your wallet']
-      : ['Confirm in your wallet'])
+    await entered.promise
+    controller.abort()
+    resume.resolve()
+    if (phase === 'preparing') {
+      await assert.rejects(transfer, error => error === controller.signal.reason)
+      assert.deepEqual(receipts, [])
+    } else {
+      assert.equal(await transfer, 'transaction-hash')
+      assert.deepEqual(receipts, [['swap-calldata', 'transaction-hash', 'wallet-transfer']])
+    }
   })
 }
 

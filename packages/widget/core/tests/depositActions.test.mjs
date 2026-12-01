@@ -73,7 +73,6 @@ function createWorkflow({
     walletController = false,
     page2Host = false,
     realBalance = false,
-    reportsWalletPrompt = false,
 } = {}) {
     let view
     const calls = { executionHolds: 0, batchStatus: [], statusChecks: [], statusSignals: [], blocked: [], refresh: [], confirmations: [], sign: [], authorize: [], transfer: [], batches: [], executionStarts: [], quoteLoading: [], storedTransactions: [], authorizations: [], signatures: [], errors: [], lifecycle: [], success: 0 }
@@ -425,13 +424,12 @@ function createWorkflow({
         } },
         '@/lib/resolvers/resolverService': { resolverService: { getTransferResolver: () => ({ getAtomicBatchProvider: () => ({
             getStatus: async (...args) => { calls.batchStatus.push(args); return state.onBatchStatus ? state.onBatchStatus() : state.batchStatusResponse },
-        }), reportsWalletPrompt: () => reportsWalletPrompt }) } },
+        }) }) } },
         '@/helpers/gasless': gasless,
         './isUserRejection': rejection,
         swr: realPolling ? require('swr') : {
             useSWRConfig: () => ({ mutate: async (key, result) => {
                 const data = await result
-                if (Array.isArray(key) && data?.gas != null) state.gasData = data
                 cache.set(key, data)
                 if (state.resolveCurrentFlow && data?.data?.swap) {
                     state.swapDetails = data.data.swap
@@ -600,9 +598,7 @@ function createWorkflow({
                 state.completedStep = 'sign'
                 return 'fresh-signature'
             },
-            onClick: async ({ reviewFee, onWalletPrompt, ...props }) => {
-                if (state.prepareFee) await state.prepareFee(reviewFee, props)
-                onWalletPrompt?.()
+            onClick: async props => {
                 calls.transfer.push(props)
                 const step = depositActions.getActionableDepositAction(state.apiActions).step
                 await state.onWalletPrompt?.(step)
@@ -2901,52 +2897,3 @@ for (const signatureState of ['completed sign-only action', 'saved signature bef
         })
     }
 }
-
-test('a changed prepared fee pauses before the wallet and resumes after review', async () => {
-    const flow = createWorkflow({ reportsWalletPrompt: true })
-    const token = { symbol: 'NATIVE', decimals: 8 }
-    flow.state.sourceToken = token
-    flow.state.gasData = { token, gas: 338 / 1e8, requiredFee: 338 / 1e8 }
-    let fee = 637
-    flow.state.prepareFee = async (review, props) => {
-        assert.equal(props.depositAddress, 'recipient')
-        assert.equal(props.callData, '22911311;')
-        assert.equal(props.amount, 9363 / 1e8)
-        await review({ token, gas: fee / 1e8, requiredFee: 282 / 1e8 })
-    }
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required',
-        amount: 9363 / 1e8, to_address: 'recipient', call_data: '22911311;' }]
-    flow.state.depositActionsResponse = flow.state.apiActions
-    await flow.render().viewProps.handleClick()
-    assert.equal(flow.render().viewProps.feeUpdated, true)
-    assert.equal(!!flow.state.swapError, false)
-    assert.equal(flow.render().button.props.children, 'Continue')
-    assert.equal(flow.calls.transfer.length, 0)
-    assert.equal(flow.calls.lifecycle.filter(event => event.step === 'wallet_prompt_opened').length, 0)
-    assert.equal(flow.state.gasData.gas, 637 / 1e8)
-
-    fee = 700
-    await flow.render().viewProps.handleClick()
-    assert.equal(flow.calls.transfer.length, 0)
-    assert.equal(flow.calls.lifecycle.filter(event => event.step === 'wallet_prompt_opened').length, 0)
-    assert.equal(flow.render().viewProps.feeToReview.gas, 700 / 1e8)
-    await flow.render().viewProps.handleClick()
-    assert.equal(flow.calls.transfer.length, 1)
-    assert.equal(flow.calls.lifecycle.filter(event => event.step === 'wallet_prompt_opened').length, 1)
-})
-
-test('a prepared transfer with no previous fee requires first review', async () => {
-    const flow = createWorkflow({ reportsWalletPrompt: true })
-    const token = { symbol: 'NATIVE', decimals: 8 }
-    flow.state.sourceToken = token
-    flow.state.prepareFee = review => review({ token, gas: 172 / 1e8, requiredFee: 172 / 1e8 })
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: 'recipient' }]
-    flow.state.depositActionsResponse = flow.state.apiActions
-    await flow.render().viewProps.handleClick()
-    assert.equal(flow.calls.transfer.length, 0)
-    assert.equal(flow.calls.lifecycle.filter(event => event.step === 'wallet_prompt_opened').length, 0)
-    assert.equal(flow.render().viewProps.feeUpdated, true)
-    await flow.render().viewProps.handleClick()
-    assert.equal(flow.calls.transfer.length, 1)
-    assert.equal(flow.calls.lifecycle.filter(event => event.step === 'wallet_prompt_opened').length, 1)
-})

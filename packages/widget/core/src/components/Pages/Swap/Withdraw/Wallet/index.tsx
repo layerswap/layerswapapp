@@ -15,7 +15,7 @@ import { useConnectWalletController, useSendTransactionController } from "./Comm
 import { GaslessSigner } from "./Common/depositExecution";
 import { useInitialSettings, useSettingsState } from "@/context/settings";
 import { useBalance } from "@/lib/balances/useBalance";
-import { TransferFeeReviewRequired, TransferProps } from "@layerswap/widget-types";
+import { TransferProps } from "@layerswap/widget-types";
 import { useActionMessage } from "./Common/actionMessage";
 import { ActionMessages } from "../messages/TransactionMessages";
 import { useTransfer } from "@/hooks/useTransfer";
@@ -306,7 +306,7 @@ export function useTransferTokenController({
 
             }
         } catch (e) {
-            if (!signal?.aborted && !(e instanceof TransferFeeReviewRequired)) {
+            if (!signal?.aborted) {
                 setIsSignatureError(false);
                 setError(e);
             }

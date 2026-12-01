@@ -10,7 +10,6 @@ import { parseUnits, sameBytes } from "@layerswap/utils/common";
 type sendTransactionParams = {
     amount: number;
     amountInBaseUnits?: string;
-    reviewFee?: (fee: bigint, requiredFee: bigint) => Promise<void>;
     onWalletPrompt?: () => void;
     depositAddress: string;
     userAddress: string;
@@ -21,7 +20,7 @@ type sendTransactionParams = {
     rpcClient: JsonRpcClient;
 };
 
-export const sendTransaction = async ({ amount, amountInBaseUnits, reviewFee, onWalletPrompt, callData, depositAddress, isTestnet, rpcClient, userAddress, publicKey, connector }: sendTransactionParams) => {
+export const sendTransaction = async ({ amount, amountInBaseUnits, onWalletPrompt, callData, depositAddress, isTestnet, rpcClient, userAddress, publicKey, connector }: sendTransactionParams) => {
 
     const provider = (await connector?.getProvider()) as UTXOWalletProvider;
 
@@ -32,7 +31,7 @@ export const sendTransaction = async ({ amount, amountInBaseUnits, reviewFee, on
     const amountInSatoshi = Number(amountInBaseUnits && amountInBaseUnits !== '0' ? parseUnits(amountInBaseUnits, 0) : parseUnits(amount ?? 0, 8));
     const hexMemo = bitcoinMemo(callData);
 
-    const { psbt, inputsToSign, fee, requiredFee } = await transactionBuilder({
+    const { psbt, inputsToSign } = await transactionBuilder({
         amount: amountInSatoshi,
         depositAddress,
         userAddress,
@@ -44,8 +43,6 @@ export const sendTransaction = async ({ amount, amountInBaseUnits, reviewFee, on
     const psbtHex = psbt.toHex();
 
     const isTaproot = inputsToSign[0]?.sigHash === 0
-
-    await reviewFee?.(fee, requiredFee);
 
     onWalletPrompt?.();
     const signature = await provider.request({
