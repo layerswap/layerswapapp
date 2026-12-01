@@ -87,6 +87,24 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
             async getProvider() {
                 return (await getClient()).getProvider()
             },
+            async reauthorize({ chainId, account }: { chainId: number; account: `0x${string}` }) {
+                if (!config.chains.some(chain => chain.id === chainId)) throw new ChainNotConfiguredError()
+                const client = await getClient()
+                // Switching the selected chain does not renew a restored CAIP-25
+                // session's permissions. Request the target scope explicitly.
+                const result = await client.connect({
+                    chainIds: [numberToHex(chainId)],
+                    account,
+                    forceRequest: true,
+                })
+                if (Number(result.chainId) !== chainId) {
+                    throw Object.assign(new Error(`MetaMask did not authorize chain ${chainId}`), { code: 4100 })
+                }
+                if (!result.accounts.some(address => address.toLowerCase() === account.toLowerCase())) {
+                    throw Object.assign(new Error('Reconnect the selected MetaMask account before trying again'), { code: 4100 })
+                }
+                await connector.switchChain({ chainId })
+            },
             async isAuthorized() {
                 try { return (await connector.getAccounts()).length > 0 } catch { return false }
             },

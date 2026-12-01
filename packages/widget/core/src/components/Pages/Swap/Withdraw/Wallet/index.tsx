@@ -29,6 +29,7 @@ import { lifecycleContextFromSwap, lifecycleErrorDetails } from "@/lib/swapLifec
 import { TransferBlock } from '../TransferBlock';
 import { useHasSubmittedWalletTransaction } from '@/hooks/useHasSubmittedTransfer';
 import { isProviderHydrated } from "@layerswap/wallet-core";
+import { isWalletRpcFailure, normalizeWalletErrorCode } from '@layerswap/wallet-core/errors';
 import { isUserRejection } from "./Common/isUserRejection";
 import { useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { useWithdrawalScope } from '../useWithdrawalExecution';
@@ -240,13 +241,17 @@ export function useTransferTokenController({
     const networkWithTokens = networks.find(n => n.name === swapData.source_network.name)
 
     const { provider, wallets } = useWallet(swapData.source_network, "withdrawal")
-    const { balances } = useBalance(active ? selectedSourceAccount?.address : undefined, networkWithTokens)
+    const { balances, mutate: refreshBalances } = useBalance(active ? selectedSourceAccount?.address : undefined, networkWithTokens)
     const wallet = wallets.find(w => w.id === selectedSourceAccount?.id)
     const { executeTransfer } = useTransfer()
     const { signGaslessDeposit, isGaslessSupported } = useGasless()
     // Backend observation must continue when the wallet's RPC is unavailable.
     const rpcHealth = useRpcHealth(swapData.source_network, active && !hasSubmittedTransfer)
     const rpcUnhealthy = !hasSubmittedTransfer && rpcHealth?.health.status === 'unhealthy'
+    // The SDK can probe our RPC while the wallet sends through its own RPC.
+    // A successful probe must not hide a quota/connection failure from sending.
+    const sendRpcFailed = !hasSubmittedTransfer && buttonClicked && !isSignatureError
+        && isWalletRpcFailure(error);
     const selectionKey = withdrawalSelectionKey(swapData.source_network.name, selectedSourceAccount, wallet);
     const selectionScope = useWithdrawalScope(selectionKey);
     useClientLayoutEffect(() => {
@@ -309,12 +314,15 @@ export function useTransferTokenController({
             if (!signal?.aborted) {
                 setIsSignatureError(false);
                 setError(e);
+                if (normalizeWalletErrorCode(e) === 'insufficient_funds') {
+                    void refreshBalances().catch(() => undefined);
+                }
             }
             throw e;
         } finally {
             pendingOperations.current--;
         }
-    }, [executeTransfer, chainId, selectedSourceAccount?.address, wallet, swapData, balances])
+    }, [executeTransfer, chainId, selectedSourceAccount?.address, wallet, swapData, balances, refreshBalances])
 
     const signHandler: GaslessSigner = useCallback(async (signAction) => {
         const signal = selectionScope.current?.signal;
@@ -348,14 +356,15 @@ export function useTransferTokenController({
         selectedSourceAddress: selectedSourceAccount?.address || '', sourceNetwork: swapData.source_network, active,
     });
     return {
-        rpcMessage: rpcUnhealthy ? (
+        rpcMessage: rpcHealth && (rpcUnhealthy || sendRpcFailed) ? (
             <TransferBlock reasonCode="rpc_unhealthy" path="TransferTokenButton"
                 reason={rpcHealth.health.status === 'unhealthy' ? rpcHealth.health.reason : undefined}>
                 <RPCUnhealthyMessage
-                    network={swapData.source_network}
+                    network={networkWithTokens ?? swapData.source_network}
                     suggestRpcForCurrentChain={rpcHealth.suggestRpcForCurrentChain}
                     isSuggestingRpc={rpcHealth.isSuggestingRpc}
                     checkManually={rpcHealth.checkManually}
+                    onContinue={sendRpcFailed ? () => setError(undefined) : undefined}
                 />
             </TransferBlock>
         ) : null,

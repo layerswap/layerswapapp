@@ -217,11 +217,31 @@ test('the warning and adjustment request the current deposit action payload', as
   await render()
   assert.ok(state.gasRequests.length > 0)
   for (const args of state.gasRequests) {
-    assert.equal(args[3], 0.95)
+    assert.equal(Number(args[3]), 0.95)
     assert.deepEqual(args[5].transaction, {
       recipientAddress: 'recipient', callData: '0x1234', amountInBaseUnits: '950000000000000001',
     })
   }
+})
+
+test('Celo router MAX warns on source spending despite zero transaction value and preserves the reduction', async () => {
+  const celo = { symbol: 'CELO', decimals: 18, precision: 6, contract: '0xcelo' }
+  const celoNetwork = { name: 'CELO_MAINNET', chain_id: '42220', type: 'evm', token: celo }
+  state.swap = { ...state.swap, source_network: celoNetwork, source_token: celo, requested_amount: '19.9' }
+  state.balances = [{ network: celoNetwork.name, token: 'CELO', amount: 20, isNativeCurrency: true }]
+  state.gasData = { gas: 0.12, maxFee: 0.12, token: celo }
+  state.maxAllowedAmount = 100
+  state.actions = [{ type: 'transfer', step: 'publish', to_address: 'router', amount: 0,
+    call_data: '0xd0dba6f6', network: celoNetwork, token: celo }]
+  await render()
+  assert.match(container.textContent, /Insufficient balance for gas/)
+  assert.ok(state.gasRequests.some(args => args[3] === 0 && args[5].enabled))
+  const adjust = [...container.querySelectorAll('button')].find(button => button.textContent === 'Adjust amount')
+  await act(() => adjust.click())
+  assert.equal(state.freshAttempts, 1)
+  assert.equal(state.submitted.amountMode, 'manual', 'a new placeholder MAX quote must not restore the unaffordable amount')
+  assert.equal(state.submitted.amountPresetPending, false)
+  assert.ok(Math.abs(Number(state.submitted.amount) - 19.8776) < 1e-8)
 })
 
 test('deposit actions for another source account cannot replace its gas estimate', async () => {

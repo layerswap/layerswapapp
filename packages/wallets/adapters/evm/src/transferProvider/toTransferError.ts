@@ -1,5 +1,5 @@
 import { ActionMessageType } from '@layerswap/widget-types'
-import { errorMessage, userRejectedError, walletActionError } from '@layerswap/wallet-core/errors'
+import { errorMessage, userRejectedError, walletActionError, type WalletActionError } from '@layerswap/wallet-core/errors'
 import type { BaseError } from 'viem'
 import { resolveError } from '../evmUtils/resolveError'
 
@@ -9,7 +9,8 @@ import { resolveError } from '../evmUtils/resolveError'
  * (declared here for declines, inferred from `cause` otherwise). Preserve the
  * original cause so RPC failures retain their diagnostics and classification.
  */
-export function toTransferError(error: unknown): Error {
+export function toTransferError(error: unknown): WalletActionError {
+    if (error instanceof Error && error.name === ActionMessageType.TransferBalanceChanged) return error
     const message = errorMessage(error)
     const resolved = resolveError(error as BaseError)
     if (resolved === 'transaction_rejected') return userRejectedError({ message, cause: error })

@@ -40,6 +40,19 @@ const renderError = (error, overrides = {}) => renderToStaticMarkup(createElemen
   selectedSourceAddress: 'source', swapError: true, ...overrides,
 }))
 
+test('an unauthorized send explains the deliberate permission recovery', () => {
+  const html = renderError({ cause: { code: 4100 } })
+  assert.match(html, /Wallet permission needed/)
+  assert.match(html, /renew MetaMask permissions/)
+  assert.match(html, /Optimism/)
+})
+
+test('a fresh balance check explains the amount adjustment without hiding its reason', () => {
+  const html = renderError({ name: 'TransferBalanceChanged', message: 'Leave at least 0.12 CELO for this transaction.' })
+  assert.match(html, /Check your balance/)
+  assert.match(html, /0.12 CELO/)
+})
+
 test('a nested wallet RPC failure shows network recovery instead of the generic swap error', () => {
   const error = Object.assign(new Error('An unknown RPC error occurred.', {
     cause: { name: 'UnknownRpcError', code: -1, cause: {

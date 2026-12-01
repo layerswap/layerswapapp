@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ActionMessageType } from '@layerswap/widget-types'
 import {
-    errorMessage, isUserRejection, isWalletErrorReasonCode, normalizeWalletErrorCode, userRejectedError, walletActionError, walletErrorCode, walletErrorCodeFromChain, walletErrorDetails,
+    errorMessage, isUserRejection, isWalletErrorReasonCode, isWalletRpcFailure, normalizeWalletErrorCode, userRejectedError, walletActionError, walletErrorCode, walletErrorCodeFromChain, walletErrorDetails,
 } from '../dist/esm/lib/walletErrors.js'
 import { FIXTURES, GENERIC_WRAPPERS } from './wallet-error-fixtures.mjs'
 
@@ -79,6 +79,35 @@ test('a prompt the wallet is still showing is request_pending, never a cancellat
         assert.equal(isUserRejection(error), false)
     }
     assert.equal(isWalletErrorReasonCode('request_pending'), true)
+})
+
+test('RPC repair and WalletConnect recovery require specific failure context', () => {
+    for (const [message, expected] of [
+        ['1rpc.io usage limit exceeded', 'network_error'],
+        ['RPC provider quota exhausted', 'network_error'],
+        ['RPC rate limit exceeded', 'network_error'],
+        ['Node returned too many requests', 'network_error'],
+        ['Too many requests to RPC endpoint', 'network_error'],
+        ['No matching key. session topic: missing', 'wallet_disconnected'],
+        ['No matching key. history: 123', 'wallet_disconnected'],
+        ['No matching key. proposal: 123', 'wallet_disconnected'],
+        ['No matching key. keychain: missing', 'wallet_disconnected'],
+        ['No matching key. pairing: missing', 'wallet_disconnected'],
+        ['Failed to decode message from topic: missing', 'wallet_disconnected'],
+        ['Too many requests', 'unknown_error'],
+        ['Login provider rate limit exceeded', 'unknown_error'],
+        ['No matching key in translation dictionary', 'unknown_error'],
+        ['Failed to decode message', 'unknown_error'],
+    ]) {
+        for (const code of [undefined, -32603, 5000]) {
+            const context = `${message} (code ${code})`
+            const error = { name: 'UnknownRpcError', cause: { code, message } }
+            assert.equal(normalizeWalletErrorCode(error), expected, context)
+            assert.equal(isUserRejection(error), false, context)
+            assert.equal(isWalletRpcFailure(error), false, context)
+            assert.equal(isWalletRpcFailure({ walletRpcFailure: true, cause: error }), expected === 'network_error', context)
+        }
+    }
 })
 
 test('the rejected UI label never classifies on its own', () => {

@@ -10,6 +10,9 @@ export type TransferProps = {
     encodedArgs?: string[] | null
     depositAddress?: string
     amount: number
+    /** Source asset consumed by a router call. Its transaction value can be zero.
+     * Omit for approvals, sponsored execution and actions on another network. */
+    sourceAsset?: { token: Token; amount: number | string }
     swapId?: string
     userDestinationAddress?: string
     sequenceNumber?: number;

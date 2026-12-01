@@ -4,6 +4,7 @@ type ErrorCandidate = {
     name?: string
     /** Set by an adapter through walletActionError / userRejectedError. */
     reasonCode?: unknown
+    walletRpcFailure?: boolean
     code?: string | number
     message?: string
     shortMessage?: string
@@ -71,7 +72,16 @@ export function isWalletErrorReasonCode(value: unknown): value is WalletErrorRea
  * The two are independent: a rejected label without a reason code is reported
  * as a failure.
  */
-export type WalletActionError = Error & { reasonCode?: WalletErrorReasonCode }
+export type WalletActionError = Error & {
+    reasonCode?: WalletErrorReasonCode
+    walletRpcFailure?: boolean
+}
+
+/** Set only when the wallet send failed, not when our read-only RPC preparation failed. */
+export function isWalletRpcFailure(error: unknown): boolean {
+    return normalizeWalletErrorCode(error) === 'network_error'
+        && collectNodes(error).some(({ value }) => value.walletRpcFailure === true)
+}
 
 export type WalletActionErrorInit = { message: string; cause?: unknown; reasonCode?: WalletErrorReasonCode }
 
@@ -209,11 +219,15 @@ const MESSAGE_RULES: Record<TextTier, NameRules> = {
         [/nonce too low|nonce has already|replacement transaction underpriced|already known/i, 'nonce_or_replacement'],
         [/unrecognized chain|chain not (added|configured)|wallet_addEthereumChain/i, 'chain_not_added'],
         [/disconnected|not connected/i, 'wallet_disconnected'],
+        [/No matching key\. (?:session(?: topic)?|pairing|proposal|history|keychain):|Failed to decode message from topic:/i, 'wallet_disconnected'],
         [/method not (supported|found)|unsupported method|does not support/i, 'unsupported_method'],
         [/invalid (params|parameters|argument)/i, 'invalid_parameters'],
-        [/network error|failed to fetch|load failed|econnre|socket hang up|fetch failed|RPC endpoint returned HTTP (?:client|server) error/i, 'network_error'],
+        [/network error|failed to fetch|load failed|econnre|socket hang up|fetch failed|RPC endpoint returned HTTP (?:client|server) error|1rpc\.io.*usage limit/i, 'network_error'],
+        [/\b(?:RPC|node)\b[^\n]*(?:quota (?:exceeded|exhausted)|rate limit|too many requests)|(?:rate limit|too many requests)[^\n]*\b(?:RPC|node)\b/i, 'network_error'],
         [/timed? ?out|timeout/i, 'timeout'],
         [/already pending|already processing/i, 'request_pending'],
+        // These failures alone identify neither an RPC nor a wallet session.
+        [/rate limit|too many requests|No matching key|Failed to decode message/i, 'unknown_error'],
     ],
     fallback: [
         [/internal (json-rpc|rpc) error|internal error/i, 'internal_rpc_error'],

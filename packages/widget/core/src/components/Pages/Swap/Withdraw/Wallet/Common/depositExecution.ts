@@ -283,6 +283,10 @@ const resolveTransactionData = (swapDetails: SwapDetails, depositAction: Transfe
         userDestinationAddress: swapBasicData.destination_address,
         network: depositAction.network ?? swapBasicData.source_network,
         token: depositAction.token ?? swapBasicData.source_token,
+        sourceAsset: !isApprovalAction(depositAction)
+            && (!depositAction.network || depositAction.network.name === swapBasicData.source_network.name)
+            ? { token: swapBasicData.source_token, amount: swapBasicData.requested_amount }
+            : undefined,
         selectedWallet,
     }
 }

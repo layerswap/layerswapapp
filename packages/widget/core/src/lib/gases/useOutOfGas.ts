@@ -50,6 +50,7 @@ const useOutOfGas = ({
     const requiredFee = gasData?.maxFee ?? gasData?.gas
     if (network?.type === NetworkType.EVM
         && token?.contract
+        && !isNativeToken
         && network.token
         && gasData?.token.symbol === network.token.symbol
         && balance != null
