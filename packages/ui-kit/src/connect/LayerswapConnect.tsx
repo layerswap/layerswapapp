@@ -141,6 +141,15 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
             : Promise.allSettled((p.connectedWallets ?? []).map(w => w.disconnect?.()))))
     }, [snapshots])
 
+    // Switching modes starts closed, so the flow inline mode keeps open doesn't pop up as a modal.
+    const appliedMode = useRef(mode)
+    useEffect(() => {
+        if (appliedMode.current === mode) return
+        appliedMode.current = mode
+        closeAll()
+        flow.setPresentation(mode === "inline" ? "inline" : "modal")
+    }, [mode])
+
     // Inline mode keeps the connect flow open whenever nothing is connected.
     useEffect(() => {
         if (!ready || mode !== "inline" || wallets.length > 0 || flow.open) return
