@@ -5,7 +5,7 @@ import { SegmentedSwitcher } from "./SegmentedSwitcher";
 const options: { value: WidgetType; label: string }[] = [
     { value: "swap", label: "Swap" },
     { value: "deposit", label: "Deposit" },
-    { value: "connect", label: "Connect" },
+    ...(process.env.NODE_ENV === "development" ? [{ value: "connect" as const, label: "Connect" }] : []),
 ];
 
 export function WidgetTypeSwitcher() {
