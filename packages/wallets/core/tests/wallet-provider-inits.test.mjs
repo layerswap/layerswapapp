@@ -21,7 +21,7 @@ after(() => {
     }
 })
 
-const { useWalletProviderInits } = await import('../dist/esm/context/walletProviderLifecycle.js')
+const { useWalletProviderInits } = await import('../dist/esm/context/useWalletProviderInits.js')
 
 function Inits({ providers }) {
     useWalletProviderInits(providers, 'Layerswap')

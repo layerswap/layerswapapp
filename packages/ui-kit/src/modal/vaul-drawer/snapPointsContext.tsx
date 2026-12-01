@@ -1,4 +1,5 @@
 import { Context, Dispatch, FC, ReactNode, SetStateAction, createContext, useContext, useMemo, useState } from 'react';
+import { usePortalContainers } from '../../lib/portal';
 
 export type SnapElement = {
     id: number;
@@ -23,14 +24,16 @@ export const SnapPointsProvider: FC<{ children: ReactNode, isMobile: boolean }> 
     const [snapElemenetsHeight, setSnapElemenetsHeight] = useState<SnapElement[]>([]);
     const [headerHeight, setHeaderHeight] = useState<number>(0);
     const [footerHeight, setFooterHeight] = useState<number>(0)
+    const { getContainer } = usePortalContainers()
 
     const snapPoints = useMemo(() => resolveSnapPoints({
         isMobile,
         snapPointsCount: snapElemenetsHeight.length || 1,
         childrenHeights: snapElemenetsHeight.sort((a, b) => a.id - b.id),
         headerHeight,
-        footerHeight
-    }), [isMobile, snapElemenetsHeight, headerHeight, footerHeight]);
+        footerHeight,
+        getContainer
+    }), [isMobile, snapElemenetsHeight, headerHeight, footerHeight, getContainer]);
 
     const contextValue: SnapPointsState = {
         snapPoints,
@@ -49,7 +52,7 @@ export const SnapPointsProvider: FC<{ children: ReactNode, isMobile: boolean }> 
     );
 };
 
-const resolveSnapPoints = ({ isMobile, snapPointsCount, childrenHeights, headerHeight, footerHeight }: { snapPointsCount: number, isMobile: boolean, childrenHeights: SnapElement[], headerHeight: number, footerHeight: number }) => {
+const resolveSnapPoints = ({ isMobile, snapPointsCount, childrenHeights, headerHeight, footerHeight, getContainer }: { snapPointsCount: number, isMobile: boolean, childrenHeights: SnapElement[], headerHeight: number, footerHeight: number, getContainer: () => HTMLElement | null }) => {
 
     let points: SnapElement[] = [];
 
@@ -67,7 +70,7 @@ const resolveSnapPoints = ({ isMobile, snapPointsCount, childrenHeights, headerH
         if (typeof window === 'undefined' || childrenHeights.some(ch => ch.fullHeight)) return [{ id: i + 1, height: 1 }];
 
         const pointHeight = childrenHeights?.[i]?.height + result + headerHeight + footerHeight;
-        const viewportHeight = isMobile ? window.innerHeight : document.getElementById('widget')?.offsetHeight;
+        const viewportHeight = isMobile ? window.innerHeight : getContainer()?.offsetHeight;
 
         if (!pointHeight || !viewportHeight) return [{ id: i + 1, height: 1 }];
 

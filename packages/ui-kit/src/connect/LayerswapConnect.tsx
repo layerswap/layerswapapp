@@ -126,7 +126,10 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(fu
             await wallet.disconnect?.()
             return
         }
-        await Promise.all(snapshots.map(p => p.disconnectWallets?.()))
+        // Some providers (Starknet) only disconnect wallet by wallet.
+        await Promise.allSettled(snapshots.map(p => p.disconnectWallets
+            ? p.disconnectWallets()
+            : Promise.allSettled((p.connectedWallets ?? []).map(w => w.disconnect?.()))))
     }, [snapshots])
 
     // Inline mode keeps the connect flow open whenever nothing is connected.
@@ -136,7 +139,7 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(fu
         flow.setOpen(true)
     }, [mode, wallets.length, flow.open])
 
-    useControlledOpen(openProp, surfaceOpen, openSurface, closeAll, onOpenChange)
+    const { shown, requestOpen, requestClose } = useOpenState(mode === "inline" ? undefined : openProp, surfaceOpen, openSurface, closeAll, onOpenChange)
     useWalletCallbacks(wallets, onConnect, onDisconnect, onWalletsChange)
 
     const actions = useMemo<LayerswapConnectActions>(() => ({
@@ -147,8 +150,8 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(fu
 
     useImperativeHandle(ref, () => actions, [actions])
     useEffect(() => {
-        connectStore.set({ wallets, isOpen: surfaceOpen, isMounted: true, ...actions })
-    }, [wallets, surfaceOpen, actions])
+        connectStore.set({ wallets, isOpen: shown, isMounted: true, ...actions })
+    }, [wallets, shown, actions])
     useEffect(() => () => connectStore.reset(), [])
 
     const ecosystem = !!flow.selectedMultiChainConnector && !flow.selectedConnector
@@ -171,16 +174,16 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(fu
         )
     }
 
-    const trigger = <ConnectTrigger wallets={wallets} onOpen={mode === "drawer" ? openSurface : undefined} />
+    const trigger = <ConnectTrigger wallets={wallets} onOpen={mode === "drawer" ? requestOpen : undefined} />
 
     if (mode === "modal") {
         return (
             <ResponsiveModal
-                open={surfaceOpen}
-                onOpenChange={(next) => next ? openSurface() : closeAll()}
+                open={shown}
+                onOpenChange={(next) => next ? requestOpen() : requestClose()}
                 trigger={trigger}
             >
-                <ConnectPanelView frameId="layerswap-connect" header={header} onBack={onBack} showClose onClose={closeAll} transitionKey={transitionKey}>
+                <ConnectPanelView frameId="layerswap-connect" header={header} onBack={onBack} showClose onClose={requestClose} transitionKey={transitionKey}>
                     <ConnectBodyView view={view} wallets={wallets} connectors={connectors} />
                 </ConnectPanelView>
             </ResponsiveModal>
@@ -191,9 +194,9 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(fu
         <>
             {trigger}
             <ConnectDrawer
-                open={surfaceOpen}
-                onOpen={openSurface}
-                onClose={closeAll}
+                open={shown}
+                onOpen={requestOpen}
+                onClose={requestClose}
                 container={container}
                 fullHeight={view === "connect"}
                 header={<ConnectDrawerHeaderView header={header} onBack={onBack} />}
@@ -261,15 +264,19 @@ function ConnectDrawer({ open, onOpen, onClose, container, fullHeight, header, c
     )
 }
 
-function useControlledOpen(
+// Controlled: the surface shows `open`, user requests only call `onOpenChange`,
+// and changes the flow makes itself (closing after a connect) are reported.
+function useOpenState(
     openProp: boolean | undefined,
     surfaceOpen: boolean,
     openSurface: () => void,
     closeAll: () => void,
     onOpenChange: ((open: boolean) => void) | undefined,
 ) {
+    const controlled = openProp !== undefined
+
     useEffect(() => {
-        if (openProp === undefined || openProp === surfaceOpen) return
+        if (!controlled || openProp === surfaceOpen) return
         if (openProp) openSurface()
         else closeAll()
     }, [openProp])
@@ -278,11 +285,17 @@ function useControlledOpen(
     useEffect(() => {
         if (reported.current === surfaceOpen) return
         reported.current = surfaceOpen
-        onOpenChange?.(surfaceOpen)
+        if (!controlled || surfaceOpen !== openProp) onOpenChange?.(surfaceOpen)
     }, [surfaceOpen])
+
+    const requestOpen = useCallback(() => controlled ? onOpenChange?.(true) : openSurface(), [controlled, onOpenChange, openSurface])
+    const requestClose = useCallback(() => controlled ? onOpenChange?.(false) : closeAll(), [controlled, onOpenChange, closeAll])
+
+    return { shown: controlled ? openProp : surfaceOpen, requestOpen, requestClose }
 }
 
-const walletId = (wallet: Wallet) => `${wallet.providerName}:${wallet.address}`
+// providerName is per ecosystem (every EVM wallet is "EVM"), so the connector tells same-address wallets apart.
+const walletId = (wallet: Wallet) => `${wallet.providerName}:${wallet.internalId ?? wallet.id}:${wallet.address}`
 
 function useWalletCallbacks(
     wallets: Wallet[],
