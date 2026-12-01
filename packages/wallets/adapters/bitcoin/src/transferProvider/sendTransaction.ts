@@ -1,12 +1,11 @@
 //@ts-ignore
 import { UTXOWalletProvider } from "@bigmi/client/dist/esm/connectors/types";
-import { bitcoinAmountInSatoshis } from "../bitcoinAmount.js";
 import { transactionBuilder } from "./transactionBuilder/index.js";
 import { bitcoinMemo } from "./bitcoinMemo.js";
-import { sameBytes } from "../bytes.js";
 import { Psbt } from "bitcoinjs-lib";
 import { Connector } from "@bigmi/client";
 import { JsonRpcClient } from "@layerswap/utils";
+import { parseUnits, sameBytes } from "@layerswap/utils/common";
 
 type sendTransactionParams = {
     amount: number;
@@ -30,7 +29,7 @@ export const sendTransaction = async ({ amount, amountInBaseUnits, reviewFee, on
         throw new Error('Provider not found');
     }
 
-    const amountInSatoshi = bitcoinAmountInSatoshis(amount, amountInBaseUnits);
+    const amountInSatoshi = Number(amountInBaseUnits && amountInBaseUnits !== '0' ? parseUnits(amountInBaseUnits, 0) : parseUnits(amount ?? 0, 8));
     const hexMemo = bitcoinMemo(callData);
 
     const { psbt, inputsToSign, fee, requiredFee } = await transactionBuilder({

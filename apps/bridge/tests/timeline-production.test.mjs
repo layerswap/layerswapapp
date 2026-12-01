@@ -110,6 +110,7 @@ const fees = 'components/Pages/Swap/Form/FeeDetails/';
 const gasless = loadSource('helpers/gasless.ts');
 const { browserOnlyMiddleware } = loadSource('../../../utils/src/common.ts', {
     './formatUnits.js': { formatUnits: () => '' },
+    './parseUnits.js': { parseUnits: () => 0n },
 });
 const { resolveSwapFlow } = loadSource('components/utils/resolveSwapFlow.ts');
 const addressModule = loadSource('../../../utils/src/address/Address.ts', {

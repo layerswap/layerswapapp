@@ -16,7 +16,6 @@ import { DetailedEstimates } from './SwapQuote/DetailedEstimates';
 export interface SwapValues extends Omit<SwapFormValues, 'from' | 'to'> {
     from?: Network;
     to?: Network;
-    gasAmount?: number;
     gasTransaction?: Pick<GasProps, 'recipientAddress' | 'callData' | 'amountInBaseUnits'>;
 }
 
@@ -100,7 +99,7 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
         selectedSourceAccount?.address,
         values.from,
         values.fromAsset,
-        values.gasAmount ?? values.amount,
+        values.amount,
         wallet,
         { enabled, transaction: values.gasTransaction, keepPreviousData: true },
     );

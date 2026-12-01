@@ -1,8 +1,8 @@
-import { bitcoinAmountInSatoshis } from "./bitcoinAmount.js";
 import { bitcoinMemo } from "./transferProvider/bitcoinMemo.js";
 import { connectedPublicKey } from "./service/connectedPublicKey.js";
 import { estimateBitcoinFees } from "./transferProvider/transactionBuilder/buildPsbt.js";
-import { KnownInternalNames, formatUnits } from "@layerswap/utils";
+import { KnownInternalNames } from "@layerswap/utils";
+import { baseUnitsToNumber, parseUnits } from "@layerswap/utils/common";
 import { ErrorHandler } from "@layerswap/widget-types";
 import { Network } from "@layerswap/widget-types";
 import { GasProps, GasWithToken, GasProvider } from "@layerswap/widget-types";
@@ -20,7 +20,7 @@ export class BitcoinGasProvider implements GasProvider {
         const bitcoinAddress = recipientAddress || (version == 'testnet' ? 'tb1q5dc7f552h57tfepls66tgkta8wwjpha3ktw45s': 'bc1plxa9q77gz9r33g8pd4c2ygzezchjffuedtzdrkclyceseyw8v80qasmquf')
 
         try {
-            const amountInSatoshi = bitcoinAmountInSatoshis(amount, amountInBaseUnits);
+            const amountInSatoshi = Number(amountInBaseUnits && amountInBaseUnits !== '0' ? parseUnits(amountInBaseUnits, 0) : parseUnits(amount ?? 0, 8));
             const hexMemo = bitcoinMemo(callData ?? '69420');
             const { fee, requiredFee } = await estimateBitcoinFees({
                 userAddress: address,
@@ -30,9 +30,9 @@ export class BitcoinGasProvider implements GasProvider {
                 memo: hexMemo,
                 amount: amountInSatoshi,
             })
-            const formattedGas = Number(formatUnits(BigInt(fee), network.token.decimals))
+            const formattedGas = baseUnitsToNumber(fee, network.token.decimals)
             if (formattedGas) {
-                return { gas: formattedGas, requiredFee: Number(formatUnits(requiredFee, network.token.decimals)), token: network.token }
+                return { gas: formattedGas, requiredFee: baseUnitsToNumber(requiredFee, network.token.decimals), token: network.token }
             }
 
         } catch (e) {

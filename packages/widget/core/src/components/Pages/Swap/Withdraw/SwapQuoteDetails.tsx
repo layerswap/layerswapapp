@@ -44,9 +44,8 @@ export const SwapQuoteDetails: FC<Props> = ({
     const { depositActionsResponse } = useSwapDataState();
     const transferGas = resolveTransferGas(getActionableDepositAction(depositActionsResponse), source_network, source_token, sourceAddress);
     const values: SwapValues = {
-        gasAmount: transferGas?.amount,
         gasTransaction: transferGas?.transaction,
-        amount: requested_amount?.toString(),
+        amount: (transferGas?.amount ?? requested_amount)?.toString(),
         from: source_network,
         to: destination_network,
         fromAsset: source_token,

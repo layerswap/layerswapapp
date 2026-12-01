@@ -1,5 +1,5 @@
 import { opcodes, payments, script as bitcoinScript, toXOnly, type Network } from 'bitcoinjs-lib'
-import { sameBytes } from '../../bytes.js'
+import { sameBytes } from '@layerswap/utils/common'
 
 export type BitcoinInputType = 'p2wpkh' | 'p2tr' | 'p2sh-p2wpkh' | 'p2pkh'
 

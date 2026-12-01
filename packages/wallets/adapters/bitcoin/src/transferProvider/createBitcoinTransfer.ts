@@ -3,6 +3,7 @@ import { Network } from "@layerswap/widget-types";
 import { TransferProvider, TransferProps } from "@layerswap/widget-types";
 import { getAccount } from '@bigmi/client'
 import { JsonRpcClient, KnownInternalNames } from "@layerswap/utils";
+import { baseUnitsToNumber } from "@layerswap/utils/common";
 import { sendTransaction } from "./sendTransaction"
 import { toTransferError } from "./toTransferError"
 import { getBitcoinConfig } from "../service/getBitcoinConfig"
@@ -40,7 +41,9 @@ export function createBitcoinTransfer(): TransferProvider {
                     amountInBaseUnits,
                     onWalletPrompt,
                     reviewFee: reviewFee ? (fee, requiredFee) => reviewFee({
-                        token: feeToken, gas: Number(fee) / 1e8, requiredFee: Number(requiredFee) / 1e8,
+                        token: feeToken,
+                        gas: baseUnitsToNumber(fee, feeToken.decimals),
+                        requiredFee: baseUnitsToNumber(requiredFee, feeToken.decimals),
                     }) : undefined,
                     depositAddress,
                     userAddress: params.selectedWallet.address,

@@ -102,6 +102,7 @@ for (const shape of ['transfer', 'send_calls', 'completed-approval']) test(`${sh
 for (const [callData, expectedMemo] of [[null, ''], [undefined, ''], ['', ''], ['swap memo', '73776170206d656d6f'], ['0x', '3078']]) {
   test(`Tron preserves the memo bytes of deposit calldata ${JSON.stringify(callData)}`, async () => {
     const memos = []
+    const amounts = []
     const { createTronTransfer } = loadAdapterSource('../../../wallets/adapters/tron/src/transferProvider/createTronTransfer.ts', {
       tronweb: { TronWeb: class {
         transactionBuilder = { addUpdateData: async (transaction, data, format) => {
@@ -110,10 +111,14 @@ for (const [callData, expectedMemo] of [[null, ''], [undefined, ''], ['', ''], [
         } }
         trx = { sendRawTransaction: async () => ({ result: true }) }
       } },
-      './transactionBuilder': { buildInitialTransaction: async () => ({ txID: 'tron-hash' }) },
+      './transactionBuilder': { buildInitialTransaction: async ({ amountInWei }) => {
+        amounts.push(amountInWei)
+        return { txID: 'tron-hash' }
+      } },
       './toTransferError': { toTransferError: error => error },
       '../tronGasProvider': { TronGasProvider: class { async getGas() { return {} } } },
       '@layerswap/utils': { KnownInternalNames: { Networks: { TronMainnet: 'TRON_MAINNET', TronTestnet: 'TRON_TESTNET' } } },
+      '@layerswap/utils/common': await import('@layerswap/utils/common'),
       '../service/tronAdapterManager': { tronAdapterManager: {
         getActiveAdapter: () => ({}), signTransaction: async transaction => transaction,
       } },
@@ -121,6 +126,7 @@ for (const [callData, expectedMemo] of [[null, ''], [undefined, ''], ['', ''], [
     const ctx = calldataContext(callData, { name: 'TRON_MAINNET', type: 'tron' })
     assert.equal(await executeWalletTransfer(ctx, createTronTransfer().executeTransfer), 'tron-hash')
     assert.deepEqual(memos, [[expectedMemo, 'hex']])
+    assert.deepEqual(amounts, [1000000n])
   })
 }
 

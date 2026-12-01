@@ -103,7 +103,7 @@ export const GasFee = ({
         selectedSourceAccount?.address,
         sourceAccountNetwork,
         values.fromAsset,
-        values.gasAmount ?? values.amount,
+        values.amount,
         wallet,
         { enabled, transaction: values.gasTransaction },
     );

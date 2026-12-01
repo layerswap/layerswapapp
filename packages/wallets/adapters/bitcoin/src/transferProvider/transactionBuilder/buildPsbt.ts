@@ -4,7 +4,7 @@ import type { TransactionBuilderParams, Utxo } from './types'
 import { estimateHomogeneousFee, fetchFeeRate } from './estimateFee.js'
 import { dustThreshold } from './outputPolicy.js'
 import { requireBitcoinInputType, signedInputTemplate, signingFields } from './inputScripts.js'
-import { hexToBytes, sameBytes } from '../../bytes.js'
+import { hexToBytes, sameBytes } from '@layerswap/utils/common'
 import ecc from '@bitcoinerlab/secp256k1';
 
 initEccLib(ecc);

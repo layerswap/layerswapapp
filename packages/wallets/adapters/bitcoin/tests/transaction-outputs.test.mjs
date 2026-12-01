@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import axios from 'axios'
 import { address, networks, Transaction, Psbt } from 'bitcoinjs-lib'
-import { bitcoinAmountInSatoshis } from '../dist/esm/bitcoinAmount.js'
 import { buildPsbt, estimateBitcoinFees } from '../dist/esm/transferProvider/transactionBuilder/buildPsbt.js'
 import { dustThreshold } from '../dist/esm/transferProvider/transactionBuilder/outputPolicy.js'
 import { estimateHomogeneousFee } from '../dist/esm/transferProvider/transactionBuilder/estimateFee.js'
@@ -33,18 +32,6 @@ function requiredFee(amount, change) {
   const scripts = [taproot, Buffer.from('6a053130663263', 'hex'), ...(change ? [witness] : [])]
   return Number(estimateHomogeneousFee(1, signedInputTemplate('p2wpkh'), scripts, 1))
 }
-
-test('Bitcoin amounts use exact API satoshis or the decimal BTC amount', () => {
-  assert.equal(bitcoinAmountInSatoshis(0.00008005), 8005)
-  assert.equal(bitcoinAmountInSatoshis(0.000080059), 8005)
-  assert.equal(bitcoinAmountInSatoshis(1.2e-7), 12)
-  assert.equal(bitcoinAmountInSatoshis(0.00008004, '8005'), 8005)
-  assert.equal(bitcoinAmountInSatoshis(0.00008005, '0'), 8005)
-  assert.throws(() => bitcoinAmountInSatoshis(0, '0'), /positive integer/)
-  for (const invalid of ['-1', '8005.1', '8005.0', '8e3', '0x1f40', ' 8005', '9007199254740992']) {
-    assert.throws(() => bitcoinAmountInSatoshis(0.00008005, invalid), /positive integer/)
-  }
-})
 
 test('dust thresholds follow script types and exempt OP_RETURN', () => {
   for (const [hex, threshold] of [
@@ -157,12 +144,11 @@ test('required fee excludes absorbed change and matches the final output shape',
 
 test('the gas provider prices the sender memo, including dust absorbed into the total fee', async () => {
   const deps = {
-    './bitcoinAmount.js': { bitcoinAmountInSatoshis },
     './transferProvider/bitcoinMemo.js': await import('../dist/esm/transferProvider/bitcoinMemo.js'),
     './service/connectedPublicKey.js': { connectedPublicKey: () => undefined },
     './transferProvider/transactionBuilder/buildPsbt.js': await import('../dist/esm/transferProvider/transactionBuilder/buildPsbt.js'),
+    '@layerswap/utils/common': await import('@layerswap/utils/common'),
     '@layerswap/utils': {
-      ...(await import(new URL('formatUnits.js', import.meta.resolve('@layerswap/utils')))),
       KnownInternalNames: (await import('@layerswap/utils/known-ids')).default,
     },
     '@layerswap/widget-types': await import('@layerswap/widget-types'),
@@ -295,6 +281,7 @@ test('Bitcoin fee review uses the transfer token when the action network omits i
   const deps = {
     '@layerswap/widget-types': widgetTypes,
     '@bigmi/client': { getAccount: () => ({ connector }) },
+    '@layerswap/utils/common': await import('@layerswap/utils/common'),
     '@layerswap/utils': {
       JsonRpcClient: class {},
       KnownInternalNames: (await import('@layerswap/utils/known-ids')).default,
@@ -323,7 +310,7 @@ test('Bitcoin fee review uses the transfer token when the action network omits i
         onWalletPrompt: () => { walletPrompts++ },
         reviewFee: async fee => {
           assert.equal(fee.token, token)
-          assert.equal(Math.round(fee.gas * 1e8), 465)
+          assert.equal(fee.gas, 0.00000465)
           throw reviewRequired
         },
       }), error => error === reviewRequired)
