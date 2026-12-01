@@ -464,6 +464,104 @@ test('quote disclosures work in both modes and reset on timeline navigation with
 });
 
 
+test('shared deposit controls retain callbacks in production', async () => {
+    const container = document.getElementById('root');
+    const root = createRoot(container);
+    const calls = [];
+    try {
+        const card = { title: 'Wallet transfer', subtitle: 'Connect a wallet', onClick: () => calls.push('method') };
+        await act(async () => root.render(React.createElement(MethodCard, card)));
+        await act(async () => container.querySelector('button').click());
+        for (const state of [{ loading: true }, { disabled: true }]) {
+            await act(async () => root.render(React.createElement(MethodCard, { ...card, ...state })));
+            await act(async () => container.querySelector('button').click());
+        }
+        await act(async () => root.render(React.createElement(DepositHeaderView, {
+            canGoBack: true, showClose: true, onBack: () => calls.push('back'), onClose: () => calls.push('close'),
+        })));
+        await act(async () => {
+            container.querySelector('[aria-label="Back"]').click();
+            container.querySelector('[aria-label="Close"]').click();
+        });
+        const button = { isValid: true, isSubmitting: false, depositAddress: '0xsynthetic', onCopy: () => calls.push('copy'), onRetry: () => calls.push('retry'), onDepositMore: () => calls.push('more') };
+        for (const state of [{ showDepositInfo: true }, { hasDepositError: true }, { isCompleted: true }]) {
+            await act(async () => root.render(React.createElement(DepositAddressFormButtonView, { ...button, ...state })));
+            await act(async () => container.querySelector('button').click());
+        }
+        assert.deepEqual(calls, ['method', 'back', 'close', 'copy', 'retry', 'more']);
+    } finally {
+        await act(async () => root.unmount());
+    }
+});
+
+test('shared production wallet actions keep live callbacks outside the preview boundary', async () => {
+    const root = createRoot(document.getElementById('root'));
+    const calls = [];
+    const click = async (text) => {
+        const button = [...document.querySelectorAll('button')].find(
+            (b) => b.textContent === text,
+        );
+        assert.ok(button, text);
+        await act(async () => button.click());
+    };
+    try {
+        await act(async () =>
+            root.render(
+                React.createElement(ConnectWalletView, {
+                    onConnect: () => calls.push('connect'),
+                }),
+            ),
+        );
+        await click('Send from wallet');
+        await act(async () =>
+            root.render(
+                React.createElement(SendTransactionView, {
+                    handleClick: () => calls.push('send'),
+                }),
+            ),
+        );
+        await click('Swap now');
+        await act(async () =>
+            root.render(
+                React.createElement(SendTransactionView, {
+                    gaslessUnavailable: true,
+                    gaslessFailureStage: 'deposit',
+                    retryGasless: () => calls.push('retry'),
+                    switchToStandard: () => calls.push('standard'),
+                }),
+            ),
+        );
+        await click('Try again');
+        await click('Switch to standard transfer');
+        for (const provider of ['Hyperliquid', 'Polymarket']) {
+            await act(async () =>
+                root.render(
+                    React.createElement(SpecializedWithdrawalView, {
+                        provider,
+                        network:
+                            scenarios[0].milestones[0].snapshot.swap
+                                .source_network,
+                        isConnected: true,
+                        accountMismatch: false,
+                        handleWithdraw: () => calls.push(provider),
+                    }),
+                ),
+            );
+            await click(`Withdraw from ${provider}`);
+        }
+        assert.deepEqual(calls, [
+            'connect',
+            'send',
+            'retry',
+            'standard',
+            'Hyperliquid',
+            'Polymarket',
+        ]);
+    } finally {
+        await act(async () => root.unmount());
+    }
+});
+
 test('shared gas, slippage, copy, network and confirmation controls retain production callbacks', async () => {
     const container = document.getElementById('root');
     const root = createRoot(container);

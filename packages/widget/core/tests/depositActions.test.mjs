@@ -1759,6 +1759,18 @@ for (const change of ['preference toggle', 'standard fallback']) {
     })
 }
 
+for (const step of ['publish', 'deposit']) {
+    test(`a completed ${step} still disables the deposit button`, async () => {
+        const flow = createWorkflow()
+        flow.render()
+        flow.state.apiActions = [{ step, status: 'completed' }]
+        await flow.poll()
+        const { button } = flow.render()
+        assert.equal(button.props.isDisabled, true)
+        assert.equal(button.props.children, 'Completed')
+    })
+}
+
 test('a self-paid prerequisite cannot lock replacement but an unclassified accepted signature does', () => {
     const depositSignature = { validBefore: Date.now() / 1000 + 60 }
     const actions = actionsFor('self-paid')
