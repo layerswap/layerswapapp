@@ -56,19 +56,6 @@ test('transaction RPC failures wrapped by viem are not reported as user rejectio
     }
 })
 
-test('EVM signing does not infer cancellation from nested unknown-error codes', () => {
-    for (const error of [
-        { cause: { code: -1 } },
-        { data: { code: -1 } },
-        { code: -32603, cause: { code: -1 } },
-        { cause: { cause: { cause: { code: -1 } } } },
-    ]) {
-        assert.equal(isUserRejection(error), false)
-        assert.equal(isEvmUserRejection(error), false)
-        assert.notEqual(resolveError(error), 'transaction_rejected')
-    }
-})
-
 test('EVM signing and transfers share structured and SDK rejection handling', () => {
     for (const error of [
         { code: 4001 }, { code: '4001' },

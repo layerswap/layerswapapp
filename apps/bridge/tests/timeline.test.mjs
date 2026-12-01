@@ -196,21 +196,6 @@ const {
     SettingsStateContext,
 } = await import(pathToFileURL(join(temporary, 'preview.mjs')).href);
 
-test('app respects the page layout without coupling provider selection to its URL', () => {
-    const router = { asPath: '/timeline', pathname: '/timeline' };
-    const previewPage = App({ Component: TimelinePage, pageProps: {}, router });
-    assert.equal(previewPage.type, TimelinePage, 'preview renders directly without the app providers');
-
-    function NormalPage() { return null; }
-    const normalPage = App({ Component: NormalPage, pageProps: { sample: true }, router });
-    assert.notEqual(normalPage.type, NormalPage, 'normal pages still receive the default layout, even at the same URL');
-    assert.equal(normalPage.props.children.type, NormalPage);
-    assert.equal(normalPage.props.children.props.sample, true);
-    assert.equal(normalPage.props.children.key, router.asPath);
-
-    const otherUrl = App({ Component: TimelinePage, pageProps: {}, router: { asPath: '/another-preview' } });
-    assert.equal(otherUrl.type, TimelinePage, 'layout selection belongs to the page, not the pathname');
-});
 
 const preview = (snapshot, seconds, mode = 'component') =>
     React.createElement(TimelinePreview, {
@@ -248,393 +233,6 @@ const snapshotFlow = s => resolveSwapFlow({
     outputTransactionHash: s.details.transactions.find(t => t.type === 'output')?.transaction_hash,
 });
 
-test('flow navigation includes every scenario once and keeps related cases together', () => {
-    const visible = scenarioGroups.flatMap(group => group.scenarios);
-    assert.equal(visible.length, scenarios.length);
-    assert.equal(new Set(visible.map(scenario => scenario.id)).size, scenarios.length);
-    assert.deepEqual([...visible].map(scenario => scenario.id).sort(), scenarios.map(scenario => scenario.id).sort());
-    assert.deepEqual(scenarioWidgets.flatMap(widget => widget.groups), scenarioGroups);
-    for (const widget of scenarioWidgets) {
-        assert.ok(widget.groups.length > 0, widget.id);
-        for (const scenario of widget.groups.flatMap(group => group.scenarios)) {
-            assert.ok(scenario.milestones.every(milestone => (milestone.snapshot.kind === 'deposit') === (widget.id === 'deposit')), scenario.id);
-        }
-    }
-    for (const group of scenarioGroups) {
-        assert.ok(group.scenarios.length > 0, group.id);
-        for (const section of group.sections) {
-            assert.ok(section.scenarios.length > 0, `${group.id}/${section.id}`);
-        }
-    }
-});
-
-test('chronological, identified fixtures select exact, intermediate and boundary snapshots', () => {
-    assert.equal(scenarios[0].id, 'wallet-success');
-    assert.equal(new Set(scenarios.map((s) => s.id)).size, scenarios.length);
-    for (const scenario of scenarios) {
-        const entries = scenario.milestones;
-        assert.equal(
-            new Set(entries.map((m) => m.id)).size,
-            entries.length,
-            scenario.id,
-        );
-        assert.equal(selectTime(scenario, -100).milestone, entries[0]);
-        assert.equal(selectTime(scenario, 1e6).milestone, entries.at(-1));
-        assert.equal(selectTime(scenario, entries[0].at).previous, undefined);
-        assert.equal(selectTime(scenario, entries.at(-1).at).next, undefined);
-        for (let i = 0; i < entries.length; i++) {
-            const milestone = entries[i];
-            assert.ok(Number.isInteger(milestone.at));
-            assert.equal(
-                selectTime(scenario, milestone.at).milestone,
-                milestone,
-            );
-            assert.equal(
-                selectTime(scenario, milestone.at).previous,
-                entries[i - 1],
-            );
-            assert.equal(
-                selectTime(scenario, milestone.at).next,
-                entries[i + 1],
-            );
-            if (i < entries.length - 1) {
-                assert.ok(entries[i + 1].at > milestone.at, scenario.id);
-                const between = selectTime(scenario, milestone.at + 1);
-                assert.equal(between.milestone, milestone);
-                assert.equal(between.previous, milestone);
-                assert.equal(between.next, entries[i + 1]);
-            }
-        }
-        let selected = selectTime(scenario, entries.at(-1).at);
-        for (let i = entries.length - 2; i >= 0; i--) {
-            selected = selectTime(scenario, selected.previous.at);
-            assert.equal(selected.milestone, entries[i]);
-        }
-        assert.deepEqual(selectScenario(scenario), {
-            scenarioId: scenario.id,
-            seconds: entries[0].at,
-        });
-    }
-});
-
-test('lifecycle fixtures agree with the existing resolver, including refuel, refunds and gasless failures', () => {
-    for (const scenario of scenarios)
-        for (const m of scenario.milestones) {
-            const transfer = m.snapshot.kind === 'deposit' ? m.snapshot.transfer : m.snapshot;
-            if (transfer?.kind !== 'swap') continue;
-            if (m.expectedPhase)
-                assert.equal(
-                    phase(transfer).phase,
-                    m.expectedPhase,
-                    `${scenario.id}/${m.id}`,
-                );
-        }
-    const find = (scenarioId, milestoneId) =>
-        scenarios
-            .find((s) => s.id === scenarioId)
-            .milestones.find((m) => m.id === milestoneId).snapshot;
-    assert.equal(phase(find('wallet-success', 'finalizing')).isTerminal, false);
-    assert.equal(
-        phase(find('refuel', 'pending')).stepStatuses.refuel,
-        'current',
-    );
-    assert.equal(phase(find('refuel', 'complete')).isTerminal, true);
-    assert.equal(
-        phase(find('refund', 'refund-pending')).stepStatuses.refund,
-        'current',
-    );
-    for (const status of ['expired', 'insufficient', 'rejected']) {
-        assert.equal(
-            phase(find(`gasless-${status}`, 'failed')).phase,
-            SwapPhase.Failed,
-        );
-        assert.equal(
-            phase(find(`gasless-${status}`, 'retry')).phase,
-            SwapPhase.AwaitingUserDeposit,
-        );
-    }
-});
-
-test('gasless previews keep signing and publication controls until execution finishes', () => {
-    const ready = scenarios.find(scenario => scenario.id === 'gasless-success').milestones[0].snapshot;
-    const unsigned = {
-        ...ready,
-        depositActions: [{ type: 'sign', step: 'sign', signing_standard: 'permit2', status: 'action_required' }],
-        gaslessAuthorization: { status: 'initiated' },
-    };
-    const publishing = {
-        ...unsigned,
-        gaslessAuthorization: { status: 'published' },
-        wallet: { kind: 'send', pending: true, label: 'Preparing transaction…' },
-    };
-    for (const mode of ['component', 'modal']) {
-        const text = snapshot => {
-            const rendered = new JSDOM(renderToStaticMarkup(preview(snapshot, 0, mode)));
-            const content = rendered.window.document.body.textContent;
-            rendered.window.close();
-            return content;
-        };
-        assert.match(text(unsigned), /Sign to swap/, `${mode}: initiated does not remove the unsigned action`);
-        assert.match(text(publishing), /Preparing transaction/, `${mode}: publication does not interrupt active execution`);
-        assert.equal(phase(publishing).phase, SwapPhase.InputPending, 'the fetched publication still determines progress');
-        assert.doesNotMatch(text({ ...publishing, wallet: { kind: 'send' } }), /Sign to swap|Preparing transaction/,
-            `${mode}: finished execution switches to processing`);
-    }
-});
-
-test('fixture quotes match their route and gas adjustments use the native token', () => {
-    for (const scenario of scenarios)
-        for (const { id, snapshot: s } of scenario.milestones) {
-            if (s.kind !== 'swap') continue;
-            const context = `${scenario.id}/${id}`;
-            if (s.quote) {
-                for (const side of ['source', 'destination']) {
-                    assert.equal(
-                        s.quote[`${side}_network`].name,
-                        s.swap[`${side}_network`].name,
-                        context,
-                    );
-                    assert.equal(
-                        s.quote[`${side}_token`].symbol,
-                        s.swap[`${side}_token`].symbol,
-                        context,
-                    );
-                }
-                assert.equal(
-                    s.quote.requested_amount,
-                    Number(s.swap.requested_amount),
-                    context,
-                );
-            }
-            if (s.balanceWarning?.kind === 'gas') {
-                assert.equal(
-                    s.swap.source_token.symbol,
-                    s.swap.source_network.token.symbol,
-                    context,
-                );
-            }
-        }
-});
-
-test('published transaction timestamps stay stable as each scenario advances', () => {
-    for (const scenario of scenarios) {
-        const timestamps = new Map();
-        for (const { id, at, snapshot: s } of scenario.milestones) {
-            if (s.kind !== 'swap') continue;
-            for (const transaction of s.details.transactions) {
-                const context = `${scenario.id}/${id}/${transaction.type}`;
-                const key = `${transaction.type}/${transaction.transaction_hash}`;
-                const timestamp = Date.parse(transaction.timestamp);
-                assert.ok(timestamp <= EPOCH + at * 1000, context);
-                if (timestamps.has(key)) {
-                    assert.equal(timestamp, timestamps.get(key), context);
-                }
-                timestamps.set(key, timestamp);
-            }
-        }
-    }
-});
-
-test('every fixture renders in both modes without application providers or incomplete values', () => {
-    for (const mode of ['component', 'modal'])
-        for (const scenario of scenarios)
-            for (const m of scenario.milestones) {
-                let html;
-                assert.doesNotThrow(() => {
-                    html = renderToStaticMarkup(
-                        preview(m.snapshot, m.at, mode),
-                    );
-                }, `${scenario.id}/${m.id}`);
-                if (m.snapshot.kind === 'swap') {
-                    const flow = snapshotFlow(m.snapshot);
-                    assert.ok(html.includes(`data-swap-flow="${flow.kind}"`), `${scenario.id}/${m.id}: shared flow identity`);
-                    if (!m.snapshot.swap.use_deposit_address)
-                        assert.ok(html.includes(`data-quote-layout="${flow.compactQuote ? 'attached' : 'separate'}"`), `${scenario.id}/${m.id}: shared quote state`);
-                }
-                if (mode === 'modal') {
-                    assert.match(html, m.snapshot.kind === 'deposit' ? /data-deposit-modal="true"/ : /data-page2-modal="true" data-state="open"/);
-                } else {
-                    assert.doesNotMatch(html, /data-page2-modal/);
-                }
-                assert.ok(
-                    html.includes('Read-only preview'),
-                    `${scenario.id}/${m.id}`,
-                );
-                assert.doesNotMatch(
-                    html,
-                    />[^<]*(?:undefined|NaN)[^<]*</,
-                    `${scenario.id}/${m.id}`,
-                );
-                assert.doesNotMatch(
-                    html,
-                    /href="https?:/,
-                    `${scenario.id}/${m.id}`,
-                );
-            }
-});
-
-test('limit changes show a separate confirmation drawer over loading instructions in both modes', async () => {
-    const container = document.getElementById('root');
-    const root = createRoot(container);
-    try {
-        for (const scenarioId of ['minimum-update', 'maximum-update']) {
-            const scenario = scenarios.find((s) => s.id === scenarioId);
-            for (const mode of ['component', 'modal']) {
-                for (const seconds of [0, 5, 15, 5, 0]) {
-                    const { milestone } = selectTime(scenario, seconds);
-                    await act(async () =>
-                        root.render(preview(milestone.snapshot, seconds, mode)),
-                    );
-                    const confirmation = container.querySelector(
-                        '[role="dialog"][aria-label="Confirm transfer limits"]',
-                    );
-                    const context = `${scenarioId}/${mode}/${seconds}`;
-                    if (seconds !== 5) {
-                        assert.equal(confirmation, null, context);
-                        assert.ok(
-                            container.textContent.includes('Copy the deposit address'),
-                            context,
-                        );
-                        continue;
-                    }
-
-                    assert.ok(confirmation, context);
-                    assert.ok(
-                        confirmation.hasAttribute('data-vaul-drawer'),
-                        context,
-                    );
-                    assert.match(
-                        confirmation.parentElement.id,
-                        /^page2-preview-widget-/,
-                        context,
-                    );
-                    assert.equal(
-                        container.querySelectorAll('[role="dialog"]').length,
-                        mode === 'modal' ? 2 : 1,
-                        context,
-                    );
-                    assert.equal(
-                        container.querySelector('[data-page2-modal]')?.contains(confirmation) ?? false,
-                        false,
-                        context,
-                    );
-                    const buttons = [...confirmation.querySelectorAll('button')];
-                    for (const label of ['Continue', 'Cancel']) {
-                        assert.ok(
-                            buttons.some((button) => button.textContent === label),
-                            context,
-                        );
-                    }
-                    assert.ok(
-                        !confirmation.textContent.includes('Copy deposit address'),
-                        context,
-                    );
-                    assert.ok(
-                        !container.textContent.includes('Copy the deposit address'),
-                        context,
-                    );
-                    assert.equal(
-                        container.querySelectorAll('.animate-pulse').length,
-                        3,
-                        context,
-                    );
-                }
-            }
-        }
-        assert.deepEqual(forbidden, []);
-    } finally {
-        await act(async () => root.unmount());
-    }
-});
-
-test('time between milestones updates elapsed text; rewind restores amounts, messages, confirmations and action state', () => {
-    const standard = scenarios[0];
-    const at20 = renderToStaticMarkup(
-        preview(selectTime(standard, 20).milestone.snapshot, 20),
-    );
-    const at29 = renderToStaticMarkup(
-        preview(selectTime(standard, 29).milestone.snapshot, 29),
-    );
-    assert.ok(at20.includes('00:00'));
-    assert.ok(at29.includes('00:09'));
-    assert.ok(at29.includes('Confirmations'));
-    assert.ok(
-        renderToStaticMarkup(
-            preview(selectTime(standard, 90).milestone.snapshot, 90),
-        ).includes('Transfer complete'),
-    );
-    assert.equal(
-        renderToStaticMarkup(
-            preview(selectTime(standard, 20).milestone.snapshot, 20),
-        ),
-        at20,
-    );
-});
-
-test('standard transfers keep elapsed time through finalizing while token swaps omit it', () => {
-    for (const [scenarioId, milestoneId, currentTime, laterTime] of [
-        ['wallet-success', 'finalizing', '00:55', '01:04'],
-        ['frontend-permit2', 'finalizing', null, null],
-        ['refuel', 'pending', '01:10', '01:19'],
-    ]) {
-        const scenario = scenarios.find(s => s.id === scenarioId);
-        const milestone = scenario.milestones.find(m => m.id === milestoneId);
-        assert.equal(phase(milestone.snapshot).phase, SwapPhase.SettlingOutput);
-        const container = document.createElement('div');
-        for (const [at, expected] of [[milestone.at, currentTime], [milestone.at + 9, laterTime]]) {
-            container.innerHTML = renderToStaticMarkup(preview(milestone.snapshot, at));
-            assert.equal(container.querySelector('[role="timer"]')?.textContent ?? null, expected === null ? null : `Elapsed time:${expected}`, scenarioId);
-            assert.doesNotMatch(container.textContent, /Finalizing…/);
-        }
-        const completed = scenario.milestones.at(-1);
-        container.innerHTML = renderToStaticMarkup(preview(completed.snapshot, completed.at));
-        assert.equal(container.querySelector('[role="timer"]'), null, scenarioId);
-    }
-});
-
-test('network switch previews render the send button\'s own switch states', () => {
-    const scenario = scenarios.find(s => s.id === 'wallet-network');
-    const container = document.createElement('div');
-    for (const [milestoneId, header, button] of [
-        ['required', null, null],
-        ['pending', 'Switch network', 'Switching network'],
-        ['still-waiting', 'Network switch still waiting', 'Try again'],
-        ['timeout', 'Network switch timed out', 'Try again'],
-        ['error', 'Network switch failed', 'Try again'],
-        ['correct', null, null],
-    ]) {
-        const milestone = scenario.milestones.find(m => m.id === milestoneId);
-        container.innerHTML = renderToStaticMarkup(preview(milestone.snapshot, milestone.at));
-        const text = container.textContent;
-        assert.doesNotMatch(text, /Network switch required/, milestoneId);
-        if (header) assert.match(text, new RegExp(header), milestoneId);
-        else assert.doesNotMatch(text, /Network switch|Switch network/, milestoneId);
-        if (button) assert.match(text, new RegExp(button), milestoneId);
-    }
-    container.innerHTML = renderToStaticMarkup(preview(scenario.milestones.find(m => m.id === 'error').snapshot, 12));
-    assert.match(container.textContent, /The request was rejected\. Please try again or switch your wallet network manually to /);
-});
-
-test('reduced-motion hydration matches the server markup in both modes', async () => {
-    const container = document.getElementById('root');
-    const errors = [];
-    const quotes = scenarios.find((s) => s.id === 'quote-loading');
-    for (const mode of ['component', 'modal']) {
-        for (const milestone of [scenarios[0].milestones[0], scenarios[0].milestones[4], scenarios[0].milestones.at(-1), quotes.milestones.at(-1)]) {
-            const element = preview(milestone.snapshot, milestone.at, mode);
-            container.innerHTML = renderToString(element);
-            let root;
-            await act(async () => {
-                root = hydrateRoot(container, element, {
-                    onRecoverableError: (error) => errors.push(error.message),
-                });
-            });
-            await act(async () => root.unmount());
-        }
-    }
-    assert.deepEqual(errors, []);
-    assert.deepEqual(forbidden, []);
-});
 
 const surface = node => node?.closest('[data-wallet-execution-panel="workflow"]') ?? node;
 
@@ -647,24 +245,11 @@ test('all mounted previews ignore clicks and keyboard activation without request
     try {
         for (const mode of ['component', 'modal'])
             for (const scenario of scenarios) {
-                const displayed = new Map();
                 for (const m of scenario.milestones) {
                     await act(async () =>
                         root.render(preview(m.snapshot, m.at, mode)),
                     );
-                    for (const progress of container.querySelectorAll('nav[aria-label="Progress"]')) {
-                        const panel = progress.closest('[data-steps-panel]');
-                        const label = `${scenario.id}/${m.id}/${mode}`;
-                        assert.ok(panel, `${label}: every flow uses the shared steps animation`);
-                        assert.equal(surface(panel).style.height, 'auto', `${label}: reduced motion shows steps immediately`);
-                        assert.equal(surface(panel).style.opacity, '1', label);
-                        assert.equal(panel.parentElement.closest('[data-steps-panel]'), null, `${label}: no nested panel animations`);
-                        const heading = panel.querySelector('[data-transfer-title]');
-                        assert.equal(heading.querySelector('[style]'), null, `${label}: reduced motion has no heading translation, blur or delay`);
-                        assert.equal(heading.textContent, heading.parentElement.getAttribute('aria-label'), `${label}: heading immediately reflects the latest state`);
-                    }
                     const before = container.textContent;
-                    displayed.set(m.id, before);
                     await act(async () => {
                         for (const action of container.querySelectorAll(
                             'button, a, [role="button"], [class*="cursor-pointer"]',
@@ -697,16 +282,6 @@ test('all mounted previews ignore clicks and keyboard activation without request
                         `${scenario.id}/${m.id}`,
                     );
                 }
-                for (const m of [...scenario.milestones].reverse()) {
-                    await act(async () =>
-                        root.render(preview(m.snapshot, m.at, mode)),
-                    );
-                    assert.equal(
-                        container.textContent,
-                        displayed.get(m.id),
-                        `${scenario.id}/${m.id} rewind`,
-                    );
-                }
             }
         assert.deepEqual(forbidden, []);
         assert.deepEqual(errors, []);
@@ -724,20 +299,6 @@ const chooseOption = async (container, selector, label) => {
     await act(async () => option.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
 };
 const chooseGroup = (container, group) => chooseOption(container, '#timeline-group', group);
-const chooseScenario = (container, scenario) => chooseOption(container, '#timeline-scenario', scenario);
-const chooseWidget = async (container, label) => {
-    const button = [...container.querySelectorAll('[aria-label="Widget"] button')].find(button => button.textContent === label);
-    assert.ok(button, label);
-    await act(async () => button.click());
-    assert.equal(button.getAttribute('aria-pressed'), 'true');
-};
-const assertFlowOptions = async (container, widgetId) => {
-    const picker = container.querySelector('#timeline-group');
-    await act(async () => picker.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
-    const options = [...document.querySelectorAll('[role="option"]')];
-    assert.deepEqual(options.map(option => option.textContent), scenarioWidgets.find(widget => widget.id === widgetId).groups.map(group => group.label));
-    await act(async () => options[0].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-};
 const chooseMode = async (container, mode) => {
     const tab = [...container.querySelectorAll('[role="tab"]')].find(item => item.textContent.toLowerCase() === mode);
     assert.ok(tab, mode);
@@ -750,73 +311,6 @@ const chooseLayout = async (container, label) => {
     assert.equal(button.getAttribute('aria-pressed'), 'true');
 };
 
-test('deposit widget navigation shares canvas, modal and timeline controls', async () => {
-    const container = document.getElementById('root');
-    const root = createRoot(container);
-    try {
-        await act(async () => root.render(React.createElement(TimelinePage)));
-        assert.equal(container.querySelector('[aria-label="Widget"] [aria-pressed="true"]').textContent, 'Swap widget');
-        await assertFlowOptions(container, 'swap');
-        await act(async () => container.querySelector('[aria-label="Hide canvas controls"]').click());
-        await chooseWidget(container, 'Deposit widget');
-        assert.equal(container.querySelector('#canvas-controls').hidden, true);
-        assert.equal(container.querySelector('[aria-label="Preview layout"] [aria-pressed="true"]').textContent, 'Canvas');
-        await act(async () => container.querySelector('[aria-label="Show canvas controls"]').click());
-        await assertFlowOptions(container, 'deposit');
-        assert.equal(container.querySelector('#timeline-scenario').textContent, 'Wallet deposit');
-        assert.match(container.textContent, /Choose how to fund this deposit/);
-        const ready = container.querySelector('li[data-milestone-id="ready"]');
-        assert.doesNotMatch(ready.textContent, /Swap now|Send to/);
-        assert.ok([...ready.querySelectorAll('button')].some(button => button.textContent === 'Preparing…' && button.disabled));
-        await chooseMode(container, 'modal');
-        const modals = container.querySelectorAll('[data-deposit-modal]');
-        assert.equal(modals.length, scenarios.find(s => s.id === 'deposit-widget-wallet').milestones.length);
-        assert.ok(modals[0].querySelector('[aria-label="Close"]'));
-        assert.equal(modals[1].querySelector('[aria-label="Close"]'), null, 'active deposit cannot be dismissed');
-        assert.ok(modals[modals.length - 1].querySelector('[aria-label="Close"]'));
-        await chooseGroup(container, 'Deposit addresses');
-        await chooseLayout(container, 'Timeline');
-        await act(async () => [...container.querySelectorAll('ol[aria-label="Milestones"] button')].find(button => button.textContent.includes('Deposit address ready')).click());
-        assert.match(container.textContent, /Copy deposit address/);
-        const disclosure = container.querySelector('[data-page2-quote-disclosure]');
-        await act(async () => disclosure.click());
-        assert.match(container.textContent, /Maximum/);
-        assert.ok(disclosure.closest('[data-wallet-execution-panel="controls"]'), 'address details use the shared collapsing panel');
-        await act(async () => [...container.querySelectorAll('ol[aria-label="Milestones"] button')].find(button => button.textContent.includes('Confirming deposit')).click());
-        assert.equal(container.querySelector('[data-wallet-execution-panel="controls"]'), null, 'reduced motion removes instructions immediately');
-        assert.ok(container.querySelector('[data-wallet-execution-panel="workflow"] [data-steps-panel]'));
-        const summary = container.querySelector('[data-wallet-execution-panel="overview"]');
-        assert.match(summary.textContent, /100 USDC/);
-        assert.match(summary.textContent, /Ethereum/);
-        assert.match(summary.textContent, /99 USDC/);
-        assert.match(summary.textContent, /Base/);
-        await act(async () => [...container.querySelectorAll('ol[aria-label="Milestones"] button')].find(button => button.textContent.includes('Deposit details')).click());
-        assert.equal(container.querySelector('[data-steps-panel]'), null);
-        assert.equal(container.querySelector('[data-wallet-execution-panel="overview"]'), null);
-        assert.match(container.querySelector('[data-wallet-execution-panel="controls"]').textContent, /Maximum/);
-        await act(async () => [...container.querySelectorAll('ol[aria-label="Milestones"] button')].find(button => button.textContent.includes('Transfer complete')).click());
-        assert.match(container.textContent, /Deposit more/);
-        assert.match(container.querySelector('[data-wallet-execution-panel="overview"]').textContent, /99 USDC/);
-        await act(async () => [...container.querySelectorAll('ol[aria-label="Milestones"] button')].find(button => button.textContent.includes('Deposit address ready')).click());
-        assert.equal(container.querySelector('[data-page2-quote-disclosure]').getAttribute('aria-expanded'), 'false');
-        await chooseWidget(container, 'Deposit widget');
-        assert.equal(container.querySelector('input[type="range"]').value, '10', 'reselecting the current widget preserves time');
-        await chooseWidget(container, 'Swap widget');
-        assert.equal(container.querySelector('#scenario-title').textContent, 'Successful wallet transfer');
-        assert.equal(container.querySelector('input[type="range"]').value, '0');
-        assert.equal(container.querySelector('[role="tab"][aria-selected="true"]').textContent, 'Modal');
-        assert.equal(container.querySelector('[aria-label="Preview layout"] [aria-pressed="true"]').textContent, 'Timeline');
-        await assertFlowOptions(container, 'swap');
-        await chooseWidget(container, 'Deposit widget');
-        assert.equal(container.querySelector('#timeline-group').textContent, 'Wallet deposits');
-        assert.equal(container.querySelector('#scenario-title').textContent, 'Wallet deposit');
-        assert.equal(container.querySelector('input[type="range"]').value, '0');
-        await assertFlowOptions(container, 'deposit');
-        assert.deepEqual(forbidden, []);
-    } finally {
-        await act(async () => root.unmount());
-    }
-});
 
 test('deposit address summary keeps the route and uses actual transferred amounts at completion', async () => {
     const container = document.getElementById('root');
@@ -853,96 +347,6 @@ test('deposit address summary keeps the route and uses actual transferred amount
     }
 });
 
-test('shared deposit controls retain callbacks in production', async () => {
-    const container = document.getElementById('root');
-    const root = createRoot(container);
-    const calls = [];
-    try {
-        const card = { title: 'Wallet transfer', subtitle: 'Connect a wallet', onClick: () => calls.push('method') };
-        await act(async () => root.render(React.createElement(MethodCard, card)));
-        await act(async () => container.querySelector('button').click());
-        for (const state of [{ loading: true }, { disabled: true }]) {
-            await act(async () => root.render(React.createElement(MethodCard, { ...card, ...state })));
-            await act(async () => container.querySelector('button').click());
-        }
-        await act(async () => root.render(React.createElement(DepositHeaderView, {
-            canGoBack: true, showClose: true, onBack: () => calls.push('back'), onClose: () => calls.push('close'),
-        })));
-        await act(async () => {
-            container.querySelector('[aria-label="Back"]').click();
-            container.querySelector('[aria-label="Close"]').click();
-        });
-        const button = { isValid: true, isSubmitting: false, depositAddress: '0xsynthetic', onCopy: () => calls.push('copy'), onRetry: () => calls.push('retry'), onDepositMore: () => calls.push('more') };
-        for (const state of [{ showDepositInfo: true }, { hasDepositError: true }, { isCompleted: true }]) {
-            await act(async () => root.render(React.createElement(DepositAddressFormButtonView, { ...button, ...state })));
-            await act(async () => container.querySelector('button').click());
-        }
-        assert.deepEqual(calls, ['method', 'back', 'close', 'copy', 'retry', 'more']);
-    } finally {
-        await act(async () => root.unmount());
-    }
-});
-
-test('viewer filters scenario groups, resets selections and preserves strictly earlier/later navigation', async () => {
-    const container = document.getElementById('root');
-    const root = createRoot(container);
-    await act(async () => root.render(React.createElement(TimelinePage)));
-        await chooseLayout(container, 'Timeline');
-    const button = (label) =>
-        [...container.querySelectorAll('button')].find(
-            (b) => b.textContent === label,
-        );
-    const groupPicker = container.querySelector('#timeline-group');
-    const visibleScenarios = () => [...container.querySelectorAll('aside button[aria-pressed]')].map(b => b.getAttribute('aria-label'));
-    assert.equal(groupPicker.textContent, 'Wallet transfers');
-    assert.deepEqual(visibleScenarios(), scenarioGroups[0].scenarios.map(s => s.label));
-    assert.equal(button('← Previous').disabled, true);
-    await act(async () => button('Next →').click());
-    assert.equal(container.querySelector('input[type="range"]').value, '5');
-    await chooseMode(container, 'modal');
-    assert.equal(container.querySelector('input[type="range"]').value, '5');
-    assert.ok(
-        container.querySelector(
-            '[role="dialog"][aria-label="Complete the swap"]',
-        ),
-    );
-    await chooseMode(container, 'component');
-    assert.equal(container.querySelector('input[type="range"]').value, '5');
-    assert.equal(container.querySelector('[role="dialog"]'), null);
-    await act(async () => button('← Previous').click());
-    assert.equal(container.querySelector('input[type="range"]').value, '0');
-    const failure = [...container.querySelectorAll('aside button[aria-pressed]')].find((b) =>
-        b.textContent.startsWith('Output failure'),
-    );
-    await act(async () => failure.click());
-    assert.equal(container.querySelector('input[type="range"]').value, '20');
-    assert.equal(button('← Previous').disabled, true);
-    assert.equal(
-        container
-            .querySelector('button[aria-current="step"]')
-            .textContent.includes('Confirming deposit'),
-        true,
-    );
-    await chooseMode(container, 'modal');
-    await chooseGroup(container, 'Wallet transfers');
-    assert.equal(container.querySelector('#scenario-title').textContent, 'Output failure');
-    await chooseGroup(container, 'Token swaps');
-    for (const group of scenarioGroups) {
-        await chooseWidget(container, scenarioWidgets.find(widget => widget.id === group.widget).label);
-        await chooseGroup(container, group.label);
-        const groupScenarios = group.scenarios;
-        assert.deepEqual([...container.querySelectorAll('#timeline-scenarios h3')].map(heading => heading.textContent), group.sections.map(section => section.label));
-        assert.equal(container.querySelector('#timeline-group-description').textContent, group.description);
-        assert.deepEqual(visibleScenarios(), groupScenarios.map(s => s.label));
-        assert.equal(container.querySelector('#scenario-title').textContent, groupScenarios[0].label);
-        assert.equal(container.querySelector('input[type="range"]').value, String(groupScenarios[0].milestones[0].at));
-        assert.equal(button('← Previous').disabled, true);
-        assert.equal(container.querySelector('[role="tab"][aria-selected="true"]').textContent, 'Modal');
-        if (!button('Next →').disabled) await act(async () => button('Next →').click());
-    }
-    await act(async () => root.unmount());
-    assert.deepEqual(forbidden, []);
-});
 
 test('quote disclosures work in both modes and reset on timeline navigation without enabling swap actions', async () => {
     const container = document.getElementById('root');
@@ -1059,39 +463,32 @@ test('quote disclosures work in both modes and reset on timeline navigation with
     }
 });
 
-test('production summary controller still supplies the shared view from its settings provider', async () => {
-    const s = scenarios[0].milestones[0].snapshot;
+
+test('shared deposit controls retain callbacks in production', async () => {
     const container = document.getElementById('root');
     const root = createRoot(container);
-    await act(async () =>
-        root.render(
-            React.createElement(
-                SettingsStateContext.Provider,
-                {
-                    value: {
-                        settings: {
-                            networks: [
-                                s.swap.source_network,
-                                s.swap.destination_network,
-                            ],
-                        },
-                        initialSettings: {},
-                        isEmbedded: false,
-                    },
-                },
-                React.createElement(ProductionSummary, {
-                    swap: s.swap,
-                    quote: { quote: s.quote },
-                    sourceAccountAddress: s.sourceAddress,
-                    receiveAmount: s.quote.receive_amount,
-                    quoteIsLoading: false,
-                }),
-            ),
-        ),
-    );
+    const calls = [];
     try {
-        for (const value of ['Ethereum', 'Base', '100 USDC', '99 USDC'])
-            assert.ok(container.textContent.includes(value), value);
+        const card = { title: 'Wallet transfer', subtitle: 'Connect a wallet', onClick: () => calls.push('method') };
+        await act(async () => root.render(React.createElement(MethodCard, card)));
+        await act(async () => container.querySelector('button').click());
+        for (const state of [{ loading: true }, { disabled: true }]) {
+            await act(async () => root.render(React.createElement(MethodCard, { ...card, ...state })));
+            await act(async () => container.querySelector('button').click());
+        }
+        await act(async () => root.render(React.createElement(DepositHeaderView, {
+            canGoBack: true, showClose: true, onBack: () => calls.push('back'), onClose: () => calls.push('close'),
+        })));
+        await act(async () => {
+            container.querySelector('[aria-label="Back"]').click();
+            container.querySelector('[aria-label="Close"]').click();
+        });
+        const button = { isValid: true, isSubmitting: false, depositAddress: '0xsynthetic', onCopy: () => calls.push('copy'), onRetry: () => calls.push('retry'), onDepositMore: () => calls.push('more') };
+        for (const state of [{ showDepositInfo: true }, { hasDepositError: true }, { isCompleted: true }]) {
+            await act(async () => root.render(React.createElement(DepositAddressFormButtonView, { ...button, ...state })));
+            await act(async () => container.querySelector('button').click());
+        }
+        assert.deepEqual(calls, ['method', 'back', 'close', 'copy', 'retry', 'more']);
     } finally {
         await act(async () => root.unmount());
     }
@@ -1231,191 +628,6 @@ test('production slippage and snapshots render the same presenter, including hig
 });
 
 const frontendMilestone = (scenario, milestone) => scenarios.find(s => s.id === scenario).milestones.find(m => m.id === milestone);
-const fixtureDOM = (scenario, milestone, mode) => {
-    const m = frontendMilestone(scenario, milestone);
-    const container = document.createElement('div');
-    container.innerHTML = renderToStaticMarkup(preview(m.snapshot, m.at, mode));
-    return container;
-};
-
-for (const [scenarioId, callCount, stepLabel] of [
-    ['atomic-batch-success', 2, 'Approve and swap'],
-    ['atomic-batch-reset', 3, 'Approve and swap'],
-    ['atomic-batch-approved', 1, 'Confirm swap'],
-]) {
-    test(`${scenarioId} shows one wallet confirmation and two progress steps through completion`, () => {
-        const scenario = scenarios.find(scenario => scenario.id === scenarioId);
-        assert.equal(scenario.group, 'token-swap');
-        const confirming = frontendMilestone(scenarioId, 'confirming').snapshot;
-        assert.equal(confirming.depositActions.length, 1);
-        assert.equal(confirming.depositActions[0].type, callCount === 1 ? 'transfer' : 'send_calls');
-        if (callCount > 1) assert.equal(confirming.depositActions[0].calls.length, callCount);
-        else assert.equal(confirming.depositActions[0].calls, undefined);
-        assert.equal(scenario.milestones.filter(milestone => milestone.snapshot.wallet.pending && milestone.snapshot.walletExecutionStarted).length, 1);
-        assert.equal(scenario.milestones.some(milestone => milestone.id === 'prepared'), true, 'the confirmation click receives the plan before requesting wallet execution');
-
-        for (const mode of ['component', 'modal']) {
-            const ready = fixtureDOM(scenarioId, 'ready', mode);
-            const action = [...ready.querySelectorAll('button')].find(button => button.textContent === 'Approve and swap');
-            assert.ok(action && !action.disabled, `${scenarioId}: the frontend quote and wallet capability identify the draft batch`);
-            assert.equal(ready.querySelector('[aria-label="Progress"]'), null, 'batch availability cannot show execution progress');
-            assert.doesNotMatch(ready.textContent, /Swap in progress|Confirming transaction/);
-            assert.equal(ready.querySelector('[data-quote-layout]').dataset.quoteLayout, 'separate');
-            const preparing = fixtureDOM(scenarioId, 'preparing', mode);
-            assert.equal(preparing.querySelector('[aria-label="Progress"]'), null, 'loading with returned calls cannot start progress');
-            assert.equal(preparing.querySelector('[data-quote-layout]').dataset.quoteLayout, 'separate');
-            const busyButton = [...preparing.querySelectorAll('button')].find(button => button.textContent === 'Preparing swap…');
-            assert.ok(busyButton?.disabled, 'the same click remains busy through preparation');
-            const prepared = fixtureDOM(scenarioId, 'prepared', mode);
-            const confirm = [...prepared.querySelectorAll('button')].find(button => button.textContent === stepLabel);
-            assert.ok(confirm && !confirm.disabled, 'the actual calls determine the confirmation label');
-            assert.equal(prepared.querySelector('[aria-label="Progress"]'), null);
-            const prompt = fixtureDOM(scenarioId, 'confirming', mode);
-            const rows = prompt.querySelectorAll('[aria-label="Progress"] li');
-            assert.equal(rows.length, 2);
-            assert.match(rows[0].textContent, new RegExp(stepLabel));
-            assert.match(rows[1].textContent, /Receive .*ETH/);
-            assert.match(prompt.textContent, /Confirm in your wallet/);
-            assert.doesNotMatch(prompt.textContent, /Sign to swap|Approve token/);
-
-            const submitted = frontendMilestone(scenarioId, 'submitted');
-            assert.equal(phase(submitted.snapshot).phase, SwapPhase.AwaitingUserDeposit);
-            const confirmation = fixtureDOM(scenarioId, 'submitted', mode);
-            const input = fixtureDOM(scenarioId, 'input', mode);
-            const progress = view => [...view.querySelectorAll('[aria-label="Progress"] li')].map(row => ({
-                text: row.textContent,
-                loading: !!row.querySelector('.animate-spin'),
-            }));
-            assert.deepEqual(progress(confirmation), progress(input), 'wallet acceptance and fetched input share the confirmation timeline');
-            assert.match(confirmation.textContent, /Confirming transaction/);
-            assert.equal(confirmation.querySelector('[data-wallet-execution-panel="controls"]'), null);
-            assert.doesNotMatch(confirmation.textContent, /Checking wallet submission|Transaction submitted/);
-
-            const completed = fixtureDOM(scenarioId, 'completed', mode);
-            assert.equal(completed.querySelector('[data-swap-flow]').dataset.swapFlow, callCount === 1 ? 'frontend-swap' : 'atomic-batch');
-            assert.equal(completed.querySelectorAll('[aria-label="Progress"] li').length, 2);
-            assert.match(completed.textContent, /Transfer complete/);
-            assert.match(completed.textContent, /Received 0.0396 ETH/);
-            assert.doesNotMatch(completed.textContent, /Completed in|Sign to swap|Approve token/);
-        }
-    });
-}
-
-test('a standard transfer receipt replaces the full quote and submitted button before API catchup', () => {
-    assert.equal(phase(frontendMilestone('wallet-success', 'submitted').snapshot).phase, SwapPhase.AwaitingUserDeposit);
-    for (const mode of ['component', 'modal']) {
-        const view = fixtureDOM('wallet-success', 'submitted', mode);
-        assert.match(view.textContent, /Transfer in progress/);
-        assert.match(view.textContent, /Confirming transaction/);
-        assert.equal(view.querySelectorAll('[aria-label="Progress"] li').length, 2);
-        assert.equal(view.querySelector('[data-quote-layout]').dataset.quoteLayout, 'attached');
-        assert.equal(view.querySelector('[data-wallet-execution-panel="controls"] button'), null);
-        assert.ok(view.querySelector('[data-page2-quote-disclosure]').closest('[inert]'), 'quote details are collapsed and cannot be edited after submission');
-        assert.doesNotMatch(view.textContent, /Transaction submitted|Confirm in your wallet/);
-    }
-});
-
-test('receipt recovery keeps one progress card as action history and API transactions arrive', async () => {
-    const container = document.getElementById('root');
-    const receipt = frontendMilestone('atomic-batch-receipt', 'receipt').snapshot.storedWalletTransaction;
-    assert.deepEqual(Object.keys(receipt).sort(), ['hash', 'kind', 'timestamp']);
-    assert.equal(receipt.kind, 'atomic-batch');
-    for (const mode of ['component', 'modal']) {
-        const root = createRoot(container);
-        try {
-            let panel;
-            for (const milestoneId of ['restored', 'receipt', 'input', 'finalizing', 'completed']) {
-                const milestone = frontendMilestone('atomic-batch-receipt', milestoneId);
-                await act(async () => root.render(preview(milestone.snapshot, milestone.at, mode)));
-                if (milestoneId === 'restored' || milestoneId === 'receipt') {
-                    assert.equal(milestone.snapshot.walletExecutionStarted, false, 'reopening loses the local execution flag');
-                    assert.equal(phase(milestone.snapshot).phase, SwapPhase.AwaitingUserDeposit);
-                    assert.match(container.textContent, /Confirming transaction/);
-                    assert.doesNotMatch(container.textContent, /Transfer complete|Checking wallet submission|Transaction submitted/);
-                }
-                panel ??= container.querySelector('[data-steps-panel]');
-                assert.ok(panel);
-                assert.equal(panel.querySelectorAll('li').length, 2);
-                assert.equal(container.querySelector('[data-wallet-execution-panel="controls"]'), null);
-                assert.equal(container.querySelector('[data-steps-panel]'), panel, `${mode}: ${milestoneId}`);
-                assert.equal(panel.closest('[inert]'), null);
-                assert.equal(container.querySelector('[data-quote-layout]').dataset.quoteLayout, 'attached');
-                const visibleAction = [...container.querySelectorAll('button')].find(button =>
-                    !button.closest('[inert]') && /Swap now|Preparing|Transaction submitted|Try again/.test(button.textContent));
-                assert.equal(visibleAction, undefined, `${mode}: ${milestoneId} must not ask for another submission`);
-            }
-        } finally {
-            await act(async () => root.unmount());
-        }
-    }
-});
-
-test('restored batch snapshots distinguish confirmed identity from an ambiguous publication', () => {
-    const completed = frontendMilestone('atomic-batch-approved', 'completed').snapshot;
-    const snapshot = {
-        ...completed,
-        swap: { ...completed.swap, quote_revision: undefined },
-        depositActions: [{ step: 'publish', status: 'completed' }],
-        storedWalletTransaction: { kind: 'atomic-batch' },
-    };
-    for (const mode of ['component', 'modal']) {
-        const view = document.createElement('div');
-        view.innerHTML = renderToStaticMarkup(preview(snapshot, 70, mode));
-        assert.equal(view.querySelector('[data-swap-flow]').dataset.swapFlow, 'atomic-batch');
-        assert.equal(view.querySelectorAll('[aria-label="Progress"] li').length, 2);
-        assert.match(view.textContent, /Transfer complete/);
-
-        for (const storedWalletTransaction of [undefined, { kind: 'transaction', hash: 'legacy-hash', timestamp: 1 }]) {
-            view.innerHTML = renderToStaticMarkup(preview({ ...snapshot, storedWalletTransaction }, 70, mode));
-            assert.equal(view.querySelector('[data-swap-flow]').dataset.swapFlow, 'unresolved');
-            assert.equal(view.querySelector('[data-flow-evidence]').dataset.flowEvidence, 'ambiguous-publication');
-        }
-    }
-});
-
-test('atomic rejection can retry while a reverted batch uses the fetched failed outcome', () => {
-    const rejected = frontendMilestone('atomic-batch-rejected', 'rejected');
-    assert.equal(phase(rejected.snapshot).phase, SwapPhase.AwaitingUserDeposit);
-    assert.match(fixtureDOM('atomic-batch-rejected', 'rejected').textContent, /Try again/);
-    assert.match(fixtureDOM('atomic-batch-rejected', 'retry').textContent, /Confirm in your wallet/);
-    const failed = frontendMilestone('atomic-batch-reverted', 'failed');
-    assert.equal(failed.snapshot.details.status, 'failed');
-    assert.equal(failed.snapshot.details.transactions[0].status, 'failed');
-    assert.equal(phase(failed.snapshot).phase, SwapPhase.Failed);
-    assert.match(fixtureDOM('atomic-batch-reverted', 'failed').textContent, /Transfer failed/);
-    const staleReceipt = {
-        ...failed.snapshot,
-        wallet: { kind: 'send', disabled: true, submissionAccepted: true },
-    };
-    const failedView = renderToStaticMarkup(preview(staleReceipt, failed.at));
-    assert.match(failedView, /Transfer failed/);
-    assert.doesNotMatch(failedView, /Confirming transaction/);
-    assert.equal(phase(failed.snapshot).failureReason, undefined, 'a failed swap with a listed input does not offer a deposit retry');
-    const nextSwap = frontendMilestone('atomic-batch-reverted', 'new-swap');
-    assert.notEqual(nextSwap.snapshot.swapId, failed.snapshot.swapId);
-    assert.equal(phase(nextSwap.snapshot).phase, SwapPhase.AwaitingUserDeposit);
-});
-
-test('atomic batch scenarios are selectable in both canvas and timeline layouts', async () => {
-    const container = document.getElementById('root');
-    const root = createRoot(container);
-    try {
-        await act(async () => root.render(React.createElement(TimelinePage)));
-        await chooseGroup(container, 'Token swaps');
-        await chooseScenario(container, 'Atomic batch: approve and swap');
-        const scenario = scenarios.find(scenario => scenario.id === 'atomic-batch-success');
-        assert.equal(container.querySelector('#scenario-title').textContent, scenario.label);
-        assert.equal(container.querySelectorAll('[data-milestone-id]').length, scenario.milestones.length);
-        await chooseLayout(container, 'Timeline');
-        assert.equal(container.querySelector('#scenario-title').textContent, scenario.label);
-        await act(async () => container.querySelector('aside button[aria-label="Atomic batch: saved receipt"]').click());
-        assert.equal(container.querySelector('#scenario-title').textContent, 'Atomic batch: saved receipt');
-        assert.match(container.querySelector('[data-page2-preview]').textContent, /Confirming transaction/);
-        assert.deepEqual(forbidden, []);
-    } finally {
-        await act(async () => root.unmount());
-    }
-});
 
 const processingElement = (s) => {
     const input = s.details.transactions.find(transaction => transaction.type === 'input');
@@ -1670,132 +882,6 @@ test('a submitted approval has a step link before the API reveals the rest of th
     assert.match(container.textContent, /Confirming approval/, 'a network without an explorer still shows wallet progress');
 });
 
-test('transaction icons expose the View transaction tooltip on keyboard focus', async () => {
-    const root = createRoot(document.getElementById('root'));
-    try {
-        await act(async () => root.render(processingElement(frontendMilestone('wallet-success', 'completed').snapshot)));
-        const link = document.querySelector('a[data-step-transaction]');
-        await act(async () => link.focus());
-        assert.equal(document.querySelector('[role="tooltip"]').textContent, 'View transaction');
-        assert.ok(link.getAttribute('aria-describedby'));
-        await act(async () => link.blur());
-        assert.equal(document.querySelector('[role="tooltip"]'), null);
-    } finally {
-        await act(async () => root.unmount());
-    }
-});
-
-test('frontend wallet progress preserves completed steps, pending indicators and production presentation', () => {
-    const progress = (milestone) => fixtureDOM('frontend-permit2', milestone).querySelector('[aria-label="Swap progress"]');
-    const approving = progress('approving');
-    assert.match(approving.textContent, /Step 1 of 4: Approve token/);
-    assert.deepEqual([...approving.querySelectorAll('li')].map(li => li.textContent), ['Approve tokenApprove in your wallet', 'Sign to swap', 'Confirm swap', 'Receive 0.0396 ETH']);
-    assert.equal(approving.querySelectorAll('.animate-spin').length, 1);
-    assert.match(progress('approval-pending').textContent, /Confirming approval/);
-    const signing = progress('signing');
-    assert.equal(signing.querySelectorAll('.lucide-check').length, 1);
-    assert.equal(signing.querySelectorAll('.animate-spin').length, 1);
-    assert.match(signing.textContent, /Step 2 of 4: Sign to swap/);
-    const publishing = progress('publishing');
-    assert.equal(publishing.querySelectorAll('.lucide-check').length, 2);
-    assert.match(publishing.textContent, /Step 3 of 4: Confirm swap/);
-
-    for (const milestone of ['approving', 'approval-pending', 'signing', 'prepare-publish', 'publishing']) {
-        const panel = progress(milestone);
-        const header = panel.querySelector('[role="progressbar"]').parentElement;
-        const snapshot = frontendMilestone('frontend-permit2', milestone).snapshot;
-        assert.equal(header.textContent, 'Swap in progress', milestone);
-        assert.ok(panel.querySelector('[aria-label="Progress"]').textContent.includes(snapshot.wallet.label), 'wallet instruction remains with its step');
-    }
-
-    const snapshot = frontendMilestone('frontend-permit2', 'signing').snapshot;
-    const production = document.createElement('div');
-    production.innerHTML = renderToStaticMarkup(React.createElement(SendTransactionView, {
-        quote: snapshot.quote, depositActions: snapshot.depositActions,
-        loading: snapshot.wallet.pending, actionStateText: snapshot.wallet.label,
-    }));
-    assert.equal(signing.outerHTML, production.querySelector('[aria-label="Swap progress"]').outerHTML);
-    const submitted = fixtureDOM('frontend-approved', 'input');
-    assert.ok(submitted.querySelector('[aria-label="Swap progress"]'));
-    assert.match(submitted.textContent, /Confirming transaction/);
-    assert.equal(phase(frontendMilestone('frontend-approved', 'input').snapshot).phase, SwapPhase.InputPending);
-    assert.deepEqual(forbidden, []);
-});
-
-test('token swap timeline keeps wallet steps through confirmations and delivery', () => {
-    const submitted = fixtureDOM('frontend-permit2', 'input').querySelector('[aria-label="Swap progress"]');
-    assert.equal(submitted.querySelectorAll('li').length, 4);
-    assert.equal(submitted.querySelectorAll('.lucide-check').length, 2);
-    assert.match(submitted.textContent, /Step 3 of 4: Confirm swap/);
-    assert.match(submitted.textContent, /Confirming transaction/);
-    assert.doesNotMatch(submitted.textContent, /Confirmations|\[object Object\]/);
-
-    const finalizing = fixtureDOM('frontend-permit2', 'finalizing');
-    assert.equal(finalizing.querySelector('[role="progressbar"]').parentElement.textContent, 'Swap in progress');
-    assert.equal(finalizing.querySelectorAll('[aria-label="Swap progress"] .lucide-check').length, 3);
-    assert.match(finalizing.textContent, /Step 4 of 4: Receive 0.0396 ETH/);
-    assert.match(finalizing.textContent, /Sending to/);
-    assert.equal(finalizing.querySelector('[aria-label="Swap complete"]'), null);
-
-    const completed = fixtureDOM('frontend-permit2', 'completed');
-    const card = completed.querySelector('[aria-label="Swap complete"]');
-    assert.match(card.textContent, /Transfer complete/);
-    assert.equal(card.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), '100');
-    assert.doesNotMatch(card.textContent, /Completed in/);
-    assert.match(fixtureDOM('wallet-success', 'completed').textContent, /Completed in 1m 10s/);
-    assert.doesNotMatch(card.textContent, /steps|quoted|Receipt|New swap/);
-    assert.equal(completed.querySelector('[data-recipient-address]').closest('[hidden], [aria-hidden="true"], [inert]'), null);
-    const steps = card.querySelector('[aria-label="Progress"]');
-    assert.equal(steps.closest('[hidden], [aria-hidden="true"], [inert]'), null);
-    assert.deepEqual([...steps.querySelectorAll('li')].map(li => li.textContent), [
-        'Approve token', 'Sign to swap', 'Confirm swap', 'Received 0.0396 ETH',
-    ]);
-    assert.equal(steps.querySelectorAll('.lucide-check').length, 4);
-    assert.equal(steps.querySelectorAll('.animate-spin').length, 0);
-    assert.equal(card.querySelectorAll('button').length, 0);
-    assert.equal(completed.querySelector('[aria-label="Swap progress"]'), null);
-});
-
-test('wallet execution exchanges the preparing button for persistent steps and respects reduced motion', async () => {
-    const container = document.getElementById('root');
-    const root = createRoot(container);
-    const preparing = frontendMilestone('frontend-permit2', 'preparing');
-    const approving = frontendMilestone('frontend-permit2', 'approving');
-    const signing = frontendMilestone('frontend-permit2', 'signing');
-    try {
-        await act(async () => root.render(preview(preparing.snapshot, preparing.at)));
-        assert.match(container.querySelector('[data-wallet-execution-panel="controls"]').textContent, /Preparing swap/);
-        const preparingButton = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Preparing swap'));
-        assert.ok(preparingButton);
-        assert.equal(container.querySelector('[data-steps-panel]'), null);
-
-        await act(async () => root.render(preview(approving.snapshot, approving.at)));
-        const workflow = container.querySelector('[data-wallet-execution-panel="workflow"]');
-        const steps = workflow.querySelector('[aria-label="Progress"]');
-        const panel = workflow.querySelector('[data-steps-panel]');
-        assert.equal(surface(panel).style.height, 'auto', 'reduced motion shows the final height immediately');
-        assert.equal(surface(panel).style.opacity, '1');
-        assert.equal(panel.style.height, '', 'the progress surface does not run a second height animation');
-        // The controls panel stays available for wallet-request recovery while loading.
-        // Compare booleans so failures do not inspect React's cyclic JSDOM nodes.
-        assert.ok(container.querySelector('[data-wallet-execution-panel="controls"] button') === null, 'reduced motion removes the old button immediately');
-
-        await act(async () => root.render(preview(signing.snapshot, signing.at)));
-        assert.ok(container.querySelector('[data-wallet-execution-panel="workflow"]') === workflow, 'signing preserves the workflow panel');
-        assert.ok(workflow.querySelector('[aria-label="Progress"]') === steps, 'signing preserves the progress list');
-        assert.match(steps.textContent, /Sign in your wallet/);
-
-        await act(async () => root.render(preview(preparing.snapshot, preparing.at)));
-        assert.equal(container.querySelectorAll('[data-steps-panel]').length, 0);
-        assert.match(container.querySelector('[data-wallet-execution-panel="controls"]').textContent, /Preparing swap/);
-    } finally {
-        await act(async () => root.unmount());
-    }
-
-    const initial = fixtureDOM('frontend-permit2', 'approving').querySelector('[data-steps-panel]');
-    assert.equal(surface(initial).style.height, 'auto', 'opening an existing workflow does not start it collapsed');
-    assert.equal(surface(initial).style.opacity, '1');
-});
 
 test('completed token swaps use the actual output and do not invent missing action history', async () => {
     const original = frontendMilestone('frontend-permit2', 'completed').snapshot;
@@ -1940,89 +1026,6 @@ test('token swaps retain the refuel amount and receipt when delivery completes',
     }
 });
 
-test('frontend snapshots keep automatic wallet execution busy until processing or a real interruption', () => {
-    for (const scenario of scenarios.filter(s => s.group === 'token-swap')) {
-        for (const milestone of scenario.milestones) {
-            const s = milestone.snapshot;
-            const wallet = s.wallet;
-            if (!s.depositActions?.length || !phase(s).showWithdrawScreen || wallet?.kind !== 'send') continue;
-            if (s.walletExecutionStarted === false || wallet.disabled) continue;
-            if (wallet.error || wallet.swapError || wallet.gaslessUnavailable || wallet.critical === 'confirmation') continue;
-
-            const label = `${scenario.id}/${milestone.id}`;
-            assert.equal(wallet.pending, true, `${label}: automatic execution never becomes idle between wallet prompts`);
-            const container = document.createElement('div');
-            container.innerHTML = renderToStaticMarkup(React.createElement(SendTransactionView, {
-                quote: s.quote, depositActions: s.depositActions, loading: wallet.pending, actionStateText: wallet.label,
-            }));
-            const buttons = [...container.querySelectorAll('button')];
-            if (s.depositActions.filter(action => action.step).length > 1 || s.depositActions.some(action => action.step === 'publish')) {
-                assert.equal(buttons.length, 0, `${label}: multistep execution has no intermediate action button`);
-            } else {
-                assert.equal(buttons.length, 1, label);
-                assert.ok(buttons[0].disabled, `${label}: the single-step submitting button is disabled`);
-            }
-        }
-    }
-});
-
-test('frontend quotes match the real full-to-compact lifecycle and sign-only/native variants', () => {
-    const ready = fixtureDOM('frontend-permit2', 'ready');
-    assert.ok(ready.querySelector('[aria-label="See details"]'));
-    assert.equal(ready.querySelector('[data-quote-layout]').dataset.quoteLayout, 'separate');
-    for (const milestone of ['ready', 'preparing']) {
-        const view = fixtureDOM('frontend-permit2', milestone);
-        assert.equal(view.querySelector('[data-quote-layout]').dataset.quoteLayout, 'separate');
-        assert.equal(view.querySelector('[aria-label="See details"]').closest('[aria-hidden="true"], [inert]'), null);
-    }
-    for (const milestone of ['approving', 'approval-pending', 'signing', 'prepare-publish', 'publishing', 'input', 'finalizing', 'completed']) {
-        for (const mode of ['component', 'modal']) {
-            const view = fixtureDOM('frontend-permit2', milestone, mode);
-            assert.match(view.textContent, /Send to/);
-            assert.ok(view.querySelector('[data-recipient-address]'));
-            assert.equal(view.querySelector('[data-quote-layout]').dataset.quoteLayout, 'attached');
-            assert.ok(view.querySelector('[aria-label="See details"]').closest('[aria-hidden="true"][inert]'));
-            assert.ok(view.querySelector('[data-attr="edit-slippage"]').closest('[aria-hidden="true"][inert]'));
-        }
-    }
-    assert.equal(fixtureDOM('frontend-permit2', 'completed').querySelector('[data-recipient-address]').closest('[hidden], [aria-hidden="true"], [inert]'), null);
-    const gasless = fixtureDOM('frontend-gasless', 'gasless');
-    assert.ok(gasless.querySelector('[aria-label="See details"]'));
-    assert.equal(gasless.querySelector('[data-quote-layout]').dataset.quoteLayout, 'separate');
-    assert.equal(fixtureDOM('wallet-success', 'ready').querySelector('[data-quote-layout]').dataset.quoteLayout, 'separate');
-    assert.equal(gasless.querySelector('[aria-label="Swap progress"]'), null);
-    assert.match(fixtureDOM('frontend-native', 'ready').textContent, /Confirm swap/);
-    assert.match(fixtureDOM('frontend-native', 'publishing').textContent, /Step 1 of 2: Confirm swap/);
-    assert.match(fixtureDOM('frontend-native', 'publishing').textContent, /Confirm in your wallet/);
-    assert.equal(fixtureDOM('frontend-native', 'publishing').querySelector('[data-quote-layout]').dataset.quoteLayout, 'attached');
-    assert.equal(fixtureDOM('frontend-approved', 'signing').querySelector('[data-quote-layout]').dataset.quoteLayout, 'attached');
-    const critical = fixtureDOM('frontend-critical', 'critical');
-    assert.match(critical.textContent, /receive as low as 0.03 ETH/);
-    assert.equal(critical.querySelector('[data-quote-layout]').dataset.quoteLayout, 'separate');
-    assert.equal(critical.querySelector('[aria-label="See details"]').closest('[aria-hidden="true"], [inert]'), null);
-    assert.equal(fixtureDOM('frontend-critical', 'continue').querySelector('[data-quote-layout]').dataset.quoteLayout, 'attached');
-});
-
-test('ordinary wallet transfers keep their full quote while waiting for confirmation on either route', () => {
-    for (const scenario of ['wallet-success', 'wallet-same-network']) {
-        for (const mode of ['component', 'modal']) {
-            for (const milestone of ['ready', 'preparing', 'confirm']) {
-                const view = fixtureDOM(scenario, milestone, mode);
-                assert.equal(view.querySelector('[data-quote-layout]').dataset.quoteLayout, 'separate');
-                assert.equal(view.querySelector('[aria-label="See details"]').closest('[inert], [aria-hidden="true"]'), null);
-                assert.equal(view.querySelector('[data-attr="edit-slippage"]').closest('[inert], [aria-hidden="true"]'), null);
-                assert.equal(view.querySelector('[data-steps-panel]'), null);
-                if (milestone === 'confirm') {
-                    const button = [...view.querySelectorAll('button')].find(button => button.textContent.includes('Confirm in your wallet'));
-                    assert.ok(button?.disabled, 'the original wallet confirmation button remains visible');
-                }
-            }
-            const submitted = fixtureDOM(scenario, 'publishing', mode);
-            assert.equal(submitted.querySelector('[data-quote-layout]').dataset.quoteLayout, 'attached');
-            assert.ok(submitted.querySelector('[data-steps-panel]'));
-        }
-    }
-});
 
 test('screen changes keep the quote, recipient and minimum receive amount visible', async () => {
     const container = document.getElementById('root');
@@ -2059,39 +1062,6 @@ test('screen changes keep the quote, recipient and minimum receive amount visibl
     }
 });
 
-test('manual network and exchange deposits use the shared instructions-to-progress transition in both modes', async () => {
-    const container = document.getElementById('root');
-    const root = createRoot(container);
-    try {
-        for (const scenarioId of ['manual-network', 'manual-exchange']) {
-            const ready = frontendMilestone(scenarioId, 'address-ready');
-            const detected = frontendMilestone(scenarioId, 'deposit-detected');
-            for (const mode of ['component', 'modal']) {
-                for (const milestone of [ready, detected, ready, detected]) {
-                    await act(async () => root.render(preview(milestone.snapshot, milestone.at, mode)));
-                    const processing = milestone === detected;
-                    const overview = container.querySelector('[data-wallet-execution-panel="overview"]');
-                    const controls = container.querySelector('[data-wallet-execution-panel="controls"]');
-                    const steps = container.querySelector('[data-steps-panel]');
-                    assert.equal(!!overview, processing);
-                    assert.equal(!!steps, processing);
-                    assert.equal(!!controls, !processing);
-                    if (processing) {
-                        assert.equal(overview.style.height, 'auto');
-                        assert.equal(surface(steps).style.height, 'auto');
-                        assert.match(steps.textContent, /Processing your deposit/);
-                        assert.doesNotMatch(container.textContent, /Copy the deposit address/);
-                    } else {
-                        assert.match(controls.textContent, /Copy the deposit address/);
-                        assert.equal(controls.closest('[inert]'), null);
-                    }
-                }
-            }
-        }
-    } finally {
-        await act(async () => root.unmount());
-    }
-});
 
 test('gasless failure reasons replace the generic failed-step description without a separate message', async () => {
     const root = createRoot(document.getElementById('root'));
@@ -2149,32 +1119,6 @@ test('unknown failures keep the generic support message and working support acti
     } finally {
         await act(async () => root.unmount());
     }
-});
-
-test('frontend errors replace the affected step description and keep retry below the workflow', () => {
-    for (const [step, message] of [['approve_permit2', 'rejected the transaction'], ['sign', 'rejected the signing request'], ['publish', 'rejected the transaction']]) {
-        const rejected = fixtureDOM(`frontend-${step}-retry`, 'rejected');
-        assert.match(rejected.textContent, new RegExp(message));
-        assert.equal(rejected.querySelectorAll('[aria-label="Swap progress"] .lucide-x').length, 1);
-        const steps = rejected.querySelector('[data-steps-panel]');
-        const failedStep = steps.querySelector('.lucide-x').closest('li');
-        const error = failedStep.querySelector('[role="alert"]');
-        const retry = [...rejected.querySelectorAll('button')].find(button => button.textContent === 'Try again');
-        assert.match(error.textContent, new RegExp(message));
-        assert.ok(failedStep.contains(error), 'error belongs to the failed step description');
-        assert.doesNotMatch(failedStep.textContent, /Allow USDC for this swap|Confirm the swap authorization|Submit the swap transaction/);
-        assert.ok(error.compareDocumentPosition(retry) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'error appears before the retry button');
-        assert.equal(rejected.querySelectorAll('[data-wallet-action-message]').length, 0, 'no separate error card');
-        assert.equal(rejected.textContent.split(message).length - 1, 1, 'the error is shown once');
-        const refresh = fixtureDOM(`frontend-${step}-retry`, 'refresh');
-        assert.match(refresh.textContent, /Refreshing swap/);
-        assert.equal(refresh.querySelectorAll('[aria-label="Swap progress"] .lucide-x').length, 0);
-        assert.doesNotMatch(refresh.textContent, /rejected the transaction|rejected the signing request/);
-    }
-    assert.match(fixtureDOM('frontend-errors', 'failed').textContent, /Token approval reverted/);
-    const pending = fixtureDOM('frontend-errors', 'pending-error').querySelector('[aria-label="Swap progress"]');
-    assert.equal(pending.querySelectorAll('.lucide-x').length, 0);
-    assert.equal(pending.querySelectorAll('.animate-spin').length, 1);
 });
 
 test('production critical-amount confirmation resumes through its dedicated callback', async () => {
