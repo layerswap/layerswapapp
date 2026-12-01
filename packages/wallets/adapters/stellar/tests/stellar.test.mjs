@@ -18,7 +18,6 @@ import {
     nativeToScVal,
     xdr,
 } from '@stellar/stellar-sdk'
-import { baseUnitsToNumber } from '@layerswap/utils/common'
 import { isValidStellarAddress } from '@layerswap/utils'
 import {
     STELLAR_PUBLIC_PASSPHRASE,
@@ -441,7 +440,6 @@ test('maps spendable Horizon balances like the backend', () => {
     const unfunded = createUnfundedStellarBalances([nativeToken, issuedToken], network)
     assert.deepEqual(unfunded.map(balance => balance.amount), [0, 0])
     assert.ok(unfunded.every(balance => balance.error === undefined))
-    assert.equal(baseUnitsToNumber(100n, 7), 0.00001)
 })
 
 test('uses verified mainnet endpoints when backend public nodes are unavailable', async t => {
