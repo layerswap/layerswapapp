@@ -13,9 +13,8 @@ import LayerSwapLogoSmall from "../icons/LayerSwapLogoSmall"
 import { ResponsiveModal } from "../modal/ResponsiveModal"
 import { VaulDrawer } from "../modal/vaul-drawer/VaulDrawer"
 import { themeCssVariables } from "../theme/themeVariables"
-import { useHydrated } from "../lib/useHydrated"
 import type { ConnectChain } from "./chains"
-import { connectStore, type LayerswapConnectActions } from "./connectStore"
+import { connectStore, useConnectOwnership, type LayerswapConnectActions } from "./connectStore"
 import { ConnectBodyView, ConnectDrawerHeaderView, ConnectPanelView, ConnectTriggerView, connectHeader, connectTransitionKey, type ConnectView } from "./ConnectViews"
 
 export type LayerswapConnectMode = "modal" | "drawer" | "inline"
@@ -42,44 +41,31 @@ export type LayerswapConnectHandle = LayerswapConnectActions
 
 const SCOPE_RESET = { backgroundColor: 'transparent', overflow: 'visible' } as const
 
-// The wallet stores underneath are global to the page, so only one instance
-// may be live; a second one renders nothing instead of sharing them.
-let liveInstances = 0
-
 export const LayerswapConnect = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(function LayerswapConnect(props, ref) {
     const { version, theme, chains, walletProviders, appName } = props
-    const [duplicate, setDuplicate] = useState(false)
+    // The wallet stores underneath are global to the page, so only one instance renders.
+    // Claimed in an effect, so nothing renders on the server or during hydration either.
+    const owns = useConnectOwnership()
 
     useEffect(() => {
-        liveInstances++
-        if (liveInstances > 1) {
-            console.error('[layerswap/connect] Only one <LayerswapConnect> can be mounted per page; this instance will not render.')
-            setDuplicate(true)
-        }
-        return () => { liveInstances-- }
-    }, [])
-
-    useEffect(() => {
+        if (!owns) return
         const hasEvmProvider = walletProviders.some(p => p.id === 'evm')
         const hasEvmChain = chains.some(c => c.type === NetworkType.EVM)
         if (hasEvmProvider && !hasEvmChain) {
             console.warn('[layerswap/connect] EVM wallets need at least one EVM chain in `chains`, unless the EVM provider was created with your own wagmi config.')
         }
-    }, [])
-
-    // Wallet providers read the environment while they are created, so set it during render.
-    // Always set, so an omitted version doesn't inherit an earlier mount's.
-    setApiVersion(version ?? "mainnet")
+    },[owns])
 
     const themeCss = useMemo(() => `:root {${themeCssVariables(theme)}}`, [theme])
     // Kept above the provider wrappers: a lazy provider that adds one remounts everything below them.
     const [accountOpen, setAccountOpen] = useState(false)
     const reportedWallets = useRef<Map<string, Wallet>>(new Map())
-    useEffect(() => () => connectStore.reset(), [])
-    // Wallet state only exists in the browser, so render nothing on the server and during hydration.
-    const hydrated = useHydrated()
 
-    if (duplicate || !hydrated) return null
+    if (!owns) return null
+
+    // Wallet providers read the environment while they are created, so set it during render.
+    // Always set, so an omitted version doesn't inherit an earlier mount's.
+    setApiVersion(version ?? "mainnet")
 
     return (
         // The scope class also carries the page-body styles; keep them off the host page, as LayerswapProvider does.

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import type { Wallet } from "@layerswap/widget-types"
 
 export type LayerswapConnectActions = {
@@ -50,6 +50,35 @@ export const connectStore = {
         listeners.add(listener)
         return () => { listeners.delete(listener) }
     },
+}
+
+let owner: symbol | null = null
+
+/**
+ * Claims the single per-page slot; `true` once this instance owns it. Rejected
+ * instances never hold the slot, and only the owner resets the store on unmount.
+ */
+export function useConnectOwnership(): boolean {
+    const [token] = useState(() => Symbol('LayerswapConnect'))
+    const [owns, setOwns] = useState(false)
+
+    useEffect(() => {
+        if (owner !== null && owner !== token) {
+            console.error('[layerswap/connect] Only one <LayerswapConnect> can be mounted per page; this instance will not render.')
+            // Strict Mode replays can hand the slot to another instance mid-replay.
+            setOwns(false)
+            return
+        }
+        owner = token
+        setOwns(true)
+        return () => {
+            if (owner !== token) return
+            owner = null
+            connectStore.reset()
+        }
+    }, [token])
+
+    return owns
 }
 
 /** Connected wallets, open state and actions of the mounted `<LayerswapConnect>`. */
