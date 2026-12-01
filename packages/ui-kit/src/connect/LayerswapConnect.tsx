@@ -2,7 +2,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ButtonHTMLAttributes, type Dispatch, type MouseEvent, type MutableRefObject, type ReactNode, type SetStateAction } from "react"
 import clsx from "clsx"
 import { setApiVersion } from "@layerswap/utils"
-import { WalletProvidersRoot, useWallet, useWalletProviderSnapshots } from "@layerswap/wallet-core"
+import { WalletProvidersRoot, useWallet, useWalletProviderSnapshots, useWalletProvidersReady } from "@layerswap/wallet-core"
 import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
 import { NetworkType, type Wallet, type WidgetConfig } from "@layerswap/widget-types"
 import { WalletModalProvider, useConnectModal } from "../wallet-modal/WalletModalProvider"
@@ -114,6 +114,8 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
     const { providers } = useWallet(chains)
     const snapshots = useWalletProviderSnapshots()
     const wallets = useMemo(() => snapshots.flatMap(p => p.connectedWallets ?? []), [snapshots])
+    // The registry is empty until providers publish, on mount and after a wrapper remounts it.
+    const ready = useWalletProvidersReady()
 
     const surfaceOpen = mode === "inline" ? flow.open : (flow.open || accountOpen)
     const view: ConnectView = flow.open || wallets.length === 0 ? "connect" : "account"
@@ -141,13 +143,13 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
 
     // Inline mode keeps the connect flow open whenever nothing is connected.
     useEffect(() => {
-        if (mode !== "inline" || wallets.length > 0 || flow.open) return
+        if (!ready || mode !== "inline" || wallets.length > 0 || flow.open) return
         flow.setPresentation("inline")
         flow.setOpen(true)
-    }, [mode, wallets.length, flow.open])
+    }, [ready, mode, wallets.length, flow.open])
 
     const { shown, requestOpen, requestClose } = useOpenState(mode === "inline" ? undefined : openProp, surfaceOpen, openSurface, closeAll, onOpenChange)
-    useWalletCallbacks(reportedWallets, wallets, onConnect, onDisconnect, onWalletsChange)
+    useWalletCallbacks(reportedWallets, ready, wallets, onConnect, onDisconnect, onWalletsChange)
 
     const actions = useMemo<LayerswapConnectActions>(() => ({
         open: () => flow.connect(),
@@ -157,8 +159,9 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
 
     useImperativeHandle(ref, () => actions, [actions])
     useEffect(() => {
+        if (!ready) return
         connectStore.set({ wallets, isOpen: shown, isMounted: true, ...actions })
-    }, [wallets, shown, actions])
+    }, [ready, wallets, shown, actions])
 
     const ecosystem = !!flow.selectedMultiChainConnector && !flow.selectedConnector
     const subView = !!(flow.selectedConnector || flow.selectedMultiChainConnector)
@@ -306,6 +309,7 @@ const walletId = (wallet: Wallet) => `${wallet.providerName}:${wallet.internalId
 
 function useWalletCallbacks(
     previous: MutableRefObject<Map<string, Wallet>>,
+    ready: boolean,
     wallets: Wallet[],
     onConnect: ((wallet: Wallet) => void) | undefined,
     onDisconnect: ((wallet: Wallet) => void) | undefined,
@@ -315,6 +319,7 @@ function useWalletCallbacks(
     callbacks.current = { onConnect, onDisconnect, onWalletsChange }
 
     useEffect(() => {
+        if (!ready) return
         const next = new Map(wallets.map(w => [walletId(w), w]))
         const before = previous.current
         let changed = next.size !== before.size
@@ -329,5 +334,5 @@ function useWalletCallbacks(
         }
         previous.current = next
         if (changed) callbacks.current.onWalletsChange?.(wallets)
-    }, [wallets])
+    }, [ready, wallets])
 }
