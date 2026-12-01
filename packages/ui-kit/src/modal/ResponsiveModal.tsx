@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, type ReactElement, type ReactNode } from "react";
 import { useWindowDimensions } from "@layerswap/utils/react";
-import { Dialog, DialogContent, DialogTrigger } from "../shadcn/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "../shadcn/dialog";
 import { FamilyDrawer, type ViewsRegistry } from "./family-drawer/FamilyDrawer";
 
 export type ResponsiveModalProps = {
@@ -9,6 +9,8 @@ export type ResponsiveModalProps = {
     onOpenChange: (open: boolean) => void;
     /** A single element that opens the modal when clicked. */
     trigger: ReactElement;
+    /** The dialog's accessible name. */
+    title: string;
     /** The hosted view. It supplies its own surface. */
     children: ReactNode;
 };
@@ -17,7 +19,7 @@ export type ResponsiveModalProps = {
  * A centered dialog on desktop and a draggable bottom sheet on mobile. The
  * hosted view supplies its own surface, and outside clicks don't dismiss it.
  */
-export function ResponsiveModal({ open, onOpenChange, trigger, children }: ResponsiveModalProps) {
+export function ResponsiveModal({ open, onOpenChange, trigger, title, children }: ResponsiveModalProps) {
     const { isMobile } = useWindowDimensions();
 
     // The drawer view must stay the same component across renders, or the
@@ -52,8 +54,10 @@ export function ResponsiveModal({ open, onOpenChange, trigger, children }: Respo
             <DialogContent
                 onInteractOutside={(e) => e.preventDefault()}
                 showCloseButton={false}
+                aria-describedby={undefined}
                 className="!p-0 !bg-transparent !ring-0 !gap-0 sm:!max-w-md *:min-w-0"
             >
+                <DialogTitle className="sr-only">{title}</DialogTitle>
                 {children}
             </DialogContent>
         </Dialog>

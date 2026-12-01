@@ -153,7 +153,7 @@ export const DepositComponent: FC<DepositProps> = ({ mode = "inline", buttonLabe
         );
 
         return (
-            <ResponsiveModal open={open} onOpenChange={handleOpenChange} trigger={triggerButton}>
+            <ResponsiveModal open={open} onOpenChange={handleOpenChange} trigger={triggerButton} title={props.title || buttonLabel}>
                 <DepositCard {...props} onClose={closeDeposit} />
             </ResponsiveModal>
         );

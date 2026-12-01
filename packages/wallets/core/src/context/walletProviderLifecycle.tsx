@@ -1,6 +1,6 @@
 "use client";
 import type { LayerswapNetwork } from '@layerswap/widget-types';
-import { createElement, useMemo, type FC, type ReactNode } from "react";
+import { createElement, useMemo, type ComponentType, type FC, type ReactNode } from "react";
 import { isWalletProviderDescriptor, type WalletProviderDescriptor } from "@/types/wallet";
 import type { WalletProvider, WalletWrapper } from "@/types/provider";
 import { DescriptorHydrationBoundary, WalletProvidersRegistryProvider } from "./WalletProvidersRegistryProvider";
@@ -31,20 +31,26 @@ export function WalletProvidersRoot<Network extends LayerswapNetwork = Layerswap
     networks,
     walletProviders,
     appName,
+    shell: Shell,
     children,
 }: {
     networks: Network[]
     walletProviders: ProviderEntry<Network>[]
     appName?: string
+    /** Rendered above the provider wrappers, so its state survives a lazy provider adding one. */
+    shell?: ComponentType<{ children: ReactNode }>
     children: ReactNode
 }) {
     return (
         <DescriptorHydrationBoundary walletProviders={walletProviders}>
-            {(resolved) => (
-                <ResolvedWalletProviders networks={networks} walletProviders={resolved} appName={appName}>
-                    {children}
-                </ResolvedWalletProviders>
-            )}
+            {(resolved) => {
+                const stack = (
+                    <ResolvedWalletProviders networks={networks} walletProviders={resolved} appName={appName}>
+                        {children}
+                    </ResolvedWalletProviders>
+                )
+                return Shell ? <Shell>{stack}</Shell> : stack
+            }}
         </DescriptorHydrationBoundary>
     )
 }

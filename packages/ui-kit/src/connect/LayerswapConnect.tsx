@@ -1,5 +1,5 @@
 "use client"
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ButtonHTMLAttributes, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react"
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ButtonHTMLAttributes, type Dispatch, type MouseEvent, type MutableRefObject, type ReactNode, type SetStateAction } from "react"
 import clsx from "clsx"
 import { setApiVersion } from "@layerswap/utils"
 import { WalletProvidersRoot, useWallet, useWalletProviderSnapshots } from "@layerswap/wallet-core"
@@ -71,6 +71,10 @@ export const LayerswapConnect = forwardRef<LayerswapConnectHandle, LayerswapConn
     if (version) setApiVersion(version)
 
     const themeCss = useMemo(() => `:root {${themeCssVariables(theme)}}`, [theme])
+    // Kept above the provider wrappers: a lazy provider that adds one remounts everything below them.
+    const [accountOpen, setAccountOpen] = useState(false)
+    const reportedWallets = useRef<Map<string, Wallet>>(new Map())
+    useEffect(() => () => connectStore.reset(), [])
     // Wallet state only exists in the browser, so render nothing on the server and during hydration.
     const hydrated = useHydrated()
 
@@ -80,12 +84,10 @@ export const LayerswapConnect = forwardRef<LayerswapConnectHandle, LayerswapConn
         // The scope class also carries the page-body styles; keep them off the host page, as LayerswapProvider does.
         <div className="layerswap-styles" style={SCOPE_RESET}>
             <style>{themeCss}</style>
-            <WalletProvidersRoot networks={chains} walletProviders={walletProviders} appName={appName}>
-                <WalletModalProvider>
-                    <ConnectAdapters chains={chains}>
-                        <ConnectRoot {...props} ref={ref} />
-                    </ConnectAdapters>
-                </WalletModalProvider>
+            <WalletProvidersRoot networks={chains} walletProviders={walletProviders} appName={appName} shell={WalletModalProvider}>
+                <ConnectAdapters chains={chains}>
+                    <ConnectRoot {...props} ref={ref} accountOpen={accountOpen} setAccountOpen={setAccountOpen} reportedWallets={reportedWallets} />
+                </ConnectAdapters>
             </WalletProvidersRoot>
         </div>
     )
@@ -100,13 +102,18 @@ function ConnectAdapters({ chains, children }: { chains: ConnectChain[], childre
     return <WalletListAdaptersProvider adapters={adapters}>{children}</WalletListAdaptersProvider>
 }
 
-const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(function ConnectRoot(props, ref) {
-    const { mode, chains, open: openProp, onOpenChange, onConnect, onDisconnect, onWalletsChange, container } = props
+type ConnectRootProps = LayerswapConnectProps & {
+    accountOpen: boolean
+    setAccountOpen: Dispatch<SetStateAction<boolean>>
+    reportedWallets: MutableRefObject<Map<string, Wallet>>
+}
+
+const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(function ConnectRoot(props, ref) {
+    const { mode, chains, open: openProp, onOpenChange, onConnect, onDisconnect, onWalletsChange, container, accountOpen, setAccountOpen, reportedWallets } = props
     const flow = useConnectModal()
     const { providers } = useWallet(chains)
     const snapshots = useWalletProviderSnapshots()
     const wallets = useMemo(() => snapshots.flatMap(p => p.connectedWallets ?? []), [snapshots])
-    const [accountOpen, setAccountOpen] = useState(false)
 
     const surfaceOpen = mode === "inline" ? flow.open : (flow.open || accountOpen)
     const view: ConnectView = flow.open || wallets.length === 0 ? "connect" : "account"
@@ -140,7 +147,7 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(fu
     }, [mode, wallets.length, flow.open])
 
     const { shown, requestOpen, requestClose } = useOpenState(mode === "inline" ? undefined : openProp, surfaceOpen, openSurface, closeAll, onOpenChange)
-    useWalletCallbacks(wallets, onConnect, onDisconnect, onWalletsChange)
+    useWalletCallbacks(reportedWallets, wallets, onConnect, onDisconnect, onWalletsChange)
 
     const actions = useMemo<LayerswapConnectActions>(() => ({
         open: () => flow.connect(),
@@ -152,7 +159,6 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(fu
     useEffect(() => {
         connectStore.set({ wallets, isOpen: shown, isMounted: true, ...actions })
     }, [wallets, shown, actions])
-    useEffect(() => () => connectStore.reset(), [])
 
     const ecosystem = !!flow.selectedMultiChainConnector && !flow.selectedConnector
     const subView = !!(flow.selectedConnector || flow.selectedMultiChainConnector)
@@ -182,6 +188,7 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(fu
                 open={shown}
                 onOpenChange={(next) => next ? requestOpen() : requestClose()}
                 trigger={trigger}
+                title={header.title}
             >
                 <ConnectPanelView frameId="layerswap-connect" header={header} onBack={onBack} showClose onClose={requestClose} transitionKey={transitionKey}>
                     <ConnectBodyView view={view} wallets={wallets} connectors={connectors} />
@@ -298,12 +305,12 @@ function useOpenState(
 const walletId = (wallet: Wallet) => `${wallet.providerName}:${wallet.internalId ?? wallet.id}:${wallet.address}`
 
 function useWalletCallbacks(
+    previous: MutableRefObject<Map<string, Wallet>>,
     wallets: Wallet[],
     onConnect: ((wallet: Wallet) => void) | undefined,
     onDisconnect: ((wallet: Wallet) => void) | undefined,
     onWalletsChange: ((wallets: Wallet[]) => void) | undefined,
 ) {
-    const previous = useRef<Map<string, Wallet>>(new Map())
     const callbacks = useRef({ onConnect, onDisconnect, onWalletsChange })
     callbacks.current = { onConnect, onDisconnect, onWalletsChange }
 

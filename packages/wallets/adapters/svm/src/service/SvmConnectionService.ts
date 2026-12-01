@@ -17,6 +17,17 @@ const SOLANA_HIDDEN_WC_NAME = 'Hidden WalletConnect'
 const SVM_NS = solanaWalletConnectChain.namespace
 
 const normalizeWcName = (name?: string) => name === SOLANA_HIDDEN_WC_NAME ? SOLANA_WC_MODAL_NAME : name
+const networkSupport: Record<string, string[]> = {
+    soon: ['okx wallet', 'tokenpocket', 'nightly'],
+    eclipse: ['nightly', 'backpack'],
+}
+
+function resolveSupportedNetworks(supportedNetworks: string[], connectorId: string): string[] {
+    return supportedNetworks.filter((network) => {
+        const restrictedToConnectors = networkSupport[network.split('_')[0].toLowerCase()]
+        return !restrictedToConnectors || restrictedToConnectors.includes(connectorId?.toLowerCase())
+    })
+}
 
 export class SvmConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<WalletConnectServiceDeps, Network> {
     private _networks: Network[] = []
@@ -107,7 +118,7 @@ export class SvmConnectionService<Network extends LayerswapNetwork = LayerswapNe
         const displayId = dynamicMeta?.id || normalizedName
         const displayIconRaw = dynamicMeta?.icon || snapshot.icon
 
-        const supported = this._supported
+        const supported = resolveSupportedNetworks(this._supported, displayId)
         return {
             id: displayId,
             address: activeAddress,
@@ -156,9 +167,9 @@ export class SvmConnectionService<Network extends LayerswapNetwork = LayerswapNe
         if (!network) return false
         if (!connectorId) return true
         if (!purpose) {
-            return false
+            return resolveSupportedNetworks([network], connectorId).length === 0
         }
-        const supported = this._supported
+        const supported = resolveSupportedNetworks(this._supported, connectorId)
         return supported.length === 0 || !supported.includes(network)
     }
 
@@ -285,7 +296,7 @@ export class SvmConnectionService<Network extends LayerswapNetwork = LayerswapNe
 
             if (!newAddress || !connectedAdapter || !displayId) return undefined
 
-            const supported = this._supported
+            const supported = resolveSupportedNetworks(this._supported, displayId)
             const wallet: Wallet = {
                 id: displayId,
                 address: newAddress,
