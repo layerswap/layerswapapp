@@ -23,9 +23,10 @@ const networkSupport: Record<string, string[]> = {
 }
 
 function resolveSupportedNetworks(supportedNetworks: string[], connectorId: string): string[] {
+    const connector = walletKey(connectorId ?? '')
     return supportedNetworks.filter((network) => {
         const restrictedToConnectors = networkSupport[network.split('_')[0].toLowerCase()]
-        return !restrictedToConnectors || restrictedToConnectors.includes(connectorId?.toLowerCase())
+        return !restrictedToConnectors || restrictedToConnectors.some(name => walletKey(name) === connector)
     })
 }
 
@@ -226,6 +227,9 @@ export class SvmConnectionService<Network extends LayerswapNetwork = LayerswapNe
 
             const targetAdapter = useWalletConnect ? hiddenWcAdapter : installedAdapter
             if (!targetAdapter) throw new Error('Connector not found')
+            if (this._supported.length > 0 && resolveSupportedNetworks(this._supported, identity?.id ?? targetAdapter.name).length === 0) {
+                throw new Error('This wallet does not support the configured Solana networks.')
+            }
 
             // Every registry wallet uses the same hidden transport. A new wallet
             // selection must pair again, not relabel its predecessor's session.

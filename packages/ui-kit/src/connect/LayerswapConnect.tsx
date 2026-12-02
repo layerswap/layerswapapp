@@ -4,7 +4,7 @@ import clsx from "clsx"
 import { setApiVersion } from "@layerswap/utils"
 import { WalletProvidersRoot, useWallet, useWalletProviderSnapshots, useWalletProvidersReady } from "@layerswap/wallet-core"
 import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
-import { NetworkType, type Wallet, type WidgetConfig } from "@layerswap/widget-types"
+import type { Wallet, WidgetConfig } from "@layerswap/widget-types"
 import { WalletModalProvider, useConnectModal } from "../wallet-modal/WalletModalProvider"
 import { ConnectorsList } from "../wallet-modal/ConnectorsList"
 import { WalletListAdaptersProvider, useWalletListAdapters, type WalletListAdapters } from "../lib/adapters"
@@ -13,7 +13,7 @@ import LayerSwapLogoSmall from "../icons/LayerSwapLogoSmall"
 import { ResponsiveModal } from "../modal/ResponsiveModal"
 import { VaulDrawer } from "../modal/vaul-drawer/VaulDrawer"
 import { themeCssVariables } from "../theme/themeVariables"
-import type { ConnectChain } from "./chains"
+import { providersForChains, type ConnectChain } from "./chains"
 import { connectStore, useConnectOwnership, type LayerswapConnectActions } from "./connectStore"
 import { ConnectBodyView, ConnectDrawerHeaderView, ConnectPanelView, ConnectTriggerView, connectHeader, connectTransitionKey, type ConnectView } from "./ConnectViews"
 
@@ -42,19 +42,12 @@ export type LayerswapConnectHandle = LayerswapConnectActions
 const SCOPE_RESET = { backgroundColor: 'transparent', overflow: 'visible' } as const
 
 export const LayerswapConnect = forwardRef<LayerswapConnectHandle, LayerswapConnectProps>(function LayerswapConnect(props, ref) {
-    const { version, theme, chains, walletProviders, appName } = props
+    const { version, theme, chains, appName } = props
     // The wallet stores underneath are global to the page, so only one instance renders.
     // Claimed in an effect, so nothing renders on the server or during hydration either.
     const owns = useConnectOwnership()
 
-    useEffect(() => {
-        if (!owns) return
-        const hasEvmProvider = walletProviders.some(p => p.id === 'evm')
-        const hasEvmChain = chains.some(c => c.type === NetworkType.EVM)
-        if (hasEvmProvider && !hasEvmChain) {
-            console.warn('[layerswap/connect] EVM wallets need at least one EVM chain in `chains`, unless the EVM provider was created with your own wagmi config.')
-        }
-    },[owns])
+    const walletProviders = useMemo(() => providersForChains(props.walletProviders, chains), [props.walletProviders, chains])
 
     const themeCss = useMemo(() => `:root {${themeCssVariables(theme)}}`, [theme])
     // Kept above the provider wrappers: a lazy provider that adds one remounts everything below them.
@@ -149,9 +142,9 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
 
     const actions = useMemo<LayerswapConnectActions>(() => ({
         open: () => flow.connect(),
-        close: closeAll,
+        close: requestClose,
         disconnect,
-    }), [flow.connect, closeAll, disconnect])
+    }), [flow.connect, requestClose, disconnect])
 
     useImperativeHandle(ref, () => actions, [actions])
     useEffect(() => {
@@ -259,7 +252,6 @@ function ConnectDrawer({ open, onOpen, onClose, container, fullHeight, header, c
             <VaulDrawer
                 show={open}
                 setShow={setShow}
-                onClose={onClose}
                 modalId="layerswapConnect"
                 header={header}
             >

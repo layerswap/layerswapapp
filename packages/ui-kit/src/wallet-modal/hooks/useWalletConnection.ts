@@ -14,7 +14,7 @@ type UseWalletConnectionParams = {
 }
 
 export function useWalletConnection({ featuredProviders, onFinish, }: UseWalletConnectionParams) {
-    const { setSelectedConnector, setSelectedMultiChainConnector, } = useConnectModal()
+    const { setSelectedConnector, setSelectedMultiChainConnector, beginAttempt, isCurrentAttempt } = useConnectModal()
     const { areSourcesStillLoading, awaitLiveProvider, awaitProvidersSettled, getLiveVariants, } = useWalletProviderReadiness(featuredProviders)
     const [recentConnectors, setRecentConnectors] = usePersistedState<RecentConnector[]>([], "recentConnectors")
     const [connectionError, setConnectionError] = useState<string | undefined>()
@@ -25,6 +25,7 @@ export function useWalletConnection({ featuredProviders, onFinish, }: UseWalletC
         connector: WalletModalConnector,
         provider: WalletConnectionProvider
     ) => {
+        const attempt = beginAttempt()
         try {
             setConnectionError(undefined)
 
@@ -43,6 +44,7 @@ export function useWalletConnection({ featuredProviders, onFinish, }: UseWalletC
             ) {
                 setSelectedConnector(connector)
                 await awaitProvidersSettled()
+                if (!isCurrentAttempt(attempt)) return
 
                 const settledVariants = getLiveVariants(connector)
                 if (settledVariants.length > 1) {
@@ -66,6 +68,7 @@ export function useWalletConnection({ featuredProviders, onFinish, }: UseWalletC
             const liveProvider = provider.isStub
                 ? await awaitLiveProvider(provider.id) ?? provider
                 : provider
+            if (!isCurrentAttempt(attempt)) return
 
             if (liveProvider.isStub || !liveProvider.ready) {
                 setConnectionError(
@@ -75,6 +78,8 @@ export function useWalletConnection({ featuredProviders, onFinish, }: UseWalletC
             }
 
             const result = liveProvider.connectWallet && await liveProvider.connectWallet({ connector })
+            // A later attempt owns the picker; the adapter still reports this wallet as connected.
+            if (!isCurrentAttempt(attempt)) return
 
             if (!result) {
                 setConnectionError("Connection didn't complete. Please try again.")
@@ -86,11 +91,13 @@ export function useWalletConnection({ featuredProviders, onFinish, }: UseWalletC
             setSelectedConnector(undefined)
         } catch (error) {
             console.log(error)
-            setConnectionError(getConnectionError(error))
+            if (isCurrentAttempt(attempt)) setConnectionError(getConnectionError(error))
         }
     }, [
         areSourcesStillLoading,
         awaitLiveProvider,
+        beginAttempt,
+        isCurrentAttempt,
         awaitProvidersSettled,
         getLiveVariants,
         isMobilePlatform,

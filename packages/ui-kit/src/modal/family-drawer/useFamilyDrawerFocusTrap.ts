@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 /**
  * While the drawer is mounted: lock body scroll, close on Escape, keep Tab
@@ -10,6 +10,10 @@ export function useFamilyDrawerFocusTrap(
   panelRef: RefObject<HTMLDivElement | null>,
   close: () => void
 ) {
+  // Read through a ref, so a new callback doesn't re-run the effect and steal focus.
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
   useEffect(() => {
     if (!mounted) return;
     const { overflow } = document.body.style;
@@ -18,7 +22,7 @@ export function useFamilyDrawerFocusTrap(
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        close();
+        closeRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -48,5 +52,5 @@ export function useFamilyDrawerFocusTrap(
       document.removeEventListener("keydown", onKeyDown);
       clearTimeout(focusTimer);
     };
-  }, [mounted, close]);
+  }, [mounted, panelRef]);
 }

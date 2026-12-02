@@ -126,6 +126,8 @@ export function createEVMProvider<TNetwork extends LayerswapNetwork = LayerswapN
         id,
         init,
         createConnection,
+        // Wagmi needs at least one chain; a host config brings its own.
+        requiresNetworkTypes: wagmiConfig ? undefined : [NetworkType.EVM],
         gasProvider: finalGasProviders,
         balanceProvider: finalBalanceProviders,
         transferProvider: finalTransferProviders,

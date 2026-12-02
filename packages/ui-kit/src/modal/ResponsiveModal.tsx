@@ -42,6 +42,7 @@ export function ResponsiveModal({ open, onOpenChange, trigger, title, closeOnOut
             <FamilyDrawer
                 bare
                 closeOnOutsideClick={closeOnOutsideClick}
+                ariaLabel={title}
                 open={open}
                 onOpenChange={onOpenChange}
                 trigger={trigger}

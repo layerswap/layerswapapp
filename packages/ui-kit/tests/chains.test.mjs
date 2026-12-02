@@ -33,3 +33,14 @@ test('fromViemChain keeps an explicit name and marks testnets', () => {
     assert.equal(fromViemChain({ ...base, name: 'Arbitrum Sepolia', testnet: true }).name, 'ARBITRUM_SEPOLIA_TESTNET')
     assert.equal(fromViemChain({ ...base, blockExplorers: undefined }).transaction_explorer_template, '')
 })
+
+test('providers that need a missing chain type are left out', async () => {
+    const { providersForChains } = await import('../dist/esm/connect/chains.js')
+    const evm = { id: 'evm', requiresNetworkTypes: ['evm'] }
+    const ownConfig = { id: 'evm' }
+    const solana = { id: 'solana' }
+    const solanaOnly = [{ name: 'SOLANA_MAINNET', type: 'solana' }]
+    assert.deepEqual(providersForChains([evm, solana], solanaOnly), [solana])
+    assert.deepEqual(providersForChains([ownConfig, solana], solanaOnly), [ownConfig, solana])
+    assert.deepEqual(providersForChains([evm], [{ name: 'ETHEREUM_MAINNET', type: 'evm' }]), [evm])
+})

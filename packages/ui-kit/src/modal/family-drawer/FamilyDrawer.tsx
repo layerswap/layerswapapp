@@ -91,6 +91,8 @@ export interface FamilyDrawerProps {
    * handle — the hosted view is expected to supply its own surface. Drag-to-
    * dismiss, height morphing, rounding, and the drop shadow are preserved. */
   bare?: boolean;
+  /** The sheet's accessible name. */
+  ariaLabel?: string;
   /** When false, the drawer can only be dismissed by Escape or an explicit
    * close button — clicking the overlay outside the panel and drag-to-dismiss
    * are both disabled. Defaults to true. */
@@ -106,6 +108,7 @@ export function FamilyDrawer({
   defaultOpen = false,
   onOpenChange,
   bare = false,
+  ariaLabel = "Drawer",
   closeOnOutsideClick = true,
 }: FamilyDrawerProps) {
   useInjectStyles();
@@ -234,7 +237,7 @@ export function FamilyDrawer({
               className={bare ? "fd-panel fd-panel--bare" : "fd-panel"}
               role="dialog"
               aria-modal="true"
-              aria-label="Drawer"
+              aria-label={ariaLabel}
               tabIndex={-1}
               style={{
                 height: morphing && height != null ? height : "auto",

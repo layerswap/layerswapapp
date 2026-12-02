@@ -56,3 +56,30 @@ test('a superseded or unmounted connect settles with undefined and clears the op
     assert.equal(await second, undefined)
     assert.equal(connectModalStore.getSnapshot().isWalletModalOpen, false)
 })
+
+test('back, close and a new connect make a wallet attempt stale', async () => {
+    let flow
+    const Capture = () => { flow = useConnectModal(); return null }
+    const root = createRoot(document.createElement('div'))
+    await act(() => root.render(createElement(WalletModalProvider, null, createElement(Capture))))
+
+    await act(async () => { void flow.connect() })
+    let attempt = flow.beginAttempt()
+    assert.equal(flow.isCurrentAttempt(attempt), true)
+    assert.equal(flow.isCurrentAttempt(flow.beginAttempt()), true)
+    assert.equal(flow.isCurrentAttempt(attempt), false)
+
+    attempt = flow.beginAttempt()
+    await act(async () => flow.goBack())
+    assert.equal(flow.isCurrentAttempt(attempt), false)
+
+    attempt = flow.beginAttempt()
+    await act(async () => { void flow.connect() })
+    assert.equal(flow.isCurrentAttempt(attempt), false)
+
+    attempt = flow.beginAttempt()
+    await act(async () => flow.cancel())
+    assert.equal(flow.isCurrentAttempt(attempt), false)
+
+    await act(() => root.unmount())
+})

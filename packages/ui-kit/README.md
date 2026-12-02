@@ -13,8 +13,10 @@ In `modal` and `drawer` modes the button turns into an account button once a wal
 ## Install
 
 ```bash
-npm install @layerswap/ui-kit @layerswap/wallets
+npm install @layerswap/ui-kit @layerswap/wallets wagmi @wagmi/core @wagmi/connectors @tanstack/react-query viem
 ```
+
+Add `@bigmi/client` and `@bigmi/core` too if you keep the Bitcoin provider.
 
 Import the stylesheet once:
 
@@ -44,9 +46,10 @@ const chains = [
     }),
 ]
 
+// Keep only the ecosystems you pass in `chains`; the others would still download in the background.
 const walletProviders = getDefaultProviders({
     walletConnect: { projectId: "<your project id>", name: "My app", description: "My app", url: "https://my.app", icons: [] },
-})
+}).filter(provider => provider.id === "evm" || provider.id === "solana")
 
 export function Wallet() {
     return <LayerswapConnect mode="modal" chains={chains} walletProviders={walletProviders} />
@@ -58,7 +61,7 @@ export function Wallet() {
 | Prop | Description |
 |---|---|
 | `mode` | `"modal"`, `"drawer"` or `"inline"`. |
-| `chains` | The chains to connect wallets on. EVM wallets need at least one EVM chain. |
+| `chains` | The chains to connect wallets on. Without an EVM chain, the EVM provider is left out unless it was created with your own wagmi config. |
 | `walletProviders` | Wallet providers, usually `getDefaultProviders()` from `@layerswap/wallets`. |
 | `version` | `"mainnet"` (default) or `"testnet"`, as in the Layerswap widget. |
 | `theme` | Theme overrides, the same `ThemeData` the widget accepts. `THEME_COLORS` has the presets. |
@@ -82,6 +85,7 @@ The hook works anywhere on the page. A `ref` on `<LayerswapConnect>` exposes the
 - Only one `<LayerswapConnect>` can be mounted per page, because the wallet libraries underneath keep page-global state.
 - It can't share a page with the Layerswap widget yet, for the same reason.
 - Set your own WalletConnect `projectId`; without one, Layerswap's default project is used.
+- Choose `version` and `chains` when the page loads, and reload the page before switching networks or environments: wallet adapters keep the configuration they first started with.
 
 ## Internal entry
 
