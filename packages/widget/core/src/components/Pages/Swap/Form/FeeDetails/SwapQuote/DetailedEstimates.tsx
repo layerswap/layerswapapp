@@ -105,7 +105,7 @@ export const GasFee = ({
         values.fromAsset,
         values.amount,
         wallet,
-        { enabled, transaction: values.gasTransaction },
+        { enabled },
     );
     const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
     const gasFeeInUsd =
