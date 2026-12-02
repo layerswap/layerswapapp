@@ -1,6 +1,6 @@
 import { NetworkType, type GasWithToken, type NetworkRoute, type Token, type TokenBalance } from '@layerswap/widget-types'
 import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers'
-import { AppSettings, ceilToDecimals, truncateToDecimals } from '@layerswap/utils'
+import { isTestnetApi, ceilToDecimals, truncateToDecimals } from '@layerswap/utils'
 import { resolveGasBalanceBudget } from '@/lib/gases/resolveGasBalanceBudget'
 
 export type AmountPreset = 'min' | 'half' | 'max'
@@ -19,7 +19,7 @@ export function isAmountPreset(mode: string | undefined): mode is AmountPreset {
  * These routes retain quick fills until balance/fee estimation is supported. */
 export function supportsLiveAmountPreset(network: NetworkRoute, token: Token): boolean {
     if (network.type === NetworkType.Paradex) return false
-    return !(network.type === NetworkType.TON && !AppSettings.isTestnet()
+    return !(network.type === NetworkType.TON && !isTestnetApi()
         && token.symbol === network.token?.symbol)
 }
 

@@ -1,4 +1,4 @@
-import { AppSettings } from '@layerswap/utils';
+import { isTestnetApi } from '@layerswap/utils';
 import { NetworkRoute, realRoutePresent, type LayerswapToken, type LayerswapNetwork } from "@layerswap/widget-types";
 import { depositMethodForFunding } from "@layerswap/widget-types";
 import { HYPERLIQUID_ROUTES, MAINNET_NODE, TESTNET_NODE, pickHyperliquidDestination } from "./routes";
@@ -63,7 +63,7 @@ export type HyperliquidConfig = {
 }
 
 export function resolveHyperliquidNodeUrl(override: string | undefined): string {
-    const defaultNodeUrl = AppSettings.isTestnet() ? TESTNET_NODE : MAINNET_NODE
+    const defaultNodeUrl = isTestnetApi() ? TESTNET_NODE : MAINNET_NODE
     return resolveNodeUrl(override, defaultNodeUrl)
 }
 

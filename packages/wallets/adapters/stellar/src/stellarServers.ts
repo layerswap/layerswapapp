@@ -1,4 +1,4 @@
-import { AppSettings } from '@layerswap/utils'
+import { isTestnetApi } from '@layerswap/utils'
 import { Horizon, rpc } from '@stellar/stellar-sdk'
 import type { LayerswapNetwork } from '@layerswap/widget-types'
 
@@ -9,7 +9,7 @@ const rpcServers = new Map<string, Promise<rpc.Server>>()
 
 function getCandidateUrls(network: LayerswapNetwork, kind: 'Horizon' | 'RPC'): string[] {
     // Pin mainnet endpoints by protocol so public-node health flags cannot hide either API.
-    if (!AppSettings.isTestnet()) {
+    if (!isTestnetApi()) {
         return kind === 'Horizon'
             ? ['https://horizon.stellar.org']
             : ['https://mainnet.sorobanrpc.com']

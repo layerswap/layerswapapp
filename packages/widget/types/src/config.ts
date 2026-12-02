@@ -1,24 +1,31 @@
 import type { ThemeData } from "./theme";
 import type { ErrorEventType, SwapLifecycleEvent, SwapStatusEvent } from './logEvents';
+import type { WalletConnectConfig } from './wallet';
+import type { ImtblPassportConfig, TonClientConfig } from './walletProviderConfigs';
 
 /**
- * Wallet provider ids matching what the remote's `getDefaultProviders()`
- * emits. Enforced at compile time: `@layerswap/wallets` builds every default
- * descriptor through `defineWalletDescriptor`, which requires its id to be a
- * member of this union AND to equal the id of the provider it hydrates into.
+ * Ids of the wallet providers `getDefaultProviders()` emits — not every
+ * possible wallet: hosts may register custom providers with any id. Enforced at
+ * compile time: every entry `getDefaultProviders()` returns must carry one of
+ * these ids, and each lazy descriptor's id must equal the id of the provider it
+ * hydrates into.
  * Note the id for Solana is `'solana'` (the chain), not `'svm'`.
  */
-export type WalletProviderId =
-  | 'evm'
-  | 'starknet'
-  | 'fuel'
-  | 'paradex'
-  | 'bitcoin'
-  | 'ton'
-  | 'solana'
-  | 'tron'
-  | 'stellar'
-  | 'imtblPassport';
+export const DEFAULT_WALLET_PROVIDER_IDS = [
+  'evm',
+  'starknet',
+  'fuel',
+  'paradex',
+  'bitcoin',
+  'ton',
+  'solana',
+  'tron',
+  'stellar',
+  'imtblPassport',
+] as const;
+export type DefaultWalletProviderId = (typeof DEFAULT_WALLET_PROVIDER_IDS)[number];
+/** @deprecated Use `DefaultWalletProviderId`. */
+export type WalletProviderId = DefaultWalletProviderId;
 
 /**
  * Public widget configuration contract.
@@ -58,24 +65,16 @@ export type WidgetConfig<TLoading = never> = {
   walletConnect?: unknown;
   /** @deprecated Pass `imtblPassportConfig` to `createImmutablePassportProvider`. */
   imtblPassport?: unknown;
-  /** @deprecated Pass `tonConfigs` to `createTONProvider`. */
-  tonConfigs?: unknown;
 };
 
 /**
  * Defaults for the bundled `getDefaultProviders()` call inside the remote.
- * Structurally typed — see `@layerswap/wallets`' `DefaultWalletConfig`.
+ * `@layerswap/wallets`' `DefaultWalletConfig` is this same type.
  */
 export type WalletDefaults = {
-  walletConnect?: {
-    projectId: string;
-    name?: string;
-    description?: string;
-    url?: string;
-    icons?: string[];
-  };
-  ton?: { tonApiKey?: string; manifestUrl?: string };
-  immutablePassport?: Record<string, unknown>;
+  walletConnect?: WalletConnectConfig;
+  ton?: TonClientConfig;
+  immutablePassport?: ImtblPassportConfig;
 };
 
 /**
@@ -101,13 +100,7 @@ export type WidgetCallbacks = {
   onMenuNavigationChange?: (path: string) => void;
 };
 
-/**
- * The single destination the deposit widget funds. Structurally typed — the
- * precise source of truth is `SupportedDestination` in `@layerswap/widget`
- * (`components/Pages/Deposit/DestinationTokenPicker.tsx`); the CDN remote
- * spreads these props into that component, so a divergence fails its
- * typecheck rather than drifting silently.
- */
+/** The single destination the deposit widget funds. */
 export type SupportedDestination = {
   /** Network `name` (canonical identifier like `BASE_MAINNET`). */
   network: string;
@@ -116,16 +109,15 @@ export type SupportedDestination = {
   tokens: string[];
 };
 
+/** Deposit funding methods the widget offers regardless of wallet packages. */
+export const BUILT_IN_DEPOSIT_METHODS = ["wallet", "deposit_address"] as const;
+export type BuiltInDepositMethodId = (typeof BUILT_IN_DEPOSIT_METHODS)[number];
+
 /**
- * Deposit funding methods. Mirrors `DEPOSIT_METHODS` in `@layerswap/widget`
- * (`components/Pages/Deposit/depositMethods.ts`) — kept in lockstep by the CDN
- * remote's typecheck, same as {@link SupportedDestination}.
+ * A deposit funding method: a built-in one, or the `id` of an extended route
+ * provider contributed by a wallet package (e.g. `'hyperliquid'`).
  */
-export type DepositMethodId =
-  | "wallet"
-  | "deposit_address"
-  | "hyperliquid"
-  | "polymarket";
+export type DepositMethodId = BuiltInDepositMethodId | (string & {});
 
 /**
  * Deposit-widget-specific props — the integrator-facing surface of
@@ -157,7 +149,8 @@ export type DepositConfig = {
   defaultAmountUsd?: number;
   /** The deposit funding methods to offer, e.g. `['wallet','deposit_address']`.
    * Acts as an allow-list: only listed methods can appear (a method also still
-   * needs its own runtime condition). Defaults to all available methods. */
+   * needs its own runtime condition). Defaults to all available methods,
+   * including every registered extended route. */
   methods?: DepositMethodId[];
 };
 
@@ -195,8 +188,8 @@ export type WidgetProps<
    * never dynamic-import their SDK, so the bundle stays lean.
    */
   walletProvidersConfig?: {
-    include?: Array<WalletProviderId>;
-    exclude?: Array<WalletProviderId>;
+    include?: Array<DefaultWalletProviderId>;
+    exclude?: Array<DefaultWalletProviderId>;
   };
   /** Widget-level event callbacks. */
   callbacks?: TCallbacks;

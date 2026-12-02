@@ -1,4 +1,4 @@
-import { isMobile, AppSettings } from "@layerswap/utils"
+import { isMobile, isTestnetApi } from "@layerswap/utils"
 import { retryChunkLoad } from '@layerswap/wallet-core/chunkLoadRecovery'
 import { WalletAdapterNetwork, WalletReadyState } from '@solana/wallet-adapter-base'
 import { svmAdapterManager } from './service/svmAdapterManager'
@@ -68,7 +68,7 @@ export function initSvmProvider(opts: InitOptions = {}): Promise<void> {
                 // Intentionally empty — see class comment.
             }
         }
-        const solNetwork = AppSettings.isTestnet()
+        const solNetwork = isTestnetApi()
             ? WalletAdapterNetwork.Devnet
             : WalletAdapterNetwork.Mainnet
 

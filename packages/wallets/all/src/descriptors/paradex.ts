@@ -1,13 +1,12 @@
 import { NetworkType } from '@layerswap/widget-types'
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
 
 /**
  * Tree-shake-safe stand-in for `createParadexProvider` — defers
  * `@paradex/sdk` → `starknet` out of the host's entry chunk.
  */
-export function createParadexDescriptor(options?: DescriptorNetworkOptions): WalletProviderDescriptor {
+export function createParadexDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
     const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'paradex',

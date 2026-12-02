@@ -1,4 +1,4 @@
-import { formatUnits, retryWithExponentialBackoff, AppSettings } from "@layerswap/utils";
+import { formatUnits, retryWithExponentialBackoff, isTestnetApi } from "@layerswap/utils";
 import { insertIfNotExists, NetworkType, LayerswapNetwork, LayerswapToken } from "@layerswap/widget-types";
 import { createTonClient } from "./client";
 import { BalanceProvider, TokenBalance } from "@layerswap/widget-types";
@@ -13,7 +13,7 @@ export class TonBalanceProvider extends BalanceProvider {
     }
 
     supportsNetwork: BalanceProvider['supportsNetwork'] = (network) => {
-        return (network.type === NetworkType.TON && !AppSettings.isTestnet())
+        return (network.type === NetworkType.TON && !isTestnetApi())
     }
 
     fetchBalance: BalanceProvider['fetchBalance'] = async (address, network) => {
@@ -22,7 +22,7 @@ export class TonBalanceProvider extends BalanceProvider {
 
         for (const token of tokens) {
             try {
-                const balance = await resolveBalance({ network, address, token, apiKey: this.apiKey || AppSettings.TonClientConfig?.tonApiKey })
+                const balance = await resolveBalance({ network, address, token, apiKey: this.apiKey })
 
                 balances.push(balance)
 

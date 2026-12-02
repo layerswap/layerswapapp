@@ -1,9 +1,9 @@
-import { formatUnits, AppSettings } from "@layerswap/utils";
+import { formatUnits, isTestnetApi } from "@layerswap/utils";
 import { GasProvider, GasProps, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
 
 export class TronGasProvider implements GasProvider {
     supportsNetwork(network: LayerswapNetwork): boolean {
-        return (network.type === NetworkType.Tron && !AppSettings.isTestnet())
+        return (network.type === NetworkType.Tron && !isTestnetApi())
     }
 
     async getGas({ address, network, token }: GasProps): Promise<any> {

@@ -1,6 +1,6 @@
 import type { WalletConnectConfig } from '@layerswap/widget-types'
 import { ActionMessageType } from '@layerswap/widget-types'
-import { AppSettings, isMobile, isValidStellarAddress } from '@layerswap/utils'
+import { isTestnetApi, isMobile, isValidStellarAddress } from '@layerswap/utils'
 import type { ISupportedWallet } from '@creit.tech/stellar-wallets-kit/types'
 import type { WalletConnectModule as StellarKitWalletConnectModule } from '@creit.tech/stellar-wallets-kit/modules/wallet-connect'
 import { STELLAR_SESSION_KEY, StellarWalletConnectChain, stellarWalletConnectChain } from '../constants'
@@ -117,7 +117,7 @@ class StellarKitManager {
         ])
         if (generation !== this.generation) return
 
-        const isTestnet = AppSettings.isTestnet()
+        const isTestnet = isTestnetApi()
         const network = isTestnet ? kitTypesModule.Networks.TESTNET : kitTypesModule.Networks.PUBLIC
         const modules = kitUtilsModule.defaultModules({ filterBy: module => module.productId !== ghostsigModule.GHOSTSIG_ID })
         modules.push(new ghostsigModule.GhostsigModule({ network }))

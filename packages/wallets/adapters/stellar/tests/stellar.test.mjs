@@ -18,7 +18,7 @@ import {
     nativeToScVal,
     xdr,
 } from '@stellar/stellar-sdk'
-import { AppSettings, isValidStellarAddress } from '@layerswap/utils'
+import { setApiVersion, isValidStellarAddress } from '@layerswap/utils'
 import {
     STELLAR_PUBLIC_PASSPHRASE,
     STELLAR_TESTNET_PASSPHRASE,
@@ -53,7 +53,7 @@ import { createStellarTransfer } from '../dist/esm/transferProvider/createStella
 import { toSigningError, toTransferError } from '../dist/esm/transferProvider/toTransferError.js'
 import { isUserRejection } from '@layerswap/wallet-core/errors'
 
-beforeEach(() => { AppSettings.ApiVersion = 'testnet' })
+beforeEach(() => { setApiVersion('testnet') })
 
 const sourceKey = Keypair.random()
 const receiverKey = Keypair.random()
@@ -211,17 +211,17 @@ test('validates G- and M-address checksums and rejects C-addresses', () => {
 })
 
 test('checks configured environment against chain_id passphrases', () => {
-    AppSettings.ApiVersion = 'mainnet'
+    setApiVersion('mainnet')
     assert.equal(resolveStellarNetworkPassphrase({
         name: 'STELLAR_MAINNET',
         chain_id: STELLAR_PUBLIC_PASSPHRASE,
     }), Networks.PUBLIC)
-    AppSettings.ApiVersion = 'testnet'
+    setApiVersion('testnet')
     assert.equal(resolveStellarNetworkPassphrase({
         name: 'STELLAR_TESTNET',
         chain_id: STELLAR_TESTNET_PASSPHRASE,
     }), Networks.TESTNET)
-    AppSettings.ApiVersion = 'mainnet'
+    setApiVersion('mainnet')
     assert.throws(() => resolveStellarNetworkPassphrase({
         name: 'STELLAR_MAINNET',
         chain_id: Networks.TESTNET,
@@ -448,7 +448,7 @@ test('maps spendable Horizon balances like the backend', () => {
 })
 
 test('uses verified mainnet endpoints when backend public nodes are unavailable', async t => {
-    AppSettings.ApiVersion = 'mainnet'
+    setApiVersion('mainnet')
     const requests = []
     let passphrase = Networks.TESTNET
     t.mock.method(globalThis, 'fetch', async (input, init) => {

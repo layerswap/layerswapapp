@@ -1,6 +1,5 @@
 import { NetworkType } from '@layerswap/widget-types'
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
 
 /**
@@ -8,7 +7,7 @@ import { readStorageJson } from "./persistedSession"
  * `@bigmi/client`, `bn.js`, and `tweetnacl` — combined ~280 KB parsed /
  * ~88 KB gzip — out of the host's entry chunk.
  */
-export function createBitcoinDescriptor(options?: DescriptorNetworkOptions): WalletProviderDescriptor {
+export function createBitcoinDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
     const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'bitcoin',

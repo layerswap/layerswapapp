@@ -617,7 +617,7 @@ const { BalanceResolver } = loadSource('lib/balances/balanceResolver.ts', {
 })
 // Use the bundled adapter's actual unsupported gas implementation.
 const { TonGasProvider } = loadSource('../../../wallets/adapters/ton/src/tonGasProvider.ts', {
-  '@layerswap/utils': { AppSettings: { isTestnet: () => false } },
+  '@layerswap/utils': { isTestnetApi: () => false },
   '@layerswap/widget-types': { NetworkType: { TON: 'ton' } },
 })
 async function setupUnsupportedAdapter(name) {

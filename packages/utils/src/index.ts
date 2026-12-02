@@ -57,4 +57,4 @@ export { retry, retryWithExponentialBackoff } from "@/retry";
 export { fetchWithTimeout } from "@/fetchWithTimeout";
 export { JsonRpcClient } from "@/jsonRpcClient";
 export type { JsonRpcRequest, JsonRpcError, JsonRpcResponse } from "@/jsonRpcClient";
-export { default as AppSettings } from "@/AppSettings";
+export { setApiVersion, getApiVersion, isTestnetApi } from "@/environment";

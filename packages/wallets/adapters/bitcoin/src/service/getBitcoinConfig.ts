@@ -1,4 +1,4 @@
-import { AppSettings } from '@layerswap/utils'
+import { isTestnetApi } from '@layerswap/utils'
 import {
     bitget,
     createConfig,
@@ -54,7 +54,7 @@ export function ensureBitcoinConfig(network: BitcoinNetworkConfig | undefined): 
     const nextConfigKey = getNetworkConfigKey(network)
     if (_config && _configKey === nextConfigKey) return _config
 
-    const chain = AppSettings.isTestnet()
+    const chain = isTestnetApi()
         ? bitcoinTestnet(network)
         : bitcoin
 

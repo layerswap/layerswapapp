@@ -22,7 +22,7 @@ export const maxHelpers = loadSource('components/Input/Amount/helpers.ts', { '@l
 export const amountPresets = loadSource('lib/amountPresets.ts', {
     '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
     '@/components/Input/Amount/helpers': maxHelpers,
-    '@layerswap/utils': { ...rounding, AppSettings: loadSource('../../../utils/src/AppSettings.ts').default },
+    '@layerswap/utils': { ...rounding, ...loadSource('../../../utils/src/environment.ts') },
     '@layerswap/widget-types': require('@layerswap/widget-types'),
 })
 export const amountMessages = loadSource('lib/amountMessages.ts', {
