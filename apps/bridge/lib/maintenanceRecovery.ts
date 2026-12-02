@@ -2,11 +2,7 @@ const INITIAL_RETRY_DELAY = 15_000;
 const MAX_RETRY_DELAY = 60_000;
 const REQUEST_TIMEOUT = 10_000;
 
-export function startMaintenanceRecovery(
-    url: string,
-    onRecovered: () => void,
-    onCheckingChange: (checking: boolean) => void,
-) {
+export function startMaintenanceRecovery(url: string, onRecovered: () => void) {
     let disposed = false;
     let recovered = false;
     let retryDelay = INITIAL_RETRY_DELAY;
@@ -36,7 +32,6 @@ export function startMaintenanceRecovery(
         const controller = new AbortController();
         request = controller;
         requestTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
-        onCheckingChange(true);
         try {
             const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
             // Only the readiness endpoint's empty 204 means success. An HTML
@@ -50,11 +45,8 @@ export function startMaintenanceRecovery(
         } finally {
             clearTimeout(requestTimer);
             request = undefined;
-            if (!disposed) {
-                onCheckingChange(false);
-                if (!recovered) {
-                    scheduleRetry();
-                }
+            if (!disposed && !recovered) {
+                scheduleRetry();
             }
         }
     };
@@ -65,7 +57,6 @@ export function startMaintenanceRecovery(
     void retry();
 
     return {
-        retry,
         dispose() {
             disposed = true;
             clearTimeout(retryTimer);

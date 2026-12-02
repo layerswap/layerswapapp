@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { startMaintenanceRecovery } from '../lib/maintenanceRecovery';
 
 export function useMaintenanceRecovery() {
     const router = useRouter();
-    const [checking, setChecking] = useState(false);
-    const recovery = useRef<ReturnType<typeof startMaintenanceRecovery> | null>(null);
 
     useEffect(() => {
         if (!router.isReady) {
@@ -24,13 +22,7 @@ export function useMaintenanceRecovery() {
         }
 
         const url = `${router.basePath}/api/settings-health?${params.toString()}`;
-        const session = startMaintenanceRecovery(url, () => window.location.reload(), setChecking);
-        recovery.current = session;
-        return () => {
-            session.dispose();
-            recovery.current = null;
-        };
+        const session = startMaintenanceRecovery(url, () => window.location.reload());
+        return () => session.dispose();
     }, [router.isReady, router.asPath, router.basePath, router.pathname, router.query]);
-
-    return { checking, retry: () => { void recovery.current?.retry(); } };
 }

@@ -16,7 +16,6 @@ function harness(fetcher, { hidden = false, online = true } = {}) {
     const document = Object.assign(new EventTarget(), { visibilityState: hidden ? 'hidden' : 'visible' })
     const navigator = { onLine: online }
     const requests = []
-    const checking = []
     let recoveries = 0
     let id = 0
     const exports = {}
@@ -27,9 +26,9 @@ function harness(fetcher, { hidden = false, online = true } = {}) {
         clearTimeout: key => timers.delete(key),
         fetch: (url, options) => { requests.push({ url, options }); return fetcher(url, options) },
     })
-    const session = exports.startMaintenanceRecovery('/bridge/api/settings-health?appName=partner', () => recoveries++, value => checking.push(value))
+    const session = exports.startMaintenanceRecovery('/bridge/api/settings-health?appName=partner', () => recoveries++)
     return {
-        session, requests, checking, timers, window, document, navigator,
+        session, requests, timers, window, document, navigator,
         recoveries: () => recoveries,
         async tick() {
             const [key, timer] = [...timers].sort((a, b) => a[1].delay - b[1].delay)[0]
@@ -54,8 +53,9 @@ test('backs off through an outage and reloads exactly once when readiness recove
     await h.tick()
     assert.equal(h.recoveries(), 1)
     assert.equal(h.timers.size, 0)
-    await h.session.retry()
     h.window.dispatchEvent(new Event('online'))
+    h.document.dispatchEvent(new Event('visibilitychange'))
+    await flush()
     assert.equal(h.recoveries(), 1)
     for (const { url, options } of h.requests) {
         assert.equal(url, '/bridge/api/settings-health?appName=partner')
@@ -79,12 +79,11 @@ test('network failures, timeouts, and unexpected 200 pages do not reload', async
     const h = harness((_url, { signal }) => new Promise((_resolve, reject) => {
         signal.addEventListener('abort', () => reject(new Error('aborted')))
     }))
-    await h.session.retry()
-    assert.equal(h.requests.length, 1, 'manual retry cannot overlap an active probe')
+    h.window.dispatchEvent(new Event('online'))
+    assert.equal(h.requests.length, 1, 'resume events cannot overlap an active probe')
     assert.equal(await h.tick(), 10_000)
     assert.equal(h.requests[0].options.signal.aborted, true)
     assert.equal(h.recoveries(), 0)
-    assert.deepEqual(h.checking, [true, false])
     h.session.dispose()
     assert.equal(h.timers.size, 0)
 })
@@ -114,7 +113,6 @@ test('unmount aborts the active probe and ignores late success without restartin
     await flush()
     assert.equal(h.recoveries(), 0)
     assert.equal(h.timers.size, 0)
-    assert.deepEqual(h.checking, [true])
     h.window.dispatchEvent(new Event('online'))
     h.document.dispatchEvent(new Event('visibilitychange'))
     assert.equal(h.requests.length, 1)
@@ -130,11 +128,11 @@ test('maintenance hook preserves base path and partner selection and uses networ
         vm.runInNewContext(compiledHook, {
             exports, URLSearchParams, window: { location: { reload: () => { reloaded = true } } },
             require: name => ({
-                react: { useEffect: effect => effects.push(effect), useRef: value => ({ current: value }), useState: value => [value, () => {}] },
+                react: { useEffect: effect => effects.push(effect) },
                 'next/router': { useRouter: () => router },
                 '../lib/maintenanceRecovery': { startMaintenanceRecovery: (value, recovered) => {
                     url = value; onRecovered = recovered
-                    return { retry() {}, dispose() { disposed = true } }
+                    return { dispose() { disposed = true } }
                 } },
             })[name],
         })
