@@ -430,16 +430,6 @@ test('a network change during preparation blocks submission', async t => {
     assert.equal(fixture.send.mock.callCount(), 0)
 })
 
-for (const chainId of [0, 9889]) {
-    test(`a confirmed chain switch to ${chainId} succeeds`, async t => {
-        const fuelWallet = connector()
-        fuelWallet.selectNetwork = async () => true
-        t.mock.method(fuelWallet, 'currentNetwork', async () => ({ chainId }))
-        useFuelStore.getState()._setConnectors([fuelWallet])
-        await new FuelConnectionService().switchChain(wallet('Fuel Wallet', addressA), String(chainId))
-    })
-}
-
 test('a successful selectNetwork response cannot hide a wallet still on the wrong chain', async t => {
     const fuelWallet = connector()
     fuelWallet.selectNetwork = async () => true

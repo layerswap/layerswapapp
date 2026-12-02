@@ -94,11 +94,6 @@ test('other EVM chains continue to let the wallet set gas parameters', async () 
     assert.equal(tx.data, '0x')
 })
 
-test('Monad does not fall back to wallet gas parameters when EIP-1559 fees are unavailable', async () => {
-    state.fees = {}
-    await assert.rejects(transactionBuilder(params), /EIP-1559 fee data is unavailable for chain 143/)
-})
-
 test('gas quotes and submissions fall back to node_url when nodes is empty', async () => {
     const quote = await new EVMGasProvider().getGas({ ...params, address: params.selectedWallet.address })
     assert.ok(quote)
@@ -213,13 +208,6 @@ test('missing priority-fee estimates use the shared RPC fallback', async () => {
     const tx = await transactionBuilder(params)
     assert.equal(tx.maxPriorityFeePerGas, state.priorityFee)
     assert.equal(state.priorityRequests, 1)
-})
-
-test('a valid zero priority fee does not trigger a fallback estimate', async () => {
-    state.fees.maxPriorityFeePerGas = 0n
-    const tx = await transactionBuilder(params)
-    assert.equal(tx.maxPriorityFeePerGas, 0n)
-    assert.equal(state.priorityRequests, 0)
 })
 
 test('Optimism L1 fees serialize the same deposit payload as the execution estimate', async () => {

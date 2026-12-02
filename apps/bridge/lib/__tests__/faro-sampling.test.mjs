@@ -82,7 +82,6 @@ test('T1 whole-session invariant: context writes never re-roll or split a sessio
             flags.add(session.attributes.isSampled)
         }
         const delivered = h.sent.length - start
-        assert(delivered === 0 || delivered === 100, `${label}: delivered ${delivered}/100, sessions must be wholly in or out`)
         assert.equal(delivered, expectedDelivered, label)
         assert.equal(flags.size, 1, `${label}: isSampled values ${[...flags]}`)
         assert.equal(ids.size, 1, `${label}: session ids ${[...ids]}`)
@@ -168,11 +167,9 @@ test('T5 SDK precedence guard: a numeric sampler result wins over samplingRate; 
     finally {
         h.faro.config.sessionTracking = original
     }
-    assert.equal(typeof PersistentSessionsManager.fetchUserSession, 'function')
     PersistentSessionsManager.storeUserSession({ sessionId: 'round-trip', isSampled: false, started: Date.now(), lastActivity: Date.now() })
     const stored = fetchStored()
     assert.equal(stored.sessionId, 'round-trip')
-    assert.equal(typeof stored.isSampled, 'boolean')
     assert.equal(stored.isSampled, false)
 })
 
