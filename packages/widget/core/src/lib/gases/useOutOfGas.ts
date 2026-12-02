@@ -68,7 +68,7 @@ const useOutOfGas = ({
     }
 
     const numAmount = Number(amount)
-    const gasAndReserve = resolveGasBalanceBudget(gasData, { exactTransfer: !!transaction })
+    const gasAndReserve = resolveGasBalanceBudget(gasData)
     const totalNeeded = numAmount + gasAndReserve
     const balanceCoversAmount = numAmount <= balance
     const balanceExceedsMaxWithGas = balance > (maxAllowedAmount + gasAndReserve)
