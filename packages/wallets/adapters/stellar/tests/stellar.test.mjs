@@ -19,7 +19,6 @@ import {
     xdr,
 } from '@stellar/stellar-sdk'
 import { setApiVersion, isValidStellarAddress } from '@layerswap/utils'
-import { isValidStellarAddress } from '@layerswap/utils'
 import {
     STELLAR_PUBLIC_PASSPHRASE,
     STELLAR_TESTNET_PASSPHRASE,
