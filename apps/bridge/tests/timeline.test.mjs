@@ -476,7 +476,7 @@ test('shared deposit controls retain callbacks in production', async () => {
             await act(async () => root.render(React.createElement(MethodCard, { ...card, ...state })));
             await act(async () => container.querySelector('button').click());
         }
-        await act(async () => root.render(React.createElement(DepositHeaderView, {
+        await act(async () => root.render(React.createElement(PanelHeaderView, {
             canGoBack: true, showClose: true, onBack: () => calls.push('back'), onClose: () => calls.push('close'),
         })));
         await act(async () => {
