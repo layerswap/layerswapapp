@@ -44,11 +44,13 @@ export async function buildPsbt(params: TransactionBuilderParams) {
   const inputFields = signingFields(inputType, changeScript, accountKey, network)
   const psbt = new Psbt({ network })
   for (const { utxo, output, previous } of plan.inputs) {
-    if (inputType === 'p2pkh') {
-      psbt.addInput({ hash: utxo.txid, index: utxo.vout, nonWitnessUtxo: previous.toBuffer() })
-    } else {
-      psbt.addInput({ hash: utxo.txid, index: utxo.vout, witnessUtxo: output, ...inputFields })
-    }
+    psbt.addInput({
+      hash: utxo.txid,
+      index: utxo.vout,
+      ...(inputType !== 'p2tr' && { nonWitnessUtxo: previous.toBuffer() }),
+      ...(inputType !== 'p2pkh' && { witnessUtxo: output }),
+      ...inputFields,
+    })
   }
   for (const output of plan.outputs) psbt.addOutput(output)
   return { psbt, fee: plan.fee, requiredFee: plan.requiredFee }

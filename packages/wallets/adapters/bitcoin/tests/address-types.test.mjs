@@ -57,7 +57,7 @@ for (const [type, account] of Object.entries(accounts)) {
       assert.deepEqual(inputsToSign, [{ address: account.address, sigHash: type === 'p2tr' ? 0 : 1, signingIndexes: [0, 1] }])
 
       const input = psbt.data.inputs[0]
-      assert.equal(!!input.nonWitnessUtxo, type === 'p2pkh')
+      assert.equal(!!input.nonWitnessUtxo, type !== 'p2tr')
       assert.equal(!!input.witnessUtxo, type !== 'p2pkh')
       assert.equal(!!input.redeemScript, type === 'p2sh-p2wpkh')
       assert.equal(!!input.tapInternalKey, type === 'p2tr')
