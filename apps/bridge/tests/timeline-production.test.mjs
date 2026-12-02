@@ -47,6 +47,7 @@ function loadSource(path, imports = {}) {
             if (name === '@/stores/swapTransactionStore') return { getAtomicBatch: noop, ...imports[name] };
             return imports[name];
         }
+        if (name === '@/lib/gases/depositTransfer') return depositTransfer;
         if (path === `${withdraw}SwapDetails.tsx`) {
             if (name === './Page2Controller') return { Page2Controller: ({ children }) => children({ controls: imports['@/hooks/useResolvedSwapStatus'].useResolvedSwapStatus().showWithdrawScreen ? React.createElement(imports['./Withdraw'].default) : null }) };
             if (name === './Processing/Processing') return { useProcessingController: props => props };
@@ -108,6 +109,7 @@ const fees = 'components/Pages/Swap/Form/FeeDetails/';
 const gasless = loadSource('helpers/gasless.ts');
 const { browserOnlyMiddleware } = loadSource('../../../utils/src/common.ts', {
     './formatUnits.js': { formatUnits: () => '' },
+    './parseUnits.js': { parseUnits: () => 0n },
 });
 const { resolveSwapFlow } = loadSource('components/utils/resolveSwapFlow.ts');
 const addressModule = loadSource('../../../utils/src/address/Address.ts', {
@@ -116,6 +118,10 @@ const addressModule = loadSource('../../../utils/src/address/Address.ts', {
         addressFormat: ({ address, network }) => network?.type === 'evm' ? address.toLowerCase() : address,
     },
 });
+const depositTransfer = loadSource('lib/gases/depositTransfer.ts', {
+    '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
+});
+
 const { useGaslessPreferenceStore } = loadSource('stores/gaslessPreferenceStore.ts', { zustand: coreRequire('zustand') });
 const motion = {
     '../Processing/StepsComponent': { StepsPanelProvider: childrenOnly },
