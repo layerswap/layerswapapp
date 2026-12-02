@@ -11,7 +11,14 @@ const rpcUrl = `data:text/javascript,${encodeURIComponent(`
         state.clients++
         return {
             chain,
-            readContract: async args => { state.operatorEstimate = args; if (state.operatorError) throw state.operatorError; return state.operatorFee },
+            readContract: async args => {
+                if (args.functionName === 'balanceOf') {
+                    state.tokenBalanceArgs = args
+                    if (state.tokenBalanceError) throw state.tokenBalanceError
+                    return state.tokenBalance
+                }
+                state.operatorEstimate = args; if (state.operatorError) throw state.operatorError; return state.operatorFee
+            },
             estimateGas: async args => { state.estimate = args; return state.estimateGas(args) },
             estimateFeesPerGas: async args => { if (state.feesError) throw state.feesError; return args?.type === 'legacy' ? { gasPrice: state.gasPrice } : state.fees },
             getGasPrice: async () => state.gasPrice,
@@ -33,7 +40,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
     if (parent.endsWith('/gasProviders/resolveOpStackAdditionalFees.js') && specifier === 'viem/op-stack') {
         return { url: rpcUrl, shortCircuit: true }
     }
-    if ((parent.endsWith('/gasProviders/resolveEVMTransactionGasParameters.js') || parent.endsWith('/gasProviders/evmGasProvider.js')) && [
+    if ((parent.endsWith('/gasProviders/resolveEVMTransactionGasParameters.js') || parent.endsWith('/gasProviders/evmGasProvider.js') || parent.endsWith('/transferProvider/validateTransferBalance.js')) && [
         'viem', '../evmUtils/resolveChain', '../evmUtils/resolveTransports',
     ].includes(specifier)) return { url: rpcUrl, shortCircuit: true }
     if (specifier.startsWith('.') && !extname(specifier) && parent.includes('/dist/esm/')) {
@@ -62,6 +69,7 @@ beforeEach(() => Object.assign(state, {
     nodes: undefined, gasPrice: 102_000_000_000n, priorityFee: 2_000_000_000n,
     priorityRequests: 0, feesError: undefined, priorityError: undefined, accountCode: '0x', estimateGas: () => 22_515n,
     balanceRequests: 0, balanceArgs: undefined, balanceError: undefined, balance: 20n * 10n ** 18n,
+    tokenBalance: 20n * 10n ** 18n, tokenBalanceArgs: undefined, tokenBalanceError: undefined,
     l1Fee: 1_000_000_000n, l1Estimate: undefined, l1Error: undefined, operatorFee: 0n, operatorError: undefined, operatorEstimate: undefined,
     fees: { maxFeePerGas: 122_000_000_000n, maxPriorityFeePerGas: 2_000_000_000n },
 }))
@@ -335,7 +343,7 @@ test('BSC refuses to silently return to wallet fees when its price is unavailabl
     assert.equal(await quoteAction(bscAction), undefined)
 })
 
-for (const chainId of ['56', '1', '8453']) {
+for (const chainId of ['56', '1', '8453', '2818', '42220', '5042']) {
     test(`chain ${chainId} passes its quoted gas parameters through to eth_sendTransaction`, async () => {
         const action = { ...bscAction, network: { ...bscAction.network, chain_id: chainId } }
         const tx = await transactionBuilder(action)
@@ -467,4 +475,120 @@ test('small native amounts use identical base units for exact quotes and submiss
     const tx = await transactionBuilder(action)
     assert.equal(tx.value, 100_000_000_000n)
     assert.equal(state.l1Estimate.value, tx.value)
+})
+
+test('Morph metadata deposits include calldata gas and reject an unaffordable fee cap', async () => {
+    state.estimateGas = args => args.data === `0x${'12'.repeat(32)}` ? 21_630n : 21_000n
+    const action = { ...baseAction, network: { ...baseAction.network, chain_id: '2818', metadata: undefined },
+        sourceAsset: { token: baseAction.token, amount: 1 } }
+    const tx = await transactionBuilder(action)
+    assert.equal(tx.gas, 25_956n)
+    state.balance = tx.value + tx.gas * tx.maxFeePerGas - 1n
+    await assert.rejects(transactionBuilder(action), { name: 'TransferBalanceChanged' })
+})
+
+const celoToken = { symbol: 'CELO', decimals: 18, contract: '0x471ece3750da237f93b8e339c536989b8978a438' }
+const celoAction = {
+    ...params, amount: 0, token: celoToken, callData: '0xd0dba6f6',
+    network: { ...params.network, name: 'CELO_MAINNET', chain_id: '42220', token: celoToken },
+    sourceAsset: { token: celoToken, amount: '19.9' },
+}
+
+test('Celo router MAX cannot spend its native gas through the ERC-20 alias', async () => {
+    state.estimateGas = args => args.data === celoAction.callData ? 100_000n : 21_000n
+    state.fees = { maxFeePerGas: 1_000_000_000_000n, maxPriorityFeePerGas: 1n }
+    await assert.rejects(transactionBuilder(celoAction), { name: 'TransferBalanceChanged', reasonCode: 'insufficient_funds' })
+    const adjusted = { ...celoAction, sourceAsset: { token: celoToken, amount: '19.85' } }
+    const quote = await quoteAction(adjusted)
+    const tx = await transactionBuilder(adjusted)
+    assert.equal(tx.value, 0n)
+    assert.equal(tx.data, celoAction.callData, 'do not mutate a signed router amount')
+    assert.equal(parseUnits(String(quote.maxFee), 18), tx.gas * tx.maxFeePerGas)
+    assert.equal(state.tokenBalanceArgs.blockTag, 'pending')
+    assert.equal(state.balanceArgs.blockTag, 'pending')
+    // Fees paid by preceding approvals must reduce the final available budget.
+    state.balance = parseUnits('19.94', 18)
+    await assert.rejects(transactionBuilder(adjusted), { name: 'TransferBalanceChanged' })
+})
+
+test('router funding checks include rollup charges on the original payload', async () => {
+    state.estimateGas = () => 100_000n
+    state.fees = { maxFeePerGas: 1n, maxPriorityFeePerGas: 0n }
+    state.l1Fee = parseUnits('0.11', 18)
+    const action = { ...celoAction, network: { ...celoAction.network, metadata: baseAction.network.metadata } }
+    await assert.rejects(transactionBuilder(action), { name: 'TransferBalanceChanged' })
+    assert.equal(state.l1Estimate.data, action.callData)
+    assert.equal(state.l1Estimate.to, action.depositAddress)
+})
+
+test('a stale Immutable token balance is refreshed before sending a manual router amount', async () => {
+    const token = { symbol: 'ETH', decimals: 18, contract: `0x${'56'.repeat(20)}` }
+    state.tokenBalance = parseUnits('0.003', 18)
+    const action = { ...params, amount: 0, token,
+        network: { ...params.network, chain_id: '13371', token: { symbol: 'IMX', decimals: 18 } },
+        sourceAsset: { token, amount: '0.00320705' },
+        balances: [{ token: 'ETH', amount: 1 }],
+    }
+    await assert.rejects(transactionBuilder(action), /current balance is 0.003 ETH/)
+    assert.equal(state.tokenBalanceArgs.blockTag, 'pending')
+    state.tokenBalance = parseUnits('0.004', 18)
+    assert.equal((await transactionBuilder(action)).value, 0n)
+})
+
+test('wallet-controlled native and token sends survive an unavailable source-balance RPC', async () => {
+    const network = { ...params.network, chain_id: '13371' }
+    const sourceTokens = [token, { ...token, contract: `0x${'56'.repeat(20)}` }]
+    state.balanceError = new Error('balance RPC unavailable')
+    state.tokenBalanceError = new Error('token balance RPC unavailable')
+    for (const sourceToken of sourceTokens) {
+        const action = { ...params, network, token: sourceToken, callData: '0x1234',
+            sourceAsset: { token: sourceToken, amount: 1 } }
+        const expected = await transactionBuilder({ ...action, sourceAsset: undefined })
+        assert.deepEqual(await transactionBuilder(action), expected)
+    }
+})
+
+test('wallet-controlled sends still reject confirmed shortages and invalid source amounts', async () => {
+    const action = { ...params, network: { ...params.network, chain_id: '13371' },
+        sourceAsset: { token, amount: 1 } }
+    state.balance = 0n
+    await assert.rejects(transactionBuilder(action), { name: 'TransferBalanceChanged', reasonCode: 'insufficient_funds' })
+    state.balanceError = new Error('balance RPC unavailable')
+    await assert.rejects(transactionBuilder({ ...action, sourceAsset: { token, amount: 'invalid' } }), { name: 'InvalidDecimalNumberError' })
+})
+
+test('explicit-fee sends propagate source-balance RPC failures', async () => {
+    const failure = new Error('balance RPC unavailable')
+    state.balanceError = failure
+    state.tokenBalanceError = failure
+    for (const sourceToken of [celoToken, { ...celoToken, contract: undefined }]) {
+        const action = { ...celoAction, token: sourceToken, sourceAsset: { token: sourceToken, amount: 1 } }
+        await assert.rejects(transactionBuilder(action), error => error === failure)
+    }
+})
+
+test('contract wallets retain sponsored-gas behavior while checking their source token balance', async () => {
+    state.accountCode = '0x1234'
+    state.balance = 0n
+    const action = { ...celoAction, sourceAsset: { token: celoToken, amount: 1 } }
+    assert.equal((await transactionBuilder(action)).value, 0n)
+    state.tokenBalance = 0n
+    await assert.rejects(transactionBuilder(action), { name: 'TransferBalanceChanged' })
+})
+
+test('Arc USDC compares its six-decimal token amount with the eighteen-decimal native fee budget', async () => {
+    const usdc = { symbol: 'USDC', decimals: 6, contract: '0x3600000000000000000000000000000000000000' }
+    const action = { ...params, amount: 1.078171, token: usdc, callData: '0xa9059cbb',
+        sourceAsset: { token: usdc, amount: '1.078171' },
+        network: { ...params.network, chain_id: '5042', token: { symbol: 'USDC', decimals: 18 } } }
+    state.balance = 1_079_900_442_651_345_908n
+    state.tokenBalance = 1_079_900n
+    state.fees = { maxFeePerGas: 38_600_000_000n, maxPriorityFeePerGas: 10_000_000_000n }
+    state.estimateGas = () => 62_261n
+    await assert.rejects(transactionBuilder(action), { name: 'TransferBalanceChanged' })
+    const adjusted = { ...action, amount: 1.076, sourceAsset: { token: usdc, amount: '1.076' } }
+    const quote = await quoteAction(adjusted)
+    const tx = await transactionBuilder(adjusted)
+    assert.equal(tx.value, 0n)
+    assert.equal(parseUnits(String(quote.maxFee), 18), tx.gas * tx.maxFeePerGas)
 })

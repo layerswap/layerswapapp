@@ -78,6 +78,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
     const gasTransaction = depositTransfer?.transaction;
     const gasEstimationAmount = depositTransfer?.amount ?? swapBasicData?.requested_amount;
+    const usesPreparedTransaction = !!gasTransaction;
     const currentPresetSource = amountPresetSource(
         swapBasicData?.source_network.name, swapBasicData?.source_token.symbol,
         selectedSourceAccount?.id, selectedSourceAccount?.address,
@@ -149,9 +150,15 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             return;
         }
         widgetTelemetry.recordAmountInput('max');
-        const maxFields = { amountMode: 'max' as const,
-            amountPresetSource: amountPresetSource(swapBasicData.source_network.name, swapBasicData.source_token.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address),
-            amountPresetPending: true, amountPresetError: undefined };
+        // Preserve the reduction based on the actual router call. Re-running
+        // MAX here would replace it with the cheaper placeholder transfer quote.
+        const maxFields = usesPreparedTransaction ? { amountMode: 'manual' as const,
+            amountPresetSource: undefined,
+            amountPresetPending: false, amountPresetError: undefined } : {
+            amountMode: 'max' as const,
+            amountPresetSource: currentPresetSource,
+            amountPresetPending: true, amountPresetError: undefined,
+        };
         const updates: SwapFormValues = {
             ...maxFields,
             amount: adjustedAmount,
@@ -173,6 +180,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         refuel,
         adjustFormAmount, canAdjustAmount, selectedSourceAccount,
         startFreshSwapAttempt, formSource, formDestination, formSourceToken, formDestinationToken,
+        usesPreparedTransaction, currentPresetSource,
     ]);
 
     let warning: JSX.Element | null = null;
@@ -197,7 +205,9 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         address: active ? selectedSourceAccount?.address : undefined,
         network: source_network,
         token: swapBasicData?.source_token,
-        amount: gasEstimationAmount,
+        // Router transaction.value can be zero while it spends the full source
+        // amount via transferFrom, including CELO's native-token alias.
+        amount: swapBasicData?.requested_amount,
         balances,
         minAllowedAmount,
         maxAllowedAmount,

@@ -1,6 +1,7 @@
 import { TransferProps } from "@layerswap/widget-types";
 import { resolveEVMTransactionGasParameters } from "../gasProviders/resolveEVMTransactionGasParameters"
 import { resolveEVMTransactionRequest } from "./resolveEVMTransactionRequest"
+import { validateTransferBalance } from './validateTransferBalance'
 
 export const transactionBuilder = async (params: TransferProps) => {
     const { network, selectedWallet } = params
@@ -14,5 +15,7 @@ export const transactionBuilder = async (params: TransferProps) => {
         value: tx.value,
     })
 
-    return gasParameters ? { ...tx, ...gasParameters } : tx
+    const transaction = gasParameters ? { ...tx, ...gasParameters } : tx
+    await validateTransferBalance(params, transaction)
+    return transaction
 }

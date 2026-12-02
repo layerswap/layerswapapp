@@ -14,7 +14,8 @@ export function RPCUnhealthyView({
     isCopied,
     onCopy,
     handleAddRpc,
-}: MessageContentProps & { handleAddRpc?: () => void }) {
+    onContinue,
+}: MessageContentProps & { handleAddRpc?: () => void; onContinue?: () => void }) {
     return (
         <div className="flex w-full flex-col gap-2 h-fit text-primary-text">
             <MessageContent
@@ -34,6 +35,9 @@ export function RPCUnhealthyView({
                         : 'Add RPC URL to wallet'}
                 </ButtonWrapper>
             )}
+            {onContinue && <ButtonWrapper onClick={onContinue} isDisabled={isSuggestingRpc}>
+                I've updated my wallet RPC
+            </ButtonWrapper>}
         </div>
     );
 }

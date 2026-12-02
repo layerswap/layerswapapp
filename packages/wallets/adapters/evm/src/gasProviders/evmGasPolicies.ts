@@ -86,6 +86,12 @@ const BASE_GAS_POLICY = createEVMGasPolicy({
     opStack: { operatorFee: true },
 })
 
+const BUFFERED_EIP1559_GAS_POLICY = createEVMGasPolicy({
+    gasLimitMarginBps: 12_000n,
+    reserveMaximumFee: true,
+    transactionGasMode: 'explicit-eip1559',
+})
+
 // All chain-specific gas overrides belong here. Entries not overriding transaction
 // mode still let the wallet set submission fees. Unknown/new chain IDs use the
 // default policy; review their fee model before opting into explicit submission.
@@ -127,6 +133,11 @@ const EVM_GAS_POLICIES_BY_CHAIN_ID = new Map<number, EVMGasPolicy>([
     [59144, createEVMGasPolicy({ baseFeeMultiplier: 1.7 })], // Linea
     [8453, BASE_GAS_POLICY], // Base mainnet
     [84532, BASE_GAS_POLICY], // Base Sepolia: sandbox uses the same fee model
+    // Include calldata execution in native deposits, and reserve the same fee
+    // cap the wallet will sign. CELO can also be spent through its ERC-20 alias.
+    [2818, BUFFERED_EIP1559_GAS_POLICY], // Morph
+    [42220, BUFFERED_EIP1559_GAS_POLICY], // Celo
+    [5042, BUFFERED_EIP1559_GAS_POLICY], // Arc: native USDC is also exposed as an ERC-20
     [169, createEVMGasPolicy({ baseFeeMultiplier: 1.7 })], // Manta Pacific
     [570, createEVMGasPolicy({ baseFeeMultiplier: 1.7 })], // Rollux
     [204, createEVMGasPolicy({ baseFeeMultiplier: 1.7 })], // opBNB

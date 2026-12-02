@@ -60,6 +60,7 @@ for (const shape of ['transfer', 'send_calls', 'completed-approval']) test(`${sh
       '../evmUtils/parseNativeAmount': loadAdapterSource('../../../wallets/adapters/evm/src/evmUtils/parseNativeAmount.ts', {}),
     }),
     '../gasProviders/resolveEVMTransactionGasParameters': { resolveEVMTransactionGasParameters: async () => undefined },
+    './validateTransferBalance': { validateTransferBalance: async () => {} },
   })
   const transactions = [], receipts = [], catchups = [], walletRequests = []
   const hash = `0x${'ab'.repeat(32)}`
@@ -137,6 +138,7 @@ for (const [callData, expectedData] of [[null, '0x'], [undefined, '0x'], ['', '0
         '../evmUtils/parseNativeAmount': loadAdapterSource('../../../wallets/adapters/evm/src/evmUtils/parseNativeAmount.ts', {}),
       }),
       '../gasProviders/resolveEVMTransactionGasParameters': { resolveEVMTransactionGasParameters: async () => undefined },
+      './validateTransferBalance': { validateTransferBalance: async () => {} },
     })
     const ctx = calldataContext(callData, { name: 'ETHEREUM_MAINNET', type: 'evm', chain_id: '1' })
     await executeWalletTransfer(ctx, async props => {

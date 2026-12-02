@@ -115,8 +115,27 @@ export function walletConnect(parameters: Params) {
     }
 
     let provider_: Provider | undefined
-    let providerPromise: Promise<typeof provider_>
+    let providerPromise: Promise<typeof provider_> | undefined
+    let unusableSessionTopic: string | undefined
     const NAMESPACE = EIP155_NAMESPACE
+
+    async function sessionIsUsable(provider: Provider, emitter: { emit(event: 'disconnect'): void }): Promise<boolean> {
+        const topic = provider.session?.topic
+        if (!topic) return false
+        if (topic === unusableSessionTopic) return false
+        const client = provider.signer.client
+        if (client.session.keys.includes(topic) && client.core.crypto.hasKeys(topic)) return true
+
+        // A restored session without its encryption key cannot carry requests.
+        // Retire only that topic; retain the provider and all unrelated sessions.
+        unusableSessionTopic = topic
+        emitter.emit('disconnect')
+        if (client.session.keys.includes(topic)) {
+            await client.session.delete(topic, { code: 6000, message: 'Session key unavailable' })
+        }
+        await client.core.relayer.unsubscribe(topic).catch(() => {})
+        return false
+    }
 
     let accountsChanged: WalletConnectConnector['onAccountsChanged'] | undefined
     let chainChanged: WalletConnectConnector['onChainChanged'] | undefined
@@ -134,7 +153,7 @@ export function walletConnect(parameters: Params) {
         icon: icon,
         resolveURI: (uri: string) => getResolveUri(id, uri, mobile),
         // Requests are recorded per session topic; wallets carry it to claim them.
-        getSessionTopic: () => provider_?.session?.topic,
+        getSessionTopic: () => provider_?.session?.topic === unusableSessionTopic ? undefined : provider_?.session?.topic,
         async setup() {
             const provider = await this.getProvider().catch(() => null)
             if (!provider) return
@@ -167,12 +186,13 @@ export function walletConnect(parameters: Params) {
                 }
                 if (!targetChainId) throw new Error('No chains found on connector.')
 
+                const usableSession = await sessionIsUsable(provider, config.emitter)
                 const isChainsStale = await this.isChainsStale()
                 // If there is an active session with stale chains, disconnect current session.
-                if (provider.session && isChainsStale) await provider.disconnect()
+                if (usableSession && isChainsStale) await provider.disconnect()
 
                 // If there isn't an active session or chains are stale, connect.
-                if (!provider.session || isChainsStale) {
+                if (!usableSession || isChainsStale) {
                     const optionalChains = config.chains
                         .filter((chain) => chain.id !== targetChainId)
                         .map((optionalChain) => optionalChain.id)
@@ -182,8 +202,9 @@ export function walletConnect(parameters: Params) {
                             ? { pairingTopic: rest.pairingTopic }
                             : {}),
                     })
-
-                    this.setRequestedChainsIds(config.chains.map((x) => x.id))
+                    if (!await sessionIsUsable(provider, config.emitter)) throw new Error('WalletConnect session is unavailable. Reconnect your wallet.')
+                    unusableSessionTopic = undefined
+                    await this.setRequestedChainsIds(config.chains.map((x) => x.id))
                 }
 
                 // If session exists and chains are authorized, enable provider for required chain
@@ -217,6 +238,9 @@ export function walletConnect(parameters: Params) {
 
                 return { accounts, chainId: currentChainId }
             } catch (error) {
+                if (provider_ && /No matching key/i.test((error as Error)?.message)) {
+                    await sessionIsUsable(provider_, config.emitter)
+                }
                 if (
                     /(user rejected|connection request reset)/i.test(
                         (error as ProviderRpcError)?.message,
@@ -228,12 +252,19 @@ export function walletConnect(parameters: Params) {
             }
         },
         async disconnect() {
-            const provider = await this.getProvider()
+            const provider = provider_ ?? await providerPromise?.catch(() => undefined)
+            if (!provider) return
             try {
-                await provider?.disconnect()
+                if (await sessionIsUsable(provider, config.emitter)) await provider.disconnect()
             } catch (error) {
                 if (!/No matching key/i.test((error as Error).message)) throw error
+                // Do not hide an unrelated missing key or discard a healthy session.
+                if (await sessionIsUsable(provider, config.emitter)) throw error
             } finally {
+                if (displayUri) {
+                    provider.removeListener('display_uri', displayUri)
+                    displayUri = undefined
+                }
                 if (chainChanged) {
                     provider?.removeListener('chainChanged', chainChanged)
                     chainChanged = undefined
@@ -243,7 +274,7 @@ export function walletConnect(parameters: Params) {
                     disconnect = undefined
                 }
                 if (!connect) {
-                    connect = this.onConnect.bind(this)
+                    connect = info => { void this.onConnect(info) }
                     provider?.on('connect', connect)
                 }
                 if (accountsChanged) {
@@ -260,6 +291,9 @@ export function walletConnect(parameters: Params) {
         },
         async getAccounts() {
             const provider = await this.getProvider()
+            if (!await sessionIsUsable(provider, config.emitter)) {
+                return []
+            }
             return provider.accounts.map((x: string) => getAddress(x))
         },
         async getProvider({ chainId } = {}) {
@@ -291,7 +325,14 @@ export function walletConnect(parameters: Params) {
             }
 
             if (!provider_) {
-                if (!providerPromise) providerPromise = initProvider()
+                if (!providerPromise) {
+                    providerPromise = initProvider().catch(error => {
+                        // A transient restoration/import error must not poison
+                        // every subsequent user connection attempt.
+                        providerPromise = undefined
+                        throw error
+                    })
+                }
                 provider_ = await providerPromise
                 provider_?.events.setMaxListeners(Number.POSITIVE_INFINITY)
             }
@@ -389,8 +430,10 @@ export function walletConnect(parameters: Params) {
         onDisplayUri(uri) {
             config.emitter.emit('message', { type: 'display_uri', data: uri })
         },
-        onSessionDelete() {
-            this.onDisconnect()
+        onSessionDelete({ topic }) {
+            if (topic === unusableSessionTopic) return
+            // An old topic can finish deleting after a new session is connected.
+            if (!provider_?.session || provider_.session.topic === topic) this.onDisconnect()
         },
         getNamespaceChainsIds() {
             if (!provider_) return []

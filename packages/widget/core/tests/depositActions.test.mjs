@@ -395,7 +395,7 @@ function createWorkflow({
         '@/lib/fees': loadSource('../src/lib/fees.ts'),
         '@/components/Icons/InfoIcon': { default: noop },
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/constants': {},
-        '@/lib/balances/useBalance': { useBalance: address => { calls.balanceAddress = address; return {}; } },
+        '@/lib/balances/useBalance': { useBalance: address => { calls.balanceAddress = address; return { mutate: async () => {} }; } },
         '@/lib/gases/depositTransfer': loadSource('../src/lib/gases/depositTransfer.ts', { '@/helpers/depositActions': depositActions }),
         '@/lib/gases/useSWRGas': { default: () => ({ gasData: state.gasData }) },
         '@/context/depositSettings': { useDepositSettings: () => state.depositSettings ?? {} },
@@ -494,6 +494,7 @@ function createWorkflow({
         })
         const walletComponents = loadSource('../src/components/Pages/Swap/Withdraw/Wallet/index.tsx', {
             ...buttonImports,
+            '@layerswap/wallet-core/errors': walletErrors,
             '../withdrawalHelpers': withdrawalHelpers,
             '../useWithdrawalExecution': withdrawalExecution,
             '@layerswap/widget-types': { ...walletTypes, NetworkType: { Polymarket: 'polymarket' } },
@@ -508,7 +509,7 @@ function createWorkflow({
             '@/hooks/useTransfer': { useTransfer: () => ({ executeTransfer: (...args) => state.executeTransfer ? state.executeTransfer(...args) : assert.fail('Atomic rejection must not fall back to a transfer') }) },
             '@/hooks/useGasless': { useGasless: () => ({ isGaslessSupported: () => false }) },
             '@/context/rpcHealthContext': { useRpcHealth: (_, enabled) => { calls.rpcEnabled = enabled; return { health: { status: state.rpcUnhealthy ? 'unhealthy' : 'healthy' } }; } },
-            './RPCUnhealthyMessage': { default: () => createElement('div', null, 'RPC unhealthy') },
+            './RPCUnhealthyMessage': { default: ({ onContinue }) => createElement('div', null, 'RPC unhealthy', onContinue && createElement('button', { onClick: onContinue }, 'Continue after RPC update')) },
             '@/lib/extendedRoutes/registry': { isExtendedSourceNetwork: () => false },
             '../WithdrawalProviders/ProviderWalletWithdrawal': {},
             '@layerswap/wallet-core': { isProviderHydrated: () => true },
@@ -932,6 +933,45 @@ test('an unsupported backend action cannot switch chains or send a transaction',
     assert.deepEqual(flow.calls.batches, [])
     assert.match(flow.state.swapError, /not supported/)
 })
+
+for (const walletRpcFailure of [true, false]) {
+    test(`a send error shows RPC repair with a healthy SDK probe only for a wallet failure: ${walletRpcFailure}`, async t => {
+        const dom = new JSDOM('<div id="root"></div>')
+        const previous = Object.getOwnPropertyDescriptors(globalThis)
+        Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+        const root = createRoot(document.getElementById('root'))
+        t.after(async () => {
+            await act(() => root.unmount())
+            dom.window.close()
+            for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
+                if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
+            }
+        })
+        const flow = createWorkflow({ mounted: true, walletController: true })
+        flow.state.swapBasicData = { ...atomicFixtures.swap, source_network: flow.network, destination_network: flow.network }
+        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: 'deposit' }]
+        flow.state.depositActionsResponse = flow.state.apiActions
+        flow.state.resolveCurrentFlow = true
+        let sends = 0
+        flow.state.executeTransfer = async () => {
+            sends++
+            throw Object.assign(new Error('1rpc.io usage limit exceeded'), { walletRpcFailure })
+        }
+        await act(() => root.render(createElement(flow.Component)))
+        await act(async () => flow.view.handleClick())
+        assert.equal(sends, 1)
+        if (walletRpcFailure) {
+            assert.match(document.body.textContent, /RPC unhealthy/)
+            const resume = [...document.querySelectorAll('button')].find(button => button.textContent === 'Continue after RPC update')
+            assert.ok(resume)
+            await act(() => resume.click())
+            assert.doesNotMatch(document.body.textContent, /RPC unhealthy/)
+            assert.equal(sends, 1, 'acknowledging the RPC change must not send automatically')
+        } else {
+            assert.doesNotMatch(document.body.textContent, /RPC unhealthy/)
+        }
+    })
+}
 
 for (const atomic of [true, false]) test(`a changed creation quote ${atomic ? 'enters atomic wallet progress directly' : 'keeps the legacy quote-update pause'}`, async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })

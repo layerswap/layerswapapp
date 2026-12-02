@@ -45,6 +45,8 @@ export function getActionMessage({
         return <ActionMessages.TransactionFailedMessage />;
     } else if (error?.name === ActionMessageType.TransactionExpired) {
         return <ActionMessages.TransactionExpiredMessage />;
+    } else if (error?.name === ActionMessageType.TransferBalanceChanged) {
+        return <WalletMessage status="error" header="Check your balance" details={error.message ?? 'Refresh your balance before trying again.'} />;
     } else if (error?.name === ActionMessageType.InsufficientFunds) {
         return <ActionMessages.InsufficientFundsMessage />;
     } else if (error?.name === ActionMessageType.WaletMismatch) {

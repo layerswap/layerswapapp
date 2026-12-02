@@ -18,6 +18,7 @@ type Props = {
     ) => Promise<SuggestRpcResult>;
     isSuggestingRpc: boolean;
     checkManually: () => Promise<void>;
+    onContinue?: () => void;
 };
 
 const RPCUnhealthyMessage: FC<Props> = ({
@@ -25,6 +26,7 @@ const RPCUnhealthyMessage: FC<Props> = ({
     suggestRpcForCurrentChain,
     isSuggestingRpc,
     checkManually,
+    onContinue,
 }) => {
     const [rpcAddStatus, setRpcAddStatus] = useState<
         'idle' | 'success' | 'error'
@@ -71,6 +73,7 @@ const RPCUnhealthyMessage: FC<Props> = ({
             isCopied={isCopied}
             onCopy={() => setCopied(network.node_url)}
             handleAddRpc={handleAddRpc}
+            onContinue={onContinue}
         />
     );
 };
