@@ -103,6 +103,7 @@ for (const shape of ['transfer', 'send_calls', 'completed-approval']) test(`${sh
 for (const [callData, expectedMemo] of [[null, ''], [undefined, ''], ['', ''], ['swap memo', '73776170206d656d6f'], ['0x', '3078']]) {
   test(`Tron preserves the memo bytes of deposit calldata ${JSON.stringify(callData)}`, async () => {
     const memos = []
+    const amounts = []
     const { createTronTransfer } = loadAdapterSource('../../../wallets/adapters/tron/src/transferProvider/createTronTransfer.ts', {
       tronweb: { TronWeb: class {
         transactionBuilder = { addUpdateData: async (transaction, data, format) => {
@@ -111,10 +112,14 @@ for (const [callData, expectedMemo] of [[null, ''], [undefined, ''], ['', ''], [
         } }
         trx = { sendRawTransaction: async () => ({ result: true }) }
       } },
-      './transactionBuilder': { buildInitialTransaction: async () => ({ txID: 'tron-hash' }) },
+      './transactionBuilder': { buildInitialTransaction: async ({ amountInWei }) => {
+        amounts.push(amountInWei)
+        return { txID: 'tron-hash' }
+      } },
       './toTransferError': { toTransferError: error => error },
       '../tronGasProvider': { TronGasProvider: class { async getGas() { return {} } } },
       '@layerswap/utils': { KnownInternalNames: { Networks: { TronMainnet: 'TRON_MAINNET', TronTestnet: 'TRON_TESTNET' } } },
+      '@layerswap/utils/common': await import('@layerswap/utils/common'),
       '../service/tronAdapterManager': { tronAdapterManager: {
         getActiveAdapter: () => ({}), signTransaction: async transaction => transaction,
       } },
@@ -122,6 +127,7 @@ for (const [callData, expectedMemo] of [[null, ''], [undefined, ''], ['', ''], [
     const ctx = calldataContext(callData, { name: 'TRON_MAINNET', type: 'tron' })
     assert.equal(await executeWalletTransfer(ctx, createTronTransfer().executeTransfer), 'tron-hash')
     assert.deepEqual(memos, [[expectedMemo, 'hex']])
+    assert.deepEqual(amounts, [1000000n])
   })
 }
 
@@ -139,6 +145,38 @@ for (const [callData, expectedData] of [[null, '0x'], [undefined, '0x'], ['', '0
       assert.equal(transaction.data, expectedData)
       return 'evm-hash'
     })
+  })
+}
+
+for (const phase of ['preparing', 'signing']) {
+  test(`transfer cancellation during ${phase} reaches the adapter without losing an opened request's receipt`, async () => {
+    const controller = new AbortController()
+    const entered = Promise.withResolvers()
+    const resume = Promise.withResolvers()
+    const receipts = []
+    const ctx = {
+      ...calldataContext('', { name: 'CUSTOM_MAINNET' }),
+      signal: controller.signal,
+      setSwapTransaction: (...args) => receipts.push(args),
+    }
+    const transfer = executeWalletTransfer(ctx, async ({ onWalletPrompt }) => {
+      assert.equal(typeof onWalletPrompt, 'function')
+      entered.resolve()
+      if (phase === 'signing') onWalletPrompt()
+      await resume.promise
+      if (phase === 'preparing') onWalletPrompt()
+      return 'transaction-hash'
+    })
+    await entered.promise
+    controller.abort()
+    resume.resolve()
+    if (phase === 'preparing') {
+      await assert.rejects(transfer, error => error === controller.signal.reason)
+      assert.deepEqual(receipts, [])
+    } else {
+      assert.equal(await transfer, 'transaction-hash')
+      assert.deepEqual(receipts, [['swap-calldata', 'transaction-hash', 'wallet-transfer']])
+    }
   })
 }
 

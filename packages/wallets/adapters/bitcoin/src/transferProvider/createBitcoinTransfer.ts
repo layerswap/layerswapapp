@@ -4,6 +4,7 @@ import { JsonRpcClient, AppSettings } from "@layerswap/utils";
 import { sendTransaction } from "./sendTransaction"
 import { toTransferError } from "./toTransferError"
 import { getBitcoinConfig } from "../service/getBitcoinConfig"
+import { connectedPublicKey } from "../service/connectedPublicKey"
 
 export function createBitcoinTransfer(): TransferProvider {
     return {
@@ -12,7 +13,7 @@ export function createBitcoinTransfer(): TransferProvider {
         },
 
         async executeTransfer(params: TransferProps): Promise<string> {
-            const { amount, callData, depositAddress, network } = params
+            const { amount, amountInBaseUnits, callData, depositAddress, network } = params
 
             if (!depositAddress) {
                 throw new Error("Deposit address not provided")
@@ -27,18 +28,19 @@ export function createBitcoinTransfer(): TransferProvider {
 
             const rpcClient = new JsonRpcClient(network.node_url)
             const isTestnet = AppSettings.isTestnet()
-            const publicClient = config.getClient()
 
             try {
                 const txHash = await sendTransaction({
                     amount,
+                    amountInBaseUnits,
+                    onWalletPrompt: params.onWalletPrompt,
                     depositAddress,
                     userAddress: params.selectedWallet.address,
+                    publicKey: connectedPublicKey(params.selectedWallet.address),
                     isTestnet,
                     rpcClient,
                     callData,
                     connector,
-                    publicClient
                 })
 
                 return txHash

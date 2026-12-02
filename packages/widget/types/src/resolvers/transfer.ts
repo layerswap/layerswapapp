@@ -7,6 +7,8 @@ export type TransferProps = {
     token: LayerswapToken,
     callData: string
     amountInBaseUnits?: string
+    /** Called immediately before wallet signing; may throw to cancel the request. */
+    onWalletPrompt?: () => void
     encodedArgs?: string[] | null
     depositAddress?: string
     amount: number

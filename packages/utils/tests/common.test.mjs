@@ -11,13 +11,22 @@ import {
     formatUsd,
     getDateDifferenceString,
     groupBy,
+    hexToBytes,
     isDiffByPercent,
     isGuid,
     isInIframe,
+    sameBytes,
 } from '../dist/esm/common.js'
 
 test('binary and base-unit helpers preserve exact values', () => {
     assert.equal(bytesToHex(Uint8Array.from([0, 15, 16, 255])), '000f10ff')
+    assert.deepEqual(hexToBytes('000F10ff'), Uint8Array.from([0, 15, 16, 255]))
+    assert.deepEqual(hexToBytes(''), new Uint8Array())
+    for (const invalid of ['abc', '0g', '0x00', ' 00']) assert.throws(() => hexToBytes(invalid), /Invalid hex string/)
+    assert.equal(sameBytes(hexToBytes('00ff'), Uint8Array.from([0, 255])), true)
+    assert.equal(sameBytes(hexToBytes('00ff'), Uint8Array.from([0, 254])), false)
+    assert.equal(sameBytes(hexToBytes('00'), Uint8Array.from([0, 0])), false)
+    assert.equal(sameBytes(undefined, new Uint8Array()), false)
     assert.equal(baseUnitsToNumber(100n, 7), 0.00001)
     assert.equal(baseUnitsToNumber(-12345n, 2), -123.45)
     assert.throws(() => baseUnitsToNumber(1n, -1), RangeError)
