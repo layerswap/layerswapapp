@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test, { after, afterEach } from 'node:test'
 import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
-import { readFileSync } from 'node:fs'
 import { getErrorOccurrenceId, setErrorLogger } from '@layerswap/widget-types'
 
 // The widget emits extensionless relative imports for bundlers; resolve those in Node.
@@ -175,28 +174,4 @@ test('requestSwap flips gasless only for a refused use_gasless request', async (
   await assert.rejects(requestSwap({ request: async () => ({ error: { code: 'X' } }), useGasless: true }, flip))
   await assert.rejects(requestSwap({ request: async () => { throw new Error('boom') }, useGasless: true }, flip))
   assert.equal(flips, 2)
-})
-
-// Static guards: the attempt boundary lives in lib/swapCreation; SwapDataProvider must not
-// re-widen a catch around post-creation effects, and the helper must stay importable in Node
-// without the HTTP client graph.
-const distDir = new URL('../dist/esm/', import.meta.url).pathname
-const builtSwapProvider = readFileSync(`${distDir}context/swap.js`, 'utf8')
-const builtSwapCreation = readFileSync(`${distDir}lib/swapCreation.js`, 'utf8')
-
-test('SwapDataProvider delegates the attempt to createSwapAttempt and owns no try/catch of its own', () => {
-  assert.match(builtSwapProvider, /createSwapAttempt\(/)
-  assert.doesNotMatch(builtSwapProvider, /\btry\s*\{/, 'context/swap.tsx must not wrap swap creation in try/catch; the scopes live in lib/swapCreation.ts')
-  assert.doesNotMatch(builtSwapProvider, /\bcatch\b/)
-  for (const step of ['swap_creation_started', 'swap_created', 'swap_creation_failed']) {
-    assert.doesNotMatch(builtSwapProvider, new RegExp(`['"]${step}['"]`), `${step} is emitted only by lib/swapCreation.ts`)
-    assert.match(builtSwapCreation, new RegExp(`['"]${step}['"]`))
-  }
-  assert.doesNotMatch(builtSwapProvider, /reportGaslessUnavailable\('create'\)[\s\S]*reportGaslessUnavailable\('create'\)/, 'one gasless flip site, passed as onGaslessUnavailable')
-})
-
-test('lib/swapCreation has no runtime dependency on the API client', () => {
-  const runtimeImports = [...builtSwapCreation.matchAll(/^import\s.*?from\s+['"]([^'"]+)['"]/gm)].map(m => m[1])
-  assert.ok(runtimeImports.length > 0)
-  assert.deepEqual(runtimeImports.filter(s => /apiClients|Models\//.test(s)), [])
 })

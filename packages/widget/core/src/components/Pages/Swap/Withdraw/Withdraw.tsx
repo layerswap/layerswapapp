@@ -11,10 +11,11 @@ import useOutOfGas from '@/lib/gases/useOutOfGas';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers';
 import { amountPresetSource, isAmountPreset } from '@/lib/amountPresets';
-import { truncateToDecimals } from '@/components/utils/RoundDecimals';
-import { NetworkType } from '@layerswap/widget-types';
+import { ceilToDecimals, truncateToDecimals } from '@/components/utils/RoundDecimals';
+import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
+import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import type { JSX } from 'react';
-import { FC, useCallback, useMemo } from 'react';
+import { FC, useCallback, useMemo, useRef } from 'react';
 import { AdjustAmountButton } from '../Form/SecondaryComponents/validationError/AdjustAmountButton';
 import { RefreshBalanceButton } from '../Form/SecondaryComponents/validationError/RefreshBalanceButton';
 import type { SwapFormValues } from '../Form/SwapFormValues';
@@ -28,7 +29,10 @@ import { lifecycleContextFromSwap } from '@/lib/swapLifecycle';
 import { TransferBlock } from './TransferBlock';
 import { useHasSubmittedTransfer } from '@/hooks/useHasSubmittedTransfer';
 import { type ObservedLifecycleEvent, useLifecycleObservation } from '@/hooks/useLifecycleObservation';
-import { getActionableDepositAction, isTransferAction } from '@/helpers/depositActions';
+import { getActionableDepositAction } from '@/helpers/depositActions';
+import { isGaslessDepositWorkflow } from '@/helpers/gasless';
+import { useIsGaslessActive } from '@/hooks/useIsGaslessActive';
+import { useSelectedSourceWallet } from '@/hooks/useSelectedSourceWallet';
 
 // "Transfer screen shown": reported once while the screen is visible, before any swap exists.
 const AWAITING_WALLET_ACTION: ObservedLifecycleEvent = {
@@ -44,6 +48,9 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         useSwapDataState();
     const { startFreshSwapAttempt, canAdjustAmount } = useSwapDataUpdate();
     const hasSubmittedTransfer = useHasSubmittedTransfer();
+    const draftGasless = useIsGaslessActive(swapBasicData);
+    // Created swaps follow their execution plan even if the draft preference changed.
+    const isGaslessExecution = isGaslessDepositWorkflow(depositActionsResponse) ?? draftGasless;
 
     const { networks, sourceRoutes, destinationRoutes } = useSettingsState();
     const source_network =
@@ -68,29 +75,21 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         );
     const walletBalanceAmount = walletBalance?.amount;
     const action = getActionableDepositAction(depositActionsResponse);
-    const transferAction = action && isTransferAction(action)
-        && source_network?.type === NetworkType.EVM
-        && (!action.network || action.network.name === source_network?.name)
-        && (!action.token || action.token.symbol === swapBasicData?.source_token.symbol)
-        && (!action.from_address || action.from_address.toLowerCase() === selectedSourceAccount?.address?.toLowerCase())
-        ? action : undefined;
-    const gasTransaction = transferAction?.to_address && transferAction.amount != null ? {
-        recipientAddress: transferAction.to_address,
-        callData: transferAction.call_data ?? '',
-        amountInBaseUnits: transferAction.amount_in_base_units,
-    } : undefined;
-    const gasEstimationAmount = gasTransaction ? transferAction?.amount : swapBasicData?.requested_amount;
+    const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
+    const gasTransaction = depositTransfer?.transaction;
+    const gasEstimationAmount = depositTransfer?.amount ?? swapBasicData?.requested_amount;
     const currentPresetSource = amountPresetSource(
         swapBasicData?.source_network.name, swapBasicData?.source_token.symbol,
         selectedSourceAccount?.id, selectedSourceAccount?.address,
     );
     const livePreset = !swapId && !amountPresetLocked && isAmountPreset(swapBasicData?.amountMode)
         && swapBasicData?.amountPresetSource === currentPresetSource;
+    const sourceWallet = useSelectedSourceWallet(source_network || undefined);
     const { gasData: estimatedGas } = useSWRGas(
         active ? selectedSourceAccount?.address : undefined,
         source_network,
         swapBasicData?.source_token,
-        gasEstimationAmount, undefined, { enabled: active && !livePreset, transaction: gasTransaction },
+        gasEstimationAmount, sourceWallet, { enabled: active && !livePreset, transaction: gasTransaction },
     );
 
     const gasData = livePreset ? swapBasicData?.amountPresetGas : estimatedGas;
@@ -123,7 +122,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             || minAllowedAmount == null || !Number.isFinite(minAllowedAmount)
             || maxAllowedAmount == null || !Number.isFinite(maxAllowedAmount)) return undefined;
         const maxAmount = resolveMaxAllowedAmount({
-            walletBalance, gasAmount: gasData?.maxFee ?? gasData?.gas, gasReserve: gasData?.reserve,
+            walletBalance, gasAmount: gasData?.maxFee ?? gasData?.requiredFee ?? gasData?.gas, gasReserve: gasData?.reserve,
             fromCurrency: swapBasicData.source_token, native_currency: gasData?.token ?? source_network?.token,
             limitsMaxAmount: maxAllowedAmount, depositMethod: 'wallet',
         });
@@ -194,7 +193,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         Number(swapBasicData?.requested_amount) &&
         Number(walletBalanceAmount) < Number(swapBasicData?.requested_amount);
 
-    const { outOfGas } = useOutOfGas({
+    const { outOfGas, nativeGasShortage } = useOutOfGas({
         address: active ? selectedSourceAccount?.address : undefined,
         network: source_network,
         token: swapBasicData?.source_token,
@@ -205,6 +204,10 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         transaction: gasTransaction,
         gasEstimate: { gasData },
     });
+    // A preset recalculation clears its gas snapshot; keep the last shortage until it settles.
+    const lastGasShortage = useRef(nativeGasShortage);
+    if (nativeGasShortage || !presetIsSyncing) lastGasShortage.current = nativeGasShortage;
+    const shownGasShortage = lastGasShortage.current;
 
     if (
         swapBasicData?.use_deposit_address === false &&
@@ -231,6 +234,8 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             }}>
                 <BalanceWarningView
                     amount={balanceAmount}
+                    requiredAmount={swapBasicData.requested_amount}
+                    network={swapBasicData.source_network.display_name}
                     asset={swapBasicData?.source_token?.asset}
                     refreshing={showSpinner}
                     refreshButton={
@@ -242,6 +247,15 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                 />
             </TransferBlock>
         );
+    } else if (!hasSubmittedTransfer && !isGaslessExecution && swapBasicData?.use_deposit_address === false && shownGasShortage) {
+        // Keep execution mounted: a refreshed estimate or balance must not
+        // interrupt an in-flight wallet request. Sending rechecks pending funds.
+        const { requiredFee, availableBalance, symbol } = shownGasShortage;
+        const precision = source_network?.token?.precision ?? 6;
+        warning = <GasWarningView
+            message={`Required maximum gas fee: ${formatTokenAmount(ceilToDecimals(requiredFee, precision), precision)} ${symbol}. Available native balance: ${truncateDecimals(availableBalance, precision)} ${symbol}. Add ${symbol} to your source account; reducing the token amount will not fund gas.`}
+            adjustButton={<RefreshBalanceButton onRefresh={mutate} isLoading={isLoading} />}
+        />;
     } else if (!hasSubmittedTransfer && swapBasicData?.use_deposit_address === false && outOfGas && !presetIsSyncing) {
         // A changing gas warning must preserve the active wallet execution.
         actionKey = 'transfer';

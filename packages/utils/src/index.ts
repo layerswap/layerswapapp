@@ -47,6 +47,7 @@ export { isAndroid, isIOS, isMobile } from "@/isMobile";
 export { default as sleep } from "@/sleep";
 
 export { formatUnits } from "@/formatUnits";
+export { parseUnits } from "@/parseUnits";
 export { retry, retryWithExponentialBackoff } from "@/retry";
 export { fetchWithTimeout } from "@/fetchWithTimeout";
 export { JsonRpcClient } from "@/jsonRpcClient";

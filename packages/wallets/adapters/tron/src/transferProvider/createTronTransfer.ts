@@ -5,6 +5,7 @@ import { buildInitialTransaction } from "./transactionBuilder"
 import { toTransferError } from "./toTransferError"
 import { TronGasProvider } from "../tronGasProvider"
 import { KnownInternalNames } from "@layerswap/utils";
+import { parseUnits } from "@layerswap/utils/common";
 import { tronAdapterManager } from "../service/tronAdapterManager"
 
 const supportedNetworks = [
@@ -46,7 +47,7 @@ export function createTronTransfer(): TransferProvider {
                     amount
                 })
 
-                const amountInWei = Math.pow(10, token.decimals) * amount
+                const amountInWei = parseUnits(amount, token.decimals)
 
                 const initialTransaction = await buildInitialTransaction({
                     tronWeb,
