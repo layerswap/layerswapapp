@@ -33,7 +33,7 @@ import { useBalance } from '@/lib/balances/useBalance';
 import { ErrorHandler } from '@/lib/ErrorHandler';
 import { resolvePriceImpactValues } from '@/lib/fees';
 import useSWRGas from '@/lib/gases/useSWRGas';
-import { resolveTransferGas } from '@/lib/gases/resolveTransferGas';
+import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
 import { useDepositSignatureStore, useGaslessAuthorizationStore, useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { walletRequestStore } from '@layerswap/wallet-core';
@@ -200,9 +200,9 @@ export function useSendTransactionController({
     const { begin: beginExecution, loading, inFlight: executionInFlight, scope: executionScope } = useWithdrawalExecution(selectionKey, acquireWalletExecution)
     const selectedWalletRef = useRef(selectedWallet)
     useClientLayoutEffect(() => { selectedWalletRef.current = selectedWallet }, [selectedWallet])
-    const transferGas = resolveTransferGas(getActionableDepositAction(depositActionsResponse), networkWithTokens, swapBasicData.source_token, selectedSourceAccount?.address)
+    const depositTransfer = resolveDepositTransfer(getActionableDepositAction(depositActionsResponse), networkWithTokens, swapBasicData.source_token, selectedSourceAccount?.address)
     const { gasData } = useSWRGas(selectedSourceAccount?.address, networkWithTokens, swapBasicData.source_token,
-        transferGas?.amount ?? swapBasicData.requested_amount, undefined, { enabled: active, transaction: transferGas?.transaction })
+        depositTransfer?.amount ?? swapBasicData.requested_amount, undefined, { enabled: active, transaction: depositTransfer?.transaction })
     const [actionStateText, setActionStateText] = useState<string | undefined>()
     const [observationNow, setObservationNow] = useState(Date.now)
     const firstObservedAt = useMemo(() => Date.now(), [swapId])

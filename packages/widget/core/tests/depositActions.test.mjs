@@ -396,7 +396,7 @@ function createWorkflow({
         '@/components/Icons/InfoIcon': { default: noop },
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/constants': {},
         '@/lib/balances/useBalance': { useBalance: address => { calls.balanceAddress = address; return {}; } },
-        '@/lib/gases/resolveTransferGas': loadSource('../src/lib/gases/resolveTransferGas.ts', { '@/helpers/depositActions': depositActions }),
+        '@/lib/gases/depositTransfer': loadSource('../src/lib/gases/depositTransfer.ts', { '@/helpers/depositActions': depositActions }),
         '@/lib/gases/useSWRGas': { default: () => ({ gasData: state.gasData }) },
         '@/context/depositSettings': { useDepositSettings: () => state.depositSettings ?? {} },
         './depositExecution': execution,

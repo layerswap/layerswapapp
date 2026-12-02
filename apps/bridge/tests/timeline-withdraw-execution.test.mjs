@@ -30,8 +30,7 @@ function loadSource(path, imports = {}) {
             if (name === 'react' || name === 'react/jsx-runtime')
                 return req(name);
             if (name in imports) return imports[name];
-            if (name === './resolveTransferGas' || name === '@/lib/gases/resolveTransferGas') return transferGas;
-            if (name === '@layerswap/widget-types' && path.endsWith('/Wallet/Common/buttons.tsx')) return transferTypes;
+            if (name === '@/lib/gases/depositTransfer') return depositTransfer;
             if (name.endsWith('/TransferBlock')) return { TransferBlock: ({ children }) => React.createElement(React.Fragment, null, children) };
             if (name === '@/hooks/useHasSubmittedTransfer') return { useHasSubmittedTransfer: () => false };
             throw new Error(`Unexpected dependency: ${name} at ${path}`);
@@ -42,8 +41,7 @@ function loadSource(path, imports = {}) {
     return module.exports;
 }
 
-const transferTypes = loadSource('../../types/src/resolvers/transfer.ts');
-const transferGas = loadSource('lib/gases/resolveTransferGas.ts', {
+const depositTransfer = loadSource('lib/gases/depositTransfer.ts', {
     '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
 });
 

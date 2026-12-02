@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { amountPresets, loadSource } from './helpers/source.mjs'
 const { resolveGasBalanceBudget } = loadSource('lib/gases/resolveGasBalanceBudget.ts')
-const transferGas = loadSource('lib/gases/resolveTransferGas.ts', {
+const depositTransfer = loadSource('lib/gases/depositTransfer.ts', {
   '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
 })
 const token = { symbol: 'NATIVE', decimals: 8 }
@@ -41,17 +41,15 @@ test('a required fee cannot hide an unaffordable actual fee', async () => {
   }), /fees are changing/)
 })
 
-test('exact fee inputs preserve recipient, memo, amount and cache identity on any network', () => {
+test('deposit transfer preserves recipient, memo and amount on any network', () => {
   const action = { type: 'transfer', step: 'transfer', amount: 0.00009363, to_address: 'recipient',
     from_address: 'sender', call_data: '22911311;', amount_in_base_units: '0', network, token }
-  const result = transferGas.resolveTransferGas(action, network, token, 'sender')
+  const result = depositTransfer.resolveDepositTransfer(action, network, token, 'sender')
   assert.deepEqual(result, { amount: action.amount, transaction: {
     recipientAddress: 'recipient', callData: '22911311;', amountInBaseUnits: '0',
   } })
-  const key = transferGas.gasEstimateKey({ ...result.transaction, amount: result.amount, network, token, address: 'sender' })
-  assert.deepEqual(key, ['/gases/sender/source/NATIVE/0.00009363', null, 'recipient', '22911311;', '0'])
-  assert.equal(transferGas.resolveTransferGas(action, { name: 'other' }, token, 'sender'), undefined)
-  assert.equal(transferGas.resolveTransferGas(action, network, token, 'other'), undefined)
+  assert.equal(depositTransfer.resolveDepositTransfer(action, { name: 'other' }, token, 'sender'), undefined)
+  assert.equal(depositTransfer.resolveDepositTransfer(action, network, token, 'other'), undefined)
 })
 
 

@@ -1,8 +1,8 @@
-import type { GasProps, Network, Token, Wallet } from '@layerswap/widget-types'
+import type { Network, Token } from '@layerswap/widget-types'
 import type { DepositAction } from '@/lib/apiClients/layerSwapApiClient'
 import { isTransferAction } from '@/helpers/depositActions'
 
-export function resolveTransferGas(action: DepositAction | undefined, network: Network | undefined, token: Token | undefined, address: string | undefined) {
+export function resolveDepositTransfer(action: DepositAction | undefined, network: Network | undefined, token: Token | undefined, address: string | undefined) {
     if (!action || !isTransferAction(action) || !network || !token || !address
         || !action.to_address || action.amount == null
         || (action.network && action.network.name !== network.name)
@@ -16,10 +16,4 @@ export function resolveTransferGas(action: DepositAction | undefined, network: N
             amountInBaseUnits: action.amount_in_base_units,
         },
     }
-}
-
-export function gasEstimateKey({ address, network, token, amount, capabilities, recipientAddress, callData, amountInBaseUnits }: Partial<GasProps> & { capabilities?: NonNullable<Wallet['metadata']>['capabilities'] }) {
-    const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${amount}`
-    return [baseKey, capabilities ?? null,
-        ...(recipientAddress != null && callData != null ? [recipientAddress, callData, amountInBaseUnits ?? null] : [])]
 }

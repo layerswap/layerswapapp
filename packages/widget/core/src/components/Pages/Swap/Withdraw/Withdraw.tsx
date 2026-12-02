@@ -13,7 +13,7 @@ import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers';
 import { amountPresetSource, isAmountPreset } from '@/lib/amountPresets';
 import { ceilToDecimals, truncateToDecimals } from '@/components/utils/RoundDecimals';
 import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
-import { resolveTransferGas } from '@/lib/gases/resolveTransferGas';
+import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import type { JSX } from 'react';
 import { FC, useCallback, useMemo, useRef } from 'react';
 import { AdjustAmountButton } from '../Form/SecondaryComponents/validationError/AdjustAmountButton';
@@ -75,9 +75,9 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         );
     const walletBalanceAmount = walletBalance?.amount;
     const action = getActionableDepositAction(depositActionsResponse);
-    const transferGas = resolveTransferGas(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
-    const gasTransaction = transferGas?.transaction;
-    const gasEstimationAmount = transferGas?.amount ?? swapBasicData?.requested_amount;
+    const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
+    const gasTransaction = depositTransfer?.transaction;
+    const gasEstimationAmount = depositTransfer?.amount ?? swapBasicData?.requested_amount;
     const currentPresetSource = amountPresetSource(
         swapBasicData?.source_network.name, swapBasicData?.source_token.symbol,
         selectedSourceAccount?.id, selectedSourceAccount?.address,

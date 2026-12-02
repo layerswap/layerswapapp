@@ -36,7 +36,7 @@ const imports = {
     '@/lib/gases/useSWRGas': { default: () => ({}) },
     '@/components/Input/Amount/helpers': { resolveMaxAllowedAmount: () => 0.9 },
     '@/lib/amountPresets': { amountPresetSource: noop, isAmountPreset: () => false },
-    '@/lib/gases/resolveTransferGas': { resolveTransferGas: () => undefined },
+    '@/lib/gases/depositTransfer': { resolveDepositTransfer: () => undefined },
     '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
         AdjustAmountButton: ({ onEditAmount }) => { adjust = onEditAmount; return React.createElement('button', null, 'Adjust amount'); },
     },
