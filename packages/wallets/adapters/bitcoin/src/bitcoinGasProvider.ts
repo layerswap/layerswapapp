@@ -1,37 +1,38 @@
-import { buildPsbt } from "./transferProvider/transactionBuilder/buildPsbt";
-import { JsonRpcClient, formatUnits, isTestnetApi } from "@layerswap/utils";
-import { ErrorHandler, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
-import { GasProps, GasWithToken, GasProvider } from "@layerswap/widget-types";
+import { bitcoinMemo } from "./transferProvider/bitcoinMemo.js";
+import { connectedPublicKey } from "./service/connectedPublicKey.js";
+import { estimateBitcoinFees } from "./transferProvider/transactionBuilder/buildPsbt.js";
+import { baseUnitsToNumber, parseUnits } from "@layerswap/utils/common";
+import { ErrorHandler, NetworkType, type LayerswapNetwork, type GasProps, type GasWithToken, type GasProvider } from "@layerswap/widget-types";
+import { isTestnetApi } from "@layerswap/utils";
 
 export class BitcoinGasProvider implements GasProvider {
     supportsNetwork(network: LayerswapNetwork): boolean {
         return network.type === NetworkType.Bitcoin
     }
 
-    async getGas({ address, network, recipientAddress, amount }: GasProps): Promise<GasWithToken | undefined> {
+    async getGas({ address, network, recipientAddress, amount, amountInBaseUnits, callData }: GasProps): Promise<GasWithToken | undefined> {
         if (!network?.token) throw new Error("No native token provided")
         if (!address) throw new Error("No address provided")
-        if (!amount) throw new Error("No amount provided")
 
         const version = isTestnetApi() ? 'testnet' : 'mainnet';
-        const bitcoinAddress = recipientAddress || version == 'testnet' ? 'tb1q5dc7f552h57tfepls66tgkta8wwjpha3ktw45s': 'bc1plxa9q77gz9r33g8pd4c2ygzezchjffuedtzdrkclyceseyw8v80qasmquf'
-        const rpcClient = new JsonRpcClient(network.node_url);
-
-        const amountInSatoshi = Math.floor(amount * 1e8);
-        const hexMemo = Number('69420').toString(16);
+        const bitcoinAddress = recipientAddress || (version === 'testnet'
+            ? 'tb1q5dc7f552h57tfepls66tgkta8wwjpha3ktw45s'
+            : 'bc1plxa9q77gz9r33g8pd4c2ygzezchjffuedtzdrkclyceseyw8v80qasmquf');
 
         try {
-            const { fee } = await buildPsbt({
+            const amountInSatoshi = Number(amountInBaseUnits && amountInBaseUnits !== '0' ? parseUnits(amountInBaseUnits, 0) : parseUnits(amount ?? 0, 8));
+            const hexMemo = bitcoinMemo(callData ?? '69420');
+            const { fee, requiredFee } = await estimateBitcoinFees({
                 userAddress: address,
+                publicKey: connectedPublicKey(address),
                 depositAddress: bitcoinAddress,
                 version: version,
                 memo: hexMemo,
                 amount: amountInSatoshi,
-                rpcClient: rpcClient
             })
-            const formattedGas = Number(formatUnits(BigInt(fee), network.token.decimals))
+            const formattedGas = baseUnitsToNumber(fee, network.token.decimals)
             if (formattedGas) {
-                return { gas: formattedGas, token: network.token }
+                return { gas: formattedGas, requiredFee: baseUnitsToNumber(requiredFee, network.token.decimals), token: network.token }
             }
 
         } catch (e) {

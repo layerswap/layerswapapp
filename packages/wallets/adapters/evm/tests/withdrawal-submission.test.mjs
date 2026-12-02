@@ -27,6 +27,7 @@ const polymarketRelayer = loadProvider('../src/additionalProviders/polymarket/re
 const { default: KnownInternalNames } = loadProvider('../../../../utils/src/knownIds.ts', {})
 const { browserOnlyMiddleware } = loadProvider('../../../../utils/src/common.ts', {
     './formatUnits.js': { formatUnits },
+    './parseUnits.js': { parseUnits: () => 0n },
 })
 const widgetTypes = {
     ...loadProvider('../../../../widget/types/src/extendedRouteAvailability.ts', {}),

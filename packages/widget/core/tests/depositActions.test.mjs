@@ -29,7 +29,7 @@ function loadSource(path, imports = {}) {
     return module.exports
 }
 
-const walletTypes = loadSource('../../types/src/actionMessage.ts')
+const walletTypes = { ...loadSource('../../types/src/actionMessage.ts'), ...loadSource('../../types/src/network.ts'), ...loadSource('../../types/src/resolvers/transfer.ts') }
 const walletErrors = loadSource('../../../wallets/core/src/lib/walletErrors.ts', { '@layerswap/widget-types': walletTypes })
 const rejection = loadSource(`${walletPath}isUserRejection.ts`, { '@layerswap/wallet-core/errors': walletErrors })
 const gasless = loadSource('../src/helpers/gasless.ts')
@@ -301,6 +301,7 @@ function createWorkflow({
         }
     }
     const buttonImports = {
+        '@layerswap/widget-types': walletTypes,
         '@/lib/amountPresets': amountPresets,
         '@/helpers/depositActions': depositActions,
         '@/context/callbackProvider': { useCallbacks: () => ({ onSwapLifecycle: event => calls.lifecycle.push(event) }) },
@@ -395,7 +396,8 @@ function createWorkflow({
         '@/components/Icons/InfoIcon': { default: noop },
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/constants': {},
         '@/lib/balances/useBalance': { useBalance: address => { calls.balanceAddress = address; return {}; } },
-        '@/lib/gases/useSWRGas': { default: () => ({}) },
+        '@/lib/gases/depositTransfer': loadSource('../src/lib/gases/depositTransfer.ts', { '@/helpers/depositActions': depositActions }),
+        '@/lib/gases/useSWRGas': { default: () => ({ gasData: state.gasData }) },
         '@/context/depositSettings': { useDepositSettings: () => state.depositSettings ?? {} },
         './depositExecution': execution,
         './ensureSourceChain': sourceChain,

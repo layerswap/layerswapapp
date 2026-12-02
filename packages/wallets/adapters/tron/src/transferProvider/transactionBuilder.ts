@@ -7,7 +7,7 @@ type BuildIniitialTransactionProps = {
     tronWeb: TronWeb,
     token: LayerswapToken,
     depositAddress: string,
-    amountInWei: number,
+    amountInWei: bigint,
     gas: number | undefined,
     issuerAddress: string
 }
@@ -17,7 +17,7 @@ export const buildInitialTransaction = async (props: BuildIniitialTransactionPro
 
     // native token
     if (!token.contract)
-        return await tronWeb.transactionBuilder.sendTrx(depositAddress, amountInWei, issuerAddress)
+        return await tronWeb.transactionBuilder.sendTrx(depositAddress, Number(amountInWei), issuerAddress)
 
     const estimatedFee = (gas && token) && Number((gas * Math.pow(10, token.decimals)).toFixed())
 
@@ -27,7 +27,7 @@ export const buildInitialTransaction = async (props: BuildIniitialTransactionPro
         {
             feeLimit: estimatedFee || 100000000,
         },
-        [{ type: 'address', value: depositAddress }, { type: 'uint256', value: amountInWei }],
+        [{ type: 'address', value: depositAddress }, { type: 'uint256', value: amountInWei.toString() }],
         issuerAddress
     )).transaction
 
