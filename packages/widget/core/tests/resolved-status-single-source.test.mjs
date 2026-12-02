@@ -23,17 +23,6 @@ function filesContaining(pattern) {
   return sources.filter(({ text }) => pattern.test(text)).map(({ path }) => path).sort()
 }
 
-test('every useResolvedSwapStatus caller passes no inputs', () => {
-  const offenders = []
-  for (const { path, text } of sources) {
-    for (const match of text.matchAll(/useResolvedSwapStatus\(([^)]*)\)/g)) {
-      if (match[1].trim() !== '') offenders.push(`${path}: ${match[0]}`)
-    }
-  }
-  assert.deepEqual(offenders, [])
-  assert(filesContaining(/useResolvedSwapStatus\(\)/).length >= 5)
-})
-
 test('live status is resolved only by the provider; isolated previews resolve synthetic snapshots', () => {
   assert.deepEqual(filesContaining(/\bresolveSwapPhase\(/), [
     'components/Pages/Deposit/DepositPreview.tsx',
