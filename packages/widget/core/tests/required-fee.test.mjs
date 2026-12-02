@@ -72,3 +72,19 @@ test('deposit transfer preserves recipient, memo and amount on any network', () 
   assert.equal(depositTransfer.resolveDepositTransfer(action, { name: 'other' }, token, 'sender'), undefined)
   assert.equal(depositTransfer.resolveDepositTransfer(action, network, token, 'other'), undefined)
 })
+
+test('a planned Bitcoin transfer that spends the whole balance is not out of gas', () => {
+  const { default: useOutOfGas } = loadSource('lib/gases/useOutOfGas.ts', {
+    './useSWRGas': { default: () => ({}) }, './resolveGasBalanceBudget': { resolveGasBalanceBudget },
+    '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
+  })
+  const args = { network, token, amount: 6041 / unit,
+    balances: [{ network: network.name, token: token.symbol, amount: 6252 / unit, isNativeCurrency: true }],
+    minAllowedAmount: 0.000001, maxAllowedAmount: 1,
+    gasEstimate: { gasData: { token, gas: 211 / unit, requiredFee: 211 / unit } },
+    transaction: { recipientAddress: 'recipient', callData: 'memo' } }
+  assert.equal(useOutOfGas(args).outOfGas, false)
+  assert.equal(useOutOfGas({ ...args, amount: 6042 / unit }).outOfGas, true)
+  assert.equal(useOutOfGas({ ...args, transaction: undefined }).outOfGas, true)
+  assert.equal(useOutOfGas({ ...args, gasEstimate: { gasData: { token, gas: 211 / unit } } }).outOfGas, true)
+})
