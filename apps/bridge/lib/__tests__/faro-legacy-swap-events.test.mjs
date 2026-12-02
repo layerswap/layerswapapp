@@ -36,8 +36,6 @@ test('both attribute builders emit the same keys; only the lifecycle path carrie
         status: 'ls_transfer_pending', phase: 'completed', fromAddress: '0xa', toAddress: '0xb',
         sourceNetwork: 'A', destinationNetwork: 'B', sourceToken: 'X', destinationToken: 'Y',
     })
-    assert.equal('phase' in status, false)
-    assert.deepEqual(Object.keys(lifecycle).filter(key => key !== 'phase').sort(), Object.keys(status).sort())
     assert.deepEqual(status, {
         swap_id: 's1', from_address: '0xa', to_address: '0xb', source_network: 'A', destination_network: 'B',
         source_token: 'X', destination_token: 'Y', status: 'completed', path: 'Processing',

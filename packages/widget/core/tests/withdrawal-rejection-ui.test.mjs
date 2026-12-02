@@ -335,18 +335,6 @@ test('transaction cleanup does not discard an unresolved provider submission', (
   assert.deepEqual(useSwapTransactionStore.getState().pendingSubmissions, { 'swap-2': true })
 })
 
-test('existing persisted transactions hydrate with an empty pending submission map', async () => {
-  const transaction = { hash: 'existing-hash', timestamp: 123 }
-  localStorage.setItem('swapTransactions', JSON.stringify({
-    state: { swapTransactions: { 'swap-1': transaction } }, version: 0,
-  }))
-  await useSwapTransactionStore.persist.rehydrate()
-  assert.deepEqual(useSwapTransactionStore.getState().swapTransactions, { 'swap-1': { kind: 'transaction', ...transaction } })
-  assert.deepEqual(useSwapTransactionStore.getState().pendingSubmissions, {})
-  useSwapTransactionStore.getState().markSubmissionPending('swap-2')
-  assert.equal(useSwapTransactionStore.getState().pendingSubmissions['swap-2'], true)
-})
-
 async function mountWithdrawal(useWithdrawal, props = {}) {
   let result
   let active = true

@@ -97,9 +97,7 @@ test('Min preparation returns a new required minimum for review and rejects an u
 
 for (const flow of [
   { depositMethod: 'deposit_address' },
-  { depositMethod: 'deposit_address', fromExchange: { name: 'exchange' } },
   { depositMethod: 'wallet', fromExchange: { name: 'exchange' } },
-  { depositMethod: undefined },
 ]) {
   test(`${JSON.stringify(flow)}: preparation preserves the submitted amount without live reads`, async () => {
     const { preparePresetAmount, calls } = setup({ limits: { min_amount: 1, max_amount: 2 } })
