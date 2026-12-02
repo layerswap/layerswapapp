@@ -49,6 +49,7 @@ export { default as sleep } from "@/sleep";
 
 export { cn } from "@/cn";
 export { formatUnits } from "@/formatUnits";
+export { parseUnits } from "@/parseUnits";
 export { truncateDecimals, isScientific, ceilToDecimals, truncateToDecimals, roundToDecimals } from "@/truncateDecimals";
 export { shortenString } from "@/shortenString";
 export { getExplorerUrl } from "@/explorerUrl";
