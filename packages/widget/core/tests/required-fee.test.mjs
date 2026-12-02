@@ -27,6 +27,27 @@ test('Max converges when a fee includes an unspendable remainder', async () => {
   }
 })
 
+test('Half settles on an affordable amount across a Bitcoin input boundary', async () => {
+  const probes = []
+  const result = await amountPresets.calculatePresetAmount({
+    network, token, balance: { amount: 17920 / unit }, limit: 1,
+    minimum: 5000 / unit, mode: 'half',
+    estimateGas: async amount => {
+      const sats = Math.round(amount * unit)
+      probes.push(sats)
+      // A larger transfer needs a third input, raising its fee at the same fee rate.
+      const usesTwoInputs = sats <= 7867
+      return {
+        token,
+        gas: (usesTwoInputs ? 1616 : 2142) / unit,
+        requiredFee: (usesTwoInputs ? 1442 : 2142) / unit,
+      }
+    },
+  })
+  assert.equal(result, '0.00007867')
+  assert.deepEqual(probes, [17920, 7867])
+})
+
 test('affordability covers total fees without buffering an absorbed remainder', () => {
   assert.equal(resolveGasBalanceBudget({ gas: 637 / unit, requiredFee: 282 / unit }), 637 / unit)
   assert.equal(resolveGasBalanceBudget({ gas: 282 / unit, requiredFee: 282 / unit }), 282 / unit * 1.02)
