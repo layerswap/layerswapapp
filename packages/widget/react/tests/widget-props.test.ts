@@ -31,7 +31,7 @@ const vanillaDepositProps: VanillaDepositWidgetProps = {
   config: { apiKey: 'mainnet' },
   destination: { network: 'BASE_MAINNET', tokens: ['USDC'] },
   destinationAddress: '0x0000000000000000000000000000000000000000',
-  methods: ['wallet', 'deposit_address'],
+  methods: ['wallet', 'deposit_address', 'custom_route'],
 };
 
 // @ts-expect-error `destination` and `destinationAddress` are required.
@@ -42,8 +42,8 @@ const invalidDepositMissingDestination: VanillaDepositWidgetProps = {
 const invalidDepositMethod: VanillaDepositWidgetProps = {
   destination: { network: 'BASE_MAINNET', tokens: ['USDC'] },
   destinationAddress: '0x0000000000000000000000000000000000000000',
-  // @ts-expect-error Unknown deposit method id.
-  methods: ['bank_transfer'],
+  // @ts-expect-error Deposit method ids must be strings, including custom routes.
+  methods: [123],
 };
 
 const reactDepositProps: RemoteDepositWidgetProps = {
@@ -52,6 +52,7 @@ const reactDepositProps: RemoteDepositWidgetProps = {
   destination: { network: 'BASE_MAINNET', tokens: ['USDC'] },
   destinationAddress: '0x0000000000000000000000000000000000000000',
   mode: 'button',
+  methods: ['custom_route'],
 };
 
 const typedCallbacks: WidgetCallbacks = {
