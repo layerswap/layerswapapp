@@ -3,7 +3,6 @@ import { Gift } from "lucide-react";
 import { FC } from "react";
 import type { ApiResponse } from "@layerswap/widget-types";
 import LayerSwapApiClient, { Campaign } from "@/lib/apiClients/layerSwapApiClient";
-import SpinIcon from "@/components/Icons/spinIcon";
 import useSWR from 'swr'
 import { Widget } from "@/components/Widget/Index";
 import { ImageWithFallback } from "@layerswap/ui-kit/components";
@@ -67,9 +66,20 @@ export const CampaignsComponent = ({ onCampaignSelect }: { onCampaignSelect: (ca
                         }
                     </div >
                     :
-                    <div className="h-full w-full relative min-h-[350px]">
-                        <div className="absolute top-[calc(50%-5px)] left-[calc(50%-5px)]">
-                            <SpinIcon className="animate-spin h-5 w-5" />
+                    <div className="space-y-5 h-full w-full text-primary-text sm:min-h-[350px]" aria-busy="true">
+                        <div className="space-y-2">
+                            <p className="font-bold text-left leading-5">Campaigns</p>
+                            <div className="bg-secondary-500 divide-y divide-secondary-500 rounded-lg shadow-lg border border-secondary-500 animate-pulse">
+                                <div className="p-3 space-y-4">
+                                    <div className="flex justify-between items-center h-6">
+                                        <span className="flex items-center gap-1">
+                                            <span className="h-5 w-5 rounded-md bg-secondary-400" />
+                                            <span className="h-4 w-40 rounded-sm bg-secondary-400" />
+                                        </span>
+                                        <span className="h-3.5 w-20 rounded-sm bg-secondary-400" />
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 }

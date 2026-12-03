@@ -20,7 +20,7 @@ import { useReportFormQuote } from "@/context/formQuote";
 import { useValidationContext } from "@/context/validationContext";
 import { useSwapDataState } from "@/context/swap";
 import { useSelectedAccount } from "@/context/swapAccounts";
-import QuoteDetails from "./FeeDetails";
+import QuoteDetails, { isQuoteExpected } from "./FeeDetails";
 import DepositMethodComponent from "./FeeDetails/DepositMethod";
 import RefuelToggle from "./FeeDetails/Refuel";
 import RefuelModal from "./FeeDetails/RefuelModal";
@@ -53,7 +53,7 @@ const NetworkForm: FC<Props> = ({ partner }) => {
     const quoteArgs = useMemo(() => transformFormValuesToQuoteArgs(values), [values]);
     const { swapId } = useSwapDataState()
     const quoteRefreshInterval = !!swapId ? 0 : undefined;
-    const { minAllowedAmount, maxAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isQuoteLoading: quoteLoading, quote, quoteTokenPrices } = useQuoteData(quoteArgs, { refreshInterval: quoteRefreshInterval });
+    const { minAllowedAmount, maxAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isQuoteLoading: quoteLoading, quote, quoteTokenPrices, quoteError } = useQuoteData(quoteArgs, { refreshInterval: quoteRefreshInterval });
     const isQuoteLoading = quoteLoading || (isAmountPreset(values.amountMode) && !!values.amountPresetPending);
     useReportFormQuote(quote?.quote);
 
@@ -131,7 +131,7 @@ const NetworkForm: FC<Props> = ({ partner }) => {
                             <ValidationError />
                             {
                                 !autoSlippageWouldWork ? (
-                                    <QuoteDetails swapValues={values} quote={quote?.quote} reward={quote?.reward} isQuoteLoading={isQuoteLoading} triggerClassnames="mt-2" />
+                                    <QuoteDetails swapValues={values} quote={quote?.quote} reward={quote?.reward} isQuoteLoading={isQuoteLoading} expectsQuote={isQuoteExpected({ values, hasQuoteError: !!quoteError, minAllowedAmount, maxAllowedAmount })} triggerClassnames="mt-2" />
                                 ) : null
                             }
                         </div>

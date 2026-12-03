@@ -82,7 +82,7 @@ const ExchangeAmountField = forwardRef(function ExchangeAmountField(
             />
             <div
                 className={clsx(
-                    "usd-suffix text-base leading-5 font-medium text-secondary-text pointer-events-none absolute bottom-3.5",
+                    "usd-suffix text-base leading-5 font-medium text-secondary-text pointer-events-none absolute bottom-3.5 left-7",
                     {
                         "text-secondary-text/45": !!actionValueInUsd,
                     }
