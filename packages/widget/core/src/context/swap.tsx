@@ -792,10 +792,11 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                 // Use this transaction's fee instead of the historical floor.
                 const affordable = await preparation.calculate(undefined, async () => depositGas)
                 assertCurrentSource()
-                recordDepositGasFloor(floor)
                 if (Number(affordable) < Number(values.amount)) {
                     revise(affordable, DEPOSIT_FEE_ADJUSTMENT_MESSAGE)
                 }
+                // Only accepted candidates can keep a fee floor without an expiry.
+                recordDepositGasFloor(floor)
             }
             setPresetCreated(true)
             return created

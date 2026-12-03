@@ -441,6 +441,43 @@ for (const [mode, amount, minimum, failedFee, failure] of [
   })
 }
 
+test('a discarded amount revision expires so lower balances can recover when fees fall', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+  await setDraft({ amount: '0.009898' })
+  state.prepare = createPresetPreparation({
+    token, balance: 0.01, gas: 0.0001, limits: { min_amount: 0.004, max_amount: 2 },
+  }).startPresetPreparation
+  setDepositGas(0.005)
+  await act(() => assert.rejects(updates.createSwap(values, {}), amountPresets.AmountPresetChangedError))
+  assert.equal(data.swapBasicData.requested_amount, '0.0049')
+  assert.deepEqual(state.announced, [])
+  const discardedFloor = data.depositGasFloor
+  assert.equal(discardedFloor.expiresAt, Date.now() + amountPresets.FAILED_GAS_FLOOR_TTL_MS,
+    'a discarded candidate must retain its expiry')
+  const revised = { ...values, amount: data.swapBasicData.requested_amount }
+
+  state.prepare = createPresetPreparation({
+    token, balance: 0.007, gas: 0.0001, limits: { min_amount: 0.004, max_amount: 2 },
+  }).startPresetPreparation
+  setDepositGas(0.0001)
+  await act(() => t.mock.timers.tick(5000))
+  await act(() => assert.rejects(updates.createSwap(revised, {}), /below the minimum swap amount/))
+  assert.equal(state.created.length, 1, 'the observed fee still guards retries before expiry')
+  assert.equal(data.depositGasFloor, discardedFloor, 'blocked retries must not extend the deadline')
+  await act(() => t.mock.timers.tick(discardedFloor.expiresAt - Date.now() - 1))
+  assert.equal(data.depositGasFloor, discardedFloor)
+  await act(() => t.mock.timers.tick(1))
+  assert.equal(data.depositGasFloor, undefined, 'expiry must allow the live preset to recalculate')
+
+  await act(() => updates.createSwap(revised, {}))
+  assert.deepEqual(state.created.map(request => request.amount), [values.amount, revised.amount])
+  assert.deepEqual(state.announced, ['created-2'])
+  assert.deepEqual(state.history, ['created-2'])
+  assert.equal(data.swapBasicData.requested_amount, revised.amount)
+  assert.equal(data.depositGasFloor.gas.gas, 0.0001)
+  assert.equal(data.depositGasFloor.expiresAt, undefined, 'the accepted swap keeps the fresh fee')
+})
+
 test('a refreshed deposit fee replaces a failed floor without being cleared by its old deadline', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
   const scope = amountPresets.amountPresetGasFloorScope(values.amountPresetSource, network.name, token.symbol)
