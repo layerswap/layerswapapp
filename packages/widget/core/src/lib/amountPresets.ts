@@ -29,9 +29,65 @@ export function amountPresetSource(network?: string, token?: string, accountId?:
     return JSON.stringify([network, token, accountId, address])
 }
 
+/** Fee observed for a swap attempt's real deposit transaction, kept by the swap
+ * context. Before a swap exists the preset can only price a plain transfer, so
+ * later presets for the same route and funding account budget at least this.
+ * A failed fee check expires because no accepted swap can refresh its fee. */
+export type AmountPresetGasFloor = { scope: string; gas: GasWithToken; expiresAt?: number }
+
+export const FAILED_GAS_FLOOR_TTL_MS = 60_000
+
+export function amountPresetGasFloorScope(presetSource: string | undefined, destinationNetwork: string | undefined, destinationToken: string | undefined): string {
+    return JSON.stringify([presetSource, destinationNetwork, destinationToken])
+}
+
+export function resolveAmountPresetGasFloor(floor: AmountPresetGasFloor | undefined, scope: string): GasWithToken | undefined {
+    if (!floor || floor.scope !== scope || (floor.expiresAt !== undefined && floor.expiresAt <= Date.now())) {
+        return undefined
+    }
+    return floor.gas
+}
+
+/** The fresh estimate still owns failures and the fee token. The floor only raises
+ * the fee, and whichever side knows a larger account reserve keeps it. */
+export function withGasFloor(gas: GasWithToken | undefined, floor: GasWithToken | undefined): GasWithToken | undefined {
+    if (!gas || !floor || gas.token?.symbol !== floor.token?.symbol) return gas
+    const fee = (floor.maxFee ?? floor.gas) > (gas.maxFee ?? gas.gas) ? floor : gas
+    const reserve = Math.max(gas.reserve ?? 0, floor.reserve ?? 0)
+    return { ...fee, token: gas.token, ...(reserve > 0 ? { reserve } : {}) }
+}
+
+/** The largest amount the funding account can still send once a fee is known,
+ * or undefined when the requested amount already fits or no smaller amount
+ * satisfies the route. Non-native sources are only capped by their balance. */
+export function resolveDepositFeeAdjustedAmount({ requestedAmount, walletBalance, gas, token, nativeToken, limitsMaxAmount, minAllowedAmount = 0 }: {
+    requestedAmount: string | number
+    walletBalance: TokenBalance | undefined
+    gas: GasWithToken | undefined
+    token: Token
+    nativeToken: Token | undefined
+    limitsMaxAmount?: number
+    minAllowedAmount?: number
+}): string | undefined {
+    const maxAmount = resolveMaxAllowedAmount({
+        walletBalance, gasAmount: gas?.maxFee ?? gas?.requiredFee ?? gas?.gas, gasReserve: gas?.reserve,
+        fromCurrency: token, native_currency: gas?.token ?? nativeToken,
+        limitsMaxAmount, depositMethod: 'wallet',
+    })
+    if (maxAmount == null || !Number.isFinite(maxAmount)) return undefined
+    const adjusted = truncateToDecimals(String(maxAmount), token.decimals)
+    const amount = Number(adjusted)
+    // Only a reduction that still satisfies the route after token rounding.
+    return amount > 0 && amount >= minAllowedAmount && amount < Number(requestedAmount) ? adjusted : undefined
+}
+
+export const AMOUNT_ADJUSTMENT_MESSAGE = 'Your balance, network fee, or route limits changed. Review the updated amount and confirm again.'
+/** The created swap's own deposit transaction costs more than the preset budgeted. */
+export const DEPOSIT_FEE_ADJUSTMENT_MESSAGE = 'The network fee for this swap is higher than estimated. The amount was reduced to cover it. Review the updated amount and confirm again.'
+
 export class AmountPresetChangedError extends Error {
-    constructor() {
-        super('Your balance, network fee, or route limits changed. Review the updated amount and quote, then continue.')
+    constructor(message = AMOUNT_ADJUSTMENT_MESSAGE) {
+        super(message)
         this.name = 'AmountPresetChangedError'
     }
 }
@@ -63,7 +119,7 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
     minimum?: number
     mode?: AmountPreset
     probeAmount?: string
-    /** At confirmation, keep the reviewed amount if it still fits this preset's bounds. */
+    /** At confirmation, keep a reviewed amount the fee cap, account reserve and route limits still allow. */
     preserveAmount?: boolean
     estimateGas: (amount: number) => Promise<GasWithToken | undefined>
 }): Promise<string> {
@@ -82,6 +138,9 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
     }
 
     const probe = Number(probeAmount)
+    if (preserveAmount && mode !== 'min' && probe < Number(minAmount)) {
+        throw new AmountPresetUnavailableError('The minimum swap amount increased. Select an amount again.')
+    }
     const initialAmount = mode === 'min'
         ? (preserveAmount && probe >= Number(minAmount) && probe <= upperBound ? probe : Number(minAmount))
         : Math.min(Number.isFinite(probe) && probe > 0 ? probe : upperBound, upperBound)
@@ -99,11 +158,20 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const feeToken = gas?.token ?? network.token
         const paysFeeInSource = !feeToken || feeToken.symbol === token.symbol
         const requiredFee = paysFeeInSource ? resolveGasBalanceBudget(gas) : 0
+        const presetScale = mode === 'half' ? 0.5 : 1
         const totalNeeded = candidate + requiredFee
         const affordable = totalNeeded <= balance.amount + Number.EPSILON * Math.max(balance.amount, totalNeeded)
-        const withinPreset = affordable && candidate <= payable * (mode === 'half' ? 0.5 : 1)
+        const withinPreset = affordable && candidate <= payable * presetScale
             && (mode !== 'min' || candidate >= Number(minAmount))
-        if (preserveAmount && candidate === probe && withinPreset) return amountText(candidate, token.decimals)
+        // The fee buffer and the Half rule only select an amount. A reviewed amount
+        // is kept while it fits beside the current fee cap and account reserve.
+        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas ?? 0
+        const confirmationFee = paysFeeInSource ? Math.max(gas?.gas ?? 0, maximumFee) + (gas?.reserve ?? 0) : 0
+        const confirmationTotal = candidate + confirmationFee
+        const covered = candidate <= limit
+            && confirmationTotal <= balance.amount + Number.EPSILON * Math.max(balance.amount, confirmationTotal)
+            && (mode !== 'min' || candidate >= Number(minAmount))
+        if (preserveAmount && candidate === probe && covered) return amountText(candidate, token.decimals)
         if (mode === 'min' && target > payable)
             throw new AmountPresetUnavailableError(balance.amount >= target && paysFeeInSource
                 ? `Not enough ${feeToken?.symbol ?? token.symbol} for network fees`
@@ -118,9 +186,7 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         // target sits exactly at the buffered limit. Leave another fee margin
         // when that happens, then verify the reduced amount on the next read.
         // Account reserves stay separate and are never multiplied.
-        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas ?? 0
         const feeMargin = paysFeeInSource ? resolveGasBalanceBudget({ gas: maximumFee }) - maximumFee : 0
-        const presetScale = mode === 'half' ? 0.5 : 1
         const smallFeeIncrease = attempt > 0 && mode !== 'min'
             && candidate > target && candidate - target <= feeMargin * presetScale
         const cushionedTarget = Number(resolvePresetAmount(mode, Math.max(0, payable - feeMargin), minimum ?? 0, token.decimals))

@@ -156,7 +156,7 @@ export function useSendTransactionController({
     refuel,
     ...props
 }: SendFromWalletButtonProps, active = true) {
-    const { quote, quoteIsLoading, quoteError, swapId, swapDetails, depositActionsResponse, depositActionsError, flow, refuel: refuelData, swapError, setSwapError, walletExecutionStarted, gaslessAuthorization, inputTransactionStatus } = useSwapDataState()
+    const { quote, quoteIsLoading, quoteError, swapId, swapDetails, depositActionsResponse, depositActionsError, flow, refuel: refuelData, swapError, setSwapError, walletExecutionStarted, gaslessAuthorization, inputTransactionStatus, presetRevisionNotice } = useSwapDataState()
     const gaslessUnavailable = useGaslessPreferenceStore(s => s.gaslessUnavailable)
     const gaslessErrorMessage = useGaslessPreferenceStore(s => s.gaslessErrorMessage)
     const gaslessFailureStage = useGaslessPreferenceStore(s => s.gaslessFailureStage)
@@ -382,6 +382,8 @@ export function useSendTransactionController({
 
                 const newSwapData = await createSwapForCurrentSelection.current(swapValues, initialSettings).catch((e: any) => {
                     signal.throwIfAborted()
+                    // A revised preset is a review step for the handler below, not a creation failure.
+                    if (e instanceof AmountPresetChangedError) throw e
                     // Failed gasless attempt is surfaced as the switch prompt, not a raw API error.
                     if (useGaslessPreferenceStore.getState().gaslessUnavailable) {
                         setSwapError?.(null)
@@ -625,10 +627,9 @@ export function useSendTransactionController({
         }
         catch (e) {
             if (signal.aborted) return
-            if (e instanceof AmountPresetChangedError) {
-                setSwapError?.(e.message)
-                return
-            }
+            // A revised preset is a review step, not a failure: the context already shows
+            // the new amount and its notice, and the same action sends it.
+            if (e instanceof AmountPresetChangedError) return
             if (e instanceof NetworkSwitchError) {
                 // Keep the prepared swap intact; retry refreshes it before asking the wallet again.
                 setNetworkSwitch({ isPending: false, isError: true, error: e })
@@ -766,6 +767,7 @@ export function useSendTransactionController({
             stepTransactions: stepTransactions,
             error: error,
             swapError: !!(swapError || depositActionsError),
+            amountRevisionNotice: presetRevisionNotice,
             swapId: swapId,
             criticalMarketPriceImpact: criticalMarketPriceImpact,
             showCriticalMarketPriceImpactButtons: !!activeCriticalConfirmation,
