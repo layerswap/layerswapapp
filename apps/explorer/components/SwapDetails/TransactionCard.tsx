@@ -16,6 +16,7 @@ interface TransactionCardProps {
     amount?: number;
     tokenLogo?: string;
     tokenSymbol?: string;
+    tokenPrecision?: number;
     networkLogo?: string;
     networkName?: string;
     exchangeLogo?: string;
@@ -38,6 +39,7 @@ export default function TransactionCard({
     amount,
     tokenLogo,
     tokenSymbol,
+    tokenPrecision,
     networkLogo,
     networkName,
     exchangeLogo,
@@ -78,19 +80,19 @@ export default function TransactionCard({
             <div className="relative grid w-full divide-y divide-secondary-300 overflow-hidden rounded-2xl bg-secondary-500 text-primary-text">
                 {/* Asset & Network Row */}
                 <div className="flex justify-around">
-                    <div className="flex-1 p-4 whitespace-nowrap">
+                    <div className="flex-1 p-4 sm:whitespace-nowrap">
                         <div className="text-base font-normal text-secondary-text">Asset</div>
                         <div className="flex items-center">
                             {hasAmount ? (
-                                <span className="text-sm lg:text-base font-medium text-primary-text flex items-center">
+                                <span className="text-sm lg:text-base font-medium text-primary-text flex items-center max-sm:break-all">
                                     <Image
                                         alt="Token icon"
                                         src={tokenLogo || ''}
                                         width={20}
                                         height={20}
-                                        className="rounded-md mr-2"
+                                        className="rounded-md mr-2 shrink-0"
                                     />
-                                    {formatAmount(displayAmount)} {tokenSymbol}
+                                    {formatAmount(displayAmount, tokenPrecision)} {tokenSymbol}
                                 </span>
                             ) : (
                                 <span>-</span>
@@ -106,7 +108,7 @@ export default function TransactionCard({
                                 src={exchangeLogo || networkLogo || ''}
                                 width={20}
                                 height={20}
-                                className="rounded-md mr-2"
+                                className="rounded-md mr-2 shrink-0"
                             />
                             <span className="text-sm lg:text-base font-medium text-primary-text">
                                 {exchangeName || networkName}
@@ -123,7 +125,7 @@ export default function TransactionCard({
                                         src={networkLogo || ''}
                                         width={20}
                                         height={20}
-                                        className="rounded-md mr-2"
+                                        className="rounded-md mr-2 shrink-0"
                                     />
                                     <span className="text-sm lg:text-base font-medium text-primary-text">
                                         {networkName}
@@ -253,7 +255,7 @@ export function RefuelCard({
                                 src={refuelTokenLogo || ''}
                                 width={20}
                                 height={20}
-                                className="rounded-md"
+                                className="rounded-md shrink-0"
                             />
                             <span className="text-sm lg:text-base font-medium text-socket-table text-primary-text ml-0.5">
                                 {truncateDecimals(refuelAmount, refuelTokenPrecision)} {refuelTokenSymbol}
