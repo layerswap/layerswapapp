@@ -137,9 +137,11 @@ export function useConnectors({
     }, [featuredProviders, searchValue, searchResults]);
 
     const filterKey = useMemo(() => {
-        const providerKey = featuredProviders.map(p => p.name).join('|')
+        const providerKey = featuredProviders === filteredProviders
+            ? '*'
+            : featuredProviders.map(p => p.name).join('|')
         return `${providerKey}::${(searchValue ?? '').toLowerCase()}`
-    }, [featuredProviders, searchValue])
+    }, [featuredProviders, filteredProviders, searchValue])
 
     const initialSortedRef = useRef<InitialSnapshot | null>(null)
     const appendedRef = useRef<InternalConnector[]>([])

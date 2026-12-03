@@ -23,7 +23,7 @@ import { useClickOutside } from "@/hooks/useClickOutside";
 import { Network } from "@layerswap/widget-types";
 import { SwapFormValues } from "./SwapFormValues";
 import { useCallbacks } from "@/context/callbackProvider";
-import QuoteDetails from "./FeeDetails";
+import QuoteDetails, { isQuoteExpected } from "./FeeDetails";
 import DepositMethodComponent from "./FeeDetails/DepositMethod";
 import { AddressGroup } from "@/components/Input/Address/AddressPicker";
 import { ImageWithFallback } from "@layerswap/ui-kit/components";
@@ -51,7 +51,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
 
     const { swapId } = useSwapDataState()
     const quoteRefreshInterval = !!swapId ? 0 : undefined;
-    const { isQuoteLoading: quoteLoading, quote, quoteTokenPrices, minAllowedAmount, maxAllowedAmount: maxAmountFromApi, minAllowedAmountInUsd, maxAllowedAmountInUsd } = useQuoteData(quoteArgs, { refreshInterval: quoteRefreshInterval });
+    const { isQuoteLoading: quoteLoading, quote, quoteTokenPrices, minAllowedAmount, maxAllowedAmount: maxAmountFromApi, minAllowedAmountInUsd, maxAllowedAmountInUsd, quoteError } = useQuoteData(quoteArgs, { refreshInterval: quoteRefreshInterval });
     const isQuoteLoading = quoteLoading || (isAmountPreset(values.amountMode) && !!values.amountPresetPending);
     useReportFormQuote(quote?.quote);
     const { formValidation } = useValidationContext();
@@ -148,7 +148,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
                         </div>
                         <div>
                             <ValidationError />
-                            <QuoteDetails swapValues={values} quote={quote?.quote} isQuoteLoading={isQuoteLoading} reward={quote?.reward} variant="base" triggerClassnames="mt-2" />
+                            <QuoteDetails swapValues={values} quote={quote?.quote} isQuoteLoading={isQuoteLoading} reward={quote?.reward} expectsQuote={isQuoteExpected({ values, hasQuoteError: !!quoteError, minAllowedAmount, maxAllowedAmount: maxAmountFromApi })} variant="base" triggerClassnames="mt-2" />
                         </div>
                     </div>
                 </Widget.Content>

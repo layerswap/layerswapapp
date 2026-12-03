@@ -64,11 +64,11 @@ export const WidgetFooterView = ({ children, hidden, sticky = true, backgroundSt
                             {children}
                         </motion.div>
 
-                        <div style={{ height: `${height}px` }}
-                            className={`text-primary-text text-base      
+                        <div style={height ? { height: `${height}px` } : undefined}
+                            className={clsx(`text-primary-text text-base
                                         max-sm:inset-x-0
-                                        max-sm:bottom-0 
-                                        max-sm:p-4 max-sm:w-full invisible sm:hidden w-full`}>
+                                        max-sm:bottom-0
+                                        max-sm:p-4 max-sm:w-full invisible sm:hidden w-full`, { 'h-20': !height })}>
                         </div>
                     </>
                     :

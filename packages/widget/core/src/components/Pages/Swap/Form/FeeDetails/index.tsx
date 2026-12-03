@@ -27,6 +27,31 @@ export interface QuoteComponentProps {
     reward?: QuoteReward | undefined;
     variant?: 'extended' | 'base';
     triggerClassnames?: string;
+    expectsQuote?: boolean;
+}
+
+export function isQuoteExpected({
+    values,
+    hasQuoteError,
+    minAllowedAmount,
+    maxAllowedAmount,
+}: {
+    values: Pick<SwapFormValues, 'amount' | 'from' | 'fromExchange' | 'to' | 'fromAsset' | 'toAsset'>;
+    hasQuoteError: boolean;
+    minAllowedAmount?: number;
+    maxAllowedAmount?: number;
+}): boolean {
+    const amount = Number(values.amount);
+    return (
+        !hasQuoteError &&
+        !!(values.from || values.fromExchange) &&
+        !!values.to &&
+        !!values.fromAsset &&
+        !!values.toAsset &&
+        amount > 0 &&
+        (minAllowedAmount === undefined || amount >= minAllowedAmount) &&
+        (maxAllowedAmount === undefined || amount <= maxAllowedAmount)
+    );
 }
 
 export default function QuoteDetails({
@@ -36,6 +61,7 @@ export default function QuoteDetails({
     reward,
     variant = 'extended',
     triggerClassnames,
+    expectsQuote,
 }: QuoteComponentProps) {
     const {
         toAsset,
@@ -43,13 +69,14 @@ export default function QuoteDetails({
         destination_address,
     } = values || {};
     const [isAccordionOpen, setIsAccordionOpen] = useState<boolean>(false);
+    const isAwaitingQuote = !quote && !!expectsQuote;
 
     return (
         <ManualQuoteView
-            available={!!quote}
+            available={!!quote || isAwaitingQuote}
             isAccordionOpen={isAccordionOpen}
             setIsAccordionOpen={setIsAccordionOpen}
-            isQuoteLoading={isQuoteLoading}
+            isQuoteLoading={isQuoteLoading || isAwaitingQuote}
             triggerClassnames={triggerClassnames}
             detailsButton={
                 <DetailsButton

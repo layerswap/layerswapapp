@@ -31,7 +31,7 @@ export function QuoteDetailsSummary({
     showReward?: boolean;
 }) {
     return (
-        <div className="flex items-center gap-1 space-x-3">
+        <div className="flex items-center gap-1 space-x-3 min-h-6">
             {gasFeeInUsd || isGasless ? (
                 <>
                     {isGasless ? (
@@ -96,7 +96,7 @@ export function QuoteDetailsSummary({
                     <div className="w-px h-3 bg-primary-text-tertiary rounded-2xl" />
                     <div className="text-right text-primary-text inline-flex items-center gap-1">
                         <div className="p-0.5">
-                            <Suspense fallback={null}>
+                            <Suspense fallback={<span className="block w-4 h-4" />}>
                                 <CupIcon alt="Reward" width={16} height={16} />
                             </Suspense>
                         </div>
