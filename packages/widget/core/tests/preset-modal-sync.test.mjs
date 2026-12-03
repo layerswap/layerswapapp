@@ -51,6 +51,7 @@ const context = createSwapContext({
         return { calculate: () => state.confirmation.promise }
       },
     },
+    '@/lib/depositActionGas': { estimateDepositActionGas: async () => state.depositGas },
     '@/helpers/gasless': { isGaslessCapableRoute: () => false },
     '@/lib/extendedRoutes/registry': { resolveExtendedRoutePlan: () => undefined },
     '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
@@ -126,11 +127,10 @@ const { default: SubmitButton } = loadSource('components/Buttons/submitButton.ts
   '../Icons/spinIcon': { default: () => createElement('span', { 'data-spinner': true }) }, clsx: { default: require('clsx') },
 })
 const noop = () => null
-const proposalView = loadSource('components/Pages/Swap/Withdraw/Presentation/AmountProposalView.tsx', {
+const revisionNotice = loadSource('components/Pages/Swap/Withdraw/Presentation/AmountRevisionNotice.tsx', {
   '@/components/Icons/InfoIcon': { default: noop },
   '../../Form/SecondaryComponents/validationError/constants': {},
   '../../Form/SecondaryComponents/validationError/ErrorDisplay': errorDisplay,
-  '../../Form/SecondaryComponents/validationError/AdjustAmountButton': { AdjustAmountButton: ({ onEditAmount }) => createElement('button', { onClick: onEditAmount }, 'Adjust amount') },
 })
 const { SendTransactionView } = loadSource('components/Pages/Swap/Withdraw/Presentation/WalletActionsView.tsx', {
   '../TransferBlock': { TransferBlock: ({ children }) => children },
@@ -146,7 +146,7 @@ const { SendTransactionView } = loadSource('components/Pages/Swap/Withdraw/Prese
   '../../Form/SecondaryComponents/validationError/constants': {},
   '../../Form/SecondaryComponents/validationError/ErrorDismissButton': { default: noop },
   '../../Form/SecondaryComponents/validationError/ErrorDisplay': errorDisplay,
-  './AmountProposalView': proposalView,
+  './AmountRevisionNotice': revisionNotice,
   '../messages/Message': {}, '../Wallet/Common/ensureSourceChain': {},
   '../messages/walletErrorMessage': loadSource('components/Pages/Swap/Withdraw/messages/walletErrorMessage.ts', {
     '@layerswap/widget-types': require('@layerswap/widget-types'),
@@ -166,11 +166,10 @@ const callbackImports = {
 const { default: WalletTransferButton } = loadSource('components/Pages/Swap/Withdraw/WalletTransferButton.tsx', {
   './Presentation/Page2Sections': { WalletTransferView: ({ children, warning }) => createElement('div', null, warning, children) },
   './Wallet': { WalletTransferAction: () => {
-    const { quoteIsLoading, quoteError, presetRevisionProposal } = context.useSwapDataState()
-    const { applyPresetRevision } = context.useSwapDataUpdate()
+    const { quoteIsLoading, quoteError, presetRevisionNotice } = context.useSwapDataState()
     useEffect(() => { state.walletMounts++; return () => { state.walletUnmounts++ } }, [])
     return createElement(SendTransactionView, { quoteIsLoading, quoteError: !!quoteError,
-      amountProposal: presetRevisionProposal ? { message: presetRevisionProposal.message, onAdjust: applyPresetRevision } : undefined })
+      amountRevisionNotice: presetRevisionNotice })
   } },
 })
 const { default: Withdraw } = loadSource('components/Pages/Swap/Withdraw/Withdraw.tsx', {
@@ -251,7 +250,7 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
   Object.assign(state, { account: { id: 'wallet', address: 'source' }, formKey: 0, maximum: 1, minimum: 0.00001, price: 2400,
     rejectIncompleteNetworks: false,
-    enableAutoAdjust: false, renderQuoteDetails: false, prepare: undefined, confirmation: undefined,
+    enableAutoAdjust: false, renderQuoteDetails: false, prepare: undefined, confirmation: undefined, depositGas: undefined,
     created: [], events: [], commits: [], walletMounts: 0, walletUnmounts: 0,
     gas: { gas: 0.0000001, token }, gasRequest: undefined, gasError: undefined, balanceLoading: false,
     balances: [{ amount: 0.00182643, network: source.name, token: token.symbol, request_time: 1, isNativeCurrency: true }] })
@@ -630,41 +629,33 @@ test('Adjust after wallet rejection and a USDC balance decrease restores configu
 })
 
 
-async function proposeBalanceReduction() {
+async function reviseBalanceReduction() {
   await render(); await openReview()
   const reviewed = summaryAmount()
   state.confirmation = Promise.withResolvers()
   let rejected
   await act(() => { rejected = assert.rejects(updates.createSwap(formik.values, {}), amountPresets.AmountPresetChangedError) })
   await decreaseBalance()
-  const proposed = '0.001411528'
-  await act(async () => { state.confirmation.resolve(proposed); await rejected })
-  return { reviewed, proposed }
+  const revised = '0.001411528'
+  await act(async () => { state.confirmation.resolve(revised); await rejected })
+  return { reviewed, revised }
 }
 
-test('a proposal freezes the live summary until Adjust accepts it and resumes Formik', async () => {
-  const { reviewed, proposed } = await proposeBalanceReduction()
-  assert.equal(data.presetRevisionProposal.amount, proposed)
-  assert.equal(data.amountPresetLocked, true)
-  assert.equal(summaryAmount(), reviewed)
-  assert.equal(formik.values.amount, reviewed)
-  assert.doesNotMatch(container.textContent, /Insufficient balance/)
-  const adjust = [...container.querySelectorAll('button')].find(button => button.textContent === 'Adjust amount')
-  assert.ok(adjust, 'the proposal action must not be hidden by a balance block')
-  state.gasRequest = Promise.withResolvers()
-  await act(() => adjust.click())
-  assert.equal(data.presetRevisionProposal, undefined)
+test('a balance revision updates the summary and form with a notice beside Confirm', async () => {
+  const { reviewed, revised } = await reviseBalanceReduction()
+  assert.equal(data.presetRevisionNotice, amountPresets.AMOUNT_ADJUSTMENT_MESSAGE)
   assert.equal(data.amountPresetLocked, false)
-  assert.equal(summaryAmount(), proposed)
-  assert.equal(formik.values.amount, proposed)
-  await act(() => state.gasRequest.resolve())
-  assert.equal(summaryAmount(), proposed)
-  assert.equal(formik.values.amount, proposed)
+  assert.notEqual(revised, reviewed)
+  assert.equal(summaryAmount(), revised)
+  assert.equal(formik.values.amount, revised)
+  assert.doesNotMatch(container.textContent, /Insufficient balance|Adjust amount/)
+  assert.match(container.textContent, /Amount updated/)
+  assert.equal(container.querySelector('button').disabled, false)
+  assert.deepEqual(state.created, [])
 })
 
-test('an adjusted Half proposal survives the live refresh and its next confirmation', async () => {
+test('a revised Half survives the live refresh and its next confirmation', async () => {
   initialValues.amountMode = 'half'
-  // Each confirmation reads the same current balance, limits and fee as the live preset.
   state.prepare = (...args) => createPresetPreparation({
     ...state.gas,
     balance: state.balances[0].amount,
@@ -674,27 +665,53 @@ test('an adjusted Half proposal survives the live refresh and its next confirmat
   await openReview()
   state.balances = [{ ...state.balances[0], amount: 0.0008, request_time: 2 }]
   await act(() => assert.rejects(updates.createSwap(formik.values, {}), amountPresets.AmountPresetChangedError))
-  assert.deepEqual(state.created, [], 'a proposal must not create a swap before it is accepted')
-  const proposed = data.presetRevisionProposal.amount
-  const adjust = [...container.querySelectorAll('button')].find(button => button.textContent === 'Adjust amount')
-  assert.ok(adjust)
-  await act(() => adjust.click())
+  assert.deepEqual(state.created, [], 'a revision must stop before creating the swap')
+  const revised = data.swapBasicData.requested_amount
   await render()
-  assert.equal(formik.values.amount, proposed, 'the live Half must settle on the accepted proposal')
-  assert.equal(summaryAmount(), proposed)
+  assert.equal(formik.values.amount, revised)
+  assert.equal(summaryAmount(), revised)
+  assert.match(container.textContent, /Amount updated/)
   await act(() => updates.createSwap(formik.values, {}))
-  assert.deepEqual(state.created.map(request => request.amount), [proposed])
-  assert.equal(summaryAmount(), proposed)
+  assert.deepEqual(state.created.map(request => request.amount), [revised])
+  assert.equal(summaryAmount(), revised)
   assert.equal(data.amountPresetLocked, true)
-  assert.equal(data.presetRevisionProposal, undefined)
+  assert.equal(data.presetRevisionNotice, undefined)
 })
 
-test('changing the funding account clears the proposal and releases its live preset lock', async () => {
-  await proposeBalanceReduction()
+test('changing the funding account clears the revision notice', async () => {
+  await reviseBalanceReduction()
   state.account = { ...state.account, address: 'another-account' }
   await render()
-  assert.equal(data.presetRevisionProposal, undefined)
+  assert.equal(data.presetRevisionNotice, undefined)
   assert.equal(data.amountPresetLocked, false)
   assert.equal(formik.values.amountMode, 'manual')
-  assert.equal(updates.applyPresetRevision(), undefined)
+})
+
+test('a deposit fee revision survives live Max refreshes and sends only on the next confirmation', async () => {
+  state.prepare = (...args) => createPresetPreparation({
+    ...state.gas,
+    balance: state.balances[0].amount,
+    limits: { min_amount: state.minimum, max_amount: state.maximum },
+  }).startPresetPreparation(...args)
+  state.depositGas = { gas: 0.0001, token }
+  await render()
+  await openReview()
+  const reviewed = summaryAmount()
+  await act(() => assert.rejects(updates.createSwap(formik.values, {}), amountPresets.AmountPresetChangedError))
+  const revised = summaryAmount()
+  assert.ok(Number(revised) < Number(reviewed))
+  assert.deepEqual(state.created.map(request => request.amount), [reviewed])
+  assert.equal(formik.values.amount, revised)
+  assert.equal(data.depositGasFloor.gas, state.depositGas)
+  assert.match(container.textContent, /Amount updated/)
+  assert.doesNotMatch(container.textContent, /Adjust amount|Insufficient balance/)
+  assert.equal(container.querySelector('button').disabled, false)
+
+  await act(() => mutate(key => Array.isArray(key) && key[0] === 'amount-preset'))
+  assert.equal(formik.values.amount, revised, 'the plain-transfer estimate must not restore the old Max')
+  assert.equal(summaryAmount(), revised)
+  await act(() => updates.createSwap(formik.values, {}))
+  assert.deepEqual(state.created.map(request => request.amount), [reviewed, revised])
+  assert.equal(summaryAmount(), revised)
+  assert.equal(data.presetRevisionNotice, undefined)
 })

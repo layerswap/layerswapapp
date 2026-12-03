@@ -15,6 +15,8 @@ interface UseOutOfGasParams {
     transaction?: Pick<GasProps, 'recipientAddress' | 'callData' | 'amountInBaseUnits'>
     /** A supplied estimate owns the fee, including while its data is pending. */
     gasEstimate?: { gasData?: GasWithToken }
+    /** A created swap's amount only has to fit beside the fee cap and reserve; the fee buffer applies while choosing one. */
+    amountAccepted?: boolean
 }
 
 type NativeGasShortage = {
@@ -33,6 +35,7 @@ const useOutOfGas = ({
     maxAllowedAmount,
     transaction,
     gasEstimate,
+    amountAccepted,
 }: UseOutOfGasParams): { outOfGas: boolean, nativeGasShortage?: NativeGasShortage } => {
     const { gasData: fetchedGas } = useSWRGas(address, network, token, amount, undefined, { transaction, enabled: gasEstimate === undefined })
     const gasData = gasEstimate ? gasEstimate.gasData : fetchedGas
@@ -68,7 +71,7 @@ const useOutOfGas = ({
     }
 
     const numAmount = Number(amount)
-    const gasAndReserve = resolveGasBalanceBudget(gasData)
+    const gasAndReserve = amountAccepted ? (requiredFee ?? 0) + (gasData.reserve ?? 0) : resolveGasBalanceBudget(gasData)
     const totalNeeded = numAmount + gasAndReserve
     const balanceCoversAmount = numAmount <= balance
     const balanceExceedsMaxWithGas = balance > (maxAllowedAmount + gasAndReserve)

@@ -19,7 +19,7 @@ for (const [key, value] of Object.entries(globals)) {
 const mockUrl = `data:text/javascript,${encodeURIComponent(`
   import { createElement } from ${JSON.stringify(import.meta.resolve('react'))}
   export const state = {}
-  export const useSwapDataState = () => ({ swapBasicData: state.swap, amountPresetLocked: state.locked, swapId: state.swapId, swapDetails: state.swapDetails, inputTransactionStatus: state.inputTransactionStatus, depositActionsResponse: state.actions, quoteIsLoading: state.quoteLoading, presetRevisionProposal: state.proposal })
+  export const useSwapDataState = () => ({ swapBasicData: state.swap, amountPresetLocked: state.locked, swapId: state.swapId, swapDetails: state.swapDetails, inputTransactionStatus: state.inputTransactionStatus, depositActionsResponse: state.actions, quoteIsLoading: state.quoteLoading, presetRevisionNotice: state.revisionNotice })
   export const useSwapDataUpdate = () => ({ setSubmitedFormValues(values) { state.submitted = values }, startFreshSwapAttempt() { state.freshAttempts++ }, canAdjustAmount: () => !state.locked, recordDepositGasFloor(floor) { state.recorded.push(floor) } })
   export const useSettingsState = () => ({ networks: [state.swap.source_network], sourceRoutes: [{ ...state.swap.source_network, tokens: [state.swap.source_token] }], destinationRoutes: [{ ...state.swap.destination_network, tokens: [state.swap.destination_token] }] })
   export const useSelectedAccount = () => ({ id: state.walletId, address: state.walletAddress ?? 'source' })
@@ -94,7 +94,7 @@ beforeEach(() => {
   useGaslessPreferenceStore.getState().resetGaslessPreference()
   Object.assign(state, {
     swapId: undefined, swapDetails: undefined, inputTransactionStatus: undefined,
-    walletId: undefined, wallets: [], alternateGasFees: undefined, proposal: undefined,
+    walletId: undefined, wallets: [], alternateGasFees: undefined, revisionNotice: undefined,
     actions: undefined, gasRequests: [], events: [], recorded: [], walletAddress: undefined, locked: false, freshAttempts: 0, submitted: undefined, formValues: undefined, quoteLoading: false,
     swap: { source_network: network, source_token: token, destination_network: { name: 'BASE_MAINNET' }, destination_token: token, requested_amount: '0.95', use_deposit_address: false },
     balances: [{ network: network.name, token: token.symbol, amount: 1, isNativeCurrency: true }],
@@ -210,6 +210,18 @@ test('a balance covering the fee but missing its safety buffer offers Adjust amo
   assert.ok(Math.abs(Number(state.formValues.amount) - 0.8525) < 1e-6)
   assert.equal(sendButton().disabled, false)
   assert.deepEqual(blocks(), [])
+})
+
+test('a created swap warns only when its amount exceeds the fee cap and reserve', async () => {
+  state.swapId = 'existing'
+  state.swap.requested_amount = '0.898'
+  state.gasData = { gas: 0.05, maxFee: 0.1001, token }
+  await render()
+  assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)
+
+  state.gasData = { ...state.gasData, reserve: 0.002 }
+  await render()
+  assert.match(container.textContent, /Insufficient balance for gas/)
 })
 
 test('the warning and adjustment request the current deposit action payload', async () => {
@@ -549,16 +561,16 @@ for (const symbol of ['BNB', 'ETH']) {
   })
 }
 
-test('a pending amount proposal takes precedence over the native gas warning', async () => {
+test('an amount revision notice does not hide a genuine native gas warning', async () => {
   state.swap.source_token = { symbol: 'USDT', decimals: 18, contract: '0xtoken' }
   state.balances = [
     { network: network.name, token: 'USDT', amount: 100, isNativeCurrency: false },
     { network: network.name, token: token.symbol, amount: 0, isNativeCurrency: true },
   ]
-  state.proposal = { amount: '0.8', message: 'Adjust the amount to continue.' }
+  state.revisionNotice = 'Review the updated amount and confirm again.'
   await render()
-  assert.doesNotMatch(container.textContent, /Insufficient balance for gas|Required maximum gas fee/)
-  assert.ok(sendButton(), 'the wallet view must remain mounted to render its proposal action')
+  assert.match(container.textContent, /Required maximum gas fee/)
+  assert.ok(sendButton(), 'the wallet view must remain mounted')
   assert.deepEqual(blocks(), [])
 })
 

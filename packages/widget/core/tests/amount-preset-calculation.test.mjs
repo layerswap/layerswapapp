@@ -85,34 +85,33 @@ test('half estimates fees for the half transfer and truncates its smallest token
   }), '0.000001')
 })
 
-for (const preserveAmount of [false, true]) {
-  for (const mode of ['max', 'half']) {
-    test(`${mode} covers the withdrawal buffer after a small fee increase (preserve=${preserveAmount})`, async () => {
-      const native = { ...token, decimals: 18 }
-      let reads = 0
-      const result = await amountPresets.calculatePresetAmount({
-        mode, preserveAmount, network: { ...network, token: native }, token: native,
-        balance: { amount: 1 }, limit: 10,
-        probeAmount: preserveAmount ? (mode === 'max' ? '0.99898' : '0.49949') : '1',
-        estimateGas: async () => ({ token: native, gas: ++reads === 1 && !preserveAmount ? 0.001 : 0.00101 }),
-      })
-      const spendable = 1 - 0.00101 * 1.02
-      assert.ok(Number(result) <= spendable * (mode === 'half' && !preserveAmount ? 0.5 : 1))
-      if (mode === 'half' && preserveAmount) {
-        assert.equal(result, '0.49949', 'a fee increase cannot reduce a fundable reviewed Half')
-      }
-      assert.ok(reads <= 4)
+for (const mode of ['max', 'half']) {
+  test(`${mode} covers the withdrawal buffer after a small fee increase`, async () => {
+    const native = { ...token, decimals: 18 }
+    let reads = 0
+    const result = await amountPresets.calculatePresetAmount({
+      mode, network: { ...network, token: native }, token: native,
+      balance: { amount: 1 }, limit: 10, probeAmount: '1',
+      estimateGas: async () => ({ token: native, gas: ++reads === 1 ? 0.001 : 0.00101 }),
     })
-  }
+    assert.ok(Number(result) <= (1 - 0.00101 * 1.02) * (mode === 'half' ? 0.5 : 1))
+    assert.ok(reads <= 4)
+  })
 }
 
-test('confirmation reduces an amount covering only the raw fee instead of preserving it', async () => {
-  const result = await amountPresets.calculatePresetAmount({
-    preserveAmount: true, network, token, balance: { amount: 1 }, limit: 10,
-    probeAmount: '0.9899', estimateGas: async () => ({ token, gas: 0.01 }),
+for (const [mode, reviewed, excessReserve, reselected] of [
+  ['max', '0.8878', 0.02, '0.878'], ['half', '0.4439', 0.5, '0.199'], ['min', '0.8878', 0.02],
+]) {
+  test(`confirmation keeps a reviewed ${mode} the fee cap and reserve still fit, and reselects with the buffer beyond them`, async () => {
+    const confirm = reserve => amountPresets.calculatePresetAmount({
+      mode, preserveAmount: true, network, token, balance: { amount: 1 }, limit: 10, minimum: mode === 'min' ? 0.8878 : 0.001,
+      probeAmount: reviewed, estimateGas: async () => ({ token, gas: 0.05, maxFee: 0.1, reserve }),
+    })
+    assert.equal(await confirm(0.0122), reviewed, 'the buffer absorbs fee movement')
+    if (reselected) assert.equal(await confirm(excessReserve), reselected)
+    else await assert.rejects(confirm(excessReserve), /Not enough ETH for network fees/)
   })
-  assert.equal(result, '0.9898')
-})
+}
 
 test('the fee floor only raises a successful estimate in the same fee token, keeping the larger reserve', () => {
   const { withGasFloor } = amountPresets
@@ -123,13 +122,4 @@ test('the fee floor only raises a successful estimate in the same fee token, kee
   assert.deepEqual(withGasFloor({ gas: 0.2, token }, { gas: 0.1, reserve: 0.05, token }), { gas: 0.2, reserve: 0.05, token }, 'a reserve only the floor knows is kept')
   const other = { symbol: 'USDC', decimals: 6 }
   assert.deepEqual(withGasFloor({ gas: 0.01, token: other }, floor), { gas: 0.01, token: other }, 'a floor in another fee token is ignored')
-})
-
-test('automatic revisions require a reduction within one percent or one cent at a known price', () => {
-  const { isSmallAmountRevision } = amountPresets
-  assert.equal(isSmallAmountRevision('0.9', '0.895'), true)
-  assert.equal(isSmallAmountRevision('0.9', '0.89', 1800), false)
-  assert.equal(isSmallAmountRevision('0.0001', '0.000098', 1800), true)
-  assert.equal(isSmallAmountRevision('0.0001', '0.000098'), false)
-  assert.equal(isSmallAmountRevision('0.0001', '0.000098', 0), false)
 })

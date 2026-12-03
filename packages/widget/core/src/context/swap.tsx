@@ -48,7 +48,7 @@ import { hasSwapExecutionProgress, hasUnacknowledgedWalletAction } from '@/helpe
 import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 import { startPresetPreparation } from '@/lib/preparePresetAmount';
 import { estimateDepositActionGas } from '@/lib/depositActionGas';
-import { isAmountPreset, isWalletAmountFlow, isSmallAmountRevision, amountPresetSource, amountPresetGasFloorScope, resolveAmountPresetGasFloor, AmountPresetChangedError, AMOUNT_ADJUSTMENT_MESSAGE, DEPOSIT_FEE_ADJUSTMENT_MESSAGE, FAILED_MIN_GAS_FLOOR_TTL_MS, type AmountPresetGasFloor, type AmountPresetProposal } from '@/lib/amountPresets';
+import { isAmountPreset, isWalletAmountFlow, amountPresetSource, amountPresetGasFloorScope, resolveAmountPresetGasFloor, AmountPresetChangedError, AMOUNT_ADJUSTMENT_MESSAGE, DEPOSIT_FEE_ADJUSTMENT_MESSAGE, FAILED_GAS_FLOOR_TTL_MS, type AmountPresetGasFloor } from '@/lib/amountPresets';
 
 export const SwapDataStateContext = createContext<SwapContextData | null>(null);
 
@@ -90,9 +90,6 @@ export type UpdateSwapInterface = {
     /** Fee of the real deposit transaction observed for a route and funding account. */
     recordDepositGasFloor: (floor: AmountPresetGasFloor) => void
     clearDepositGasFloor: () => void
-    /** Accepts the pending amount proposal: records its fee floor and updates the draft for
-     * the next confirmation. Returns the applied amount, or undefined when nothing is proposed. */
-    applyPresetRevision: () => string | undefined
     watchApprovalTransaction: (transaction: ApprovalTransaction) => () => void
     setSwapDataFromQuery?: (swapData: SwapResponse | undefined) => void,
     setSubmitedFormValues: (values: NonNullable<SwapFormValues>) => void,
@@ -115,8 +112,8 @@ export type SwapContextData = {
     amountPresetLocked: boolean,
     amountPresetRevision: number,
     depositGasFloor: AmountPresetGasFloor | undefined,
-    /** The amount the last confirmation could send instead of the reviewed one. */
-    presetRevisionProposal: AmountPresetProposal | undefined,
+    /** Explains an amount update that requires another confirmation. */
+    presetRevisionNotice: string | undefined,
     quoteError: QuoteError | undefined,
     refuel: Refuel | undefined,
     swapDetails: SwapDetails | undefined,
@@ -158,25 +155,13 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             return
         }
         // Clearing state also changes the live preset's cache key, so an expired
-        // Min failure retries even when its balance and route have not changed.
+        // failure retries even when its balance and route have not changed.
         const timeout = setTimeout(() => {
             setDepositGasFloor(current => current === depositGasFloor ? undefined : current)
         }, Math.max(0, depositGasFloor.expiresAt - Date.now()))
         return () => clearTimeout(timeout)
     }, [depositGasFloor])
-    const [presetRevisionProposal, setPresetRevisionProposal] = useState<AmountPresetProposal>()
-    const latestPresetRevisionProposal = useRef<AmountPresetProposal | undefined>(undefined)
-    latestPresetRevisionProposal.current = presetRevisionProposal
-    const applyPresetRevision = useCallback(() => {
-        const proposal = latestPresetRevisionProposal.current
-        if (!proposal) return undefined
-        latestPresetRevisionProposal.current = undefined
-        if (proposal.floor) recordDepositGasFloor(proposal.floor)
-        setSwapBasicFormData(current => current ? { ...current, requested_amount: proposal.amount } : current)
-        setPresetRevisionProposal(undefined)
-        setAmountPresetRevision(revision => revision + 1)
-        return proposal.amount
-    }, [recordDepositGasFloor])
+    const [presetRevisionNotice, setPresetRevisionNotice] = useState<string>()
     const [quoteIsLoading, setQuoteLoading] = useState<boolean>(false)
     const [withdrawType, setWithdrawType] = useState<WithdrawType>()
     const [depositAddressIsFromAccount, setDepositAddressIsFromAccount] = useState<boolean>()
@@ -254,7 +239,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             throw new Error("Form data is missing")
 
         setPresetCreated(false)
-        setPresetRevisionProposal(undefined)
+        setPresetRevisionNotice(undefined)
         setSwapBasicFormData({
             amountMode: values.amountMode,
             amountPresetSource: values.amountPresetSource,
@@ -275,7 +260,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
     }, [sourceRoutes, destinationRoutes])
 
     const amountPresetLocked = preparingPreset || walletActionExecuting
-        || (swapViewMounted && (!!swapId || presetCreated || !!presetRevisionProposal))
+        || (swapViewMounted && (!!swapId || presetCreated))
     const syncAmountPresetDraft = useCallback((values: SwapFormValues) => {
         if (presetPreparation.current || walletActionInFlight.current || amountPresetLocked) return false
         if (!swapId) setSwapBasicFormData(current => {
@@ -363,7 +348,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         // Adjust amount must not restore a cached Max calculated before the warning.
         setAmountPresetRevision(current => current + 1)
         setPresetCreated(false)
-        setPresetRevisionProposal(undefined)
+        setPresetRevisionNotice(undefined)
         setSwapError(null)
         setWalletExecution(undefined)
         setSwapId(undefined)
@@ -716,7 +701,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             ],
         }
         const swap = await requestSwap(prepared, () => useGaslessPreferenceStore.getState().reportGaslessUnavailable('create'))
-        return { swap, onCreated: prepared.onCreated, lifecycleContext: lifecycleContextFromForm(values) }
+        return { swap, onCreated: prepared.onCreated }
     }, [selectedSourceAccount, selectedWallet, selectionKey, onSwapCreate, updateRecentTokens, swapDetails?.id, networks, sourceRoutes])
 
     const canAdjustAmount = useCallback(() => {
@@ -743,10 +728,8 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
     useClientLayoutEffect(() => {
         if (latestPresetSource.current === selectedPresetSource) return
         latestPresetSource.current = selectedPresetSource
-        // A proposal belongs to its funding account. Release its lock when that
-        // account changes so the form can discard stale preset intent.
-        latestPresetRevisionProposal.current = undefined
-        setPresetRevisionProposal(undefined)
+        // A revision notice belongs to the account whose amount was checked.
+        setPresetRevisionNotice(undefined)
     }, [selectedPresetSource])
 
     const createSwap = useCallback(async (values: SwapFormValues, query: InitialSettings, partner?: Partner) => {
@@ -774,89 +757,55 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         })
         const floorScope = amountPresetGasFloorScope(source, values.to?.name, values.toAsset?.symbol)
         const gasFloor = resolveAmountPresetGasFloor(latestDepositGasFloor.current, floorScope)
-        setPresetRevisionProposal(undefined)
+        setPresetRevisionNotice(undefined)
         const { address } = selectedSourceAccount
         const assertCurrentSource = () => {
             if (source !== latestPresetSource.current) {
                 throw new Error('The source account changed. Select an amount preset again.')
             }
         }
-        // An amount the confirmation cannot send becomes a proposal: the reviewed amount
-        // stays on screen, the caller never attaches a swap id, and Adjust amount applies
-        // the proposal (and its fee floor) before confirming again.
-        const propose = (amount: string, message?: string, floor?: AmountPresetGasFloor): never => {
-            setPresetRevisionProposal({ amount, message: message ?? AMOUNT_ADJUSTMENT_MESSAGE, floor })
+        // Apply the affordable amount to the draft and stop this confirmation.
+        // Every caller, including provider withdrawals, must confirm the new amount.
+        const revise = (amount: string, message = AMOUNT_ADJUSTMENT_MESSAGE): never => {
+            setSwapBasicFormData(current => current ? { ...current, requested_amount: amount } : current)
+            setPresetRevisionNotice(message)
             throw new AmountPresetChangedError(message)
-        }
-        // Regular wallet transfers can send a small reduction in the same click.
-        // Providers capture the source amount before creation, so their next confirmation
-        // must capture the revised amount before prepareTransfer receives it.
-        const revise = (amount: string, reason: 'changed' | 'deposit-fee', floor?: AmountPresetGasFloor): SwapFormValues => {
-            const requiresProviderConfirmation = !!withdrawalProvider
-            const isSmallRevision = isSmallAmountRevision(values.amount ?? '', amount, values.fromAsset?.price_in_usd)
-            if (requiresProviderConfirmation || !isSmallRevision) {
-                propose(amount, reason === 'deposit-fee' ? DEPOSIT_FEE_ADJUSTMENT_MESSAGE : undefined, floor)
-            }
-            return { ...values, amount }
-        }
-        // Candidate amounts and floors stay local until the attempt is accepted.
-        const finish = (created: SwapCreationResult, sent: SwapFormValues, floor?: AmountPresetGasFloor) => {
-            if (floor) recordDepositGasFloor(floor)
-            const { amount } = sent
-            if (amount !== undefined && amount !== values.amount) {
-                setSwapBasicFormData(current => current ? { ...current, requested_amount: amount } : current)
-            }
-            setPresetCreated(true)
-            return created
         }
         const confirmAndCreate = async () => {
             const preparation = await startPresetPreparation(values, address, selectedWallet, sourceRoutes, useGasless,
                 (key, response) => mutateCache(key, response, { revalidate: false }))
             const amount = await preparation.calculate(gasFloor)
             assertCurrentSource()
-            let sendValues = values
-            if (Number(amount) < Number(values.amount)) sendValues = revise(amount, 'changed')
-            else if (values.amountMode === 'min' && Number(amount) > Number(values.amount)) propose(amount)
-            // Confirmation fixes the reviewed amount. Extra balance or cheaper gas must
-            // not silently increase what the user is about to send.
-            const created = await createSwapRequest(sendValues, query, partner)
-            // Until now only a plain transfer could be priced. The created swap names the
-            // real deposit transaction: keep its fee for every later preset on this route,
-            // and when the amount no longer fits beside it, replace the swap with one the
-            // account can fund instead of letting the wallet refuse the transfer. The floor
-            // is recorded only once the amount is settled: recorded early, it would make
-            // the live preset rewrite a proposed amount before the user accepts it.
-            const depositGas = await estimateDepositActionGas(created.swap.deposit_actions, sendValues, address, selectedWallet)
-            assertCurrentSource()
-            if (!depositGas) return finish(created, sendValues)
-            const floor = { scope: floorScope, gas: depositGas }
-            if (values.amountMode === 'min') {
-                // Throttle retries of an unaffordable Min without leaving it stuck
-                // forever: a rejected candidate has no withdrawal view to refresh its fee.
-                recordDepositGasFloor({ ...floor, expiresAt: Date.now() + FAILED_MIN_GAS_FLOOR_TTL_MS })
+            if (Number(amount) < Number(values.amount)
+                || (values.amountMode === 'min' && Number(amount) > Number(values.amount))) {
+                revise(amount)
             }
-            // This swap's exact fee replaces the historical deposit-fee floor.
-            const affordable = await preparation.calculate(undefined, async () => depositGas)
+            // Extra balance or cheaper gas must not increase the reviewed amount.
+            const created = await createSwapRequest(values, query, partner)
+            const depositGas = await estimateDepositActionGas(created.swap.deposit_actions, values, address, selectedWallet)
             assertCurrentSource()
-            if (Number(affordable) >= Number(sendValues.amount)) return finish(created, sendValues, floor)
-            sendValues = revise(affordable, 'deposit-fee', floor)
-            const replacement = await createSwapRequest(sendValues, query, partner)
-            // One replacement per click. A further shortfall is proposed instead.
-            const replacementGas = await estimateDepositActionGas(replacement.swap.deposit_actions, sendValues, address, selectedWallet)
-            assertCurrentSource()
-            if (!replacementGas) return finish(replacement, sendValues, floor)
-            const stillAffordable = await preparation.calculate(undefined, async () => replacementGas)
-            assertCurrentSource()
-            const replacementFloor = { scope: floorScope, gas: replacementGas }
-            if (Number(stillAffordable) < Number(sendValues.amount)) propose(stillAffordable, DEPOSIT_FEE_ADJUSTMENT_MESSAGE, replacementFloor)
-            return finish(replacement, sendValues, replacementFloor)
+            if (depositGas) {
+                const floor = { scope: floorScope, gas: depositGas }
+                // A failed check has no accepted swap to refresh its fee. Expire the
+                // observation so the route can recover when fees fall.
+                recordDepositGasFloor({ ...floor, expiresAt: Date.now() + FAILED_GAS_FLOOR_TTL_MS })
+                // Use this transaction's fee instead of the historical floor.
+                const affordable = await preparation.calculate(undefined, async () => depositGas)
+                assertCurrentSource()
+                recordDepositGasFloor(floor)
+                if (Number(affordable) < Number(values.amount)) {
+                    revise(affordable, DEPOSIT_FEE_ADJUSTMENT_MESSAGE)
+                }
+            }
+            setPresetCreated(true)
+            return created
         }
         return createSwapAttempt(confirmAndCreate, hooks).finally(() => {
             presetPreparation.current = false
             setPreparingPreset(false)
             setAmountPresetRevision(revision => revision + 1)
         })
-    }, [createSwapRequest, onSwapLifecycle, selectedSourceAccount, selectedWallet, sourceRoutes, mutateCache, recordDepositGasFloor, withdrawalProvider])
+    }, [createSwapRequest, onSwapLifecycle, selectedSourceAccount, selectedWallet, sourceRoutes, mutateCache, recordDepositGasFloor])
 
     const updateFns = useMemo<UpdateSwapInterface>(() => ({
         createSwap,
@@ -875,12 +824,11 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         startFreshSwapAttempt,
         recordDepositGasFloor,
         clearDepositGasFloor,
-        applyPresetRevision,
         watchApprovalTransaction,
         setSubmitedFormValues,
         setQuoteLoading,
         setSwapModalOpen
-    }), [createSwap, syncAmountPresetDraft, canAdjustAmount, mutate, mutateDepositActions, setWalletActionExecuting, acquireWalletExecution, handleUpdateSwapid, markWalletExecutionStarted, startFreshSwapAttempt, recordDepositGasFloor, clearDepositGasFloor, applyPresetRevision, watchApprovalTransaction, setSubmitedFormValues, reportWalletActionFeedback]);
+    }), [createSwap, syncAmountPresetDraft, canAdjustAmount, mutate, mutateDepositActions, setWalletActionExecuting, acquireWalletExecution, handleUpdateSwapid, markWalletExecutionStarted, startFreshSwapAttempt, recordDepositGasFloor, clearDepositGasFloor, watchApprovalTransaction, setSubmitedFormValues, reportWalletActionFeedback]);
 
     const stateValue = useMemo(() => ({
         gaslessAuthorization,
@@ -897,7 +845,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         amountPresetLocked,
         amountPresetRevision,
         depositGasFloor,
-        presetRevisionProposal,
+        presetRevisionNotice,
         quoteError,
         refuel,
         swapBasicData,
@@ -910,7 +858,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         flow,
         swapError,
         setSwapError
-    }), [gaslessAuthorization, inputTransactionStatus, withdrawType, depositAddressIsFromAccount, error, swapDetailsError, depositActionsResponse, depositActionsError, approvalTransaction, quote, quoteIsLoading, draftQuoteLoading, swapBasicFormData, amountPresetLocked, amountPresetRevision, depositGasFloor, presetRevisionProposal, quoteError, refuel, swapBasicData, swapDetails, swapId, walletExecutionStarted, walletActionFeedback, swapModalOpen, resolved, flow, swapError]);
+    }), [gaslessAuthorization, inputTransactionStatus, withdrawType, depositAddressIsFromAccount, error, swapDetailsError, depositActionsResponse, depositActionsError, approvalTransaction, quote, quoteIsLoading, draftQuoteLoading, swapBasicFormData, amountPresetLocked, amountPresetRevision, depositGasFloor, presetRevisionNotice, quoteError, refuel, swapBasicData, swapDetails, swapId, walletExecutionStarted, walletActionFeedback, swapModalOpen, resolved, flow, swapError]);
 
     return (
         <SwapDataStateContext.Provider value={stateValue}>

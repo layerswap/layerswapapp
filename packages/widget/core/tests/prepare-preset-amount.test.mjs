@@ -65,9 +65,8 @@ test('a failed real balance-store refresh can be retried instead of reusing its 
 })
 
 for (const { name, gas, reviewed, expected, gasReads } of [
-  { name: 'lowers the reviewed amount when a small fee increase consumes its buffer', gas: 0.10001, reviewed: '0.898', expected: '0.897989', gasReads: 2 },
-  { name: 'lowers the reviewed amount when the fresh fee exceeds the reserve', gas: 0.12, reviewed: '0.898', expected: '0.8776', gasReads: 2 },
-  { name: 'preserves a reviewed amount that covers the buffered fee', gas: 0.10001, reviewed: '0.897', expected: '0.897', gasReads: 1 },
+  { name: 'preserves the reviewed amount when a small fee increase stays inside its buffer', gas: 0.10001, reviewed: '0.898', expected: '0.898', gasReads: 1 },
+  { name: 'lowers the reviewed amount when the fresh fee exceeds the balance', gas: 0.12, reviewed: '0.898', expected: '0.8776', gasReads: 2 },
 ]) {
   test(`confirmation ${name}`, async () => {
     const { preparePresetAmount, calls } = setup({ gas })

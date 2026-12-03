@@ -6,7 +6,7 @@ import { type ReactNode } from 'react';
 import WalletMessage from '../messages/Message';
 import { ActionMessages } from '../messages/TransactionMessages';
 import { ButtonWrapper } from './WalletActionsView';
-import { AmountProposalView, type AmountProposalAction } from './AmountProposalView';
+import { AmountRevisionNotice } from './AmountRevisionNotice';
 export type SpecializedWithdrawalViewProps = {
     provider: string;
     preparationLabel?: string;
@@ -21,7 +21,7 @@ export type SpecializedWithdrawalViewProps = {
     rejected?: boolean;
     connectButton: ReactNode;
     handleWithdraw?: () => void;
-    amountProposal?: AmountProposalAction;
+    amountRevisionNotice?: string;
 };
 export function SpecializedWithdrawalView({
     provider,
@@ -37,7 +37,7 @@ export function SpecializedWithdrawalView({
     rejected,
     connectButton,
     handleWithdraw,
-    amountProposal,
+    amountRevisionNotice,
 }: SpecializedWithdrawalViewProps) {
     // Once submitted, retain the existing progress UI across wallet changes.
     if (!submissionAccepted && !isConnected) {
@@ -64,12 +64,11 @@ export function SpecializedWithdrawalView({
         );
     }
 
-    if (amountProposal && !loading && !submissionAccepted) {
-        return <AmountProposalView {...amountProposal} />;
-    }
-
     return (
         <div className="flex w-full flex-col gap-2 text-primary-text">
+            {amountRevisionNotice && !loading && !submissionAccepted && (
+                <AmountRevisionNotice message={amountRevisionNotice} />
+            )}
             {error && (
                 <WalletMessage
                     status="error"

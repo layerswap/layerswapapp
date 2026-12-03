@@ -41,7 +41,7 @@ const AWAITING_WALLET_ACTION: ObservedLifecycleEvent = {
 }
 
 export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: SwapFormValues) => void) {
-    const { swapBasicData, swapDetails, swapId, amountPresetLocked, depositActionsResponse, refuel, quoteIsLoading, presetRevisionProposal } =
+    const { swapBasicData, swapDetails, swapId, amountPresetLocked, depositActionsResponse, refuel, quoteIsLoading } =
         useSwapDataState();
     const { startFreshSwapAttempt, canAdjustAmount, recordDepositGasFloor } = useSwapDataUpdate();
     const hasSubmittedTransfer = useHasSubmittedTransfer();
@@ -192,9 +192,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         && (swapBasicData?.amountPresetPending || !Object.is(swapBasicData?.amountPresetBalance, walletBalanceAmount));
     // A submitted swap only needs a read-only status check. Its original balance
     // may already be spent, so funding warnings must not replace recovery controls.
-    // The proposal already explains the funding change and owns its acceptance.
-    // A generic balance block would hide that action while its amount is frozen.
-    const showInsufficientBalanceWarning = !presetRevisionProposal && !hasSubmittedTransfer && !presetIsSyncing &&
+    const showInsufficientBalanceWarning = !hasSubmittedTransfer && !presetIsSyncing &&
         swapBasicData?.use_deposit_address === false &&
         swapBasicData?.requested_amount &&
         Number(swapBasicData?.requested_amount) &&
@@ -210,6 +208,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         maxAllowedAmount,
         transaction: gasTransaction,
         gasEstimate: { gasData },
+        amountAccepted: !!swapId,
     });
     // A preset recalculation clears its gas snapshot; keep the last shortage until it settles.
     const lastGasShortage = useRef(nativeGasShortage);
@@ -254,7 +253,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                 />
             </TransferBlock>
         );
-    } else if (!presetRevisionProposal && !hasSubmittedTransfer && !isGaslessExecution && swapBasicData?.use_deposit_address === false && shownGasShortage) {
+    } else if (!hasSubmittedTransfer && !isGaslessExecution && swapBasicData?.use_deposit_address === false && shownGasShortage) {
         // Keep execution mounted: a refreshed estimate or balance must not
         // interrupt an in-flight wallet request. Sending rechecks pending funds.
         const { requiredFee, availableBalance, symbol } = shownGasShortage;
@@ -263,7 +262,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             message={`Required maximum gas fee: ${formatTokenAmount(ceilToDecimals(requiredFee, precision), precision)} ${symbol}. Available native balance: ${truncateDecimals(availableBalance, precision)} ${symbol}. Add ${symbol} to your source account; reducing the token amount will not fund gas.`}
             adjustButton={<RefreshBalanceButton onRefresh={mutate} isLoading={isLoading} />}
         />;
-    } else if (!presetRevisionProposal && !hasSubmittedTransfer && swapBasicData?.use_deposit_address === false && outOfGas && !presetIsSyncing) {
+    } else if (!hasSubmittedTransfer && swapBasicData?.use_deposit_address === false && outOfGas && !presetIsSyncing) {
         // A changing gas warning must preserve the active wallet execution.
         actionKey = 'transfer';
         warning = <GasWarningView adjustButton={showAdjustAmount && <AdjustAmountButton compact onEditAmount={handleEditAmount} isLoading={quoteIsLoading} />} />;

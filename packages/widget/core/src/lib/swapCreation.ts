@@ -33,8 +33,6 @@ export type PreparedSwapRequest = {
 export type SwapCreationResult = {
     swap: SwapResponse
     onCreated: ReadonlyArray<SwapCreatedEffect>
-    /** The accepted amount may differ from the amount at the start of confirmation. */
-    lifecycleContext?: SwapLifecycleContext
 }
 
 export type SwapCreationHooks = {
@@ -90,7 +88,7 @@ export function announceCreatedSwap(swap: SwapResponse, effects: ReadonlyArray<S
 
 const AMOUNT_ADJUSTMENT_REASON_CODE = 'amount_adjustment_required'
 
-// A proposed amount waits for the user; failure counts must not include it.
+// A revised amount needs another confirmation; failure counts must not include it.
 function creationFailureDetails(error: unknown): Pick<SwapLifecycleEvent, 'outcome' | 'reasonCode' | 'reason' | 'errorCode' | 'occurrenceId'> {
     if (error instanceof AmountPresetChangedError) {
         return { outcome: 'blocked', reasonCode: AMOUNT_ADJUSTMENT_REASON_CODE, reason: error.message }
@@ -102,7 +100,7 @@ function creationFailureDetails(error: unknown): Pick<SwapLifecycleEvent, 'outco
  * Attempt scope. Invariants:
  *  (a) start is emitted before any preparation, request or fee verification;
  *  (b) exactly one of swap_created / swap_creation_failed ends the attempt, including
- *      proposals (outcome `blocked`) and discarded candidates; only the accepted swap is announced;
+ *      amount revisions (outcome `blocked`) and discarded candidates; only the accepted swap is announced;
  *  (c) onGaslessUnavailable fires only from requestSwap;
  *  (d) post-creation effects never affect (a)/(b).
  */
@@ -119,7 +117,7 @@ export async function createSwapAttempt(
         hooks.onLifecycle({ step: 'swap_creation_failed', ...base, ...creationFailureDetails(error), ...hooks.lifecycleContext })
         throw error
     }
-    const { swap, onCreated, lifecycleContext } = result
+    const { swap, onCreated } = result
     announceCreatedSwap(swap, [
         {
             name: 'swap_created_lifecycle',
@@ -128,7 +126,6 @@ export async function createSwapAttempt(
                 outcome: 'succeeded',
                 ...base,
                 ...hooks.lifecycleContext,
-                ...lifecycleContext,
                 swapId: swap.swap.id,
                 fromAddress: swap.swap.source_address,
                 status: swap.swap.status,

@@ -914,13 +914,13 @@ test('Min live validation recovers on the same route once a failed fee observati
   state.renderValidation = true
   const scope = amountPresets.amountPresetGasFloorScope(initialValues.amountPresetSource, 'BASE_MAINNET', 'ETH')
   state.depositGasFloor = {
-    scope, gas: { gas: 0.0012, token }, expiresAt: Date.now() + amountPresets.FAILED_MIN_GAS_FLOOR_TTL_MS,
+    scope, gas: { gas: 0.0012, token }, expiresAt: Date.now() + amountPresets.FAILED_GAS_FLOOR_TTL_MS,
   }
   await render()
   assert.equal(submitButton().disabled, true)
   assert.equal(formik.values.amountPresetError, 'Not enough ETH for network fees')
   // A background tab can render before its provider's expiry timer runs.
-  t.mock.timers.tick(amountPresets.FAILED_MIN_GAS_FLOOR_TTL_MS)
+  t.mock.timers.tick(amountPresets.FAILED_GAS_FLOOR_TTL_MS)
   await render()
   assert.equal(formik.values.amount, '0.009')
   assert.equal(formik.values.amountPresetError, undefined)

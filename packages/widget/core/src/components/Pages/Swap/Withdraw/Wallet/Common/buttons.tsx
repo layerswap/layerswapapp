@@ -155,7 +155,7 @@ export function useSendTransactionController({
     refuel,
     ...props
 }: SendFromWalletButtonProps, active = true) {
-    const { quote, quoteIsLoading, quoteError, swapId, swapDetails, depositActionsResponse, depositActionsError, flow, refuel: refuelData, swapError, setSwapError, walletExecutionStarted, gaslessAuthorization, inputTransactionStatus, presetRevisionProposal } = useSwapDataState()
+    const { quote, quoteIsLoading, quoteError, swapId, swapDetails, depositActionsResponse, depositActionsError, flow, refuel: refuelData, swapError, setSwapError, walletExecutionStarted, gaslessAuthorization, inputTransactionStatus, presetRevisionNotice } = useSwapDataState()
     const gaslessUnavailable = useGaslessPreferenceStore(s => s.gaslessUnavailable)
     const gaslessErrorMessage = useGaslessPreferenceStore(s => s.gaslessErrorMessage)
     const gaslessFailureStage = useGaslessPreferenceStore(s => s.gaslessFailureStage)
@@ -171,7 +171,6 @@ export function useSendTransactionController({
         markWalletExecutionStarted,
         acquireWalletExecution,
         setWalletActionExecuting,
-        applyPresetRevision,
     } = useSwapDataUpdate()
     const setSwapTransaction = useSwapTransactionStore(state => state.setSwapTransaction)
     const storedWalletTransaction = useSwapTransactionStore(
@@ -693,9 +692,6 @@ export function useSendTransactionController({
         setCriticalConfirmation(undefined)
         return executeWorkflow(false)
     }
-    // Adjust amount accepts the proposal: the draft takes the amount and the confirm
-    // action returns, so the user reviews the new amount before sending it.
-    const handleAdjustAmount = () => { applyPresetRevision() }
 
     const retryGasless = () => {
         onSwapLifecycle({
@@ -770,7 +766,7 @@ export function useSendTransactionController({
             stepTransactions: stepTransactions,
             error: error,
             swapError: !!(swapError || depositActionsError),
-            amountProposal: presetRevisionProposal ? { message: presetRevisionProposal.message, onAdjust: handleAdjustAmount } : undefined,
+            amountRevisionNotice: presetRevisionNotice,
             swapId: swapId,
             criticalMarketPriceImpact: criticalMarketPriceImpact,
             showCriticalMarketPriceImpactButtons: !!activeCriticalConfirmation,

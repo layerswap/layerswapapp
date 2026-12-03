@@ -32,10 +32,10 @@ export function amountPresetSource(network?: string, token?: string, accountId?:
 /** Fee observed for a swap attempt's real deposit transaction, kept by the swap
  * context. Before a swap exists the preset can only price a plain transfer, so
  * later presets for the same route and funding account budget at least this.
- * Failed Min attempts expire because no accepted swap can refresh their fee. */
+ * A failed fee check expires because no accepted swap can refresh its fee. */
 export type AmountPresetGasFloor = { scope: string; gas: GasWithToken; expiresAt?: number }
 
-export const FAILED_MIN_GAS_FLOOR_TTL_MS = 60_000
+export const FAILED_GAS_FLOOR_TTL_MS = 60_000
 
 export function amountPresetGasFloorScope(presetSource: string | undefined, destinationNetwork: string | undefined, destinationToken: string | undefined): string {
     return JSON.stringify([presetSource, destinationNetwork, destinationToken])
@@ -81,37 +81,15 @@ export function resolveDepositFeeAdjustedAmount({ requestedAmount, walletBalance
     return amount > 0 && amount >= minAllowedAmount && amount < Number(requestedAmount) ? adjusted : undefined
 }
 
-export const AMOUNT_ADJUSTMENT_MESSAGE = 'Your balance, network fee, or route limits changed. Adjust the amount to continue.'
+export const AMOUNT_ADJUSTMENT_MESSAGE = 'Your balance, network fee, or route limits changed. Review the updated amount and confirm again.'
 /** The created swap's own deposit transaction costs more than the preset budgeted. */
-export const DEPOSIT_FEE_ADJUSTMENT_MESSAGE = 'The network fee for this swap is higher than estimated. Adjust the amount to cover it.'
+export const DEPOSIT_FEE_ADJUSTMENT_MESSAGE = 'The network fee for this swap is higher than estimated. The amount was reduced to cover it. Review the updated amount and confirm again.'
 
 export class AmountPresetChangedError extends Error {
     constructor(message = AMOUNT_ADJUSTMENT_MESSAGE) {
         super(message)
         this.name = 'AmountPresetChangedError'
     }
-}
-
-/** A confirmation that cannot send the reviewed amount offers this instead. The reviewed
- * amount stays on screen until the user adjusts; only then is any fee floor recorded,
- * since a recorded floor would make the live preset rewrite the amount on its own. */
-export type AmountPresetProposal = { amount: string; message: string; floor?: AmountPresetGasFloor }
-
-/** The largest reduction a confirmation applies on the user's behalf: within this share
- * of the reviewed amount, or within this many dollars when the amount is so small that
- * the fee gap exceeds the share. The wallet still shows the final amount before signing. */
-export const AUTO_REVISION_MAX_RATIO = 0.01
-export const AUTO_REVISION_MAX_USD = 0.01
-
-/** A reduction small enough to send in the same click instead of asking for another review. */
-export function isSmallAmountRevision(reviewed: string | number, revised: string | number, priceInUsd?: number): boolean {
-    const from = Number(reviewed)
-    const to = Number(revised)
-    if (!Number.isFinite(from) || !Number.isFinite(to) || from <= 0 || to <= 0 || to >= from) return false
-    const reduction = from - to
-    if (reduction / from <= AUTO_REVISION_MAX_RATIO) return true
-    return priceInUsd != null && Number.isFinite(priceInUsd) && priceInUsd > 0
-        && reduction * priceInUsd <= AUTO_REVISION_MAX_USD
 }
 
 export class AmountPresetUnavailableError extends Error {
@@ -141,7 +119,7 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
     minimum?: number
     mode?: AmountPreset
     probeAmount?: string
-    /** At confirmation, keep a reviewed amount the payable balance and route limits still cover. */
+    /** At confirmation, keep a reviewed amount the fee cap, account reserve and route limits still allow. */
     preserveAmount?: boolean
     estimateGas: (amount: number) => Promise<GasWithToken | undefined>
 }): Promise<string> {
@@ -183,10 +161,12 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const presetScale = mode === 'half' ? 0.5 : 1
         const withinPreset = candidate <= payable * presetScale
             && (mode !== 'min' || candidate >= Number(minAmount))
-        // Half only selects the form amount. A reviewed amount the full payable
-        // balance still covers is kept; a replacement is Half of what remains.
-        const fundable = mode === 'half' ? candidate <= payable : withinPreset
-        if (preserveAmount && candidate === probe && fundable) return amountText(candidate, token.decimals)
+        // The fee buffer and the Half rule only select an amount. A reviewed amount
+        // is kept while it fits beside the current fee cap and account reserve.
+        const maximumFee = gas?.maxFee ?? gas?.gas ?? 0
+        const coverable = paysFeeInSource ? Math.min(balance.amount - maximumFee - (gas?.reserve ?? 0), limit) : payable
+        const covered = candidate <= coverable && (mode !== 'min' || candidate >= Number(minAmount))
+        if (preserveAmount && candidate === probe && covered) return amountText(candidate, token.decimals)
         if (mode === 'min' && target > payable)
             throw new AmountPresetUnavailableError(balance.amount >= target && paysFeeInSource
                 ? `Not enough ${feeToken?.symbol ?? token.symbol} for network fees`
@@ -200,7 +180,6 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         // target sits exactly at the buffered limit. Leave another fee margin
         // when that happens, then verify the reduced amount on the next read.
         // Account reserves stay separate and are never multiplied.
-        const maximumFee = gas?.maxFee ?? gas?.gas ?? 0
         const feeMargin = paysFeeInSource ? requiredFee - maximumFee - (gas?.reserve ?? 0) : 0
         const smallFeeIncrease = attempt > 0 && mode !== 'min'
             && candidate > target && candidate - target <= feeMargin * presetScale
