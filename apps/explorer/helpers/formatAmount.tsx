@@ -1,13 +1,15 @@
-export const formatAmount = (amount: number | undefined): string => {
+export const formatAmount = (amount: number | undefined, precision = 12): string => {
     if (amount === undefined || isNaN(amount)) {
         return '-';
     }
 
-    if (amount < 1000) amount
+    if (amount === 0) return '0';
 
-    if (amount === 0) '0.00'
+    const factor = Math.pow(10, precision);
+    const truncated = Math.trunc(amount * factor) / factor;
 
-    return amount.toLocaleString(undefined, {
-        maximumFractionDigits: 12,
+    return truncated.toLocaleString('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: precision,
     });
 };

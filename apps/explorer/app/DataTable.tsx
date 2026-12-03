@@ -80,7 +80,7 @@ export default function DataTable() {
                                                                         </span>
                                                                     </div>
                                                                     <div className="mx-2.5">
-                                                                        <span className="text-primary-text">{formatAmount(input_transaction?.amount)}</span>
+                                                                        <span className="text-primary-text">{formatAmount(input_transaction?.amount, sourceToken?.precision)}</span>
                                                                         <span className="mx-1 text-primary-text">{sourceToken?.asset}</span>
                                                                     </div>
                                                                 </div>
@@ -116,7 +116,7 @@ export default function DataTable() {
                                                                     </div>
                                                                     {output_transaction?.amount ?
                                                                         <div className="mx-2.5">
-                                                                            <span className="text-primary-text">{formatAmount(output_transaction?.amount)}</span>
+                                                                            <span className="text-primary-text">{formatAmount(output_transaction?.amount, destinationToken?.precision)}</span>
                                                                             <span className="mx-1 text-primary-text">{destinationToken?.asset}</span>
                                                                         </div>
                                                                         :
