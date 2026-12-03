@@ -200,6 +200,31 @@ test('the gas warning uses the maximum fee when the expected fee is affordable',
   assert.deepEqual(blocks(), [])
 })
 
+test('a created Bitcoin swap estimates its exact deposit without recording an EVM fee floor', async () => {
+  const bitcoinToken = { symbol: 'BTC', decimals: 8, precision: 8 }
+  const bitcoinNetwork = { name: 'BITCOIN_MAINNET', type: 'bitcoin', token: bitcoinToken }
+  state.swapId = 'bitcoin-swap'
+  state.swap.source_network = bitcoinNetwork
+  state.swap.source_token = bitcoinToken
+  state.swap.requested_amount = '0.00006041'
+  state.balances = [{ network: bitcoinNetwork.name, token: 'BTC', amount: 0.00006252, isNativeCurrency: true }]
+  state.minAllowedAmount = 0.000001
+  state.gasData = { token: bitcoinToken, gas: 0.00000211, requiredFee: 0.00000211 }
+  state.actions = [{ type: 'transfer', step: 'deposit', status: 'action_required',
+    amount: 0.00006041, amount_in_base_units: '6041', to_address: 'bitcoin-recipient', call_data: 'memo' }]
+  await render()
+  assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)
+  assert.deepEqual(state.recorded, [])
+  const request = state.gasRequests.find(args => args[5]?.enabled)
+  assert.equal(request[3], 0.00006041)
+  assert.deepEqual(request[5].transaction, {
+    recipientAddress: 'bitcoin-recipient', callData: 'memo', amountInBaseUnits: '6041',
+  })
+  state.gasData = { ...state.gasData, gas: 0.00000212 }
+  await render()
+  assert.match(container.textContent, /Insufficient balance for gas/)
+})
+
 test('a balance covering the fee but missing its safety buffer offers Adjust amount', async () => {
   state.swap.requested_amount = '0.855'
   state.gasData = { gas: 0.01, maxFee: 0.125, reserve: 0.02, token }

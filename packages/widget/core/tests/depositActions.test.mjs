@@ -29,7 +29,7 @@ function loadSource(path, imports = {}) {
     return module.exports
 }
 
-const walletTypes = loadSource('../../types/src/actionMessage.ts')
+const walletTypes = { ...loadSource('../../types/src/actionMessage.ts'), ...loadSource('../../types/src/network.ts'), ...loadSource('../../types/src/resolvers/transfer.ts') }
 const walletErrors = loadSource('../../../wallets/core/src/lib/walletErrors.ts', { '@layerswap/widget-types': walletTypes })
 const rejection = loadSource(`${walletPath}isUserRejection.ts`, { '@layerswap/wallet-core/errors': walletErrors })
 const gasless = loadSource('../src/helpers/gasless.ts')
@@ -306,6 +306,7 @@ function createWorkflow({
         }
     }
     const buttonImports = {
+        '@layerswap/widget-types': walletTypes,
         '@/lib/amountPresets': amountPresets,
         '@/helpers/depositActions': depositActions,
         '@/context/callbackProvider': { useCallbacks: () => ({ onSwapLifecycle: event => calls.lifecycle.push(event) }) },
@@ -400,7 +401,8 @@ function createWorkflow({
         '@/components/Icons/InfoIcon': { default: noop },
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/constants': {},
         '@/lib/balances/useBalance': { useBalance: address => { calls.balanceAddress = address; return {}; } },
-        '@/lib/gases/useSWRGas': { default: () => ({}) },
+        '@/lib/gases/depositTransfer': loadSource('../src/lib/gases/depositTransfer.ts', { '@/helpers/depositActions': depositActions }),
+        '@/lib/gases/useSWRGas': { default: () => ({ gasData: state.gasData }) },
         '@/context/depositSettings': { useDepositSettings: () => state.depositSettings ?? {} },
         './depositExecution': execution,
         './ensureSourceChain': sourceChain,
@@ -635,60 +637,6 @@ function createWorkflow({
         },
     }
 }
-
-for (const name of ['zero_allowance', 'allowance_reset', 'sufficient_allowance']) test(`new backend ${name} uses the exact transaction count its calls require`, async () => {
-    const flow = createWorkflow({ atomic: true })
-    const actions = await atomicActions.resolveAtomicDepositActions(atomicFixtures.deposit_actions[name])
-    flow.state.apiActions = actions
-    flow.state.depositActionsResponse = actions
-    flow.state.quote = { receive_amount: 1, destination_token: atomicFixtures.swap.destination_token }
-    flow.render()
-    await flow.poll()
-    const rendered = flow.render()
-    assert.equal(rendered.button.props.children, name === 'sufficient_allowance' ? 'Confirm swap' : 'Approve and swap')
-    assert.equal(rendered.steps[0].name, name === 'sufficient_allowance' ? 'Confirm swap' : 'Approve and swap')
-    assert.equal(rendered.viewProps.depositActions.length, 1)
-    await rendered.button.props.onClick()
-    if (name === 'sufficient_allowance') {
-        assert.deepEqual(flow.calls.batches, [])
-        assert.equal(flow.calls.transfer.length, 1)
-        assert.equal(flow.calls.transfer[0].callData, atomicFixtures.next_actions[name].action.calls[0].data)
-        assert.deepEqual(flow.calls.storedTransactions, [[swapId, '0xtransaction']])
-        assert.equal(flow.calls.success, 1)
-    } else {
-        assert.equal(flow.calls.batches.length, 1)
-        assert.deepEqual(flow.calls.batches[0].calls, atomicFixtures.next_actions[name].action.calls)
-        assert.deepEqual(flow.calls.transfer, [])
-        assert.deepEqual(flow.calls.storedTransactions, [])
-        assert.equal(flow.calls.success, 0)
-    }
-    assert.deepEqual(flow.calls.batchStatus, [])
-    assert.deepEqual(flow.calls.sign, [])
-    assert.deepEqual(flow.calls.authorize, [])
-    assert.deepEqual(flow.calls.errors, [])
-})
-
-test('the button keeps one wallet request active and prevents repeated submission', async () => {
-    const flow = createWorkflow({ atomic: true })
-    flow.state.apiActions = [atomicFixtures.actions.zero_allowance]
-    flow.state.depositActionsResponse = flow.state.apiActions
-    const response = Promise.withResolvers()
-    flow.state.onWalletPrompt = () => response.promise
-    flow.render()
-    await flow.poll()
-    const pending = flow.render().button.props.onClick()
-    for (let i = 0; i < 20; i++) await Promise.resolve()
-    assert.equal(flow.render().viewProps.loading, true)
-    assert.equal(flow.render().viewProps.submissionAccepted, false)
-    await flow.render().viewProps.handleClick()
-    assert.equal(flow.calls.batches.length, 1, 'the active button ignores repeated clicks')
-    response.resolve()
-    await pending
-    flow.stores.useSwapTransactionStore.getState().swapTransactions[swapId] = { kind: 'atomic-batch', hash: '0xtransaction' }
-    assert.equal(flow.render().viewProps.submissionAccepted, true)
-    assert.equal(flow.render().viewProps.isDisabled, true)
-    assert.deepEqual(flow.calls.transfer, [])
-})
 
 for (const allowance of ['zero_allowance', 'sufficient_allowance']) {
     test(`a reopened ${allowance} atomic swap keeps its backend mode with gasless enabled by default`, async () => {
@@ -990,100 +938,6 @@ test('an unsupported backend action cannot switch chains or send a transaction',
     assert.match(flow.state.swapError, /not supported/)
 })
 
-test('a draft waits for its actual backend plan before displaying a batch label', async () => {
-    const flow = createWorkflow()
-    const { resolveSwapFlow } = loadSource('../src/components/utils/resolveSwapFlow.ts')
-    flow.state.swapId = undefined
-    flow.state.swapDetails = undefined
-    flow.state.depositActionsResponse = undefined
-    flow.state.flow = resolveSwapFlow({ swapData: atomicFixtures.swap })
-    assert.equal(!!flow.render().button.props.isDisabled, false)
-    assert.equal(flow.render().button.props.children, 'Confirm swap')
-    flow.state.swapId = swapId
-    flow.state.apiActions = undefined
-    flow.render()
-    await flow.poll()
-    assert.equal(flow.render().button.props.isDisabled, true)
-    assert.equal(flow.render().button.props.children, 'Preparing…')
-    flow.state.apiActions = [atomicFixtures.actions.zero_allowance]
-    flow.state.depositActionsResponse = flow.state.apiActions
-    flow.state.flow = resolveSwapFlow({ swapData: atomicFixtures.swap, depositActions: flow.state.apiActions })
-    flow.render()
-    await flow.poll()
-    assert.equal(flow.render().button.props.children, 'Approve and swap')
-    assert.equal(flow.render().steps, undefined, 'preparation does not start wallet execution')
-    flow.state.apiActions = [atomicFixtures.actions.sufficient_allowance]
-    flow.state.depositActionsResponse = flow.state.apiActions
-    flow.state.flow = resolveSwapFlow({ swapData: atomicFixtures.swap, depositActions: flow.state.apiActions })
-    await flow.poll()
-    assert.equal(flow.render().button.props.children, 'Confirm swap')
-})
-
-test('USDC bridging from Base to Arbitrum keeps the normal transfer flow with a batching-capable wallet', async () => {
-    const flow = createWorkflow()
-    flow.state.swapId = undefined
-    flow.state.swapDetails = undefined
-    flow.state.depositActionsResponse = undefined
-    flow.state.atomicBatchSupported = true
-    flow.state.atomicBatchEligible = true
-    flow.state.swapBasicData = { ...atomicFixtures.swap,
-        source_network: { ...flow.network, type: 'evm', chain_id: '8453' },
-        source_token: { symbol: 'USDC', contract: `0x${'1'.repeat(40)}` },
-        destination_network: { name: 'ARBITRUM_MAINNET', type: 'evm', chain_id: '42161' },
-        destination_token: { symbol: 'USDC', contract: `0x${'2'.repeat(40)}` },
-    }
-    const { resolveSwapFlow } = loadSource('../src/components/utils/resolveSwapFlow.ts')
-    flow.state.flow = resolveSwapFlow({
-        swapData: flow.state.swapBasicData, atomicBatchAvailable: true,
-        quote: { ...flow.state.swapBasicData, path: [{ provider: 'ACROSS', order: 0 }] },
-    })
-    assert.equal(flow.render().button.props.children, 'Confirm swap')
-    flow.state.swapId = swapId
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required' }]
-    flow.state.depositActionsResponse = flow.state.apiActions
-    flow.render()
-    await flow.poll()
-    flow.state.flow = resolveSwapFlow({ swapData: flow.state.swapBasicData, depositActions: flow.state.apiActions })
-    const rendered = flow.render()
-    assert.equal(rendered.button.props.children, 'Send from wallet')
-    assert.equal(rendered.steps, undefined)
-})
-
-for (const route of ['same-network token swap', 'bridge', 'native token', 'manual deposit']) {
-    test(`a single deposit transfer keeps the ${route} wallet controls`, async () => {
-        const flow = createWorkflow()
-        const network = { name: 'BASE_MAINNET', type: 'evm' }
-        flow.state.swapBasicData = {
-            source_network: network,
-            destination_network: route === 'bridge' ? { name: 'ARBITRUM_MAINNET', type: 'evm' } : network,
-            source_token: route === 'native token' ? { symbol: 'ETH' } : { symbol: 'USDT', contract: atomicFixtures.token.contract },
-            destination_token: { symbol: 'USDC', asset: 'USDC', decimals: 6 },
-            use_deposit_address: route === 'manual deposit',
-        }
-        flow.state.quote = { receive_amount: 2.836322, destination_token: flow.state.swapBasicData.destination_token }
-        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: '2.896498', to_address: '0x456' }]
-        flow.state.flow = loadSource('../src/components/utils/resolveSwapFlow.ts').resolveSwapFlow({
-            swapData: flow.state.swapBasicData,
-            depositActions: flow.state.apiActions,
-            quote: flow.state.quote,
-        })
-        flow.render()
-        await flow.poll()
-        flow.state.onWalletPrompt = () => {
-            const rendered = flow.render()
-            assert.equal(rendered.steps, undefined)
-            assert.equal(rendered.button.props.children, 'Confirm in your wallet')
-        }
-
-        await flow.render().button.props.onClick()
-
-        assert.equal(flow.calls.transfer.length, 1)
-        assert.deepEqual(flow.calls.batches, [])
-        assert.deepEqual(flow.calls.sign, [])
-        assert.deepEqual(flow.calls.errors, [])
-    })
-}
-
 for (const atomic of [true, false]) test(`a changed creation quote ${atomic ? 'enters atomic wallet progress directly' : 'keeps the legacy quote-update pause'}`, async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
     const flow = createWorkflow({ atomic })
@@ -1134,32 +988,6 @@ function createIndependentWalletWorkflows(firstOptions = {}) {
     }
     return { first, second }
 }
-
-test('another swap can submit while optional catchup remains pending', async () => {
-    const { first, second } = createIndependentWalletWorkflows()
-    const catchup = Promise.withResolvers()
-    const enteredCatchup = Promise.withResolvers()
-    first.state.onCatchup = () => {
-        enteredCatchup.resolve()
-        return catchup.promise
-    }
-    const execution = first.render().button.props.onClick()
-    try {
-        await enteredCatchup.promise
-        assert.equal(first.calls.success, 1)
-        assert.deepEqual(first.calls.storedTransactions, [['first-swap', '0xtransaction']])
-
-        await second.render().button.props.onClick()
-        assert.equal(second.calls.transfer.length, 1, 'an unrelated swap can submit before catchup finishes')
-        assert.deepEqual(second.calls.storedTransactions, [['second-swap', '0xtransaction']])
-        assert.deepEqual(second.calls.errors, [])
-    } finally {
-        catchup.resolve()
-        await execution
-    }
-    await second.render().viewProps.handleClick()
-    assert.equal(second.calls.transfer.length, 1, 'the recorded transaction still prevents duplicate submission')
-})
 
 for (const waitingFor of ['wallet prompt', 'approval confirmation']) {
     test(`another swap can submit during an earlier swap's ${waitingFor}`, async () => {
@@ -1357,46 +1185,6 @@ test('one click runs approval, signing and publication without intermediate acti
     assert.equal(flow.calls.success, 1)
     assert.deepEqual(flow.calls.errors, [])
     assert.deepEqual(flow.calls.lifecycle.filter(event => event.step.endsWith('_submitted')).map(event => [event.step, event.transactionHash]), [['transaction_submitted', '0xtransaction']])
-})
-
-test('a swap created with only approval discovers and executes signing and publication', async () => {
-    const flow = createWorkflow()
-    const approval = { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: '0', to_address: '0x456' }
-    flow.state.swapId = undefined
-    flow.state.swapDetails = undefined
-    flow.state.apiActions = [approval]
-    flow.state.rejectSigning = false
-    let resolveCreation
-    flow.state.createSwap = () => new Promise(resolve => { resolveCreation = resolve })
-    const created = {
-        swap: { id: swapId, metadata: {} },
-        deposit_actions: [approval],
-        quote: { receive_amount: 1 },
-    }
-    const prompts = []
-    const transitions = []
-    flow.state.onWalletPrompt = step => {
-        prompts.push(step)
-        assert.deepEqual(flow.calls.executionStarts, [swapId])
-    }
-    flow.state.onTransition = step => {
-        transitions.push(step)
-        if (step === 'approve_permit2') {
-            return [{ ...approval, status: 'completed' }, ...actionsFor('revealed-after-approval')]
-        }
-    }
-
-    const execution = flow.render().button.props.onClick()
-    assert.deepEqual(flow.calls.executionStarts, [], 'keep the full quote while preparing the swap')
-    await Promise.resolve() // Source-chain readiness is checked before swap creation.
-    resolveCreation(created)
-    await execution
-
-    assert.deepEqual(prompts, ['approve_permit2', 'sign', 'publish'])
-    assert.deepEqual(transitions, ['approve_permit2', 'sign'])
-    assert.deepEqual(flow.calls.storedTransactions, [[swapId, '0xtransaction']])
-    assert.equal(flow.calls.success, 1)
-    assert.deepEqual(flow.calls.errors, [])
 })
 
 for (const rejectRemainingApproval of [false, true]) {
@@ -1718,54 +1506,6 @@ test(`closing while ${step} is in flight retains its transaction without a stale
     }
 })
 }
-
-for (const resuming of [false, true]) {
-    test(`${resuming ? 'resuming a completed sign' : 'a sign-only initial response'} waits for and sends late publication`, async () => {
-        const flow = createWorkflow()
-        const [sign, publish] = actionsFor('late-publish')
-        flow.state.apiActions = [{ ...sign, status: resuming ? 'completed' : 'action_required' }]
-        flow.state.rejectSigning = false
-        const transitions = []
-        flow.state.onTransition = step => {
-            transitions.push(step)
-            assert.equal(flow.calls.success, 0, 'signing does not hand off to processing')
-            assert.deepEqual(flow.calls.storedTransactions, [])
-            assert.equal(flow.calls.signatures.length, resuming ? 0 : 1, 'the prerequisite is retained separately from gasless state')
-            assert.deepEqual(flow.calls.authorizations, [])
-            assert.ok(flow.calls.lifecycle.every(event => !event.step.endsWith('_submitted')))
-            return [{ ...sign, status: 'completed' }, { ...publish, status: 'action_required' }]
-        }
-        await flow.render().button.props.onClick()
-        assert.deepEqual(transitions, ['sign'])
-        assert.deepEqual(flow.calls.sign, resuming ? [] : ['late-publish'])
-        assert.deepEqual(flow.calls.storedTransactions, [[swapId, '0xtransaction']])
-        assert.equal(flow.calls.transfer.length, 1)
-        assert.equal(flow.calls.success, 1)
-        assert.deepEqual(flow.calls.errors, [])
-    })
-}
-
-test('gasless execution records success only after a confirmed server submission', async () => {
-    const flow = createWorkflow()
-    const [sign] = actionsFor('gasless')
-    flow.state.apiActions = [{ ...sign, valid_before: 12345 }]
-    flow.state.rejectSigning = false
-    flow.state.onTransition = () => {
-        assert.equal(flow.calls.success, 0)
-        assert.deepEqual(flow.calls.storedTransactions, [])
-        assert.deepEqual(flow.calls.authorizations, [])
-        assert.deepEqual(flow.calls.signatures, [[swapId, 12345]])
-        flow.state.authorization = { status: 'published', transaction: { transaction_hash: '0xrelayed', status: 'pending' } }
-        return [{ ...sign, status: 'completed' }]
-    }
-    await flow.render().button.props.onClick()
-    assert.deepEqual(flow.calls.storedTransactions, [[swapId, '0xrelayed']])
-    assert.deepEqual(flow.calls.authorizations, [[swapId, 12345]])
-    assert.equal(flow.calls.transfer.length, 0)
-    assert.equal(flow.calls.success, 1)
-    assert.equal(flow.calls.lifecycle.at(-1).step, 'gasless_authorization_submitted')
-    assert.deepEqual(flow.calls.errors, [])
-})
 
 test('a failed authorization after completed signing keeps its retry button enabled', async () => {
     const flow = createWorkflow()

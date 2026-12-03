@@ -11,6 +11,8 @@ import useOutOfGas from '@/lib/gases/useOutOfGas';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import { amountPresetGasFloorScope, amountPresetSource, isAmountPreset, resolveDepositFeeAdjustedAmount } from '@/lib/amountPresets';
 import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
+import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
+import { NetworkType } from '@layerswap/widget-types';
 import type { JSX } from 'react';
 import { FC, useCallback, useEffect, useMemo, useRef } from 'react';
 import { AdjustAmountButton } from '../Form/SecondaryComponents/validationError/AdjustAmountButton';
@@ -26,7 +28,7 @@ import { lifecycleContextFromSwap } from '@/lib/swapLifecycle';
 import { TransferBlock } from './TransferBlock';
 import { useHasSubmittedTransfer } from '@/hooks/useHasSubmittedTransfer';
 import { type ObservedLifecycleEvent, useLifecycleObservation } from '@/hooks/useLifecycleObservation';
-import { resolveDepositGasTransaction } from '@/helpers/depositActions';
+import { getActionableDepositAction } from '@/helpers/depositActions';
 import { isGaslessDepositWorkflow } from '@/helpers/gasless';
 import { useIsGaslessActive } from '@/hooks/useIsGaslessActive';
 import { useSelectedSourceWallet } from '@/hooks/useSelectedSourceWallet';
@@ -71,14 +73,13 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                 b?.token === swapBasicData?.source_token?.symbol,
         );
     const walletBalanceAmount = walletBalance?.amount;
-    const deposit = swapBasicData && source_network
-        ? resolveDepositGasTransaction(depositActionsResponse, { network: source_network, token: swapBasicData.source_token.symbol, address: selectedSourceAccount?.address })
-        : undefined;
-    const resolvedTransaction = deposit?.transaction;
+    const action = getActionableDepositAction(depositActionsResponse);
+    const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
+    const resolvedTransaction = depositTransfer?.transaction;
     // The estimate's effect and hook options compare the payload by identity.
     const gasTransaction = useMemo(() => resolvedTransaction,
         [resolvedTransaction?.recipientAddress, resolvedTransaction?.callData, resolvedTransaction?.amountInBaseUnits]);
-    const gasEstimationAmount = gasTransaction ? deposit?.action.amount : swapBasicData?.requested_amount;
+    const gasEstimationAmount = depositTransfer?.amount ?? swapBasicData?.requested_amount;
     const currentPresetSource = amountPresetSource(
         swapBasicData?.source_network.name, swapBasicData?.source_token.symbol,
         selectedSourceAccount?.id, selectedSourceAccount?.address,
@@ -99,12 +100,12 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // the real deposit transaction costs so Adjust amount and later retries never
     // budget less than it for this route and funding account.
     useEffect(() => {
-        if (!active || !gasTransaction || !estimatedGas || !swapBasicData) return;
+        if (!active || source_network?.type !== NetworkType.EVM || !gasTransaction || !estimatedGas || !swapBasicData) return;
         recordDepositGasFloor({
             scope: amountPresetGasFloorScope(currentPresetSource, swapBasicData.destination_network.name, swapBasicData.destination_token.symbol),
             gas: estimatedGas,
         });
-    }, [active, gasTransaction, estimatedGas, currentPresetSource, swapBasicData?.destination_network.name, swapBasicData?.destination_token.symbol, recordDepositGasFloor]);
+    }, [active, source_network?.type, gasTransaction, estimatedGas, currentPresetSource, swapBasicData?.destination_network.name, swapBasicData?.destination_token.symbol, recordDepositGasFloor]);
 
     const lifecycleContext = useMemo(
         () => swapBasicData ? lifecycleContextFromSwap(swapBasicData, swapDetails) : undefined,

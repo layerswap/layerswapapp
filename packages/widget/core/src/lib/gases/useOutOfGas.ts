@@ -71,13 +71,18 @@ const useOutOfGas = ({
     }
 
     const numAmount = Number(amount)
-    const gasAndReserve = amountAccepted ? (requiredFee ?? 0) + (gasData.reserve ?? 0) : resolveGasBalanceBudget(gasData)
+    let gasAndReserve = resolveGasBalanceBudget(gasData)
+    if (transaction && gasData.requiredFee !== undefined) {
+        gasAndReserve = gasData.gas + (gasData.reserve ?? 0)
+    } else if (amountAccepted) {
+        gasAndReserve = (requiredFee ?? 0) + (gasData.reserve ?? 0)
+    }
     const totalNeeded = numAmount + gasAndReserve
     const balanceCoversAmount = numAmount <= balance
     const balanceExceedsMaxWithGas = balance > (maxAllowedAmount + gasAndReserve)
     const balanceAboveMin = balance > minAllowedAmount
 
-    const outOfGas = totalNeeded > balance
+    const outOfGas = totalNeeded > balance + Number.EPSILON * Math.max(balance, totalNeeded)
         && balanceCoversAmount
         && balanceAboveMin
         && !balanceExceedsMaxWithGas

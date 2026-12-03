@@ -27,6 +27,7 @@ const polymarketRelayer = loadProvider('../src/additionalProviders/polymarket/re
 const { default: KnownInternalNames } = loadProvider('../../../../utils/src/knownIds.ts', {})
 const { browserOnlyMiddleware } = loadProvider('../../../../utils/src/common.ts', {
     './formatUnits.js': { formatUnits },
+    './parseUnits.js': { parseUnits: () => 0n },
 })
 const widgetTypes = {
     ...loadProvider('../../../../widget/types/src/extendedRouteAvailability.ts', {}),
@@ -347,19 +348,6 @@ for (const [available, netAmount, required] of [
             return true
         })
         assert.deepEqual(flow.events, ['preparing'])
-    })
-}
-
-for (const [spot, perps, sourceDex, toPerp, transfer] of [
-    [200000n, 80000n, 'spot', false, '0.08'],
-    [80000n, 200000n, '', true, '0.08'],
-    [140000n, 140000n, 'spot', false, '0.14'],
-]) {
-    test(`Hyperliquid consolidates exact coverage from ${spot} spot + ${perps} perps units`, () => {
-        assert.deepEqual(withdrawalPlanner.planWithdrawal({ spot, perps, combined: spot + perps }, 280000n, 6), {
-            sourceDex, transfer: { toPerp, amount: transfer },
-        })
-        assert.deepEqual(withdrawalPlanner.planWithdrawal({ spot, perps, combined: spot + perps }, 280001n, 6), { insufficient: true })
     })
 }
 

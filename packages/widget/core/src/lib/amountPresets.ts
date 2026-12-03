@@ -54,7 +54,7 @@ export function withGasFloor(gas: GasWithToken | undefined, floor: GasWithToken 
     if (!gas || !floor || gas.token?.symbol !== floor.token?.symbol) return gas
     const fee = (floor.maxFee ?? floor.gas) > (gas.maxFee ?? gas.gas) ? floor : gas
     const reserve = Math.max(gas.reserve ?? 0, floor.reserve ?? 0)
-    return { gas: fee.gas, ...(fee.maxFee !== undefined ? { maxFee: fee.maxFee } : {}), token: gas.token, ...(reserve > 0 ? { reserve } : {}) }
+    return { ...fee, token: gas.token, ...(reserve > 0 ? { reserve } : {}) }
 }
 
 /** The largest amount the funding account can still send once a fee is known,
@@ -70,7 +70,7 @@ export function resolveDepositFeeAdjustedAmount({ requestedAmount, walletBalance
     minAllowedAmount?: number
 }): string | undefined {
     const maxAmount = resolveMaxAllowedAmount({
-        walletBalance, gasAmount: gas?.maxFee ?? gas?.gas, gasReserve: gas?.reserve,
+        walletBalance, gasAmount: gas?.maxFee ?? gas?.requiredFee ?? gas?.gas, gasReserve: gas?.reserve,
         fromCurrency: token, native_currency: gas?.token ?? nativeToken,
         limitsMaxAmount, depositMethod: 'wallet',
     })
@@ -151,7 +151,7 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const payable = resolveMaxAllowedAmount({
             fromCurrency: token, native_currency: gas?.token ?? network.token,
             walletBalance: balance, limitsMaxAmount: limit,
-            gasAmount: gas?.maxFee ?? gas?.gas, gasReserve: gas?.reserve, depositMethod: 'wallet',
+            gasAmount: gas?.maxFee ?? gas?.requiredFee ?? gas?.gas, gasReserve: gas?.reserve, depositMethod: 'wallet',
         })
         if (payable == null) throw new Error('Could not estimate the network fee. Try again.')
         const target = Number(resolvePresetAmount(mode, payable, minimum ?? 0, token.decimals))
@@ -159,13 +159,18 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const paysFeeInSource = !feeToken || feeToken.symbol === token.symbol
         const requiredFee = paysFeeInSource ? resolveGasBalanceBudget(gas) : 0
         const presetScale = mode === 'half' ? 0.5 : 1
-        const withinPreset = candidate <= payable * presetScale
+        const totalNeeded = candidate + requiredFee
+        const affordable = totalNeeded <= balance.amount + Number.EPSILON * Math.max(balance.amount, totalNeeded)
+        const withinPreset = affordable && candidate <= payable * presetScale
             && (mode !== 'min' || candidate >= Number(minAmount))
         // The fee buffer and the Half rule only select an amount. A reviewed amount
         // is kept while it fits beside the current fee cap and account reserve.
-        const maximumFee = gas?.maxFee ?? gas?.gas ?? 0
-        const coverable = paysFeeInSource ? Math.min(balance.amount - maximumFee - (gas?.reserve ?? 0), limit) : payable
-        const covered = candidate <= coverable && (mode !== 'min' || candidate >= Number(minAmount))
+        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas ?? 0
+        const confirmationFee = paysFeeInSource ? Math.max(gas?.gas ?? 0, maximumFee) + (gas?.reserve ?? 0) : 0
+        const confirmationTotal = candidate + confirmationFee
+        const covered = candidate <= limit
+            && confirmationTotal <= balance.amount + Number.EPSILON * Math.max(balance.amount, confirmationTotal)
+            && (mode !== 'min' || candidate >= Number(minAmount))
         if (preserveAmount && candidate === probe && covered) return amountText(candidate, token.decimals)
         if (mode === 'min' && target > payable)
             throw new AmountPresetUnavailableError(balance.amount >= target && paysFeeInSource
@@ -174,13 +179,14 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         if (target === 0) return '0'
         // First establish the preset from the buffered spendable balance. Later
         // reads verify it instead of requiring exactly identical fee estimates.
-        if (target === candidate || (mode !== 'min' && withinPreset && attempt > 0))
+        const canIncrease = mode === 'max' && gas?.requiredFee !== undefined && target > candidate
+        if (affordable && (target === candidate || (mode !== 'min' && withinPreset && attempt > 0 && !canIncrease)))
             return amountText(candidate, token.decimals)
         // Small fee increases can otherwise consume every retry: the previous
         // target sits exactly at the buffered limit. Leave another fee margin
         // when that happens, then verify the reduced amount on the next read.
         // Account reserves stay separate and are never multiplied.
-        const feeMargin = paysFeeInSource ? requiredFee - maximumFee - (gas?.reserve ?? 0) : 0
+        const feeMargin = paysFeeInSource ? resolveGasBalanceBudget({ gas: maximumFee }) - maximumFee : 0
         const smallFeeIncrease = attempt > 0 && mode !== 'min'
             && candidate > target && candidate - target <= feeMargin * presetScale
         const cushionedTarget = Number(resolvePresetAmount(mode, Math.max(0, payable - feeMargin), minimum ?? 0, token.decimals))

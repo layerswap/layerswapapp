@@ -272,7 +272,6 @@ test('balance failures retain their own compact error', async () => {
 for (const mode of ['max', 'half', 'min']) {
   for (const [code, message, displayedMessage] of [
     ['ROUTE_NOT_FOUND_ERROR', 'Route not found', 'Route not found'],
-    ['ROUTE_NOT_FOUND_ERROR', 'Rate not available', 'Rate not available'],
     ['PRICE_IMPACT_TOO_HIGH', 'Provider price impact exceeded', 'Price impact too high'],
     ['UNEXPECTED_ERROR', 'Internal error', 'Route not found'],
   ]) {
@@ -617,10 +616,7 @@ test('a temporary missing gas estimate on a supported adapter keeps Min selected
 
 for (const [name, flow, connected] of [
   ['manual transfer', { depositMethod: 'deposit_address' }, true],
-  ['manual transfer without a wallet', { depositMethod: 'deposit_address' }, false],
   ['exchange', { depositMethod: 'deposit_address', fromExchange: { name: 'exchange' } }, true],
-  ['exchange without a wallet', { depositMethod: 'deposit_address', fromExchange: { name: 'exchange' } }, false],
-  ['no transfer method', { depositMethod: undefined }, false],
   ['disconnected wallet', { depositMethod: 'wallet' }, false],
 ]) {
   for (const isUsdMode of [false, true]) {

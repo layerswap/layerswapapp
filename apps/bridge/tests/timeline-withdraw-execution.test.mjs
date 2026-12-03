@@ -30,6 +30,7 @@ function loadSource(path, imports = {}) {
             if (name === 'react' || name === 'react/jsx-runtime')
                 return req(name);
             if (name in imports) return imports[name];
+            if (name === '@/lib/gases/depositTransfer') return depositTransfer;
             if (name.endsWith('/TransferBlock')) return { TransferBlock: ({ children }) => React.createElement(React.Fragment, null, children) };
             if (name === '@/hooks/useHasSubmittedTransfer') return { useHasSubmittedTransfer: () => false };
             throw new Error(`Unexpected dependency: ${name} at ${path}`);
@@ -39,6 +40,10 @@ function loadSource(path, imports = {}) {
     );
     return module.exports;
 }
+
+const depositTransfer = loadSource('lib/gases/depositTransfer.ts', {
+    '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
+});
 
 test('exact gas loading preserves the pending wallet request and its execution lock', async () => {
     const dom = new JSDOM('<div id="root"></div>', {

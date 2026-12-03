@@ -75,7 +75,10 @@ export const executeWalletTransfer = async (ctx: DepositExecutionContext, onClic
             onSettled: finishTelemetry,
             reportsSubmission: !approval,
             shouldReportError: error => !(retriesExpiry && isExpiredTransaction(error)),
-        }, () => onClick(props))
+        }, () => onClick({
+            ...props,
+            onWalletPrompt: () => signal?.throwIfAborted(),
+        }))
     }
 
     try {

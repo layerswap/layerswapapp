@@ -1,5 +1,6 @@
 import { TokenBalance, BalanceProvider } from "@layerswap/widget-types";
 import { KnownInternalNames, retry } from "@layerswap/utils";
+import { baseUnitsToNumber } from "@layerswap/utils/common";
 import axios from "axios";
 
 interface Utxo {
@@ -26,8 +27,7 @@ export class BitcoinBalanceProvider extends BalanceProvider {
                 options?.retryCount ?? 3,
                 500
             )
-            const balanceSats = sumUtxos(utxos)
-            const formattedBalance = formatBtc(balanceSats)
+            const formattedBalance = baseUnitsToNumber(sumUtxos(utxos), token.decimals)
 
             if (!token) throw new Error(`Token not found for network ${network.name}`)
 
@@ -58,10 +58,6 @@ async function fetchUtxos(address: string, networkName: string, timeoutMs?: numb
 
 }
 
-function sumUtxos(utxos: Utxo[]): number {
-    return utxos.reduce((sum, u) => sum + u.value, 0)
-}
-
-function formatBtc(sats: number): number {
-    return Number((sats / 1e8).toFixed(8))
+function sumUtxos(utxos: Utxo[]): bigint {
+    return utxos.reduce((sum, u) => sum + BigInt(u.value), 0n)
 }

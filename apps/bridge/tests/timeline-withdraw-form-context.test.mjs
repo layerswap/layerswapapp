@@ -36,6 +36,7 @@ const imports = {
     '@/lib/gases/useSWRGas': { default: () => ({}) },
     '@/lib/amountPresets': { amountPresetSource: noop, amountPresetGasFloorScope: noop, isAmountPreset: () => false, resolveDepositFeeAdjustedAmount: () => '0.9' },
     '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
+    '@/lib/gases/depositTransfer': { resolveDepositTransfer: () => undefined },
     '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
         AdjustAmountButton: ({ onEditAmount }) => { adjust = onEditAmount; return React.createElement('button', null, 'Adjust amount'); },
     },
@@ -52,7 +53,7 @@ const imports = {
     '@/hooks/useTransferBlocked': { useTransferBlocked: noop },
     '@/hooks/useLifecycleObservation': { useLifecycleObservation: noop },
     '@/stores/swapTransactionStore': { useSwapTransactionStore: selector => selector({}) },
-    '@/helpers/depositActions': { resolveDepositGasTransaction: noop },
+    '@/helpers/depositActions': { getActionableDepositAction: noop },
     '@/helpers/gasless': { isGaslessDepositWorkflow: () => undefined },
     '@/hooks/useIsGaslessActive': { useIsGaslessActive: () => false },
     '@/hooks/useSelectedSourceWallet': { useSelectedSourceWallet: () => undefined },
