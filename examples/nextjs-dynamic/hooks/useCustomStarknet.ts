@@ -34,6 +34,7 @@ export const customStarknetNetworkAdapter: WalletConnectionProviderProps["networ
   isBitcoinNetwork: network => network.type === NetworkType.Bitcoin,
   isTonNetwork: network => network.type === NetworkType.TON,
   isFuelNetwork: network => network.type === NetworkType.Fuel,
+  isStellarNetwork: network => network.type === NetworkType.Stellar,
 }
 
 function useStarknet({ networks }: WalletConnectionProviderProps): WalletConnectionProvider {

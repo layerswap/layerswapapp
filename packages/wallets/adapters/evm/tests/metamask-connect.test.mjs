@@ -104,6 +104,17 @@ test('fresh MetaMask connections use Connect EVM with dapp metadata and configur
     assert.equal(f.options.skipAutoAnnounce, true)
 })
 
+test('MetaMask returns account objects only when Wagmi requests capabilities', async () => {
+    const f = fixture({ restored: false })
+    const result = await connect(f.config, { connector: f.connector, withCapabilities: true })
+    assert.deepEqual(result.accounts, [{ address: account, capabilities: {} }])
+    assert.equal(getAccount(f.config).address, account)
+
+    const restored = await f.connector.connect({ isReconnecting: true })
+    assert.deepEqual(restored.accounts, [account])
+    assert.equal(f.lifecycle.connects, 1)
+})
+
 test('a restored mobile session selects an approved chain and sends/signs without a remote switch', async () => {
     const f = fixture()
     await reconnect(f.config)
