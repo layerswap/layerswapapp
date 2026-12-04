@@ -57,7 +57,7 @@ test('a superseded or unmounted connect settles with undefined and clears the op
     assert.equal(connectModalStore.getSnapshot().isWalletModalOpen, false)
 })
 
-test('back, close and a new connect make a wallet attempt stale', async () => {
+test('back stops prompt setup, and a new attempt or closing invalidates completion', async () => {
     let flow
     const Capture = () => { flow = useConnectModal(); return null }
     const root = createRoot(document.createElement('div'))
@@ -68,18 +68,23 @@ test('back, close and a new connect make a wallet attempt stale', async () => {
     assert.equal(flow.isCurrentAttempt(attempt), true)
     assert.equal(flow.isCurrentAttempt(flow.beginAttempt()), true)
     assert.equal(flow.isCurrentAttempt(attempt), false)
+    assert.equal(flow.isLatestAttempt(attempt), false)
 
     attempt = flow.beginAttempt()
     await act(async () => flow.goBack())
     assert.equal(flow.isCurrentAttempt(attempt), false)
+    assert.equal(flow.isLatestAttempt(attempt), true)
 
-    attempt = flow.beginAttempt()
+    const newerAttempt = flow.beginAttempt()
+    assert.equal(flow.isLatestAttempt(attempt), false)
     await act(async () => { void flow.connect() })
-    assert.equal(flow.isCurrentAttempt(attempt), false)
+    assert.equal(flow.isLatestAttempt(newerAttempt), false)
 
     attempt = flow.beginAttempt()
     await act(async () => flow.cancel())
-    assert.equal(flow.isCurrentAttempt(attempt), false)
+    assert.equal(flow.isLatestAttempt(attempt), false)
 
+    attempt = flow.beginAttempt()
     await act(() => root.unmount())
+    assert.equal(flow.isLatestAttempt(attempt), false)
 })

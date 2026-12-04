@@ -44,10 +44,15 @@ export function fromViemChain(chain: ViemChainLike, options: { name?: string; lo
     }
 }
 
-/** Leaves out providers that need a chain type `chains` doesn't include. */
-export function providersForChains<Provider extends { requiresNetworkTypes?: readonly string[] } | object>(providers: Provider[], chains: ConnectChain[]): Provider[] {
+/** Leaves out providers whose chain requirements or declared descriptor types do not match. */
+export function providersForChains<Provider extends object>(providers: Provider[], chains: ConnectChain[]): Provider[] {
+    const chainTypes = new Set<string>(chains.map(chain => chain.type))
     return providers.filter(provider => {
-        const required = "requiresNetworkTypes" in provider ? provider.requiresNetworkTypes : undefined
-        return !required || chains.some(chain => required.includes(chain.type))
+        const { requiresNetworkTypes, supportedNetworkTypes } = provider as {
+            requiresNetworkTypes?: readonly string[]
+            supportedNetworkTypes?: readonly string[]
+        }
+        const supportedTypes = requiresNetworkTypes ?? supportedNetworkTypes
+        return !supportedTypes || supportedTypes.some(type => chainTypes.has(type))
     })
 }

@@ -44,3 +44,14 @@ test('providers that need a missing chain type are left out', async () => {
     assert.deepEqual(providersForChains([ownConfig, solana], solanaOnly), [ownConfig, solana])
     assert.deepEqual(providersForChains([evm], [{ name: 'ETHEREUM_MAINNET', type: 'evm' }]), [evm])
 })
+
+test('lazy providers are kept only when their declared chain types match', async () => {
+    const { providersForChains } = await import('../dist/esm/connect/chains.js')
+    const loadProvider = async () => {}
+    const evm = { id: 'evm', supportedNetworkTypes: ['evm'], loadProvider }
+    const solana = { id: 'solana', supportedNetworkTypes: ['solana'], loadProvider }
+    const connectorOnly = { id: 'connector-only', loadProvider }
+    const chains = [{ name: 'ETHEREUM_MAINNET', type: 'evm' }]
+
+    assert.deepEqual(providersForChains([evm, solana, connectorOnly], chains), [evm, connectorOnly])
+})

@@ -1,5 +1,3 @@
-"use client"
-
 export { LayerswapConnect } from "./connect/LayerswapConnect"
 export type { LayerswapConnectProps, LayerswapConnectHandle, LayerswapConnectMode } from "./connect/LayerswapConnect"
 export { useLayerswapConnect } from "./connect/connectStore"

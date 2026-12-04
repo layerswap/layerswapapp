@@ -23,9 +23,12 @@ type ConnectModalContextType = {
     /** Resolves the pending `connect` with `wallet` and closes. */
     onFinish: (wallet?: Wallet) => void
     goBack: () => void
-    /** Starts a wallet attempt; a later attempt, back, close or a new `connect` makes it stale. */
+    /** Starts a wallet attempt. */
     beginAttempt: () => number
+    /** Whether this attempt can still open a wallet prompt or show an error. */
     isCurrentAttempt: (attempt: number) => boolean
+    /** Whether this attempt can still complete the flow after an already-open prompt. */
+    isLatestAttempt: (attempt: number) => boolean
     open: boolean
     setOpen: (open: boolean) => void
     /** `open`, committed after the open/close side effects ran. */
@@ -42,8 +45,10 @@ export function WalletModalProvider({ children }: { children: ReactNode }) {
     const [selectedMultiChainConnector, setSelectedMultiChainConnector] = useState<WalletModalConnector | undefined>()
     const pendingConnection = useRef<((wallet: Wallet | undefined) => void) | undefined>(undefined)
     const attempt = useRef(0)
+    const backedOutAttempt = useRef<number | undefined>(undefined)
     const beginAttempt = useCallback(() => ++attempt.current, [])
-    const isCurrentAttempt = useCallback((value: number) => value === attempt.current, [])
+    const isLatestAttempt = useCallback((value: number) => value === attempt.current, [])
+    const isCurrentAttempt = useCallback((value: number) => isLatestAttempt(value) && value !== backedOutAttempt.current, [isLatestAttempt])
     const [open, setOpen] = useState(false)
     const [isWalletModalOpen, setIsWalletModalOpen] = useState(false)
     const [presentation, setPresentation] = useState<ConnectPresentation>("modal")
@@ -88,7 +93,7 @@ export function WalletModalProvider({ children }: { children: ReactNode }) {
     const onFinish = useCallback((wallet?: Wallet) => resolve(wallet), [resolve])
 
     const goBack = useCallback(() => {
-        attempt.current++
+        backedOutAttempt.current = attempt.current
         if (selectedConnector) {
             setSelectedConnector(undefined)
             setSelectedMultiChainConnector(undefined)
@@ -139,12 +144,13 @@ export function WalletModalProvider({ children }: { children: ReactNode }) {
         goBack,
         beginAttempt,
         isCurrentAttempt,
+        isLatestAttempt,
         open,
         setOpen,
         isWalletModalOpen,
         presentation,
         setPresentation,
-    }), [beginAttempt, cancel, connect, goBack, isCurrentAttempt, isWalletModalOpen, onFinish, open, presentation, selectedConnector, selectedMultiChainConnector, selectedProvider])
+    }), [beginAttempt, cancel, connect, goBack, isCurrentAttempt, isLatestAttempt, isWalletModalOpen, onFinish, open, presentation, selectedConnector, selectedMultiChainConnector, selectedProvider])
 
     return <ConnectModalContext.Provider value={value}>{children}</ConnectModalContext.Provider>
 }

@@ -17,6 +17,7 @@ export type ConnectorsListProps = {
     onFinish: (result: Wallet | undefined) => void
     brandMark?: ReactNode
     enablePortal?: boolean
+    bleedScrollbar?: boolean
 }
 
 export const ConnectorsList: FC<ConnectorsListProps> = ({
@@ -24,6 +25,7 @@ export const ConnectorsList: FC<ConnectorsListProps> = ({
     onFinish,
     brandMark,
     enablePortal,
+    bleedScrollbar,
 }) => {
     const rootRef = useRef<HTMLDivElement>(null)
     const {
@@ -166,6 +168,7 @@ export const ConnectorsList: FC<ConnectorsListProps> = ({
                 }
                 showSourcesLoadingTail={showSourcesLoadingTail}
                 enablePortal={enablePortal}
+                bleedScrollbar={bleedScrollbar}
             />
         )
     }

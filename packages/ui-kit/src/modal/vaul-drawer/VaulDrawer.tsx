@@ -1,5 +1,5 @@
 import { DrawerSurfaceView, DrawerBodyView, DrawerHeadingGroup, DrawerTitleView, DrawerCloseButton, DrawerBackdropView } from "./DrawerPresentation";
-import { Dispatch, FC, ReactNode, SetStateAction, useEffect, useMemo, useRef, useState } from 'react';
+import { Dispatch, FC, ReactNode, SetStateAction, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { useWindowDimensions } from '@layerswap/utils/react';
@@ -27,9 +27,13 @@ export type VaulDrawerProps = {
     placement?: DrawerPlacement;
     dismissible?: boolean;
     nonModal?: boolean;
+    /** Opt into modal focus behavior independently of the portal placement. */
+    modal?: boolean;
+    /** Fallback when the element that opened a modal drawer has been removed. */
+    returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
-const Comp: FC<VaulDrawerProps> = ({ children, show, setShow, header, description, onClose, onAnimationEnd, className, modalId, mode = 'snapPoints', placement = 'default', dismissible = true, nonModal }) => {
+const Comp: FC<VaulDrawerProps> = ({ children, show, setShow, header, description, onClose, onAnimationEnd, className, modalId, mode = 'snapPoints', placement = 'default', dismissible = true, nonModal, modal, returnFocusRef }) => {
     const { getContainer, getBodyContainer, enablePortal = false } = usePortalContainers();
     const { isMobile: isMobileWithoutPortal } = useWindowDimensions();
     const isMobile = isMobileWithoutPortal && enablePortal;
@@ -37,6 +41,7 @@ const Comp: FC<VaulDrawerProps> = ({ children, show, setShow, header, descriptio
     const { setHeaderHeight } = useSnapPoints()
     const expandRef = useRef<HTMLDivElement>(null);
     const drawerContentRef = useRef<HTMLDivElement>(null);
+    const previousFocus = useRef<HTMLElement | null>(null);
 
     const [loaded, setLoaded] = useState(false);
     const [snap, setSnap] = useState<number | string | null>(null);
@@ -125,6 +130,19 @@ const Comp: FC<VaulDrawerProps> = ({ children, show, setShow, header, descriptio
         if (!open) return onClose && onClose()
     }
 
+    const rememberFocus = () => {
+        const active = document.activeElement;
+        previousFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    }
+
+    const restoreFocus = (event: Event) => {
+        event.preventDefault();
+        const opener = previousFocus.current;
+        previousFocus.current = null;
+        const target = opener?.isConnected ? opener : returnFocusRef?.current;
+        target?.focus({ preventScroll: true });
+    }
+
     useEffect(() => {
         setLoaded(true);
     }, []);
@@ -165,7 +183,8 @@ const Comp: FC<VaulDrawerProps> = ({ children, show, setShow, header, descriptio
             onOpenChange={handleOpenChange}
             container={container}
             {...snapPointsProps}
-            modal={isMobile ? !nonModal : false}
+            modal={modal ?? (isMobile && !nonModal)}
+            autoFocus={modal === true}
             repositionInputs={false}
             onAnimationEnd={(e) => { onAnimationEnd && onAnimationEnd(e) }}
             handleOnly={isMobileWithoutPortal}
@@ -188,17 +207,26 @@ const Comp: FC<VaulDrawerProps> = ({ children, show, setShow, header, descriptio
                 ) : (
                     <AnimatePresence>
                         {show && (
-                            dismissible ? (
+                            dismissible && !modal ? (
                                 <Drawer.Close asChild key={`backdrop-${modalId}`}>
                                     <DrawerBackdropView key={`backdrop-${modalId}`} />
                                 </Drawer.Close>
+                            ) : modal ? (
+                                <Drawer.Overlay asChild forceMount key={`backdrop-${modalId}`}>
+                                    <DrawerBackdropView />
+                                </Drawer.Overlay>
                             ) : (
                                 <DrawerBackdropView key={`backdrop-${modalId}`} />
                             )
                         )}
                     </AnimatePresence>
                 )}
-                <Drawer.Content asChild>
+                <Drawer.Content
+                    asChild
+                    {...(!description && { 'aria-describedby': undefined })}
+                    onOpenAutoFocus={modal ? rememberFocus : undefined}
+                    onCloseAutoFocus={modal ? restoreFocus : undefined}
+                >
                 <DrawerSurfaceView
                     fitHeight={isFitHeightMode} fullHeight={snap === 1} portal={enablePortal && !widgetBody} className={className}
                     data-testid="content" data-fit-height={isFitHeightMode ? 'true' : undefined}

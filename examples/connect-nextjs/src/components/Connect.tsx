@@ -34,10 +34,7 @@ const MODES: LayerswapConnectMode[] = ["modal", "drawer", "inline"];
 export function Connect() {
   const [mode, setMode] = useState<LayerswapConnectMode>("modal");
   const [card, setCard] = useState<HTMLDivElement | null>(null);
-  const walletProviders = useMemo(
-    () => getDefaultProviders({ walletConnect }).filter(provider => provider.id === "evm" || provider.id === "solana"),
-    [],
-  );
+  const walletProviders = useMemo(() => getDefaultProviders({ walletConnect }), []);
 
   return (
     <main style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24, padding: 24 }}>

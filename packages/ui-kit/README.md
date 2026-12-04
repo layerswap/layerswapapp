@@ -27,6 +27,7 @@ import "@layerswap/ui-kit/index.css"
 ## Usage
 
 ```tsx
+"use client"
 import { LayerswapConnect, fromViemChain, defineChain } from "@layerswap/ui-kit"
 import { getDefaultProviders } from "@layerswap/wallets"
 import { mainnet, base } from "viem/chains"
@@ -46,10 +47,9 @@ const chains = [
     }),
 ]
 
-// Keep only the ecosystems you pass in `chains`; the others would still download in the background.
 const walletProviders = getDefaultProviders({
     walletConnect: { projectId: "<your project id>", name: "My app", description: "My app", url: "https://my.app", icons: [] },
-}).filter(provider => provider.id === "evm" || provider.id === "solana")
+})
 
 export function Wallet() {
     return <LayerswapConnect mode="modal" chains={chains} walletProviders={walletProviders} />
@@ -62,7 +62,7 @@ export function Wallet() {
 |---|---|
 | `mode` | `"modal"`, `"drawer"` or `"inline"`. |
 | `chains` | The chains to connect wallets on. Without an EVM chain, the EVM provider is left out unless it was created with your own wagmi config. |
-| `walletProviders` | Wallet providers, usually `getDefaultProviders()` from `@layerswap/wallets`. |
+| `walletProviders` | Wallet providers, usually `getDefaultProviders()` from `@layerswap/wallets`. Lazy providers with declared chain types are loaded only when one of those types is in `chains`. |
 | `version` | `"mainnet"` (default) or `"testnet"`, as in the Layerswap widget. |
 | `theme` | Theme overrides, the same `ThemeData` the widget accepts. `THEME_COLORS` has the presets. |
 | `appName` | Passed to wallet providers. |
@@ -79,6 +79,8 @@ const { wallets, isOpen, open, close, disconnect } = useLayerswapConnect()
 ```
 
 The hook works anywhere on the page. A `ref` on `<LayerswapConnect>` exposes the same `open`, `close` and `disconnect`.
+
+`await open()` returns the wallet the user connects, or `undefined` if the flow is cancelled. In controlled mode, an already-open modal or drawer starts the picker immediately. A closed one calls `onOpenChange(true)` and waits for the host to set `open={true}`. While it is waiting, `close()`, another `open()`, or unmount settles that request with `undefined`. Once the picker opens, setting `open={false}` cancels the flow.
 
 ## Limits
 

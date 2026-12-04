@@ -1,10 +1,16 @@
+"use client"
+
 import { useEffect, useState, useSyncExternalStore } from "react"
 import type { Wallet } from "@layerswap/widget-types"
 
 export type LayerswapConnectActions = {
-    /** Opens the connect flow; resolves with the connected wallet, or `undefined` when cancelled. */
+    /**
+     * Opens the connect flow and resolves with the connected wallet, or `undefined` when cancelled.
+     * In controlled mode, a request the host hasn't applied waits for `open={true}`.
+     * `close()`, another `open()`, or unmount cancels the waiting request locally.
+     */
     open: () => Promise<Wallet | undefined>
-    /** Closes the modal or drawer, cancelling a pending connection. */
+    /** Closes the flow, or requests a close in controlled mode and cancels any request still waiting for the host. */
     close: () => void
     /** Disconnects one wallet, or every connected wallet when omitted. */
     disconnect: (wallet?: Wallet) => Promise<void>
@@ -39,6 +45,8 @@ const listeners = new Set<() => void>()
 export const connectStore = {
     getState: () => state,
     set(next: Partial<LayerswapConnectState>) {
+        const keys = Object.keys(next) as (keyof LayerswapConnectState)[]
+        if (keys.every(key => Object.is(next[key], state[key]))) return
         state = { ...state, ...next }
         listeners.forEach(listener => listener())
     },

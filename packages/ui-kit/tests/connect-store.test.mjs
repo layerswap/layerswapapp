@@ -14,6 +14,10 @@ test('the store starts unmounted, notifies on change, and resets on unmount', as
     connectStore.set({ wallets, isMounted: true })
     assert.equal(connectStore.getState().wallets, wallets)
 
+    const snapshot = connectStore.getState()
+    connectStore.set({ wallets, isMounted: true })
+    assert.equal(connectStore.getState(), snapshot)
+
     connectStore.reset()
     assert.deepEqual(connectStore.getState().wallets, [])
     assert.equal(connectStore.getState().isMounted, false)
