@@ -109,9 +109,12 @@ App Router and Pages Router now declare ESLint and its compatibility helper loca
 
 React Router bundles the full `@layerswap/` namespace for SSR. Its previous explicit list omitted shared packages, causing Node to reject their extensionless imports when loading the built server entry.
 
+Foresight's lockfile is generated and checked with npm 10.9.4, matching the npm major that [Vercel uses with Node 22](https://vercel.com/docs/package-managers). The earlier npm 11 installation passed locally but npm 10 rejected the override/peer layout during deployment. URI decoding is now overridden under `query-string`; WalletConnect's WebSocket 7 dependency is scoped separately from WebSocket 8 consumers. The redundant Zod 4 override was removed because its consumers already resolve patched releases. Clean-install lockfile validation passes with both npm 10 and npm 11, and the audit remains at 20 high findings attributable only to Zod 3.
+
 Validation completed:
 
 - All nine examples pass production builds. Yarn/pnpm frozen installations and Foresight's clean `npm ci` installation pass.
+- Foresight also passes a fresh npm 10.9.4 installation and production build on Node 22.14.0 after correcting the Vercel lockfile compatibility issue.
 - App Router and Pages Router pass their standalone lint commands; the final Next builds also complete lint and type checking without initialization errors.
 - React Router passes its explicit typecheck and imports its built server entry successfully in Node. Vite's build includes TypeScript checking; Dynamic and Foresight also pass type checking.
 - Targeted compatibility checks pass for Dynamic's updated i18next integration and Rimraf 5's glob-based cleanup with Glob 14.
