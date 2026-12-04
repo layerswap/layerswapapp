@@ -1,4 +1,4 @@
-import { ExtendedAddress } from '@layerswap/ui-kit/internal';
+import { ExtendedAddress, walletAddressProps } from '@layerswap/ui-kit/internal';
 import { useDepositSettings } from '@/context/depositSettings';
 import { useInitialSettings } from '@/context/settings';
 import { Address } from '@/lib/address/Address';
@@ -70,10 +70,7 @@ export const SummaryRow: FC<{
                     <ExtendedAddress
                         address={values?.destination_address || ''}
                         network={values?.to}
-                        showDetails={wallet ? true : false}
-                        title={wallet?.displayName?.split('-')[0]}
-                        description={wallet?.providerName}
-                        logo={wallet?.icon}
+                        {...walletAddressProps(wallet)}
                         shouldShowChevron={false}
                     />
                 ) : undefined

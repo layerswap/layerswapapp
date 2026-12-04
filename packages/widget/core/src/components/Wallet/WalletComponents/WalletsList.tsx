@@ -4,7 +4,7 @@ import { FC, useState } from "react";
 import { SelectAccountProps, WalletConnectionProvider, AccountIdentity } from "@layerswap/wallet-core/types";
 import { WalletsList as BaseWalletsList, WalletItem as BaseWalletItem, type SaveAddressRequest } from "@layerswap/ui-kit/internal";
 import { useSelectedAccount } from "@/context/swapAccounts";
-import VaulDrawer from "@/components/Modal/vaulModal";
+import { VaulDrawer } from "@layerswap/ui-kit/internal";
 import AddressBookEntryForm from "@/components/AddressBook/AddressBookEntryForm";
 
 type Props = {

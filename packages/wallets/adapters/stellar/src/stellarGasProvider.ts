@@ -1,10 +1,11 @@
 import { baseUnitsToNumber } from '@layerswap/utils/common'
-import { NetworkType, type GasProvider } from '@layerswap/widget-types'
+import { type GasProvider } from '@layerswap/widget-types'
 import { resolveStellarNetworkPassphrase } from './stellarNetwork'
 import { getStellarHorizonServer } from './stellarServers'
+import { isStellarNetwork } from './constants'
 
 export class StellarGasProvider implements GasProvider {
-    supportsNetwork: GasProvider['supportsNetwork'] = network => network.type === NetworkType.Stellar
+    supportsNetwork: GasProvider['supportsNetwork'] = isStellarNetwork
 
     async getGas({ network }) {
         if (!network.token) throw new Error('Stellar network token is missing')

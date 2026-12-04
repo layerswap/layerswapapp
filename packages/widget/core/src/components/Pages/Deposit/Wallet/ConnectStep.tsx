@@ -1,6 +1,6 @@
 import { type Wallet } from '@layerswap/widget-types';
 import { FC, useCallback, useEffect } from "react";
-import { InlineConnectorsList, LayerSwapLogoSmall } from "@layerswap/ui-kit/internal";
+import { InlineConnectorsList } from "@layerswap/ui-kit/internal";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
 import { useDepositStep } from "../depositStepContext";
 import { useDepositSelection } from "../depositSelectionContext";
@@ -28,7 +28,7 @@ const ConnectStep: FC = () => {
     const { push, back, replace, presetSourceNetwork } = useDepositStep();
     const { setOpen, setPresentation, setSelectedProvider } = useConnectModal();
     const { destination, destinationToken } = useDepositSelection();
-    const { providers } = useWallet();
+    const { providers, getProvider } = useWallet();
     const selectSourceAccount = useSelectSwapAccount("from");
 
     useEffect(() => {
@@ -39,7 +39,7 @@ const ConnectStep: FC = () => {
         // `withdrawalSupportedNetworks` signal the picker uses to find a
         // compatible wallet identifies the provider here.
         const lockedProvider = presetSourceNetwork && isExtendedSourceNetwork(presetSourceNetwork)
-            ? providers.find(p => p.withdrawalSupportedNetworks?.includes(presetSourceNetwork))
+            ? getProvider({ name: presetSourceNetwork }, "withdrawal")
             : undefined;
         if (lockedProvider) setSelectedProvider(lockedProvider);
         setOpen(true);
@@ -69,7 +69,6 @@ const ConnectStep: FC = () => {
             providers={providers}
             onFinish={handleFinish}
             enablePortal={AppSettings.ThemeData?.enablePortal}
-            brandMark={<LayerSwapLogoSmall className="w-11 h-auto" />}
         />
     );
 };

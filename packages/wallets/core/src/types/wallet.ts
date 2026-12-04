@@ -60,8 +60,10 @@ export type WalletProviderDescriptor<Network extends LayerswapNetwork = Layerswa
     loadProvider: () => Promise<WalletProvider<Network> | WalletWrapper>,
 }
 
+export type WalletProviderEntry<Network extends LayerswapNetwork = LayerswapNetwork> = WalletProvider<Network> | WalletWrapper | WalletProviderDescriptor<Network>
+
 export function isWalletProviderDescriptor<Network extends LayerswapNetwork = LayerswapNetwork>(
-    p: WalletProvider<Network> | WalletWrapper | WalletProviderDescriptor<Network>
+    p: WalletProviderEntry<Network>
 ): p is WalletProviderDescriptor<Network> {
     return typeof (p as WalletProviderDescriptor).loadProvider === 'function'
 }

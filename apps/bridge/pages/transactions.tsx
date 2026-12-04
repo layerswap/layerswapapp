@@ -5,7 +5,7 @@ import Layout from '../components/layout';
 import { useRouter } from 'next/router';
 import { resolvePersistantQueryParams } from '../helpers/querryHelper';
 import WidgetWrapper from '../components/WidgetWrapper';
-import useWindowDimensions from '../hooks/useWindowDimensions';
+import { useWindowDimensions } from '@layerswap/utils/react';
 import { useMemo } from 'react';
 import MaintananceContent from '../components/maintanance/maintanance';
 

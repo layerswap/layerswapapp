@@ -60,7 +60,8 @@ export type { TonClientConfig, ImtblPassportConfig } from './walletProviderConfi
 export { capabilitiesForChain } from './walletCapabilities';
 export { ActionMessageType } from './actionMessage';
 export { GasCalculation } from './GasCalculation';
-export { LayerswapNetwork, LayerswapToken, LayerswapNetworkMetadata, Network, NetworkWithTokens, Token, Metadata, NetworkRoute } from './types';
+export { LayerswapNetwork, LayerswapToken, LayerswapNetworkMetadata, Network, NetworkWithTokens, Token, Metadata, NetworkRoute, getNetworkRpcUrls } from './types';
+export type { LayerswapNetworkWithTokens } from './types';
 export { ErrorHandler, setErrorLogger, setErrorClassifier, createSafeErrorLogger, defaultErrorLogger, reportErrorLoggerFailure } from './errorHandler';
 export type { ErrorLogger, ErrorClassifier } from './errorHandler';
 export { getErrorOccurrenceId } from './errorOccurrence';

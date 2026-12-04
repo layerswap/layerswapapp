@@ -1,13 +1,12 @@
 import { isTestnetApi, formatUnits } from "@layerswap/utils";
 import { CallData, cairo, type Call } from "starknet";
 import type { EstimateFeeResponseOverhead } from "starknet-rpc";
-import { GasProvider, GasProps, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
+import { GasProvider, GasProps } from "@layerswap/widget-types";
 import { utils } from "ethers";
+import { isStarknetNetwork } from "./constants";
 
 export class StarknetGasProvider implements GasProvider {
-    supportsNetwork(network: LayerswapNetwork): boolean {
-        return network.type === NetworkType.Starknet
-    }
+    supportsNetwork = isStarknetNetwork
 
     getGas = async ({ network, token, wallet, amount }: GasProps) => {
 

@@ -1,6 +1,7 @@
 import type { LayerswapNetwork } from '@layerswap/widget-types'
 import { createStore, type StoreApi } from "zustand/vanilla"
 import type { WalletConnectionProvider, WalletProviderDescriptor } from "@/types"
+import { networkNamesOfType } from "@/lib/networks"
 
 /**
  * Builds a synthetic connection-store for a descriptor whose real provider
@@ -15,7 +16,7 @@ export function createDescriptorStubStore(
     networks: LayerswapNetwork[] = [],
 ): StoreApi<WalletConnectionProvider> {
     const supportedNetworks = d.supportedNetworkTypes
-        ? networks.filter(network => d.supportedNetworkTypes?.includes(network.type)).map(network => network.name)
+        ? networkNamesOfType(networks, ...d.supportedNetworkTypes)
         : undefined
     return createStore<WalletConnectionProvider>(() => ({
         id: d.id,

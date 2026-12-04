@@ -97,7 +97,7 @@ const hooks = registerHooks({
       if (specifier.endsWith('/context/swapAccounts')) return { url: mockUrl, shortCircuit: true }
     }
     if (context.parentURL?.endsWith('/SourceWalletDrawer.js')) {
-      if (specifier.endsWith('/Modal/vaulModal')) return { url: 'data:text/javascript,' + encodeURIComponent(`import { Drawer } from ${JSON.stringify(mockUrl)}; export default Drawer`), shortCircuit: true }
+      if (specifier === '@layerswap/ui-kit/internal') return { url: 'data:text/javascript,' + encodeURIComponent(`export { Drawer as VaulDrawer } from ${JSON.stringify(mockUrl)}`), shortCircuit: true }
       if (specifier.endsWith('/WalletsList')) return { url: 'data:text/javascript,' + encodeURIComponent(`import { WalletsList } from ${JSON.stringify(mockUrl)}; export default WalletsList`), shortCircuit: true }
       if (specifier.endsWith('/hooks/useWallet')) return { url: mockUrl, shortCircuit: true }
     }

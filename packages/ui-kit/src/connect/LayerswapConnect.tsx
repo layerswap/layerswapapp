@@ -2,18 +2,17 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type Dispatch, type MouseEvent, type MutableRefObject, type ReactNode, type RefObject, type SetStateAction } from "react"
 import clsx from "clsx"
 import { setApiVersion } from "@layerswap/utils"
-import { PROVIDER_HYDRATION_TIMEOUT_MS, WalletProvidersRoot, useProvidersConnectReady, useWallet, useWalletProviderSnapshots, useWalletProvidersReady } from "@layerswap/wallet-core"
-import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
+import { PROVIDER_HYDRATION_TIMEOUT_MS, WalletProvidersRoot, providersForChains, useProvidersConnectReady, useWallet, useWalletProviderSnapshots, useWalletProvidersReady } from "@layerswap/wallet-core"
+import type { WalletProviderEntry } from "@layerswap/wallet-core/types"
 import type { Wallet, WidgetConfig } from "@layerswap/widget-types"
 import { WalletModalProvider, useConnectModal } from "../wallet-modal/WalletModalProvider"
 import { ConnectorsList } from "../wallet-modal/ConnectorsList"
 import { WalletListAdaptersProvider, useWalletListAdapters, type WalletListAdapters } from "../lib/adapters"
 import { PortalContainerProvider, type PortalContainers } from "../lib/portal"
-import LayerSwapLogoSmall from "../icons/LayerSwapLogoSmall"
 import { ResponsiveModal } from "../modal/ResponsiveModal"
 import { VaulDrawer } from "../modal/vaul-drawer/VaulDrawer"
-import { themeCssVariables } from "../theme/themeVariables"
-import { providersForChains, type ConnectChain } from "./chains"
+import { ThemeStyle } from "../theme/ThemeStyle"
+import type { ConnectChain } from "./chains"
 import { connectStore, useConnectOwnership, type LayerswapConnectActions } from "./connectStore"
 import { ConnectBodyView, ConnectDrawerHeaderView, ConnectPanelView, ConnectTriggerView, connectHeader, connectTransitionKey, type ConnectView } from "./ConnectViews"
 
@@ -25,7 +24,7 @@ export type LayerswapConnectProps = Pick<WidgetConfig, "version" | "theme"> & {
     /** The chains to connect wallets on. */
     chains: ConnectChain[]
     /** Wallet providers, e.g. `getDefaultProviders()` from `@layerswap/wallets`. */
-    walletProviders: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[]
+    walletProviders: WalletProviderEntry[]
     appName?: string
     onConnect?: (wallet: Wallet) => void
     onDisconnect?: (wallet: Wallet) => void
@@ -61,7 +60,6 @@ export const LayerswapConnect = forwardRef<LayerswapConnectHandle, LayerswapConn
     const chains = useMemo(() => props.chains, [chainsKey])
     const walletProviders = useMemo(() => providersForChains(props.walletProviders, chains), [props.walletProviders, chains])
 
-    const themeCss = useMemo(() => `:root {${themeCssVariables(theme)}}`, [theme])
     // Kept above the provider wrappers: a lazy provider that adds one remounts everything below them.
     const [accountOpen, setAccountOpen] = useState(false)
     const reportedWallets = useRef<Map<string, Wallet>>(new Map())
@@ -77,7 +75,7 @@ export const LayerswapConnect = forwardRef<LayerswapConnectHandle, LayerswapConn
     return (
         // The scope class also carries the page-body styles; keep them off the host page, as LayerswapProvider does.
         <div className="layerswap-styles" style={SCOPE_RESET}>
-            <style>{themeCss}</style>
+            <ThemeStyle theme={theme} />
             <WalletProvidersRoot networks={chains} walletProviders={walletProviders} appName={appName} shell={WalletModalProvider}>
                 <ConnectAdapters chains={chains}>
                     <ConnectRoot {...props} chains={chains} ref={ref} accountOpen={accountOpen} setAccountOpen={setAccountOpen} reportedWallets={reportedWallets} pendingOpen={pendingOpen} />
@@ -107,9 +105,8 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
     const { mode, chains, open: openProp, onOpenChange, onConnect, onDisconnect, onWalletsChange, container, accountOpen, setAccountOpen, reportedWallets, pendingOpen } = props
     const flow = useConnectModal()
     const drawerTriggerRef = useRef<HTMLButtonElement>(null)
-    const { providers } = useWallet(chains)
+    const { providers, wallets } = useWallet(chains)
     const snapshots = useWalletProviderSnapshots()
-    const wallets = useMemo(() => snapshots.flatMap(p => p.connectedWallets ?? []), [snapshots])
     // The registry is empty until providers publish, on mount and after a wrapper remounts it.
     const ready = useWalletProvidersReady()
     const providersConnectReady = useProvidersConnectReady()
@@ -191,7 +188,7 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
     })
     const onBack = subView ? flow.goBack : flow.cancel
     const transitionKey = connectTransitionKey(view, !!flow.selectedMultiChainConnector, !!flow.selectedConnector)
-    const connectors = <ConnectorsList providers={providers} onFinish={flow.onFinish} bleedScrollbar={false} brandMark={<LayerSwapLogoSmall className="w-11 h-auto" />} />
+    const connectors = <ConnectorsList providers={providers} onFinish={flow.onFinish} bleedScrollbar={false} />
 
     if (mode === "inline") {
         return (

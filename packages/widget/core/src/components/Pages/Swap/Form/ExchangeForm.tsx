@@ -12,7 +12,7 @@ import ExchangeAmountField from "@/components/Input/Amount/ExchangeAmountField";
 import Address from "@/components/Input/Address";
 import { ChevronDown } from "lucide-react";
 import { Address as AddressClass } from "@/lib/address/Address";
-import { ExtendedAddress } from "@layerswap/ui-kit/internal";
+import { ExtendedAddress, walletAddressProps } from "@layerswap/ui-kit/internal";
 import MinMax from "@/components/Input/Amount/MinMax";
 import { transformFormValuesToQuoteArgs, useQuoteData } from "@/hooks/useFee";
 import { useReportFormQuote } from "@/context/formQuote";
@@ -193,7 +193,7 @@ const AddressButton = ({ address, network, wallet, addressProviderIcon }: { addr
                     )
                 }
             </div>
-            <ExtendedAddress address={address} network={network} providerName={wallet?.providerName} showDetails={wallet ? true : false} title={wallet?.displayName?.split("-")[0]} description={wallet?.providerName} logo={wallet?.icon} />
+            <ExtendedAddress address={address} network={network} providerName={wallet?.providerName} {...walletAddressProps(wallet)} />
         </div>
         <span className="justify-self-end right-0 flex items-center pointer-events-none  text-primary-text">
             <span className="absolute right-0 pr-2 pointer-events-none text-primary-text">

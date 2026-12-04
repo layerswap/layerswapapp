@@ -32,7 +32,7 @@ export function connectHeader({ view, ecosystem, subView, canReturnToAccount }: 
 }
 
 /** Animates the panel height only when the screen changes. */
-export const connectTransitionKey = (view: ConnectView, ecosystem: boolean, connector: boolean) =>
+export const connectTransitionKey = (view: string, ecosystem: boolean, connector: boolean) =>
     `${view}:${ecosystem ? "eco" : ""}:${connector ? "conn" : ""}`
 
 /** The connect panel card: header, divider, and the animated body. */
@@ -85,7 +85,7 @@ export function ConnectDrawerHeaderView({ header, onBack }: { header: ConnectHea
                     <IconButton onClick={onBack} aria-label="Back" icon={<ChevronLeft className="h-6 w-6" />} />
                 </div>
             ) : null}
-            <p>{header.title}</p>
+            {header.title ? <p>{header.title}</p> : null}
         </div>
     )
 }

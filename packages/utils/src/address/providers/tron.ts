@@ -52,10 +52,6 @@ export class TronAddressUtilsProvider implements AddressUtilsProvider {
     readonly label = 'Tron';
     readonly selection = AddressSelectionMode.Auto;
 
-    supportsNetwork(network: { name: string; type: string; token?: unknown }): boolean {
-        return network.type === NetworkType.Tron;
-    }
-
     isValidAddress(props: AddressUtilsProviderProps): boolean {
         const { address } = props;
         if (!address) {

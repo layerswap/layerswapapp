@@ -11,10 +11,6 @@ export class SolanaAddressUtilsProvider implements AddressUtilsProvider {
     readonly selection = AddressSelectionMode.Networks;
     readonly defaultScope = 'primary' as const;
 
-    supportsNetwork(network: { name: string; type: string; token?: unknown }): boolean {
-        return network.type === NetworkType.Solana;
-    }
-
     isValidAddress(props: AddressUtilsProviderProps): boolean {
         const { address } = props;
         if (!address) {

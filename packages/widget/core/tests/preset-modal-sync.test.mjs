@@ -122,7 +122,7 @@ const { SendTransactionView } = loadSource('components/Pages/Swap/Withdraw/Prese
 })
 const callbackImports = {
   react: React,
-  '@/hooks/useClientLayoutEffect': loadSource('hooks/useClientLayoutEffect.ts', { react: React }),
+  '@/hooks/useClientLayoutEffect': { useClientLayoutEffect: React.useLayoutEffect },
   '@/context/callbackProvider': { useCallbacks: () => ({
     onSwapLifecycle: event => state.events.push(event),
     getLatestLifecycleEvent: () => state.events.at(-1),

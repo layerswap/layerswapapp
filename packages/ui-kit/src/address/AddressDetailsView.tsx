@@ -1,3 +1,4 @@
+'use client';
 import {
     type MouseEventHandler,
     type ReactNode,
@@ -6,7 +7,7 @@ import {
     useState,
     type FC,
 } from 'react';
-import type { Network } from '@layerswap/widget-types';
+import type { LayerswapNetwork } from '@layerswap/widget-types';
 import {
     Copy,
     Check,
@@ -16,19 +17,10 @@ import {
     Trash2,
     Info,
 } from 'lucide-react';
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from '@layerswap/ui-kit/internal';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@layerswap/ui-kit/internal';
-import { ImageWithFallback } from '@layerswap/ui-kit/internal';
-import { Address } from '@/lib/address/Address';
-import { getExplorerUrl } from '@layerswap/utils';
+import { Popover, PopoverContent, PopoverTrigger } from '../shadcn/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../shadcn/tooltip';
+import { ImageWithFallback } from '../common/ImageWithFallback';
+import { Address, getExplorerUrl } from '@layerswap/utils';
 import clsx from 'clsx';
 import { AddressLabelView } from './AddressLabelView';
 export function AddressDetailsView({
@@ -59,7 +51,7 @@ export function AddressDetailsView({
     onRemove,
 }: {
     address: string;
-    network?: Network;
+    network?: LayerswapNetwork;
     providerName?: string;
     isForCurrency?: boolean;
     children?: ReactNode;

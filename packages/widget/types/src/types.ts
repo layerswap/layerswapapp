@@ -14,6 +14,11 @@ export class LayerswapNetwork {
     token?: LayerswapToken;
 }
 
+export type LayerswapNetworkWithTokens = LayerswapNetwork & { tokens: LayerswapToken[] }
+
+export const getNetworkRpcUrls = (network: Pick<LayerswapNetwork, 'node_url' | 'nodes'>): string[] =>
+    network.nodes?.length ? network.nodes : [network.node_url]
+
 export class Network extends LayerswapNetwork {
     declare type: NetworkType;
     declare logo: string;

@@ -1,5 +1,5 @@
 import { NetworkType } from '@layerswap/widget-types'
-import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
 
 /**
@@ -7,15 +7,11 @@ import { readStorageJson } from "./persistedSession"
  * `@layerswap/wallet-starknet` (`starknet`, starknetkit) out of the host's
  * entry chunk.
  */
-export function createStarknetDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
-    const supportedNetworks = options?.supportedNetworks
+export function createStarknetDescriptor(): DefaultWalletDescriptor {
     return defineWalletDescriptor({
         id: 'starknet',
         supportedNetworkTypes: [NetworkType.Starknet],
         name: 'Starknet',
-        autofillSupportedNetworks: supportedNetworks,
-        withdrawalSupportedNetworks: supportedNetworks,
-        asSourceSupportedNetworks: supportedNetworks,
         // Key presence isn't a session signal — any write to wallet-starknet's
         // store creates `ls-starknet-accounts`, even with empty state.
         // Hydrate eagerly only when actual account state exists.

@@ -1,20 +1,16 @@
 import { NetworkType } from '@layerswap/widget-types'
-import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
 
 /**
  * Tree-shake-safe stand-in for `createParadexProvider` — defers
  * `@paradex/sdk` → `starknet` out of the host's entry chunk.
  */
-export function createParadexDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
-    const supportedNetworks = options?.supportedNetworks
+export function createParadexDescriptor(): DefaultWalletDescriptor {
     return defineWalletDescriptor({
         id: 'paradex',
         supportedNetworkTypes: [NetworkType.Paradex],
         name: 'Paradex',
-        autofillSupportedNetworks: supportedNetworks,
-        withdrawalSupportedNetworks: supportedNetworks,
-        asSourceSupportedNetworks: supportedNetworks,
         hideFromList: true,
         // Key presence isn't a session signal — any write to widget's
         // walletStore creates `ls-paradex-accounts`, even with no accounts.

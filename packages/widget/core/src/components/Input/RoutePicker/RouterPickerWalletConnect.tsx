@@ -3,13 +3,13 @@ import { type Wallet } from '@layerswap/widget-types';
 import { FC, useMemo, useState } from "react";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
 import { SelectAccountProps, AccountIdentity } from "@layerswap/wallet-core/types";
-import VaulDrawer from "@/components/Modal/vaulModal";
-import { ChevronDown, Plus } from "lucide-react";
+import { VaulDrawer } from "@layerswap/ui-kit/internal";
+import { ChevronDown } from "lucide-react";
 import { WalletItem } from "@/components/Wallet/WalletComponents/WalletsList";
 import { Network, NetworkRoute, Token } from "@layerswap/widget-types";
 import { WalletIcon } from "@layerswap/ui-kit/internal";
 import { WalletIconView } from "@layerswap/ui-kit/internal";
-import { ConnectButton } from "@layerswap/ui-kit/internal";
+import { ConnectButton, ConnectNewWalletButtonView } from "@layerswap/ui-kit/internal";
 import { WalletsIcons } from "@layerswap/ui-kit/internal";
 import { useFormikContext } from "formik";
 import { useSwapAccounts, useSelectSwapAccount } from "@/context/swapAccounts";
@@ -60,14 +60,7 @@ const PickerWalletConnect: FC<{ direction: SwapDirection }> = ({ direction }) =>
             modalId="connectedWallets"
         >
             <VaulDrawer.Snap id="item-1" className="space-y-1 pb-4">
-                <button type='button' onClick={connectWallet} className="w-full flex justify-center p-2 bg-secondary-500 rounded-md hover:bg-secondary-400">
-                    <div className="flex items-center text-secondary-text gap-1 px-3 py-1">
-                        <Plus className="h-4 w-4" />
-                        <span className="text-sm">
-                            Connect new wallet
-                        </span>
-                    </div>
-                </button>
+                <ConnectNewWalletButtonView onClick={connectWallet} />
                 {
                     swapAccounts.map((account, index) => {
                         return (

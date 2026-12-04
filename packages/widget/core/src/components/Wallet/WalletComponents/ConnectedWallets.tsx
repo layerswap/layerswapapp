@@ -5,7 +5,7 @@ import { ConnectButton, WalletsIcons, ConnectWalletCtaView, ConnectedWalletsTrig
 import useWallet from "@/hooks/useWallet"
 import { useState } from "react"
 import WalletsList from "./WalletsList"
-import VaulDrawer from "@/components/Modal/vaulModal"
+import { VaulDrawer } from "@layerswap/ui-kit/internal"
 import { useLabeledAddress } from "@/stores/addressBookStore"
 
 export const WalletsHeader = () => {

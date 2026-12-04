@@ -4,7 +4,7 @@ import { Dispatch, FC, SetStateAction, useCallback, useState } from "react";
 import useWallet from "@/hooks/useWallet";
 import { useProvidersConnectReady } from "@layerswap/wallet-core";
 import { ChevronDown, CircleHelp, QrCode } from "lucide-react";
-import { ModalFooterPortal } from "@/components/Modal/vaulModal";
+import { ModalFooterPortal } from "@layerswap/ui-kit/internal";
 import { SelectAccountProps } from "@layerswap/wallet-core/types";
 import { WalletIcon } from "@layerswap/ui-kit/internal";
 import { WalletIconView } from "@layerswap/ui-kit/internal";

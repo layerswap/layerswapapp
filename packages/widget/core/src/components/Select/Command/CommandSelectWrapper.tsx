@@ -1,8 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { ISelectMenuItem, SelectMenuItem } from '../Shared/Props/selectMenuItem'
-import CommandSelect, { SelectMenuItemGroup } from './commandSelect'
-import { LeafletHeight } from '../../Modal/leaflet'
+import CommandSelect, { SelectMenuItemGroup, type ModalHeight } from './commandSelect'
 import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 
 type CommandSelectWrapperProps = {
@@ -15,7 +14,7 @@ type CommandSelectWrapperProps = {
     valueGrouper: (values: ISelectMenuItem[]) => SelectMenuItemGroup[];
     groupedCurrencies?: SelectMenuItemGroup[];
     isLoading: boolean;
-    modalHeight?: LeafletHeight;
+    modalHeight?: ModalHeight;
     valueDetails?: React.ReactNode;
     exchangeDetails?: React.ReactNode;
     modalContent?: React.ReactNode;

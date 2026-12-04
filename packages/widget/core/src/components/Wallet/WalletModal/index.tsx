@@ -3,7 +3,7 @@ import { type Wallet } from '@layerswap/widget-types';
 import { Context, createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, } from "react"
 import * as UiKit from "@layerswap/ui-kit/internal"
 import type { WalletConnectionProvider } from "@layerswap/wallet-core/types";
-import type { DrawerPlacement } from '@/components/Modal/vaulModal';
+import type { DrawerPlacement } from '@layerswap/ui-kit/internal';
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 
 export type { WalletModalConnector } from "@layerswap/wallet-core/types"

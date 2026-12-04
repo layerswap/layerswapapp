@@ -101,10 +101,6 @@ export class TonAddressUtilsProvider implements AddressUtilsProvider {
     readonly label = 'TON';
     readonly selection = AddressSelectionMode.Auto;
 
-    supportsNetwork(network: { name: string; type: string; token?: unknown }): boolean {
-        return network.type === NetworkType.TON;
-    }
-
     isValidAddress(props: AddressUtilsProviderProps): boolean {
         const { address } = props;
         if (!address) {

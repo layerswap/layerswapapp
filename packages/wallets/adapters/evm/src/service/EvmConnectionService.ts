@@ -3,7 +3,7 @@ import type { EnsureWalletChainOptions, RequestAdditionalConnectorsParams, Reque
 import type { WalletModalConnector } from "@layerswap/wallet-core/types"
 import type { Connector } from 'wagmi'
 import { connect, disconnect, getConnections, switchAccount as wagmiSwitchAccount, type Connection, } from '@wagmi/core'
-import { buildDeepLink, clearPendingDynamicWcMetadata, isWalletConnectRegistryConnector, mapConnectError, setDynamicWcMetadata, setPendingMetadataForRegistry, subscribeDisplayUri, type WalletConnectWalletBase } from "@layerswap/wallet-core"
+import { buildDeepLink, clearPendingDynamicWcMetadata, createNetworkNamesGate, isWalletConnectRegistryConnector, mapConnectError, setDynamicWcMetadata, setPendingMetadataForRegistry, subscribeDisplayUri, type WalletConnectWalletBase } from "@layerswap/wallet-core"
 import { evmConnectorNameResolver, resolveEVMWalletConnectorIcon } from '../evmUtils'
 import { EIP155_NAMESPACE, name as PROVIDER_NAME, HIDDEN_WALLETCONNECT_ID } from '../constants'
 import type { LSConnector } from '../connectors/types'
@@ -38,18 +38,16 @@ type RuntimeDeps = {
 export class EvmConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<RuntimeDeps, Network> {
     private _networks: Network[] = []
     private _buckets: EvmNetworkBuckets = { asSource: [], withdrawal: [], autofill: [] }
-    private _networksKey = ''
+    private readonly _networksChanged = createNetworkNamesGate()
     private _deps: RuntimeDeps = {}
 
     setNetworks(
         networks: Network[],
         additionalSupportedNetworks?: EvmAdditionalSupportedNetworks,
     ): void {
-        const key = networks.map(network => network.name).join('|')
-        if (this._networksKey === key) return
+        if (!this._networksChanged(networks)) return
         this._networks = networks
         this._buckets = computeEvmNetworkBuckets(networks, additionalSupportedNetworks)
-        this._networksKey = key
     }
 
     configure(deps: RuntimeDeps): void {

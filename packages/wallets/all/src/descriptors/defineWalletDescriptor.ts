@@ -1,10 +1,6 @@
 import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
 import type { DefaultWalletProviderId } from "@layerswap/widget-types"
 
-export type DescriptorNetworkOptions = {
-    supportedNetworks?: string[]
-}
-
 /** A descriptor whose id is checked against `DefaultWalletProviderId`. */
 export type DefaultWalletDescriptor = WalletProviderDescriptor & { id: DefaultWalletProviderId }
 

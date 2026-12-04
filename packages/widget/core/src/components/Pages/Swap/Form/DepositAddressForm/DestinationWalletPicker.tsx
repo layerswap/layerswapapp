@@ -1,6 +1,6 @@
 import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { useFormikContext } from "formik";
-import { ChevronDown, Plus, Wallet } from "lucide-react";
+import { ChevronDown, Wallet } from "lucide-react";
 import { Network, NetworkRoute, Token } from "@layerswap/widget-types";
 import useWallet from "@/hooks/useWallet";
 import { useProvidersConnectReady } from "@layerswap/wallet-core";
@@ -10,9 +10,9 @@ import { SwapFormValues } from "../SwapFormValues";
 import { SelectAccountProps } from "@layerswap/wallet-core/types"
 import { AddressIcon } from "@layerswap/ui-kit/internal";
 import { Address as AddressClass } from "@/lib/address/Address";
-import VaulDrawer from "@/components/Modal/vaulModal";
+import { VaulDrawer } from "@layerswap/ui-kit/internal";
 import { WalletItem } from "@/components/Wallet/WalletComponents/WalletsList";
-import { ImageWithFallback } from "@layerswap/ui-kit/internal";
+import { ImageWithFallback, ConnectNewWalletButtonView } from "@layerswap/ui-kit/internal";
 import { useAddressName } from "@/stores/addressBookStore";
 
 type DestinationWalletPickerProps = {
@@ -24,7 +24,7 @@ type DestinationWalletPickerProps = {
 const DestinationWalletPicker: FC<DestinationWalletPickerProps> = ({ address, destination, token }) => {
     const [open, setOpen] = useState(false);
     const { setFieldValue } = useFormikContext<SwapFormValues>();
-    const { wallets: allWallets, providers } = useWallet();
+    const { wallets: allWallets, getProvider } = useWallet();
     const selectDestinationAccount = useSelectSwapAccount("to");
     const { connect } = useConnectModal();
     // Treat manually-added addresses (set in other flows) as no-selection so
@@ -45,8 +45,8 @@ const DestinationWalletPicker: FC<DestinationWalletPickerProps> = ({ address, de
 
     const provider = useMemo(() => {
         if (!destination) return undefined;
-        return providers.find(p => p.autofillSupportedNetworks?.includes(destination.name));
-    }, [providers, destination?.name]);
+        return getProvider(destination, "autofill");
+    }, [getProvider, destination?.name]);
 
     const handleSelect = (props: SelectAccountProps) => {
         setFieldValue('destination_address', props.address, true);
@@ -145,16 +145,7 @@ const DestinationWalletPicker: FC<DestinationWalletPickerProps> = ({ address, de
                 modalId="destinationWallet"
             >
                 <VaulDrawer.Snap id="item-1" className="pb-4 space-y-3">
-                    <button
-                        type="button"
-                        onClick={handleConnect}
-                        className="w-full flex justify-center p-2 bg-secondary-500 rounded-md hover:bg-secondary-400"
-                    >
-                        <div className="flex items-center text-secondary-text gap-1 px-3 py-1">
-                            <Plus className="h-4 w-4" />
-                            <span className="text-sm">Connect new wallet</span>
-                        </div>
-                    </button>
+                    <ConnectNewWalletButtonView onClick={handleConnect} />
                     {walletsToShow.length > 0 && (
                         <div className="flex flex-col gap-2">
                             {walletsToShow.map((wallet, index) => (

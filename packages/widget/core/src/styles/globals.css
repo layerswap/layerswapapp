@@ -17,10 +17,6 @@
     -moz-appearance: textfield;
     appearance: textfield;
   }
-  
-  .rdxCommandList {
-    max-height: var(--radix-popper-available-height);
-  }
 }
 
 @layer base {

@@ -5,6 +5,7 @@ import { default as Content } from './Content';
 import { default as Footer } from './Footer';
 import AppSettings from "@/lib/AppSettings";
 import { WidgetFrame } from "@layerswap/ui-kit/internal";
+import { isTestnetApi } from "@layerswap/utils";
 import { useSettingsState } from "@/exports";
 
 type Props = {
@@ -23,7 +24,7 @@ const Widget = ({ children, hideMenu, goBack, contextualMenu, fitHeight = false 
       isEmbedded={isEmbedded}
       fitHeight={fitHeight}
       backgroundStyle={AppSettings.ThemeData?.cardBackgroundStyle}
-      testnet={AppSettings.isTestnet()}
+      testnet={isTestnetApi()}
       header={!hideMenu && <HeaderWithMenu goBack={goBack} contextualMenu={contextualMenu} />}
    >
       {children}

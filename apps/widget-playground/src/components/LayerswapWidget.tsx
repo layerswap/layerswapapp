@@ -9,6 +9,8 @@ import { useWidgetContext } from '@/context/ConfigContext';
 import { useSettingsState } from '@/context/settings';
 import { getDefaultProviders } from '@layerswap/wallets';
 
+const API_VERSION = process.env.NEXT_PUBLIC_API_VERSION as 'mainnet' | 'testnet';
+
 const walletConnectConfigs = {
     projectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '',
     name: 'Layerswap',
@@ -51,7 +53,7 @@ const LayerswapWidget: FC = () => {
                     walletProviders={defaultWalletProviders}
                     config={{
                         apiKey: process.env.NEXT_PUBLIC_LAYERSWAP_API_KEY as string,
-                        version: process.env.NEXT_PUBLIC_API_VERSION as 'mainnet' | 'testnet',
+                        version: API_VERSION,
                         settings,
                         theme: config.theme,
                         initialValues
@@ -84,7 +86,7 @@ const ConnectArea: FC<Omit<ComponentProps<typeof LayerswapConnect>, 'container' 
     const connect = (
         <LayerswapConnect
             {...props}
-            version={process.env.NEXT_PUBLIC_API_VERSION as 'mainnet' | 'testnet'}
+            version={API_VERSION}
             container={props.mode === 'drawer' ? container : undefined}
         />
     );

@@ -1,15 +1,17 @@
 'use client'
 import { type LayerswapNetwork, type LayerswapToken, type Wallet } from '@layerswap/widget-types';
-import { ChevronDown, Plus, Unplug } from "lucide-react";
+import { ChevronDown, Unplug } from "lucide-react";
 import { SelectAccountProps, WalletConnectionProvider, AccountIdentity } from "@layerswap/wallet-core/types";
-import { FC, ReactNode, useCallback, useState } from "react";
+import { FC, useCallback, useState } from "react";
 import { clsx } from 'clsx';
 import { ImageWithFallback } from "../common/ImageWithFallback";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../shadcn/tooltip";
 import FilledCheck from "../icons/FilledCheck";
 import WalletIconView from "./WalletIconView";
 import AddressIcon from "../address/address-icon";
-import { ExtendedAddress } from "../address/ExtendedAddress";
+import { ExtendedAddress, walletAddressProps } from "../address/ExtendedAddress";
+import { ConnectNewWalletButtonView } from "../buttons/ConnectNewWalletButtonView";
+import { WalletBalanceView } from "./WalletBalanceView";
 import { useWalletListAdapters, type SaveAddressRequest } from "@/lib/adapters";
 
 type Props = {
@@ -22,19 +24,18 @@ type Props = {
     selectedAddress?: string;
     layout?: "overlay" | "standalone";
     onSaveRequest?: (request: SaveAddressRequest) => void;
-    renderConnectButton?: (connect: () => void) => ReactNode;
 }
 
 const WalletsList: FC<Props> = (props) => {
 
-    const { wallets, token, network, provider, selectable, onSelect, selectedAddress, layout = "standalone", onSaveRequest, renderConnectButton } = props
+    const { wallets, token, network, provider, selectable, onSelect, selectedAddress, layout = "standalone", onSaveRequest } = props
 
     const adapters = useWalletListAdapters()
 
     const connectWallet = useCallback(async () => {
         const result = await adapters.connect(provider, { layout })
 
-        if (result && onSelect && network && result.withdrawalSupportedNetworks?.some(n => n === adapters.getNetworkId(network))) {
+        if (result && onSelect && network && result.withdrawalSupportedNetworks?.some(n => n === network.name)) {
             onSelect({
                 providerName: result.providerName,
                 walletId: result.id,
@@ -43,18 +44,7 @@ const WalletsList: FC<Props> = (props) => {
         }
     }, [provider, onSelect, network, adapters, layout])
 
-    const connectButton = renderConnectButton
-        ? renderConnectButton(connectWallet)
-        : (
-            <button type='button' onClick={connectWallet} className="w-full flex justify-center p-2 bg-secondary-500 rounded-md hover:bg-secondary-400">
-                <div className="flex items-center text-secondary-text gap-1 px-3 py-1">
-                    <Plus className="h-4 w-4" />
-                    <span className="text-sm">
-                        Connect new wallet
-                    </span>
-                </div>
-            </button>
-        )
+    const connectButton = <ConnectNewWalletButtonView onClick={connectWallet} />
 
     const walletsListBlock = wallets.length > 0 && (
         <div className="flex flex-col justify-start space-y-3">
@@ -202,10 +192,7 @@ export const WalletItem: FC<WalletItemProps> = ({ selectable, account: item, net
                                             address={item.address}
                                             network={network}
                                             providerName={item.providerName}
-                                            title={item.displayName?.split("-")[0]}
-                                            description={item.providerName}
-                                            logo={item.icon}
-                                            showDetails
+                                            {...walletAddressProps(item)}
                                             addressClassNames="font-normal text-sm"
                                             onDisconnect={() => hasDisconnect(item) && item.disconnect()}
                                             onSaveRequest={requestSave ? () => requestSave(item.address) : undefined}
@@ -220,16 +207,7 @@ export const WalletItem: FC<WalletItemProps> = ({ selectable, account: item, net
                                     <span className="text-sm flex space-x-2 justif-end">
                                         {
                                             walletBalanceAmount ?
-                                                <div className="text-right text-secondary-text font-normal text-sm">
-                                                    {
-                                                        isBalanceLoading ?
-                                                            <div className='h-[14px] w-20 inline-flex bg-gray-500 rounded-xs animate-pulse' />
-                                                            :
-                                                            <>
-                                                                <span>{walletBalanceAmount}</span> <span>{token?.asset}</span>
-                                                            </>
-                                                    }
-                                                </div>
+                                                <WalletBalanceView amount={walletBalanceAmount} asset={token?.asset} isLoading={isBalanceLoading} />
                                                 :
                                                 <></>
                                         }
@@ -352,11 +330,7 @@ const NestedWalletAddress: FC<NestedWalletAddressProps> = ({ selectable, address
                             providerName={item.providerName}
                             addressClassNames="font-normal text-sm"
                             onDisconnect={() => hasDisconnect(item) && item?.disconnect()}
-
-                            title={item.displayName?.split("-")[0]}
-                            description={item.providerName}
-                            logo={item.icon}
-                            showDetails
+                            {...walletAddressProps(item)}
                             onSaveRequest={onSaveToBook ? () => onSaveToBook(address) : undefined}
                         />
                     }
@@ -366,17 +340,7 @@ const NestedWalletAddress: FC<NestedWalletAddressProps> = ({ selectable, address
                 {
                     nestedWalletBalanceAmount && token && (
                         <span className="text-sm flex space-x-2 justify-end">
-                            <div className="text-right text-secondary-text font-normal text-sm">
-                                {
-                                    isBalanceLoading ? (
-                                        <div className="h-[14px] w-20 inline-flex bg-gray-500 rounded-sm animate-pulse" />
-                                    ) : (
-                                        <>
-                                            <span>{nestedWalletBalanceAmount}</span> <span>{token?.asset}</span>
-                                        </>
-                                    )
-                                }
-                            </div>
+                            <WalletBalanceView amount={nestedWalletBalanceAmount} asset={token?.asset} isLoading={isBalanceLoading} />
                         </span>
                     )
                 }

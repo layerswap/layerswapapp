@@ -1,57 +1,39 @@
 'use client'
-import { FC, ReactNode, useMemo, createContext, useContext } from "react"
-import { WalletProvidersProvider } from "@/context/walletProviders";
-import { useWalletProviderInits, WalletProviderWrappers } from "@layerswap/wallet-core";
+import { FC, ReactNode, createContext, useContext } from "react"
+import { WalletProvidersRoot } from "@layerswap/wallet-core";
+import type { WalletProviderEntry } from "@layerswap/wallet-core/types"
+import { useSettingsState } from "@/context/settings";
+import { AvailableSourceNetworkTypesPublisher, ConnectModalHost } from "@/context/walletProviders";
 import { WalletModalProvider } from "../WalletModal";
 import { WidgetWalletListAdapters } from "../WalletComponents/walletListAdapters";
-import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
-import { isWalletProviderDescriptor } from "@layerswap/wallet-core/types"
 
 /**
- * WalletsProviders - Dynamically renders wallet provider wrappers and runs
- * one-shot `init` lifecycles for providers that opt out of a React wrapper.
- *
- * Each entry in the array may be:
- * - a `WalletProvider`/`WalletWrapper` instance (eager — applied immediately)
- * - a `WalletProviderDescriptor` (lazy — passed through, hydrated by
- *   `DescriptorHydrationBoundary` upstream when the real provider is needed).
- *
- * Descriptors are filtered out before any consumer that requires runtime
- * provider data (`init`, `wrapper`, `createConnection`). They appear in the
- * list context so connector enumeration can see the descriptor id.
+ * The wallet-core provider stack plus the widget's layers inside the registry.
+ * `children` receives the providers with loaded descriptors swapped in.
  */
 const WalletsProviders: FC<{
-    children: ReactNode,
+    children: (resolved: WalletProviderEntry[]) => ReactNode,
     appName: string | undefined,
-    walletProviders: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[]
+    walletProviders: WalletProviderEntry[]
 }> = ({ children, appName, walletProviders }) => {
-
-    const realProviders = useMemo(
-        () => walletProviders.filter((p): p is WalletProvider | WalletWrapper => !isWalletProviderDescriptor(p)),
-        [walletProviders],
-    );
-
-    useWalletProviderInits(realProviders, appName)
-
+    const { networks } = useSettingsState()
     return (
-        <WalletProvidersListContext.Provider value={walletProviders}>
-            <WalletModalProvider>
-                <WalletProviderWrappers
-                    providers={realProviders}
-                    appName={appName}
-                >
+        <WalletProvidersRoot networks={networks} walletProviders={walletProviders} appName={appName} shell={WalletModalProvider}>
+            {(resolved) => (
+                <WalletProvidersListContext.Provider value={resolved}>
                     <WidgetWalletListAdapters>
-                        <WalletProvidersProvider walletProviders={walletProviders}>
-                            {children}
-                        </WalletProvidersProvider>
+                        <AvailableSourceNetworkTypesPublisher>
+                            {children(resolved)}
+                        </AvailableSourceNetworkTypesPublisher>
+                        <ConnectModalHost />
                     </WidgetWalletListAdapters>
-                </WalletProviderWrappers>
-            </WalletModalProvider>
-        </WalletProvidersListContext.Provider>
+                </WalletProvidersListContext.Provider>
+            )}
+        </WalletProvidersRoot>
     )
 }
 
 export default WalletsProviders
 
-export const WalletProvidersListContext = createContext<(WalletProvider | WalletWrapper | WalletProviderDescriptor)[]>([])
+export const WalletProvidersListContext = createContext<WalletProviderEntry[]>([])
 export const useWalletProvidersList = () => useContext(WalletProvidersListContext)

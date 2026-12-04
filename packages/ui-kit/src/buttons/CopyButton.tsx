@@ -1,16 +1,11 @@
 import {
-    useEffect,
-    useLayoutEffect,
     useState,
     type FC,
     type ReactNode,
     type RefObject,
 } from 'react';
 import { CopyButtonView } from './CopyButtonView';
-import { useCopyClipboard } from '@layerswap/utils/react';
-
-const useIsomorphicLayoutEffect =
-    typeof document !== 'undefined' ? useLayoutEffect : useEffect;
+import { useCopyClipboard, useIsomorphicLayoutEffect } from '@layerswap/utils/react';
 
 interface CopyButtonProps {
     className?: string;

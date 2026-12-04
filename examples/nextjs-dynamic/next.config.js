@@ -15,7 +15,6 @@ const nextConfig = {
     '@layerswap/widget-types',
     '@layerswap/wallet-evm',
     '@layerswap/wallet-imtbl-passport',
-    '@layerswap/wallet-imtbl-x',
     '@layerswap/wallet-starknet',
     '@layerswap/wallet-svm',
     '@layerswap/wallet-bitcoin',

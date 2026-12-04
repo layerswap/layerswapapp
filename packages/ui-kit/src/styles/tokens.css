@@ -33,7 +33,7 @@
   --color-primary-text: rgb(var(--ls-colors-primary-text, 225, 227, 230));
   --color-primary-text-tertiary: rgb(var(--ls-colors-text-tertiary, 118, 128, 147));
   --color-primary-buttonTextColor: rgb(var(--ls-colors-buttonTextColor, 228, 229, 240));
-  --color-primary-logoColor: rgb(var(--ls-colors-logo, 255, 0, 147));
+  --color-primary-logoColor: rgb(var(--ls-colors-logo, 255, 50, 114));
 
   --color-secondary: rgb(var(--ls-colors-secondary, 17, 29, 54));
   --color-secondary-100: rgb(var(--ls-colors-secondary-100, 60, 72, 97));
@@ -44,7 +44,7 @@
   --color-secondary-600: rgb(var(--ls-colors-secondary-600, 18, 25, 41));
   --color-secondary-700: rgb(var(--ls-colors-secondary-700, 14, 21, 36));
   --color-secondary-800: rgb(var(--ls-colors-secondary-800, 11, 17, 31));
-  --color-secondary-900: rgb(var(--ls-colors-secondary-900, 6, 10, 20));
+  --color-secondary-900: rgb(var(--ls-colors-secondary-900, 7, 12, 23));
   --color-secondary-text: rgb(var(--ls-colors-secondary-text, 163, 173, 194));
 
   --color-preset-selected: rgb(var(--ls-colors-preset-selected, var(--ls-colors-secondary-text, 163, 173, 194)));
@@ -185,24 +185,6 @@
 }
 
 /*Transition*/
-@keyframes fadeIn {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  
-  @keyframes fadeOut {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
-  
   .dialog-overlay[data-state='open'],
   .dialog-content[data-state='open'] {
     animation: fadeIn 100ms ease-out;

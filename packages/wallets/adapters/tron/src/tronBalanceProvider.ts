@@ -1,12 +1,11 @@
 import { formatUnits } from "@layerswap/utils";
-import { insertIfNotExists, NetworkType, LayerswapNetwork, LayerswapToken } from "@layerswap/widget-types";
+import { insertIfNotExists, LayerswapNetwork, LayerswapToken } from "@layerswap/widget-types";
 import { BalanceProvider, TokenBalance } from "@layerswap/widget-types";
 import { TronWeb } from 'tronweb'
+import { supportsTronBalance } from "./constants"
 
 export class TronBalanceProvider extends BalanceProvider {
-    supportsNetwork: BalanceProvider['supportsNetwork'] = (network) => {
-        return (network.type === NetworkType.Tron)
-    }
+    supportsNetwork: BalanceProvider['supportsNetwork'] = supportsTronBalance
 
     fetchBalance: BalanceProvider['fetchBalance'] = async (address, network) => {
         let balances: TokenBalance[] = []

@@ -2,7 +2,7 @@
 import { FC, useCallback, useState } from "react";
 import clsx from "clsx";
 import { Partner } from "@/Models/Partner";
-import { PanelLayoutView, ResponsiveModal } from "@layerswap/ui-kit/internal";
+import { PanelLayoutView, ResponsiveModal, connectHeader, connectTransitionKey } from "@layerswap/ui-kit/internal";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
 import { DepositStep, DepositStepProvider, useDepositStep } from "./depositStepContext";
 import type { DepositMethodId } from "@layerswap/widget-types";
@@ -78,18 +78,21 @@ const DepositForm: FC<Pick<DepositProps, "partner" | "title"> & { onClose?: () =
     const { step, back, hasWalletMethods } = useDepositStep();
     const { selectedConnector, selectedMultiChainConnector, goBack } = useConnectModal();
 
-    const inConnectSubView = !!(selectedConnector || selectedMultiChainConnector);
-    const headerTitle = step === "wallet-connect"
-        ? (selectedMultiChainConnector && !selectedConnector ? "Select ecosystem" : "Connect wallet")
-        : title;
-    const headerBack = step === "wallet-connect" && inConnectSubView ? goBack : back;
+    const connect = connectHeader({
+        view: "connect",
+        ecosystem: !!selectedMultiChainConnector && !selectedConnector,
+        subView: !!(selectedConnector || selectedMultiChainConnector),
+        canReturnToAccount: false,
+    });
+    const headerTitle = step === "wallet-connect" ? connect.title : title;
+    const headerBack = step === "wallet-connect" && connect.canGoBack ? goBack : back;
     useAllWithdrawalBalances();
 
     return (
         <PanelLayoutView
             header={<DepositHeader title={headerTitle} onClose={onClose} onBack={headerBack} />}
             footer={!AppSettings.ThemeData?.hidePoweredBy && <PoweredByFooter />}
-            transitionKey={`${step}:${selectedMultiChainConnector ? "eco" : ""}:${selectedConnector ? "conn" : ""}`}
+            transitionKey={connectTransitionKey(step, !!selectedMultiChainConnector, !!selectedConnector)}
         >
             <StepRouter step={step} partner={partner} hasWalletMethods={hasWalletMethods} />
         </PanelLayoutView>

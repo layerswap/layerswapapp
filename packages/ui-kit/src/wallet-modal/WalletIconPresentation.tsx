@@ -2,9 +2,10 @@
 import { type Wallet } from '@layerswap/widget-types';
 import { FC } from 'react';
 import { clsx } from 'clsx';
-import { AddressIconView } from '@layerswap/ui-kit/internal';
 import type { ReactNode } from 'react';
-import { ImageWithFallback, WalletIcon } from '@layerswap/ui-kit/internal';
+import { AddressIconView } from '../address/address-icon/AddressIconView';
+import { ImageWithFallback } from '../common/ImageWithFallback';
+import WalletIcon from '../icons/WalletIcon';
 
 export type WalletIconPresentationProps = {
     wallet: Pick<Wallet, 'icon' | 'address' | 'displayName' | 'id'>;

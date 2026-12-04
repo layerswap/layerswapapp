@@ -2,7 +2,7 @@ import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork
 import type { RequestAdditionalConnectorsParams, RequestAdditionalConnectorsResult, WalletConnectionProvider, WalletConnectionService } from "@layerswap/wallet-core/types";
 import type { WalletModalConnector } from "@layerswap/wallet-core/types"
 import { buildDeepLink, chainsToNetworkTypes, clearPendingDynamicWcMetadata, createRegistryConnector, getDynamicWcMetadata, getPendingDynamicWcMetadata, mapConnectError, resolveWalletConnectConnection, setDynamicWcMetadata, setPendingMetadataForRegistry, subscribeDisplayUri, walletKey, type WalletConnectServiceDeps } from "@layerswap/wallet-core"
-import { resolveWalletConnectorIcon } from "@layerswap/wallet-core"
+import { createNetworkNamesGate, networkNamesOfType, resolveWalletConnectorIcon } from "@layerswap/wallet-core"
 import { name as PROVIDER_NAME, id as PROVIDER_ID, solanaWalletConnectChain } from '../constants'
 import { resolveSolanaWalletConnectorIcon } from '../utils'
 import { SolanaWalletConnectAdapter } from '../connectors/SolanaWalletConnectAdapter'
@@ -33,15 +33,13 @@ function resolveSupportedNetworks(supportedNetworks: string[], connectorId: stri
 export class SvmConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<WalletConnectServiceDeps, Network> {
     private _networks: Network[] = []
     private _supported: string[] = []
-    private _networksKey = ''
+    private readonly _networksChanged = createNetworkNamesGate()
     private _deps: WalletConnectServiceDeps = {}
 
     setNetworks(networks: Network[]): void {
-        const key = networks.map(network => network.name).join('|')
-        if (this._networksKey === key) return
+        if (!this._networksChanged(networks)) return
         this._networks = networks
-        this._supported = networks.filter(network => network.type === NetworkType.Solana).map(network => network.name)
-        this._networksKey = key
+        this._supported = networkNamesOfType(networks, NetworkType.Solana)
     }
 
     configure(deps: WalletConnectServiceDeps): void {

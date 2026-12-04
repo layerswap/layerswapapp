@@ -13,7 +13,7 @@ import AddressButton from "./AddressButton";
 import { useInitialSettings } from "@/context/settings";
 import ConnectedWallets, { NotCompatibleWallets } from "./ConnectedWallets";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
-import VaulDrawer from "@/components/Modal/vaulModal";
+import { VaulDrawer } from "@layerswap/ui-kit/internal";
 import { useManualDestAddresses, useSelectedAccount, useSelectSwapAccount } from "@/context/swapAccounts";
 import { ManualDestAddress, useManualDestAddressesStore } from "@/stores/manualDestAddressesStore";
 import { SavedAddress, savedAddressMatchesNetwork, useAddressBookStore } from "@/stores/addressBookStore";

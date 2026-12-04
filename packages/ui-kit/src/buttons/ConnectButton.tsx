@@ -2,6 +2,7 @@
 import { ReactNode } from "react";
 import { useWallet } from "@layerswap/wallet-core";
 import { useWalletListAdapters } from "@/lib/adapters";
+import { ConnectButtonView } from "./ConnectButtonView";
 
 const ConnectButton = ({
     children,
@@ -13,20 +14,13 @@ const ConnectButton = ({
     disabled?: boolean;
 }) => {
     const adapters = useWalletListAdapters()
-    const { providers } = useWallet(adapters.networks, undefined, undefined, { getNetworkId: adapters.getNetworkId })
+    const { providers } = useWallet(adapters.networks)
     const filteredProviders = providers.filter(p => !!p.autofillSupportedNetworks)
 
     return (
-        <button
-            onClick={async () => { await adapters.connect() }}
-            data-attr="connect-wallet"
-            type="button"
-            aria-label="Connect wallet"
-            disabled={disabled ?? filteredProviders.length == 0}
-            className={`${className} disabled:opacity-50 disabled:cursor-not-allowed enabled:active:animate-press-down`}
-        >
+        <ConnectButtonView onClick={async () => { await adapters.connect() }} disabled={disabled ?? filteredProviders.length == 0} className={className}>
             {children}
-        </button>
+        </ConnectButtonView>
     )
 };
 

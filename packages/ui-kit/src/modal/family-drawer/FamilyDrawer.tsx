@@ -25,7 +25,6 @@ import React, {
   useRef,
   useState,
   type ReactElement,
-  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { PortalContainerProvider, usePortalContainers, type PortalContainers } from "../../lib/portal";
@@ -64,13 +63,6 @@ export function useFamilyDrawer(): FamilyDrawerContextValue {
     throw new Error("useFamilyDrawer must be used within <FamilyDrawer>");
   }
   return ctx;
-}
-
-/** Like useFamilyDrawer, but returns undefined outside a <FamilyDrawer>. Lets
- * hosted content detect the drawer and defer height animation to its morph
- * instead of running a competing one. */
-export function useOptionalFamilyDrawer(): FamilyDrawerContextValue | undefined {
-  return useContext(FamilyDrawerContext);
 }
 
 // ============================================================================
@@ -291,158 +283,5 @@ export function FamilyDrawer({
           document.body
         )}
     </FamilyDrawerContext.Provider>
-  );
-}
-
-// ============================================================================
-// Helper building blocks (optional, for building nice-looking views)
-// ============================================================================
-
-export function FamilyDrawerClose() {
-  const { close } = useFamilyDrawer();
-  return (
-    <button
-      type="button"
-      className="fd-icon-btn fd-close"
-      aria-label="Close"
-      data-no-drag
-      onClick={close}
-    >
-      <CloseIcon />
-    </button>
-  );
-}
-
-export function FamilyDrawerBack({ to = "default" }: { to?: string }) {
-  const { setView } = useFamilyDrawer();
-  return (
-    <button
-      type="button"
-      className="fd-icon-btn fd-back"
-      aria-label="Back"
-      data-no-drag
-      onClick={() => setView(to)}
-    >
-      <ChevronLeftIcon />
-    </button>
-  );
-}
-
-export function FamilyDrawerHeader({
-  icon,
-  title,
-  description,
-}: {
-  icon?: ReactNode;
-  title: string;
-  description?: string;
-}) {
-  return (
-    <header className="fd-header">
-      {icon && <span className="fd-icon-badge">{icon}</span>}
-      <h2>{title}</h2>
-      {description && <p>{description}</p>}
-    </header>
-  );
-}
-
-export function FamilyDrawerRow({
-  icon,
-  children,
-  onClick,
-}: {
-  icon?: ReactNode;
-  children: ReactNode;
-  onClick?: () => void;
-}) {
-  return (
-    <button type="button" className="fd-row" data-no-drag onClick={onClick}>
-      {icon}
-      <span className="fd-row-label">{children}</span>
-      <span className="fd-chevron">
-        <ChevronRightIcon />
-      </span>
-    </button>
-  );
-}
-
-export function FamilyDrawerPrimaryButton({
-  children,
-  onClick,
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="fd-btn fd-btn-primary"
-      data-no-drag
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function FamilyDrawerSecondaryButton({
-  children,
-  onClick,
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="fd-btn fd-btn-secondary"
-      data-no-drag
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
-// ============================================================================
-// Icons (inline, no dependency)
-// ============================================================================
-
-function CloseIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
-      <path
-        d="M10.485 2 2 10.485M10.485 10.485 2 2"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-function ChevronLeftIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M15 18l-6-6 6-6"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-function ChevronRightIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M9 6l6 6-6 6"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

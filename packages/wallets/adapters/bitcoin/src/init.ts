@@ -1,4 +1,4 @@
-import { NetworkType, type LayerswapNetwork } from '@layerswap/widget-types';
+import { NetworkType, getNetworkRpcUrls, type LayerswapNetwork } from '@layerswap/widget-types';
 import { ensureBitcoinConfig, hasBitcoinConfig, resetBitcoinConfig } from './service/getBitcoinConfig'
 import { attachBitcoinSync } from './service/syncBitcoin'
 
@@ -14,7 +14,7 @@ export function initBitcoinProvider<Network extends LayerswapNetwork = Layerswap
     const network = opts.networks.find(item => item.type === NetworkType.Bitcoin)
     const config = ensureBitcoinConfig(network ? {
         id: network.name,
-        rpcUrl: (network.nodes?.length ? network.nodes : [network.node_url])[0],
+        rpcUrl: getNetworkRpcUrls(network)[0],
     } : undefined)
     attachBitcoinSync(config)
     _initialized = true

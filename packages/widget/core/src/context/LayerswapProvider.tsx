@@ -6,28 +6,24 @@ import { SettingsProvider } from "./settings";
 import { LayerSwapAppSettings } from "@/Models/LayerSwapAppSettings";
 import { LayerSwapSettings } from "@/Models/LayerSwapSettings";
 import ErrorFallback from "@/components/ErrorFallback";
-import { THEME_COLORS } from "@/Models/Theme";
 import type { WidgetConfig } from "@layerswap/widget-types";
 import { AsyncModalProvider } from "./asyncModal";
 import { IntercomProvider } from 'react-use-intercom';
 import AppSettings from "@/lib/AppSettings";
 import { getSettings } from "@/helpers/getSettings";
 import LayerSwapApiClient from "@/lib/apiClients/layerSwapApiClient";
-import ColorSchema from "@/components/ColorSchema";
 import { WidgetLoading } from "@/components/WidgetLoading";
 import WalletsProviders from "@/components/Wallet/WalletProviders";
 import { CallbackProvider, CallbacksContextType } from "./callbackProvider";
 import { InitialSettings } from "@/Models/InitialSettings";
 import { SwapAccountsProvider } from "./swapAccounts";
-import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
-import { isWalletProviderDescriptor } from "@layerswap/wallet-core/types"
+import type { WalletProviderEntry } from "@layerswap/wallet-core/types"
 import { ResolverProviders, extractExtendedRouteProviders } from "./resolverContext";
 import { setExtendedRouteProviders } from "@/lib/extendedRoutes";
 import { ErrorProvider } from "./ErrorProvider";
-import { DescriptorHydrationBoundary } from "@layerswap/wallet-core";
 import { registerWidgetErrorLogger } from "@/lib/ErrorHandler";
 import { captureWidgetInteraction } from '@/lib/widgetTelemetry';
-import { PortalContainerProvider, type PortalContainers } from "@layerswap/ui-kit/internal";
+import { PortalContainerProvider, ThemeStyle, mergeWithDefaultTheme, type PortalContainers } from "@layerswap/ui-kit/internal";
 
 registerWidgetErrorLogger();
 
@@ -58,13 +54,13 @@ export type LayerswapContextProps = {
      * capability metadata and a `loadProvider()` thunk that lazy-imports the
      * real provider on demand (typically when the connect modal opens).
      */
-    walletProviders?: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[]
+    walletProviders?: WalletProviderEntry[]
 }
 
 const INTERCOM_APP_ID = 'h5zisg78'
 // Stable identity when the prop is omitted — an inline `= []` default would
 // mint a fresh array per render and defeat the memos keyed on `walletProviders`.
-const NO_PROVIDERS: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[] = []
+const NO_PROVIDERS: WalletProviderEntry[] = []
 
 // Core widget state is process-global (LayerSwapApiClient.apiKey, AppSettings,
 // the extended-route registry, resolverService), so two live widget roots
@@ -102,7 +98,7 @@ const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callb
     // subtree); only the network/parse cost of the third-party widget is
     // pushed past first paint.
     const intercomReady = useDeferredIntercomInit()
-    const themeData = useMemo(() => ({ ...THEME_COLORS['default'], ...(theme ?? {}) }), [theme])
+    const themeData = useMemo(() => mergeWithDefaultTheme(theme), [theme])
     // Legacy globals are read synchronously by descendants during render.
     AppSettings.ApiVersion = version || AppSettings.ApiVersion
     AppSettings.LayerswapApiUri = apiUri || AppSettings.LayerswapApiUri
@@ -200,22 +196,20 @@ const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callb
                 <CallbackProvider callbacks={callbacks}>
                     <ErrorProvider onError={callbacks?.onError}>
                         <ErrorBoundary FallbackComponent={ErrorFallback} >
-                            <DescriptorHydrationBoundary walletProviders={walletProviders}>
+                            <WalletsProviders
+                                appName={initialValues?.appName}
+                                walletProviders={walletProviders}
+                            >
                                 {(resolvedProviders) => (
-                                    <WalletsProviders
-                                        appName={initialValues?.appName}
-                                        walletProviders={resolvedProviders}
-                                    >
-                                        <ResolverProviders walletProviders={resolvedProviders}>
-                                            <SwapAccountsProvider>
-                                                <AsyncModalProvider>
-                                                    {children}
-                                                </AsyncModalProvider>
-                                            </SwapAccountsProvider>
-                                        </ResolverProviders>
-                                    </WalletsProviders>
+                                    <ResolverProviders walletProviders={resolvedProviders}>
+                                        <SwapAccountsProvider>
+                                            <AsyncModalProvider>
+                                                {children}
+                                            </AsyncModalProvider>
+                                        </SwapAccountsProvider>
+                                    </ResolverProviders>
                                 )}
-                            </DescriptorHydrationBoundary>
+                            </WalletsProviders>
                         </ErrorBoundary>
                     </ErrorProvider>
                 </CallbackProvider>
@@ -233,7 +227,7 @@ export const LayerswapProvider: typeof LayerswapProviderComponent = (props) => {
     }), [enablePortal])
     return (
         <>
-            <ColorSchema themeData={props.config?.theme} />
+            <ThemeStyle theme={props.config?.theme} />
             <div
                 onClickCapture={captureWidgetInteraction}
                 onChangeCapture={captureWidgetInteraction}

@@ -15,3 +15,5 @@ The ui-kit major bumps the entire fixed release group from `2.7.1` to `3.0.0`. T
 `@layerswap/wallet-core` adds `WalletProvidersRoot`, `WalletProviderWrappers` and `useWalletProviderInits`, the provider setup the widget used internally.
 
 `WalletProvider` gains `requiresNetworkTypes`; the EVM provider sets it unless it was given a wagmi config, so `<LayerswapConnect>` leaves it out for hosts without EVM chains. The Solana provider matches Eclipse and SOON wallets by wallet identity (so `okx-wallet` and `OKX Wallet` are the same wallet) and refuses to connect a wallet that supports none of the configured Solana networks.
+
+`@layerswap/wallet-evm` exports `findEthereumNetwork`, which `@layerswap/wallet-paradex` now uses.

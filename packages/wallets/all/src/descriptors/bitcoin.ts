@@ -1,5 +1,5 @@
 import { NetworkType } from '@layerswap/widget-types'
-import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
 
 /**
@@ -7,15 +7,11 @@ import { readStorageJson } from "./persistedSession"
  * `@bigmi/client`, `bn.js`, and `tweetnacl` — combined ~280 KB parsed /
  * ~88 KB gzip — out of the host's entry chunk.
  */
-export function createBitcoinDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
-    const supportedNetworks = options?.supportedNetworks
+export function createBitcoinDescriptor(): DefaultWalletDescriptor {
     return defineWalletDescriptor({
         id: 'bitcoin',
         supportedNetworkTypes: [NetworkType.Bitcoin],
         name: 'Bitcoin',
-        autofillSupportedNetworks: supportedNetworks,
-        withdrawalSupportedNetworks: supportedNetworks,
-        asSourceSupportedNetworks: supportedNetworks,
         // Mirrors the real provider's snapshot (BitcoinConnectionService.buildProvider):
         // without it the pre-hydration stub counts Bitcoin as mobile-supported,
         // flipping platform-gated state once the descriptor loads.

@@ -1,6 +1,6 @@
 import type { WalletConnectionStore, WalletConnectionProviderProps } from "@layerswap/wallet-core/types"
 import type { WalletProvider, WalletInitContext, BaseWalletProviderConfig } from "@layerswap/wallet-core/types";
-import { NetworkType, type NftProvider, type LayerswapNetwork } from "@layerswap/widget-types";
+import { type NftProvider, type LayerswapNetwork } from "@layerswap/widget-types";
 import { LazyGasProvider } from "@layerswap/widget-types";
 import { StarknetBalanceProvider } from "./starknetBalanceProvider"
 import { StarknetNftProvider } from "./starknetNftProvider"
@@ -8,9 +8,7 @@ import { createStarknetTransfer } from "./transferProvider/createStarknetTransfe
 import { createStarknetConnection } from "./service/createStarknetConnection"
 import { retryInitOnModalOpen } from "@layerswap/wallet-core/chunkLoadRecovery"
 import { initStarknetProvider } from "./init"
-import { id } from "./constants"
-
-const isStarknetNetwork = (network: LayerswapNetwork) => network.type === NetworkType.Starknet
+import { id, isStarknetNetwork } from "./constants"
 
 export type StarknetProviderConfig<Network extends LayerswapNetwork = LayerswapNetwork> = BaseWalletProviderConfig<Network> & {
     nftProviders?: NftProvider | NftProvider[]
@@ -49,7 +47,7 @@ export function createStarknetProvider<Network extends LayerswapNetwork = Layers
 
     const defaultGasProviders = [
         new LazyGasProvider(
-            (n) => isStarknetNetwork(n),
+            isStarknetNetwork,
             () => import("./starknetGasProvider").then(m => new m.StarknetGasProvider())
         )
     ]

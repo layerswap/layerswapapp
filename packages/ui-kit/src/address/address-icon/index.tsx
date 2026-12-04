@@ -1,13 +1,14 @@
 'use client';
 import { FC } from 'react';
 import { AddressIconView } from './AddressIconView';
+import type { AddressNetwork } from '@layerswap/utils';
 import { useWalletListAdapters } from '@/lib/adapters';
 
 type Props = {
     address: string;
     size?: number;
     className?: string;
-    network?: { name: string; type: string } | null;
+    network?: AddressNetwork | null;
     providerName?: string;
 };
 

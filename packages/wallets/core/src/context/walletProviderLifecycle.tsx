@@ -1,12 +1,10 @@
 "use client";
 import type { LayerswapNetwork } from '@layerswap/widget-types';
 import { createElement, useMemo, type ComponentType, type FC, type ReactNode } from "react";
-import { isWalletProviderDescriptor, type WalletProviderDescriptor } from "@/types/wallet";
+import { isWalletProviderDescriptor, type WalletProviderEntry } from "@/types/wallet";
 import type { WalletProvider, WalletWrapper } from "@/types/provider";
 import { DescriptorHydrationBoundary, WalletProvidersRegistryProvider } from "./WalletProvidersRegistryProvider";
 import { useWalletProviderInits, type InitializedProvider } from "./useWalletProviderInits";
-
-type ProviderEntry<Network extends LayerswapNetwork = LayerswapNetwork> = WalletProvider<Network> | WalletWrapper | WalletProviderDescriptor<Network>
 
 /** Nests each provider's optional React `wrapper` around `children`. */
 export const WalletProviderWrappers: FC<{
@@ -35,18 +33,19 @@ export function WalletProvidersRoot<Network extends LayerswapNetwork = Layerswap
     children,
 }: {
     networks: Network[]
-    walletProviders: ProviderEntry<Network>[]
+    walletProviders: WalletProviderEntry<Network>[]
     appName?: string
     /** Rendered above the provider wrappers, so its state survives a lazy provider adding one. */
     shell?: ComponentType<{ children: ReactNode }>
-    children: ReactNode
+    /** Rendered inside the registry; a function receives the providers with loaded descriptors swapped in. */
+    children: ReactNode | ((resolved: WalletProviderEntry<Network>[]) => ReactNode)
 }) {
     return (
         <DescriptorHydrationBoundary walletProviders={walletProviders}>
             {(resolved) => {
                 const stack = (
                     <ResolvedWalletProviders networks={networks} walletProviders={resolved} appName={appName}>
-                        {children}
+                        {typeof children === "function" ? children(resolved) : children}
                     </ResolvedWalletProviders>
                 )
                 return Shell ? <Shell>{stack}</Shell> : stack
@@ -62,7 +61,7 @@ function ResolvedWalletProviders<Network extends LayerswapNetwork>({
     children,
 }: {
     networks: Network[]
-    walletProviders: ProviderEntry<Network>[]
+    walletProviders: WalletProviderEntry<Network>[]
     appName?: string
     children: ReactNode
 }) {

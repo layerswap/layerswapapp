@@ -1,4 +1,4 @@
-import type { LayerswapToken, TokenBalance, LayerswapNetwork } from '@layerswap/widget-types'
+import type { LayerswapToken, TokenBalance, LayerswapNetworkWithTokens } from '@layerswap/widget-types'
 import { baseUnitsToNumber } from '@layerswap/utils/common'
 import { resolveStellarAsset } from './stellarNetwork'
 
@@ -19,7 +19,7 @@ export type StellarAccountReserveData = {
 
 export function createStellarZeroBalance(
     token: LayerswapToken,
-    network: (LayerswapNetwork & { tokens: LayerswapToken[] }),
+    network: LayerswapNetworkWithTokens,
 ): TokenBalance {
     const asset = resolveStellarAsset(token)
     return {
@@ -63,7 +63,7 @@ export function resolveStellarBalanceAmount(
 
 export function createUnfundedStellarBalances(
     tokens: readonly LayerswapToken[],
-    network: (LayerswapNetwork & { tokens: LayerswapToken[] }),
+    network: LayerswapNetworkWithTokens,
 ): TokenBalance[] {
     return tokens.map(token => createStellarZeroBalance(token, network))
 }

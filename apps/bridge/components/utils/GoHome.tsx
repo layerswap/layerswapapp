@@ -41,9 +41,6 @@ const GoHomeButton: FC<Props> = (({ className, children }) => {
                         <ContextMenuPrimitive.Content className="dialog-overlay absolute z-40 border h-fit text-secondary-text border-secondary-100 mt-2 w-fit rounded-md shadow-lg bg-secondary-700 ring-1 ring-black/5 focus:outline-hidden">
                             {/* <ContextMenuPrimitive.ContextMenuItem className="dialog-content px-4 py-2 text-sm text-left w-full rounded-t hover:bg-secondary-400 whitespace-nowrap">
                                 <CopyButton toCopy={renderToString(<LayerSwapLogo />)}>Copy logo as SVG</CopyButton>
-                            </ContextMenuPrimitive.ContextMenuItem >
-                            <ContextMenuPrimitive.ContextMenuItem className="dialog-content px-4 py-2 text-sm text-left w-full hover:bg-secondary-400 whitespace-nowrap">
-                                <CopyButton toCopy={renderToString(<LayerSwapLogoSmall />)}>Copy symbol as SVG</CopyButton>
                             </ContextMenuPrimitive.ContextMenuItem > */}
                             <hr className="horizontal-gradient" />
                             <ContextMenuPrimitive.ContextMenuItem className="dialog-content">

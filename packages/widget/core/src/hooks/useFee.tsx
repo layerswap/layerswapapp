@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { isDiffByPercent } from '@/components/utils/numbers'
 import { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues'
 import { useSlippageStore } from '@/stores/slippageStore'
-import { sleep } from '@layerswap/utils';
+import { sleep, type AddressNetwork } from '@layerswap/utils';
 import { useSettingsState } from '@/context/settings'
 import { resolveExtendedRoutePlan } from '@/lib/extendedRoutes/registry'
 import { requiredDepositMethod } from '@layerswap/widget-types';
@@ -274,7 +274,7 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
     }
 }
 
-export function validDestinationAddress(address: string | undefined, network: { name: string; type: string } | undefined | null): string | undefined {
+export function validDestinationAddress(address: string | undefined, network: AddressNetwork | undefined | null): string | undefined {
     return address && Address.isValid(address, network) ? address : undefined
 }
 
