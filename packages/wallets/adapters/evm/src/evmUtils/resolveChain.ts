@@ -1,7 +1,7 @@
 import { resolveEVMGasPolicy } from "../gasProviders/evmGasPolicies";
 import { ErrorHandler, type Network } from "@layerswap/widget-types";
 import type { AppNetworkAdapter } from "@layerswap/wallet-core"
-import { defineChain } from "viem"
+import { defineChain, type Chain } from "viem"
 
 type ChainDefinitionInput = {
     id: number
@@ -17,7 +17,7 @@ type ChainDefinitionInput = {
     source: unknown
 }
 
-function resolveChainDefinition(input: ChainDefinitionInput) {
+function resolveChainDefinition(input: ChainDefinitionInput): Chain | undefined {
     const blockExplorerUrl = input.transactionExplorerTemplate
         ? new URL(input.transactionExplorerTemplate).origin
         : null
@@ -74,7 +74,7 @@ function resolveChainDefinition(input: ChainDefinitionInput) {
     return chain
 }
 
-export default function resolveChain(network: Network) {
+export default function resolveChain(network: Network): Chain | undefined {
     return resolveChainDefinition({
         id: Number(network.chain_id),
         settingsId: network.name,
@@ -90,7 +90,7 @@ export default function resolveChain(network: Network) {
 export function resolveAdapterChain<Network>(
     network: Network,
     networkAdapter: AppNetworkAdapter<Network>,
-) {
+): Chain | undefined {
     const rpcUrls = networkAdapter.getRpcUrls(network)
     if (rpcUrls.length === 0) return
 

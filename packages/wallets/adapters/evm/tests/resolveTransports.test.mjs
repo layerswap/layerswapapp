@@ -26,7 +26,8 @@ after(() => hooks.deregister())
 
 const { resolveFallbackTransport, resolveTransports } = await import('../dist/esm/evmUtils/resolveTransports.js')
 const request = { method: 'eth_getBlockByNumber', params: ['latest', false] }
-const [primary, secondary] = ['https://primary.invalid', 'https://secondary.invalid']
+// Viem normalizes HTTP endpoints through URL before calling fetch.
+const [primary, secondary] = ['https://primary.invalid/', 'https://secondary.invalid/']
 const nodes = [primary, secondary]
 const REQUEST_TIMEOUT_MS = 60000
 
