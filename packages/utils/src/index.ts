@@ -15,7 +15,7 @@ export {
 } from '@/common'
 export type { StorageType } from '@/common'
 
-export type { AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
+export type { AddressNetwork, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
 export { AddressSelectionMode } from "@/types";
 
 export { AddressUtilsResolver } from "@/address/addressUtilsResolver";

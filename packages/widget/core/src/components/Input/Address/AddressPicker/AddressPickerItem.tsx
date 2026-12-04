@@ -4,7 +4,7 @@ import { AddressItem } from ".";
 import { NetworkRoute } from "@layerswap/widget-types";
 import { Partner } from "@/Models/Partner";
 import AddressWithIcon from "./AddressWithIcon";
-import { FilledCheck } from "@layerswap/ui-kit";
+import { FilledCheck } from "@layerswap/ui-kit/internal";
 type Props = {
     item: AddressItem;
     network?: NetworkRoute;

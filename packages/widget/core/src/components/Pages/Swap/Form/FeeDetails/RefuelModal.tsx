@@ -5,7 +5,7 @@ import { useBalance } from '@/lib/balances/useBalance';
 import { useQuoteData } from '@/hooks/useFee';
 import GasIcon from '@/components/Icons/GasIcon';
 import { SwapFormValues } from '../SwapFormValues';
-import VaulDrawer from '@/components/Modal/vaulModal';
+import { VaulDrawer } from '@layerswap/ui-kit/internal';
 
 type RefuelModalProps = {
     openModal: boolean,

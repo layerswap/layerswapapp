@@ -1,7 +1,7 @@
 {
   "name": "@layerswap/ui-kit",
   "version": "2.7.1",
-  "description": "Presentational wallet connection UI: connect modal, connectors list, and shared components.",
+  "description": "Multi-chain wallet connection for React: the <LayerswapConnect> component, plus the UI building blocks of the Layerswap widget.",
   "type": "module",
   "main": "dist/esm/index.js",
   "types": "dist/types/index.d.ts",
@@ -10,18 +10,27 @@
     ".": {
       "types": "./dist/types/index.d.ts",
       "default": "./dist/esm/index.js"
-    }
+    },
+    "./internal": {
+      "types": "./dist/types/internal.d.ts",
+      "default": "./dist/esm/internal.js"
+    },
+    "./index.css": "./dist/index.css"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "files": [
     "dist",
     "dist/**/*"
   ],
   "scripts": {
-    "build": "pnpm run clean && pnpm run build:esm+types",
+    "build": "pnpm run clean && pnpm run build:esm+types && pnpm run build:css",
     "build:esm+types": "tsc --project tsconfig.json --rootDir ./src --outDir ./dist/esm --declaration --declarationMap --declarationDir ./dist/types && tsc-alias -p tsconfig.json --outDir ./dist/esm && tsc-alias -p tsconfig.json --outDir ./dist/types",
     "check:types": "tsc --noEmit",
-    "clean": "rimraf dist tsconfig.tsbuildinfo"
+    "clean": "rimraf dist tsconfig.tsbuildinfo",
+    "test": "pnpm build:esm+types && node --test tests/*.test.mjs",
+    "build:css": "postcss ./src/styles/index.css -o dist/index.css --config postcss.config.cjs --env production"
   },
   "author": "Layerswap",
   "homepage": "https://github.com/layerswap/layerswapapp",
@@ -40,6 +49,7 @@
     "@layerswap/utils": "workspace:^",
     "@layerswap/wallet-core": "workspace:^",
     "@layerswap/widget-types": "workspace:^",
+    "@uidotdev/usehooks": "^2.4.1",
     "clsx": "^2.1.1",
     "cmdk": "^0.2.0",
     "color": "4.2.3",
@@ -50,12 +60,22 @@
   },
   "peerDependencies": {
     "react": "^18.0 || ^19.0.0 || ^19.0.0-rc",
+    "react-dom": "^18.0 || ^19.0.0 || ^19.0.0-rc",
     "zustand": "catalog:"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.15",
     "@types/react": "catalog:",
+    "autoprefixer": "^10.4.21",
+    "jsdom": "^30.0.1",
+    "postcss": "^8.5.10",
+    "postcss-cli": "^11.0.1",
+    "postcss-prefixwrap": "^1.55.0",
     "react": "catalog:",
+    "react-dom": "catalog:",
     "rimraf": "catalog:",
+    "tailwindcss": "^4.0.15",
+    "tailwindcss-animate": "^1.0.5",
     "tsc-alias": "^1.8.16",
     "typescript": "^5.9.2",
     "zustand": "catalog:"
@@ -65,5 +85,6 @@
   },
   "bugs": {
     "url": "https://github.com/layerswap/layerswapapp/issues"
-  }
+  },
+  "style": "dist/index.css"
 }

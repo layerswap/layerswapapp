@@ -1,8 +1,9 @@
 import { addressUtilsResolver } from "@/address/instance";
+import type { AddressNetwork } from "@/types";
 
 type AddressFormatProps = {
     address: string;
-    network?: { name: string; type: string } | null;
+    network?: AddressNetwork | null;
     providerName?: string
 }
 

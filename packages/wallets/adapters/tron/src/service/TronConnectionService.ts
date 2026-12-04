@@ -1,19 +1,17 @@
 import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { WalletConnectionProvider, WalletConnectionService, WalletModalConnector } from "@layerswap/wallet-core/types";
-import { walletIconResolver, getEip6963Providers, walletKey } from "@layerswap/wallet-core"
+import { createNetworkNamesGate, networkNamesOfType, walletIconResolver, getEip6963Providers, walletKey } from "@layerswap/wallet-core"
 import { name as PROVIDER_NAME, id as PROVIDER_ID } from '../constants'
 import { tronAdapterManager } from './tronAdapterManager'
 import { type TronWalletSnapshot, useTronStore } from './tronStore'
 
 export class TronConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<never, Network> {
     private _networks: Network[] = []
-    private _networksKey = ''
+    private readonly _networksChanged = createNetworkNamesGate()
 
     setNetworks(networks: Network[]): void {
-        const key = networks.map(network => network.name).join('|')
-        if (this._networksKey === key) return
+        if (!this._networksChanged(networks)) return
         this._networks = networks
-        this._networksKey = key
     }
 
     getNetworkLogo(): string | undefined {
@@ -126,6 +124,6 @@ export class TronConnectionService<Network extends LayerswapNetwork = LayerswapN
     }
 
     private getSupportedNetworks(): string[] {
-        return this._networks.filter(network => network.type === NetworkType.Tron).map(network => network.name)
+        return networkNamesOfType(this._networks, NetworkType.Tron)
     }
 }

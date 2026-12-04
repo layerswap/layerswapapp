@@ -10,7 +10,7 @@ import { getEvmConfig } from "./service/getEvmConfig"
 import type { LayerswapNetwork } from "@layerswap/widget-types";
 import type { GaslessProvider } from "@layerswap/widget-types";
 import { createEVMGaslessProvider } from "./gaslessProvider/createEVMGaslessProvider"
-import { id } from "./constants"
+import { id, isEvmTokenNetwork } from "./constants"
 
 export type { EVMProviderConfig, WalletConnectConfig }
 
@@ -67,7 +67,7 @@ export function createEVMProvider<TNetwork extends LayerswapNetwork = LayerswapN
 
     const defaultBalanceProviders = [
         new LazyBalanceProvider(
-            network => network.type === NetworkType.EVM && !!network.token,
+            isEvmTokenNetwork,
             () => import("./balanceProviders/evmBalanceProvider")
                 .then(module => new module.EVMBalanceProvider()),
         ),
@@ -79,7 +79,7 @@ export function createEVMProvider<TNetwork extends LayerswapNetwork = LayerswapN
 
     const defaultGasProviders = [
         new LazyGasProvider(
-            network => network.type === NetworkType.EVM && !!network.token,
+            isEvmTokenNetwork,
             () => import("./gasProviders/evmGasProvider")
                 .then(module => new module.EVMGasProvider()),
         ),
@@ -101,12 +101,10 @@ export function createEVMProvider<TNetwork extends LayerswapNetwork = LayerswapN
 
     const defaultGaslessProviders = [
         (): GaslessProvider => {
-            const supportsNetwork = (network: LayerswapNetwork) =>
-                network.type === NetworkType.EVM && !!network.token
             return {
-                supportsNetwork,
+                supportsNetwork: isEvmTokenNetwork,
                 signGaslessDeposit(params) {
-                    return createEVMGaslessProvider(getEvmConfig(), supportsNetwork)
+                    return createEVMGaslessProvider(getEvmConfig(), isEvmTokenNetwork)
                         .signGaslessDeposit(params)
                 },
             }
@@ -126,6 +124,8 @@ export function createEVMProvider<TNetwork extends LayerswapNetwork = LayerswapN
         id,
         init,
         createConnection,
+        // Wagmi needs at least one chain; a host config brings its own.
+        requiresNetworkTypes: wagmiConfig ? undefined : [NetworkType.EVM],
         gasProvider: finalGasProviders,
         balanceProvider: finalBalanceProviders,
         transferProvider: finalTransferProviders,

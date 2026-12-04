@@ -1,4 +1,4 @@
-import type { AddressUtilsProvider } from '@/types';
+import type { AddressNetwork, AddressUtilsProvider } from '@/types';
 import { AddressUtilsResolver } from "@/address/addressUtilsResolver";
 import { EVMAddressUtilsProvider } from "@/address/providers/evm";
 import { BitcoinAddressUtilsProvider } from "@/address/providers/bitcoin";
@@ -30,5 +30,5 @@ export const registerAddressProviders = (providers: AddressUtilsProvider[]) => a
 export const classifyAddress = (address: string) => addressUtilsResolver.classifyAddress(address);
 export const addressTypeLabel = (type: string) => addressUtilsResolver.addressTypeLabel(type);
 export const addressSelectionType = (type: string) => addressUtilsResolver.addressSelectionType(type);
-export const defaultNetworkScope = (type: string, candidates: { name: string; type: string }[]) =>
+export const defaultNetworkScope = (type: string, candidates: AddressNetwork[]) =>
     addressUtilsResolver.defaultNetworkScope(type, candidates);

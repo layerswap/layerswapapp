@@ -1,4 +1,4 @@
-import { NetworkType, type ContractAddressCheckerProvider, type LayerswapNetwork } from "@layerswap/widget-types";
+import { NetworkType, getNetworkRpcUrls, type ContractAddressCheckerProvider, type LayerswapNetwork } from "@layerswap/widget-types";
 import resolveChain from "./evmUtils/resolveChain";
 import { createPublicClient } from "viem";
 import { resolveFallbackTransport } from "./evmUtils/resolveTransports";
@@ -17,7 +17,7 @@ export class EVMContractAddressProvider implements ContractAddressCheckerProvide
             const chain = resolveChain(network)
             const publicClient = createPublicClient({
                 chain,
-                transport: resolveFallbackTransport(network.nodes?.length ? network.nodes : [network.node_url])
+                transport: resolveFallbackTransport(getNetworkRpcUrls(network))
             })
             const bytecode = await publicClient.getCode({
                 address: address as `0x${string}`

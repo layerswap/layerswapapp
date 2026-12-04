@@ -5,8 +5,8 @@ import type {
     WalletInitContext,
     WalletProvider,
 } from '@layerswap/wallet-core/types'
-import { LazyBalanceProvider, LazyGasProvider, NetworkType, type WalletConnectConfig, type LayerswapNetwork } from '@layerswap/widget-types'
-import { id } from './constants'
+import { LazyBalanceProvider, LazyGasProvider, type WalletConnectConfig, type LayerswapNetwork } from '@layerswap/widget-types'
+import { id, isStellarNetwork } from './constants'
 import { createStellarConnection } from './service/createStellarConnection'
 import { stellarKitManager } from './service/stellarKitManager'
 import { createStellarTransfer } from './transferProvider/createStellarTransfer'
@@ -44,7 +44,7 @@ export function createStellarProvider<Network extends LayerswapNetwork = Layersw
 
     const defaultBalanceProviders = [
         new LazyBalanceProvider(
-            network => network.type === NetworkType.Stellar,
+            isStellarNetwork,
             () => import('./stellarBalanceProvider').then(module => new module.StellarBalanceProvider()),
         ),
     ]
@@ -54,7 +54,7 @@ export function createStellarProvider<Network extends LayerswapNetwork = Layersw
 
     const defaultGasProviders = [
         new LazyGasProvider(
-            network => network.type === NetworkType.Stellar,
+            isStellarNetwork,
             () => import('./stellarGasProvider').then(module => new module.StellarGasProvider()),
         ),
     ]

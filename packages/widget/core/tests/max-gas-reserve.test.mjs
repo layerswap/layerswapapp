@@ -33,7 +33,7 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
 `)}`
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   const parent = context.parentURL ?? ''
-  if (parent.endsWith('/components/Input/Amount/MinMax.js') && (specifier === '@layerswap/ui-kit' || [
+  if (parent.endsWith('/components/Input/Amount/MinMax.js') && (specifier === '@layerswap/ui-kit/internal' || [
     '/context/swapAccounts', '/hooks/useWallet', '/lib/balances/useBalance',
   ].some(path => specifier.endsWith(path)))) return { url: mockUrl, shortCircuit: true }
   if (parent.includes('/dist/esm/') && specifier.endsWith('/resolvers/resolverService')) {

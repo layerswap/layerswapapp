@@ -51,12 +51,12 @@ import { createTronDescriptor } from "./descriptors/tron";
 import type { StellarProviderConfig } from "@layerswap/wallet-stellar";
 import { createStellarDescriptor } from "./descriptors/stellar";
 
-import { WalletProviderDescriptor, WalletProvider, WalletWrapper } from "@layerswap/wallet-core/types"
+import type { WalletProviderEntry } from "@layerswap/wallet-core/types"
 import { registerDefaultWalletConnectChains } from './walletConnectRegistry'
 export { registerDefaultWalletConnectChains }
 
 export { defineWalletDescriptor } from "./descriptors/defineWalletDescriptor";
-export type { DescriptorNetworkOptions, DefaultWalletDescriptor } from "./descriptors/defineWalletDescriptor";
+export type { DefaultWalletDescriptor } from "./descriptors/defineWalletDescriptor";
 
 export { createBitcoinDescriptor };
 export type { BitcoinProviderConfig };
@@ -143,7 +143,7 @@ export function getDefaultProviders(config: DefaultWalletConfig = {}) {
     registerDefaultWalletConnectChains()
     const { walletConnect, ton, immutablePassport } = config;
 
-    const providers: ((WalletProvider | WalletWrapper | WalletProviderDescriptor) & { id: DefaultWalletProviderId })[] = [
+    const providers: (WalletProviderEntry & { id: DefaultWalletProviderId })[] = [
         // EVM — eager (common case, kept on the initial bundle).
         createEVMProvider({
             walletConnectConfigs: walletConnect,

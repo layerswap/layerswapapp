@@ -1,9 +1,9 @@
-import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
+import { NetworkType, getNetworkRpcUrls, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { RequestAdditionalConnectorsParams, RequestAdditionalConnectorsResult, WalletConnectionProvider, WalletConnectionService } from "@layerswap/wallet-core/types";
 import { sleep } from "@layerswap/utils"
-import { isWalletConnectRegistryConnector, isProviderConnectReady } from "@layerswap/wallet-core"
+import { createNetworkNamesGate, isWalletConnectRegistryConnector, isProviderConnectReady, networkNamesOfType } from "@layerswap/wallet-core"
 import { Address } from "@layerswap/utils"
-import { getEvmConfig, walletClientToSigner } from '@layerswap/wallet-evm'
+import { findEthereumNetwork, getEvmConfig, walletClientToSigner } from '@layerswap/wallet-evm'
 import { getChainId, getWalletClient, switchChain, type ConnectorAlreadyConnectedError, } from '@wagmi/core'
 import type { ParadexAccount } from './paradexActiveStore'
 import { ParadexAccountMapper, type ParadexAccountMap } from './ParadexAccountMapper'
@@ -49,15 +49,13 @@ type ResolveWalletsListProps = {
  */
 export class ParadexConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<RuntimeDeps, Network> {
     private _networks: Network[] = []
-    private _networksKey = ''
+    private readonly _networksChanged = createNetworkNamesGate()
     private _deps: RuntimeDeps = {}
     private readonly _accounts = new ParadexAccountMapper()
 
     setNetworks(networks: Network[]): void {
-        const key = networks.map(network => network.name).join('|')
-        if (this._networksKey === key) return
+        if (!this._networksChanged(networks)) return
         this._networks = networks
-        this._networksKey = key
     }
 
     configure(deps: RuntimeDeps): void {
@@ -86,12 +84,8 @@ export class ParadexConnectionService<Network extends LayerswapNetwork = Layersw
         return this._networks.find(network => network.type === NetworkType.Starknet)
     }
 
-    getEvmNetwork(): Network | undefined {
-        return this._networks.find(network => network.type === NetworkType.EVM && [1, 11155111].includes(Number(network.chain_id)))
-    }
-
     getSupportedNetworks(): string[] {
-        return this._networks.filter(network => network.type === NetworkType.Paradex).map(network => network.name)
+        return networkNamesOfType(this._networks, NetworkType.Paradex)
     }
 
     getProviderIcon(): string | undefined {
@@ -141,7 +135,7 @@ export class ParadexConnectionService<Network extends LayerswapNetwork = Layersw
         )
         if (!wallet) return undefined
         const displayName = `${wallet.id} (${new Address(l1Account, undefined, provider.name).toShortString()})`
-        const evmNetwork = this.getEvmNetwork()
+        const evmNetwork = findEthereumNetwork(this._networks)
         return {
             ...wallet,
             // Paradex transactions execute on a derived account, not directly
@@ -238,7 +232,7 @@ export class ParadexConnectionService<Network extends LayerswapNetwork = Layersw
                 const connectionResult = evmProvider.connectWallet && await evmProvider.connectWallet({ connector })
                 if (!connectionResult) return
                 if (!existingAccounts?.[connectionResult.address?.toLowerCase()]) {
-                    const l1Network = this.getEvmNetwork()
+                    const l1Network = findEthereumNetwork(this._networks)
                     const l1ChainId = Number(l1Network && l1Network.chain_id)
                     if (!Number(l1ChainId)) throw Error('Could not find ethereum network')
 
@@ -290,7 +284,7 @@ export class ParadexConnectionService<Network extends LayerswapNetwork = Layersw
                 if (!existingAccounts?.[connectionResult.address?.toLowerCase()]) {
                     if (!snAccount) throw Error('Starknet account not found')
                     const starknetNetwork = this.getStarknetNetwork()
-                    if (!starknetNetwork || !(starknetNetwork.nodes?.length ? starknetNetwork.nodes : [starknetNetwork.node_url])[0]) throw Error('Starknet node url not found')
+                    if (!starknetNetwork || !getNetworkRpcUrls(starknetNetwork)[0]) throw Error('Starknet node url not found')
 
                     const { AuthorizeStarknet } = await import('../Authorize/Starknet')
                     const paradexAccount = await AuthorizeStarknet(snAccount as any)

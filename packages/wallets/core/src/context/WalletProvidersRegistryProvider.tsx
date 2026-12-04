@@ -3,7 +3,7 @@ import type { LayerswapNetwork } from '@layerswap/widget-types';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { registerAddressProviders } from "@layerswap/utils";
-import { WalletConnectionProvider, WalletConnectionStore, WalletProviderDescriptor, isWalletProviderDescriptor, } from "@/types/wallet";
+import { WalletConnectionProvider, WalletConnectionStore, WalletProviderDescriptor, WalletProviderEntry, isWalletProviderDescriptor, } from "@/types/wallet";
 import type { WalletProvider, WalletWrapper } from "@/types/provider";
 import { createWalletProvidersRegistry, type WalletProvidersRegistry } from "@/lib/walletConnect/walletProvidersRegistry";
 import { createDescriptorStubStore } from "@/lib/walletConnect/descriptorStubStore";
@@ -12,8 +12,6 @@ import { retryChunkLoad } from "@/lib/chunkLoadRecovery";
 import { scheduleWalletPreload } from "@/lib/walletConnect/scheduleWalletPreload";
 
 type RegistryEntry = { id: string; store: StoreApi<WalletConnectionProvider> }
-
-type ProviderEntry<Network extends LayerswapNetwork = LayerswapNetwork> = WalletProvider<Network> | WalletWrapper | WalletProviderDescriptor<Network>
 
 const WalletProvidersContext = createContext<WalletProvidersRegistry | null>(null)
 const WalletProvidersReadyContext = createContext(false)
@@ -37,8 +35,8 @@ export function DescriptorHydrationBoundary<Network extends LayerswapNetwork = L
     walletProviders,
     children,
 }: {
-    walletProviders: ProviderEntry<Network>[]
-    children: (resolved: ProviderEntry<Network>[]) => ReactNode
+    walletProviders: WalletProviderEntry<Network>[]
+    children: (resolved: WalletProviderEntry<Network>[]) => ReactNode
 }) {
     const [loadedById, setLoadedById] = useState<ReadonlyMap<string, WalletProvider<Network> | WalletWrapper>>(new Map())
     // In-flight loads, deduplicated by id, so concurrent triggers don't double-import the SDK.
@@ -118,7 +116,7 @@ export function WalletProvidersRegistryProvider<Network extends LayerswapNetwork
     walletProviders,
 }: PropsWithChildren<{
     networks: Network[]
-    walletProviders: ProviderEntry<Network>[]
+    walletProviders: WalletProviderEntry<Network>[]
 }>) {
     const walletProvidersRegistry = useMemo(() => createWalletProvidersRegistry(), [])
     registerAddressProviders(walletProviders.flatMap(provider => {

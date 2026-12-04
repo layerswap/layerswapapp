@@ -1,4 +1,4 @@
-import { WalletIcon } from '@layerswap/ui-kit';
+import { WalletIcon } from '@layerswap/ui-kit/internal';
 import { TransferBlock } from '../TransferBlock';
 import type { Network } from '@layerswap/widget-types';
 import { Loader2 } from 'lucide-react';

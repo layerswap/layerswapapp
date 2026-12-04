@@ -2,13 +2,13 @@ import {
     Popover,
     PopoverContent,
     PopoverTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import {
     CommandItem,
     CommandList,
     CommandWrapper,
-} from '@layerswap/ui-kit';
-import { ImageWithFallback } from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
+import { ImageWithFallback } from '@layerswap/ui-kit/internal';
 import type { Network, Token } from '@layerswap/widget-types';
 import { ChevronDown } from 'lucide-react';
 export function ManualSourceSelectorView({

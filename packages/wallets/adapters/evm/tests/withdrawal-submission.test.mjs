@@ -29,6 +29,8 @@ const { browserOnlyMiddleware } = loadProvider('../../../../utils/src/common.ts'
     './formatUnits.js': { formatUnits },
     './parseUnits.js': { parseUnits: () => 0n },
 })
+const { default: sleep } = loadProvider('../../../../utils/src/sleep.ts', {})
+const { getNetworkRpcUrls } = loadProvider('../../../../widget/types/src/types.ts', {})
 const widgetTypes = {
     ...loadProvider('../../../../widget/types/src/extendedRouteAvailability.ts', {}),
     ...loadProvider('../../../../widget/types/src/resolvers/extendedRoutes.ts', {}),
@@ -80,7 +82,8 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
         return { status: 'ok', transactionID: 'accepted' }
     }
     const common = {
-        '@layerswap/widget-types': { NetworkType: { Hyperliquid: 'hyperliquid' } },
+        '@layerswap/widget-types': { NetworkType: { Hyperliquid: 'hyperliquid' }, getNetworkRpcUrls },
+        '@layerswap/utils': { sleep },
         '@wagmi/core': { switchChain: async () => {}, getWalletClient: async () => ({}) },
         '../../evmUtils/resolveError': { isEvmUserRejection: () => false },
         '@layerswap/wallet-core/errors': { userRejectedError: () => assert.fail('not a rejection') },

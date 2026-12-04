@@ -1,4 +1,5 @@
 import type { WalletConnectionProvider, WalletModalConnector, } from "@layerswap/wallet-core/types";
+import { isUserRejection } from "@layerswap/wallet-core/errors";
 
 export type RecentConnector = {
     providerName?: string;
@@ -46,10 +47,8 @@ export const getConnectionError = (error: any) => {
 
     if (
         error?.name === "WalletWindowClosedError"
-        || message.includes("rejected")
-        || message.includes("denied")
-        || message.includes("declined")
-        || message.includes("cancelled")
+        || isUserRejection(error)
+        || /rejected|denied|declined|cancelled/.test(message)
     ) {
         return "You've declined the wallet connection request"
     }

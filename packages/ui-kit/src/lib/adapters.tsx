@@ -1,6 +1,6 @@
 "use client"
 import { createContext, useContext, useMemo, type ReactNode } from "react"
-import { Address, shortenString } from "@layerswap/utils"
+import { Address, shortenString, type AddressNetwork } from "@layerswap/utils"
 import type { LayerswapNetwork, LayerswapToken, Wallet } from "@layerswap/widget-types"
 import type { WalletConnectionProvider } from "@layerswap/wallet-core/types"
 
@@ -29,16 +29,15 @@ export type RenderSaveFormProps = {
 export type WalletListAdapters = {
     networks: LayerswapNetwork[]
     connect: (provider?: WalletConnectionProvider, context?: { layout?: "overlay" | "standalone" }) => Promise<Wallet | undefined>
-    getNetworkId: (network: LayerswapNetwork) => string
     useWalletBalance: (args: { address?: string; network?: LayerswapNetwork; token?: LayerswapToken }) => WalletBalanceResult
-    useAddressLabel: (address?: string | null, network?: { name: string; type: string } | null, providerName?: string) => AddressLabelResult
-    useAddressName: (address?: string | null, network?: { name: string; type: string } | null, providerName?: string) => string | undefined
+    useAddressLabel: (address?: string | null, network?: AddressNetwork | null, providerName?: string) => AddressLabelResult
+    useAddressName: (address?: string | null, network?: AddressNetwork | null, providerName?: string) => string | undefined
     renderSaveForm?: (props: RenderSaveFormProps) => ReactNode
 }
 
 const defaultUseWalletBalance = (): WalletBalanceResult => ({ formatted: undefined, isLoading: false })
 
-const defaultUseAddressLabel = (address?: string | null, network?: { name: string; type: string } | null, providerName?: string): AddressLabelResult => {
+const defaultUseAddressLabel = (address?: string | null, network?: AddressNetwork | null, providerName?: string): AddressLabelResult => {
     if (!address) return { name: undefined, labeled: '' }
     if (!network && !providerName) return { name: undefined, labeled: shortenString(address) }
     return { name: undefined, labeled: new Address(address, network ?? null, providerName!).toShortString() }
@@ -47,7 +46,6 @@ const defaultUseAddressLabel = (address?: string | null, network?: { name: strin
 const defaultAdapters: WalletListAdapters = {
     networks: [],
     connect: async () => undefined,
-    getNetworkId: (network) => network.name,
     useWalletBalance: defaultUseWalletBalance,
     useAddressLabel: defaultUseAddressLabel,
     useAddressName: () => undefined,

@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 import { cn } from "@layerswap/utils"
-import { useWidgetContainer } from "@/lib/portal"
+import { usePortalContainer } from "@/lib/portal"
 
 function Popover({
   ...props
@@ -24,7 +24,7 @@ function PopoverContent({
   container,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content> & { container?: HTMLElement | null }) {
-  const widgetContainer = useWidgetContainer()
+  const widgetContainer = usePortalContainer()
   const resolvedContainer = container !== undefined ? container : widgetContainer
   return (
     <PopoverPrimitive.Portal container={resolvedContainer ?? undefined}>

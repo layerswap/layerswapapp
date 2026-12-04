@@ -1,7 +1,7 @@
-import { isTestnetApi } from '@layerswap/utils';
+import { isTestnetApi, isValidAddress } from '@layerswap/utils';
 import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { WalletConnectionProvider, WalletConnectionService, WalletModalConnector } from "@layerswap/wallet-core/types";
-import { walletIconResolver } from "@layerswap/wallet-core";
+import { createNetworkNamesGate, networkNamesOfType, walletIconResolver } from "@layerswap/wallet-core";
 import {
     connect,
     disconnect,
@@ -9,7 +9,6 @@ import {
     type Connector,
 } from '@bigmi/client'
 import { name as PROVIDER_NAME, id as PROVIDER_ID } from '../constants'
-import { isBitcoinAddressValid } from '../utils/isValidAddress'
 import { getBitcoinConfig, hasBitcoinConfig } from './getBitcoinConfig'
 import { useBitcoinStore } from './bitcoinStore'
 
@@ -21,14 +20,12 @@ type RuntimeDeps = {
 
 export class BitcoinConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<RuntimeDeps, Network> {
     private _networks: Network[] = []
-    private _networksKey = ''
+    private readonly _networksChanged = createNetworkNamesGate()
     private _deps: RuntimeDeps = {}
 
     setNetworks(networks: Network[]): void {
-        const key = networks.map(network => network.name).join('|')
-        if (this._networksKey === key) return
+        if (!this._networksChanged(networks)) return
         this._networks = networks
-        this._networksKey = key
     }
 
     configure(deps: RuntimeDeps): void {
@@ -36,10 +33,7 @@ export class BitcoinConnectionService<Network extends LayerswapNetwork = Layersw
     }
 
     getCommonSupportedNetworks(): string[] {
-        return this._networks
-            .filter(network => network.type === NetworkType.Bitcoin)
-            .map(network => network.name)
-            .filter((id): id is string => !!id)
+        return networkNamesOfType(this._networks, NetworkType.Bitcoin)
     }
 
     getProviderIcon(): string | undefined {
@@ -124,7 +118,7 @@ export class BitcoinConnectionService<Network extends LayerswapNetwork = Layersw
             if (!network) throw new Error('Network not found')
 
             const isTestnet = isTestnetApi()
-            if (address && !isBitcoinAddressValid(address, isTestnet)) {
+            if (address && !isValidAddress({ address, network })) {
                 await disconnect(config, { connector })
                 throw new Error(`Please switch the network in your wallet to ${isTestnet ? 'Testnet' : 'Mainnet'} and click connect again`)
             }

@@ -1,5 +1,5 @@
 import { type Wallet } from '../wallet';
-import { LayerswapNetwork, NetworkRoute, LayerswapToken } from "../types"
+import { LayerswapNetwork, NetworkRoute, LayerswapToken, type LayerswapNetworkWithTokens } from "../types"
 import { TokenBalance } from "./balanceModels"
 
 export type TransferProps = {
@@ -22,7 +22,7 @@ export type TransferProps = {
     destinationNetwork?: LayerswapNetwork
     destinationToken?: LayerswapToken
     /** Settings networks, for per-network endpoint overrides. Optional. */
-    networks?: (LayerswapNetwork & { tokens: LayerswapToken[] })[]
+    networks?: LayerswapNetworkWithTokens[]
     /** Address that owns the source balance, when it differs from the signing wallet
      *  (e.g. an off-chain account a routed source draws from). Optional. */
     sourceAddress?: string

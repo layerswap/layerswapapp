@@ -8,8 +8,8 @@ import { Partner } from "@/Models/Partner"
 import { ChevronRightIcon } from 'lucide-react'
 import StatusIcon from "./StatusIcons"
 import { FC } from "react"
-import { ImageWithFallback } from "@layerswap/ui-kit";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit"
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit/internal"
 import { truncateDecimals } from "@layerswap/utils"
 
 type SwapInfoProps = {

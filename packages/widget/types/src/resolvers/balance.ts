@@ -1,11 +1,11 @@
 import { TokenBalance } from "./balanceModels";
-import { LayerswapNetwork, LayerswapToken } from "../types";
+import { LayerswapNetwork, LayerswapToken, type LayerswapNetworkWithTokens } from "../types";
 import { extractErrorDetails } from "./errorUtils";
 import { classifyNodeError } from "./nodeErrorClassifier";
 
 export abstract class BalanceProvider {
-    abstract supportsNetwork: (network: LayerswapNetwork & { tokens: LayerswapToken[] }) => boolean
-    abstract fetchBalance: (address: string, network: LayerswapNetwork & { tokens: LayerswapToken[] }, options?: { timeoutMs?: number, retryCount?: number }) => Promise<TokenBalance[] | null | undefined>
+    abstract supportsNetwork: (network: LayerswapNetworkWithTokens) => boolean
+    abstract fetchBalance: (address: string, network: LayerswapNetworkWithTokens, options?: { timeoutMs?: number, retryCount?: number }) => Promise<TokenBalance[] | null | undefined>
     // Not reported here: BalanceResolver reports one error per fetch listing every
     // failed token, instead of one report per token.
     protected resolveTokenBalanceFetchError = (err: Error, token: LayerswapToken, network: LayerswapNetwork, isNativeCurrency?: boolean) => {

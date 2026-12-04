@@ -1,5 +1,6 @@
-import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
+import { NetworkType, getNetworkRpcUrls, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { EnsureWalletChainOptions, WalletConnectionProvider, WalletConnectionService } from "@layerswap/wallet-core/types";
+import { networkNamesOfType } from "@layerswap/wallet-core";
 import { sleep } from "@layerswap/utils"
 import type { FuelConnector } from '@fuel-ts/account'
 import { Address } from '@fuel-ts/address'
@@ -30,7 +31,7 @@ export class FuelConnectionService<Network extends LayerswapNetwork = LayerswapN
     private getKnownNetworks(): KnownFuelNetwork[] {
         return this._networks.filter(network => network.type === NetworkType.Fuel).map(network => ({
             chainId: network.chain_id,
-            rpcUrls: network.nodes?.length ? network.nodes : [network.node_url],
+            rpcUrls: getNetworkRpcUrls(network),
         }))
     }
 
@@ -49,10 +50,7 @@ export class FuelConnectionService<Network extends LayerswapNetwork = LayerswapN
     }
 
     private getSupportedNetworks(): string[] {
-        return this._networks
-            .filter(network => network.type === NetworkType.Fuel)
-            .map(network => network.name)
-            .filter((id): id is string => !!id)
+        return networkNamesOfType(this._networks, NetworkType.Fuel)
     }
 
     getNetworkIcon(): string | undefined {

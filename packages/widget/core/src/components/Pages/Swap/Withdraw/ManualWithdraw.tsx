@@ -5,7 +5,7 @@ import { ManualSourceSelectorView } from './Presentation/ManualSourceSelectorVie
 import { DepositQRCodeView } from './Presentation/DepositQRCodeView';
 import { ManualDepositButtonView } from './Presentation/ManualDepositButtonView';
 import { Partner } from '@/Models/Partner';
-import { ExtendedAddress } from '@layerswap/ui-kit';
+import { ExtendedAddress } from '@layerswap/ui-kit/internal';
 import { Widget } from '@/components/Widget/Index';
 import { useAsyncModal } from '@/context/asyncModal';
 import { useInitialSettings } from '@/context/settings';
@@ -21,7 +21,7 @@ import {
     SwapQuote,
 } from '@/lib/apiClients/layerSwapApiClient';
 import { useCopyClipboard } from '@layerswap/utils/react';
-import { CopyButton } from '@layerswap/ui-kit';
+import { CopyButton } from '@layerswap/ui-kit/internal';
 import {
     Network,
     NetworkRoute,

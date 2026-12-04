@@ -1,15 +1,15 @@
 import { MenuIcon } from "lucide-react";
-import ColorSchema from "./ColorSchema";
+import { ThemeStyle } from "@layerswap/ui-kit/internal";
 import AppSettings from "../lib/AppSettings";
 import { FC } from "react";
-import { WalletIcon } from "@layerswap/ui-kit";
+import { WalletIcon } from "@layerswap/ui-kit/internal";
 import { PoweredByFooter } from "./Widget/Footer";
 import clsx from "clsx";
 export const WidgetLoading: FC = () => {
     const isFooterSticky = (AppSettings.ThemeData?.enablePortal && AppSettings.ThemeData?.enablePortal == true) ?? false
     return (
         <>
-            <ColorSchema themeData={AppSettings.ThemeData} />
+            <ThemeStyle theme={AppSettings.ThemeData} />
             <div className="relative w-fit h-fit max-w-lg mx-auto">
                 {
                     AppSettings.ThemeData?.enableWideVersion &&

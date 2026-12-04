@@ -1,4 +1,4 @@
-import { AddressUtilsProvider, AddressUtilsProviderProps, AddressSelectionMode } from "@/types";
+import { AddressNetwork, AddressUtilsProvider, AddressUtilsProviderProps, AddressSelectionMode } from "@/types";
 
 export class AddressUtilsResolver {
     private providers: AddressUtilsProvider[];
@@ -15,8 +15,8 @@ export class AddressUtilsResolver {
         }
     }
 
-    private supportsNetwork(provider: AddressUtilsProvider, network: { name: string; type: string }): boolean {
-        return provider.networkType === network.type || provider.supportsNetwork(network);
+    private supportsNetwork(provider: AddressUtilsProvider, network: AddressNetwork): boolean {
+        return provider.networkType === network.type || !!provider.supportsNetwork?.(network);
     }
 
     /** Which network type(s) a raw address string matches, and how its scope is picked.
@@ -41,7 +41,7 @@ export class AddressUtilsResolver {
 
     /** Default selection for a `Networks`-mode address among `candidates` (already scoped to type/availability).
      *  `defaultScope: 'primary'` => the primary subset when present; otherwise all candidates. */
-    defaultNetworkScope(type: string, candidates: { name: string; type: string }[]): string[] {
+    defaultNetworkScope(type: string, candidates: AddressNetwork[]): string[] {
         if (this.providers.find(p => p.networkType === type)?.defaultScope === 'primary') {
             const typeName = String(type).toLowerCase();
             const primaries = candidates

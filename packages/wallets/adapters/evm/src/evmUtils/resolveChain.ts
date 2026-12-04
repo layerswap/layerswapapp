@@ -1,5 +1,5 @@
 import { resolveEVMGasPolicy } from "../gasProviders/evmGasPolicies";
-import { ErrorHandler, type LayerswapNetwork } from "@layerswap/widget-types";
+import { ErrorHandler, getNetworkRpcUrls, type LayerswapNetwork } from "@layerswap/widget-types";
 import { defineChain } from "viem"
 
 export default function resolveChain(network: LayerswapNetwork) {
@@ -28,8 +28,8 @@ export default function resolveChain(network: LayerswapNetwork) {
             decimals: network.token.decimals,
         },
         rpcUrls: {
-            default: { http: [...(network.nodes?.length ? network.nodes : [network.node_url])] },
-            public: { http: [...(network.nodes?.length ? network.nodes : [network.node_url])] },
+            default: { http: [...getNetworkRpcUrls(network)] },
+            public: { http: [...getNetworkRpcUrls(network)] },
         },
         ...(blockExplorerUrl ? {
             blockExplorers: {

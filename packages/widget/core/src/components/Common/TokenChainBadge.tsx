@@ -1,5 +1,5 @@
 import { FC } from "react";
-import { ImageWithFallback } from "@layerswap/ui-kit";
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 
 type TokenChainBadgeProps = {
     tokenLogo?: string;

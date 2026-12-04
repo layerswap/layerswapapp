@@ -2,9 +2,9 @@ import {
     Popover,
     PopoverContent,
     PopoverTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import QRIcon from '@/components/Icons/QRIcon';
-import { StyledQRCode } from '@layerswap/ui-kit';
+import { StyledQRCode } from '@layerswap/ui-kit/internal';
 export function DepositQRCodeView({
     depositAddress,
     showQR = false,

@@ -10,10 +10,6 @@ export class StellarAddressUtilsProvider implements AddressUtilsProvider {
     readonly selection = AddressSelectionMode.Networks;
     readonly defaultScope = 'primary' as const;
 
-    supportsNetwork(network: { name: string; type: string; token?: unknown }): boolean {
-        return network.type === NetworkType.Stellar;
-    }
-
     isValidAddress({ address }: AddressUtilsProviderProps): boolean {
         return !!address && isValidStellarAddress(address);
     }

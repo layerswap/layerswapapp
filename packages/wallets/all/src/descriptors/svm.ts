@@ -1,7 +1,7 @@
 import { NetworkType } from '@layerswap/widget-types'
 import type { WalletConnectConfig } from "@layerswap/wallet-evm"
 import { solanaWalletConnectChain } from '@layerswap/wallet-svm'
-import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { hasStorageKey } from "./persistedSession"
 
 /**
@@ -10,8 +10,7 @@ import { hasStorageKey } from "./persistedSession"
  * by `SolanaWalletConnectAdapter` (~138 KB parsed) out of the host's entry
  * chunk.
  */
-export function createSVMDescriptor(walletConnectConfigs?: WalletConnectConfig, options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
-    const supportedNetworks = options?.supportedNetworks
+export function createSVMDescriptor(walletConnectConfigs?: WalletConnectConfig): DefaultWalletDescriptor {
     return defineWalletDescriptor({
         id: 'solana',
         supportedNetworkTypes: [NetworkType.Solana],
@@ -22,9 +21,6 @@ export function createSVMDescriptor(walletConnectConfigs?: WalletConnectConfig, 
                 networkTypes: [solanaWalletConnectChain.networkType],
             },
         },
-        autofillSupportedNetworks: supportedNetworks,
-        withdrawalSupportedNetworks: supportedNetworks,
-        asSourceSupportedNetworks: supportedNetworks,
         // `STORAGE_KEY` in wallet-svm's svmAdapterManager — persisted only
         // after a selection actually connected, so it's a reliable
         // restorable-session hint.

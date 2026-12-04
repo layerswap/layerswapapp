@@ -1,7 +1,7 @@
 import { FC, useState } from 'react'
 import clsx from 'clsx'
 import { BookmarkPlus } from 'lucide-react'
-import { FilledX } from "@layerswap/ui-kit";
+import { FilledX } from "@layerswap/ui-kit/internal";
 import { useAddressBookStore, NAME_MAX, COUNTER_SHOW_AT } from '@/stores/addressBookStore'
 import SecondaryButton from '../Buttons/secondaryButton'
 import { addressSelectionType, AddressSelectionMode } from '@layerswap/utils'

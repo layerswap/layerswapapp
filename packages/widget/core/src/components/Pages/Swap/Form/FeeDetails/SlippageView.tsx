@@ -9,12 +9,12 @@ import {
     Popover,
     PopoverContent,
     PopoverTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 
 type SlippageProps = {
     quoteData: SwapQuote | undefined;

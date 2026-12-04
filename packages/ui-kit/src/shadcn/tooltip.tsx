@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 import { cn } from "@layerswap/utils"
-import { useWidgetContainer } from "@/lib/portal"
+import { usePortalContainer } from "@/lib/portal"
 
 type TooltipDefaults = {
   root?: Partial<TooltipProps>
@@ -119,7 +119,7 @@ function TooltipContent(contentProps: TooltipContentProps) {
     container,
     ...props
   } = { ...contentDefaults, ...contentProps }
-  const widgetContainer = useWidgetContainer()
+  const widgetContainer = usePortalContainer()
   const resolvedContainer = container !== undefined ? container : widgetContainer
   return (
     <TooltipPrimitive.Portal container={resolvedContainer ?? undefined}>

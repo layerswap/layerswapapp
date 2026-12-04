@@ -1,7 +1,7 @@
 import { SwapStatus } from '@layerswap/widget-types';
 import { FC, useState } from 'react'
 import { SwapResponse, TransactionType } from '@/lib/apiClients/layerSwapApiClient';
-import { CopyButton } from "@layerswap/ui-kit";
+import { CopyButton } from "@layerswap/ui-kit/internal";
 import StatusIcon from './StatusIcons';
 import { ExternalLink } from 'lucide-react';
 import isGuid from '@/components/utils/isGuid';
@@ -16,7 +16,7 @@ import SecondaryButton from '@/components/Buttons/secondaryButton';
 import { getExplorerUrl, shortenString } from '@layerswap/utils';
 import useWallet from '@/hooks/useWallet';
 import { Address } from '@/lib/address/Address';
-import { AddressIcon, WalletIconView, ExtendedAddress } from '@layerswap/ui-kit';
+import { AddressIcon, WalletIconView, ExtendedAddress } from '@layerswap/ui-kit/internal';
 import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 
 type Props = {

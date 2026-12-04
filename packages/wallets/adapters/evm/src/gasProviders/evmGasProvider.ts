@@ -1,4 +1,4 @@
-import { GasProvider, GasProps, NetworkType, LayerswapNetwork, LayerswapToken } from "@layerswap/widget-types";
+import { GasProvider, GasProps, LayerswapNetwork, LayerswapToken, getNetworkRpcUrls } from "@layerswap/widget-types";
 import { PublicClient, createPublicClient, encodeFunctionData, formatUnits, erc20Abi } from "viem";
 import { resolveOpStackFees, resolveOpStackL1Fee, resolveOpStackOperatorFee, type OpStackFees } from './resolveOpStackAdditionalFees'
 import { parseNativeAmount } from '../evmUtils/parseNativeAmount'
@@ -11,6 +11,7 @@ import { resolveEVMGasPolicy } from "./evmGasPolicies";
 import { resolveEVMFeeData } from "./resolveEVMFeeData";
 import { resolveEVMTransactionRequest } from "../transferProvider/resolveEVMTransactionRequest";
 import { resolveTokenPaidGas } from "./resolveTokenPaidGas";
+import { isEvmTokenNetwork } from "../constants";
 
 type GasTransaction = ReturnType<typeof resolveEVMTransactionRequest>
 
@@ -21,9 +22,7 @@ type ResolvedGas = {
 }
 
 export class EVMGasProvider implements GasProvider {
-    supportsNetwork(network: LayerswapNetwork): boolean {
-        return network.type === NetworkType.EVM && !!network.token
-    }
+    supportsNetwork = isEvmTokenNetwork
 
     getGas = async ({ address, network, token, recipientAddress, callData, amount, amountInBaseUnits, wallet }: GasProps) => {
 
@@ -40,7 +39,7 @@ export class EVMGasProvider implements GasProvider {
 
             const publicClient = createPublicClient({
                 chain: resolveChain(network),
-                transport: resolveFallbackTransport(network.nodes?.length ? network.nodes : [network.node_url]),
+                transport: resolveFallbackTransport(getNetworkRpcUrls(network)),
             })
 
             const opStackFees = resolveOpStackFees(network, resolveEVMGasPolicy(chainId))

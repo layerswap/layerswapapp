@@ -3,6 +3,7 @@ export type {
     WalletConnectionService,
     WalletProviderStoreRegistry,
     WalletProviderDescriptor,
+    WalletProviderEntry,
     WalletProviderCapabilities,
     WalletConnectionProviderProps,
     WalletConnectionProvider,

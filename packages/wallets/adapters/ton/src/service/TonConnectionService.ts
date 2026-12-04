@@ -1,7 +1,7 @@
 import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { WalletConnectionProvider, WalletConnectionService } from "@layerswap/wallet-core/types";
 import type { WalletModalConnector } from "@layerswap/wallet-core/types"
-import { connectModalStore } from "@layerswap/wallet-core"
+import { connectModalStore, createNetworkNamesGate, networkNamesOfType } from "@layerswap/wallet-core"
 import { resolveWalletIconString } from "@layerswap/wallet-core"
 import { isWalletInfoInjectable, isWalletInfoRemote, type Wallet as TonWallet, type WalletInfo, type WalletInfoRemote, } from '@tonconnect/sdk'
 import { Address } from '@ton/core'
@@ -18,14 +18,12 @@ type RuntimeDeps = {
 
 export class TonConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<RuntimeDeps, Network> {
     private _networks: Network[] = []
-    private _networksKey = ''
+    private readonly _networksChanged = createNetworkNamesGate()
     private _deps: RuntimeDeps = {}
 
     setNetworks(networks: Network[]): void {
-        const key = networks.map(network => network.name).join('|')
-        if (this._networksKey === key) return
+        if (!this._networksChanged(networks)) return
         this._networks = networks
-        this._networksKey = key
     }
 
     configure(deps: RuntimeDeps): void {
@@ -38,10 +36,7 @@ export class TonConnectionService<Network extends LayerswapNetwork = LayerswapNe
     }
 
     private getSupportedNetworks(): string[] {
-        return this._networks
-            .filter(network => network.type === NetworkType.TON)
-            .map(network => network.name)
-            .filter((id): id is string => !!id)
+        return networkNamesOfType(this._networks, NetworkType.TON)
     }
 
     getProviderIcon(): string | undefined {

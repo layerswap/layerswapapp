@@ -1,12 +1,11 @@
-import { GasProps, GasProvider, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
+import { GasProps, GasProvider } from "@layerswap/widget-types";
 import { transactionBuilderForGas } from "./utils";
 import { formatUnits } from "@layerswap/utils";
 import { ErrorHandler } from "@layerswap/widget-types";
+import { isSolanaNetwork } from "./constants";
 
 export class SolanaGasProvider implements GasProvider {
-    supportsNetwork(network: LayerswapNetwork): boolean {
-        return network.type === NetworkType.Solana
-    }
+    supportsNetwork = isSolanaNetwork
 
     getGas = async ({ address, network, token }: GasProps) => {
         if (!address)

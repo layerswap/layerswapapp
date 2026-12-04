@@ -1,7 +1,7 @@
 import { FC } from 'react'
 import clsx from 'clsx'
-import { ImageWithFallback } from "@layerswap/ui-kit";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit"
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit/internal"
 import type { ScopeItem } from './useAddressScope'
 
 type Props = {
