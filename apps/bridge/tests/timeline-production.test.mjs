@@ -117,6 +117,7 @@ const { browserOnlyMiddleware } = loadSource('../../../utils/src/common.ts', {
 const { resolveSwapFlow } = loadSource('components/utils/resolveSwapFlow.ts');
 const addressModule = loadSource('../../../utils/src/address/Address.ts', {
     './validator': { isValidAddress: () => false },
+    '@/shortenString': loadSource('../../../utils/src/shortenString.ts'),
     './formatter': {
         addressFormat: ({ address, network }) => network?.type === 'evm' ? address.toLowerCase() : address,
     },
