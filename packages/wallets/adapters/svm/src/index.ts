@@ -1,24 +1,23 @@
-import { NetworkType, type WalletConnectConfig } from '@layerswap/widget-types';
+import { type WalletConnectConfig, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { WalletConnectionStore, WalletConnectionProviderProps } from "@layerswap/wallet-core/types"
 import type { WalletProvider, WalletInitContext, BaseWalletProviderConfig } from "@layerswap/wallet-core/types"
-import { type NetworkWithTokens } from "@layerswap/widget-types";
 import { LazyGasProvider } from "@layerswap/widget-types";
 import { SolanaBalanceProvider } from "./svmBalanceProvider"
 import { createSvmTransfer } from "./transferProvider/createSvmTransfer"
 import { createSvmConnection } from "./service/createSvmConnection"
 import { retryInitOnModalOpen } from "@layerswap/wallet-core/chunkLoadRecovery"
 import { initSvmProvider } from "./init"
-import { id } from "./constants"
+import { id, isSolanaNetwork } from "./constants"
 
 export type { WalletConnectConfig }
 
-export type SVMProviderConfig<Network = NetworkWithTokens> = BaseWalletProviderConfig<Network> & {
+export type SVMProviderConfig<Network extends LayerswapNetwork = LayerswapNetwork> = BaseWalletProviderConfig<Network> & {
     walletConnectConfigs?: WalletConnectConfig
 }
 
 // The literal id in the return type lets `defineWalletDescriptor` in
 // `@layerswap/wallets` verify it matches the descriptor id at compile time.
-export function createSVMProvider<Network = NetworkWithTokens>(
+export function createSVMProvider<Network extends LayerswapNetwork = LayerswapNetwork>(
     config: SVMProviderConfig<Network> = {},
 ): WalletProvider<Network> & { id: typeof id } {
     const {
@@ -49,7 +48,7 @@ export function createSVMProvider<Network = NetworkWithTokens>(
 
     const defaultGasProviders = [
         new LazyGasProvider(
-            (n) => n.type === NetworkType.Solana,
+            isSolanaNetwork,
             () => import("./svmGasProvider").then(m => new m.SolanaGasProvider())
         )
     ]

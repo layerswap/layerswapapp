@@ -1,9 +1,11 @@
 "use client";
-import { Context, createContext, Dispatch, FC, SetStateAction, useContext, useEffect, useMemo, useState } from 'react';
+import { Context, createContext, Dispatch, FC, SetStateAction, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeData, THEME_COLORS, LayerswapWidgetConfig, type DepositProps } from '@layerswap/widget';
 import { InitialSettings } from '@layerswap/widget/types';
+import type { LayerswapConnectMode } from '@layerswap/ui-kit';
 
-export type WidgetType = 'swap' | 'deposit';
+export type WidgetType = 'swap' | 'deposit' | 'connect';
+export type ConnectMode = LayerswapConnectMode;
 
 export type PlaygroundDepositProps = Omit<DepositProps, 'partner'>;
 
@@ -29,6 +31,7 @@ interface ContextType {
     config: LayerswapWidgetConfig;
     widgetType: WidgetType;
     depositProps: PlaygroundDepositProps;
+    connectMode: ConnectMode;
     updateActionText: (val: string) => void;
     updateShowPanel: (val: boolean) => void;
     updateShowLoading: (val: boolean) => void;
@@ -41,6 +44,7 @@ interface ContextType {
     updateWidgetType: (val: WidgetType) => void;
     updateDepositProp: <K extends keyof PlaygroundDepositProps>(key: K, value: PlaygroundDepositProps[K]) => void;
     updateDepositProps: Dispatch<SetStateAction<PlaygroundDepositProps>>;
+    updateConnectMode: (val: ConnectMode) => void;
     resetData: () => void;
 }
 
@@ -60,15 +64,35 @@ export const ConfigProvider: FC<{ children: React.ReactNode }> = ({ children }) 
     const [initialValues, setInitialSettings] = useState<InitialSettings>({});
     const [widgetType, setWidgetType] = useState<WidgetType>('deposit');
     const [depositProps, setDepositProps] = useState<PlaygroundDepositProps>(DEFAULT_DEPOSIT_PROPS);
-    const bumpWidgetKey = () => {
+    const [connectMode, setConnectMode] = useState<ConnectMode>('modal');
+    const bumpWidgetKey = useCallback(() => {
         setWidgetRenderKey(prev => prev + 1);
-    };
+    }, []);
 
+    // Switching widgets remounts right away.
+    const appliedWidgetType = useRef(widgetType);
     useEffect(() => {
-        bumpWidgetKey()
-    }, [showLoading, initialValues, widgetType, depositProps])
+        if (appliedWidgetType.current === widgetType) return;
+        appliedWidgetType.current = widgetType;
+        bumpWidgetKey();
+    }, [widgetType, bumpWidgetKey]);
 
-    const resetData = () => {
+    // These apply only on mount: remount once editing pauses.
+    const remountInputs = useMemo(
+        () => ({ initialValues, destination: depositProps.destination }),
+        [initialValues, depositProps.destination],
+    );
+    const appliedRemountInputs = useRef(remountInputs);
+    useEffect(() => {
+        if (appliedRemountInputs.current === remountInputs) return;
+        const timer = setTimeout(() => {
+            appliedRemountInputs.current = remountInputs;
+            bumpWidgetKey();
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [remountInputs, bumpWidgetKey]);
+
+    const resetData = useCallback(() => {
         setThemeData({
             theme: {
                 ...THEME_COLORS['default'],
@@ -80,9 +104,10 @@ export const ConfigProvider: FC<{ children: React.ReactNode }> = ({ children }) 
         setActionText('');
         setWidgetType('swap');
         setDepositProps(DEFAULT_DEPOSIT_PROPS);
-    };
+        setConnectMode('modal');
+    }, []);
 
-    function updateTheme<K extends keyof ThemeData>(prop: K, value: ThemeData[K]) {
+    const updateTheme = useCallback(<K extends keyof ThemeData>(prop: K, value: ThemeData[K]) => {
         setThemeData((prev) => {
             const base: ThemeData = prev?.theme ?? THEME_COLORS['default'];
             return {
@@ -93,9 +118,9 @@ export const ConfigProvider: FC<{ children: React.ReactNode }> = ({ children }) 
                 },
             };
         });
-    }
+    }, []);
 
-    const updateInitialValues = <K extends keyof InitialSettings>(key: K, value: InitialSettings[K] | undefined) => {
+    const updateInitialValues = useCallback(<K extends keyof InitialSettings>(key: K, value: InitialSettings[K] | undefined) => {
         setInitialSettings(prev => {
             if (value === undefined) {
                 const { [key]: _, ...rest } = prev;
@@ -103,11 +128,11 @@ export const ConfigProvider: FC<{ children: React.ReactNode }> = ({ children }) 
             }
             return { ...prev, [key]: value };
         });
-    };
+    }, []);
 
-    const updateDepositProp = <K extends keyof PlaygroundDepositProps>(key: K, value: PlaygroundDepositProps[K]) => {
+    const updateDepositProp = useCallback(<K extends keyof PlaygroundDepositProps>(key: K, value: PlaygroundDepositProps[K]) => {
         setDepositProps(prev => ({ ...prev, [key]: value }));
-    };
+    }, []);
 
     const config: LayerswapWidgetConfig = useMemo(() => {
         return {
@@ -117,13 +142,15 @@ export const ConfigProvider: FC<{ children: React.ReactNode }> = ({ children }) 
         }
     }, [themeData, actionText, initialValues])
 
+    const value = useMemo<ContextType>(() => ({
+        themeData: themeData?.theme, themeName: themeData?.themeName, widgetRenderKey, showLoading, showPanel, actionText, initialValues, config,
+        widgetType, depositProps, connectMode,
+        updateTheme, updateWholeTheme: setThemeData, resetData, updateShowLoading: setShowLoading, updateShowPanel: setShowPanel, updateActionText: setActionText, updateInitialValues,
+        updateWidgetType: setWidgetType, updateDepositProp, updateDepositProps: setDepositProps, updateConnectMode: setConnectMode,
+    }), [themeData, widgetRenderKey, showLoading, showPanel, actionText, initialValues, config, widgetType, depositProps, connectMode, updateTheme, resetData, updateInitialValues, updateDepositProp]);
+
     return (
-        <WidgetContext.Provider value={{
-            themeData: themeData?.theme, themeName: themeData?.themeName, widgetRenderKey, showLoading, showPanel, actionText, initialValues, config,
-            widgetType, depositProps,
-            updateTheme, updateWholeTheme: setThemeData, resetData, updateShowLoading: setShowLoading, updateShowPanel: setShowPanel, updateActionText: setActionText, updateInitialValues,
-            updateWidgetType: setWidgetType, updateDepositProp, updateDepositProps: setDepositProps,
-        }}>
+        <WidgetContext.Provider value={value}>
             <>
                 {children}
             </>

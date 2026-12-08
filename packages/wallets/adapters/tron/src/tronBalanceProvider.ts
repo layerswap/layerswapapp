@@ -1,13 +1,11 @@
-import { KnownInternalNames, formatUnits } from "@layerswap/utils";
-import { insertIfNotExists } from "@layerswap/widget-types";
-import { Network, Token } from "@layerswap/widget-types";
+import { formatUnits } from "@layerswap/utils";
+import { insertIfNotExists, LayerswapNetwork, LayerswapToken } from "@layerswap/widget-types";
 import { BalanceProvider, TokenBalance } from "@layerswap/widget-types";
 import { TronWeb } from 'tronweb'
+import { supportsTronBalance } from "./constants"
 
 export class TronBalanceProvider extends BalanceProvider {
-    supportsNetwork: BalanceProvider['supportsNetwork'] = (network) => {
-        return (KnownInternalNames.Networks.TronMainnet.includes(network.name) || KnownInternalNames.Networks.TronTestnet.includes(network.name))
-    }
+    supportsNetwork: BalanceProvider['supportsNetwork'] = supportsTronBalance
 
     fetchBalance: BalanceProvider['fetchBalance'] = async (address, network) => {
         let balances: TokenBalance[] = []
@@ -31,8 +29,8 @@ export class TronBalanceProvider extends BalanceProvider {
 }
 
 type GetBalanceProps = {
-    network: Network,
-    token: Token,
+    network: LayerswapNetwork,
+    token: LayerswapToken,
     address: string,
     provider: TronWeb
 }

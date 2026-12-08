@@ -1,4 +1,4 @@
-import { WidgetHeaderView } from "./Widget/WidgetFrame"
+import { WidgetHeaderView } from "@layerswap/ui-kit/internal"
 import { useInitialSettings } from "@/context/settings"
 import { WidgetBackButton } from "./Widget/WidgetNavigationView"
 import LogoWithDetails from "./Common/LogoWithDetails"

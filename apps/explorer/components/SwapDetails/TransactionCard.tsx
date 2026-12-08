@@ -5,8 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import CopyButton from "../buttons/copyButton";
 import { shortenAddress, shortenHash } from "@/lib/utils";
-import { formatAmount } from "@/helpers/formatAmount";
+import { formatAmount, roundDecimals } from "@/helpers/formatAmount";
 import { Transaction } from "@/models/Swap";
+import { getExplorerUrl } from "@layerswap/utils";
 
 interface TransactionCardProps {
     title: string;
@@ -229,15 +230,6 @@ export function RefuelCard({
 }: RefuelCardProps) {
     if (!refuelTransaction) return null;
 
-    const truncateDecimals = (value: number | undefined, decimals: number | undefined) => {
-        if (value === undefined || decimals === undefined) return value;
-        const truncated = Number(value.toFixed(decimals));
-        if (truncated.toString().includes('e')) {
-            return truncated.toFixed(decimals);
-        }
-        return truncated;
-    };
-
     return (
         <>
             <div className="flex items-center text-primary-text">
@@ -256,7 +248,7 @@ export function RefuelCard({
                                 className="rounded-md"
                             />
                             <span className="text-sm lg:text-base font-medium text-socket-table text-primary-text ml-0.5">
-                                {truncateDecimals(refuelAmount, refuelTokenPrecision)} {refuelTokenSymbol}
+                                {roundDecimals(refuelAmount, refuelTokenPrecision)} {refuelTokenSymbol}
                             </span>
                         </div>
                     </div>
@@ -265,7 +257,7 @@ export function RefuelCard({
                         {refuelTransaction.transaction_hash ? (
                             <div className="flex items-center justify-between text-primary-text hover:text-primary-text">
                                 <Link
-                                    href={refuelTransaction.network?.transaction_explorer_template?.replace('{0}', refuelTransaction.transaction_hash) || '#'}
+                                    href={getExplorerUrl(refuelTransaction.network?.transaction_explorer_template, refuelTransaction.transaction_hash) || '#'}
                                     target="_blank"
                                     className="contents w-fit items-center hover:text-secondary-text"
                                 >

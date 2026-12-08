@@ -11,6 +11,7 @@ import type { BitcoinProviderConfig } from "@layerswap/wallet-bitcoin";
 import { createBitcoinDescriptor } from "./descriptors/bitcoin";
 
 import { createEVMProvider } from "@layerswap/wallet-evm";
+import type { WalletDefaults, DefaultWalletProviderId } from "@layerswap/widget-types";
 import type { EVMProviderConfig, WalletConnectConfig } from "@layerswap/wallet-evm";
 
 import type { FuelProviderConfig } from "@layerswap/wallet-fuel";
@@ -50,12 +51,12 @@ import { createTronDescriptor } from "./descriptors/tron";
 import type { StellarProviderConfig } from "@layerswap/wallet-stellar";
 import { createStellarDescriptor } from "./descriptors/stellar";
 
-import { WalletProviderDescriptor, WalletProvider, WalletWrapper } from "@layerswap/wallet-core/types"
+import type { WalletProviderEntry } from "@layerswap/wallet-core/types"
 import { registerDefaultWalletConnectChains } from './walletConnectRegistry'
 export { registerDefaultWalletConnectChains }
 
 export { defineWalletDescriptor } from "./descriptors/defineWalletDescriptor";
-export type { DescriptorNetworkOptions } from "./descriptors/defineWalletDescriptor";
+export type { DefaultWalletDescriptor } from "./descriptors/defineWalletDescriptor";
 
 export { createBitcoinDescriptor };
 export type { BitcoinProviderConfig };
@@ -90,13 +91,10 @@ export { createStellarDescriptor };
 export type { StellarProviderConfig };
 
 /**
- * Configuration options for getDefaultProviders function
+ * Configuration options for getDefaultProviders function. The same type as the
+ * public `WalletDefaults` the CDN loaders accept.
  */
-export type DefaultWalletConfig = {
-    walletConnect?: WalletConnectConfig
-    ton?: TonClientConfig
-    immutablePassport?: ImtblPassportConfig
-}
+export type DefaultWalletConfig = WalletDefaults
 
 /**
  * Creates and returns a default configuration of all wallet providers.
@@ -145,7 +143,7 @@ export function getDefaultProviders(config: DefaultWalletConfig = {}) {
     registerDefaultWalletConnectChains()
     const { walletConnect, ton, immutablePassport } = config;
 
-    const providers: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[] = [
+    const providers: (WalletProviderEntry & { id: DefaultWalletProviderId })[] = [
         // EVM — eager (common case, kept on the initial bundle).
         createEVMProvider({
             walletConnectConfigs: walletConnect,

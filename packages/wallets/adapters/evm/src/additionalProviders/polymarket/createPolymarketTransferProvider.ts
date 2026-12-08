@@ -1,5 +1,4 @@
-import { Network } from "@layerswap/widget-types";
-import { TransferProvider, TransferProps, TransferProgress } from "@layerswap/widget-types";
+import { TransferProvider, TransferProps, TransferProgress, LayerswapNetwork, getNetworkRpcUrls } from "@layerswap/widget-types";
 import { Config } from "wagmi"
 import { switchChain, getWalletClient } from "@wagmi/core"
 import { createPublicClient, decodeFunctionData, erc20Abi, type Hex, type PublicClient, type WalletClient } from "viem"
@@ -21,8 +20,7 @@ import { resolvePolymarketError } from "./resolveError"
 import { isEvmUserRejection } from "../../evmUtils/resolveError"
 import { userRejectedError } from "@layerswap/wallet-core/errors"
 import { polymarketWithdrawal } from './withdrawal'
-
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+import { sleep } from '@layerswap/utils'
 
 /**
  * Thrown for a user-declined wallet prompt: rejected UI copy plus the
@@ -80,7 +78,7 @@ async function pollDeployed(publicClient: PublicClient, address: `0x${string}`):
  */
 export function createPolymarketTransferProvider(
     config: Config,
-    supportsNetwork: (network: Network) => boolean,
+    supportsNetwork: (network: LayerswapNetwork) => boolean,
 ): TransferProvider {
     return {
         supportsNetwork,
@@ -116,7 +114,7 @@ export function createPolymarketTransferProvider(
             if (!chain) throw fail('Network unavailable', 'Could not connect to Polygon for this withdrawal. Please try again.')
             const publicClient = createPublicClient({
                 chain,
-                transport: resolveFallbackTransport(network.nodes),
+                transport: resolveFallbackTransport(getNetworkRpcUrls(network)),
             }) as PublicClient
 
             const holding = await resolvePolymarketHolding(sourceAddress, publicClient)

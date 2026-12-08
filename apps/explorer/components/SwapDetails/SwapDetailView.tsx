@@ -5,6 +5,7 @@ import TransactionCard, { RefuelCard } from "./TransactionCard";
 import SwapStatusHeader from "./SwapStatusHeader";
 import { SwapStatus } from "@/models/SwapStatus";
 import { Swap, Transaction, TransactionType } from "@/models/Swap";
+import { getExplorerUrl } from "@layerswap/utils";
 
 interface SwapDetailViewProps {
     swap: Swap;
@@ -95,8 +96,8 @@ export default function SwapDetailView({
                                 exchangeLogo={source_exchange?.logo}
                                 exchangeName={source_exchange?.display_name || source_network?.display_name}
                                 fromAddress={sourceAccountAddress}
-                                accountExplorerUrl={source_network?.account_explorer_template?.replace('{0}', sourceAccountAddress)}
-                                txExplorerUrl={source_network?.transaction_explorer_template?.replace('{0}', inputTransaction.transaction_hash)}
+                                accountExplorerUrl={getExplorerUrl(source_network?.account_explorer_template, sourceAccountAddress)}
+                                txExplorerUrl={getExplorerUrl(source_network?.transaction_explorer_template, inputTransaction.transaction_hash)}
                                 showConfirmations={true}
                             />
 
@@ -119,8 +120,8 @@ export default function SwapDetailView({
                                 exchangeLogo={destination_exchange?.logo}
                                 exchangeName={destination_exchange?.display_name || (refundNetwork || destination_network)?.display_name}
                                 toAddress={destinationAccountAddress}
-                                accountExplorerUrl={destinationAccountNetwork?.account_explorer_template?.replace('{0}', destinationAccountAddress)}
-                                txExplorerUrl={(refundNetwork || destination_network)?.transaction_explorer_template?.replace('{0}', (outputTransaction || refundedTransaction)?.transaction_hash || '')}
+                                accountExplorerUrl={getExplorerUrl(destinationAccountNetwork?.account_explorer_template, destinationAccountAddress)}
+                                txExplorerUrl={getExplorerUrl((refundNetwork || destination_network)?.transaction_explorer_template, (outputTransaction || refundedTransaction)?.transaction_hash)}
                                 isPending={isPending}
                                 isRefunded={!!refundedTransaction}
                             >

@@ -1,23 +1,23 @@
 import { bitcoinMemo } from "./transferProvider/bitcoinMemo.js";
 import { connectedPublicKey } from "./service/connectedPublicKey.js";
 import { estimateBitcoinFees } from "./transferProvider/transactionBuilder/buildPsbt.js";
-import { KnownInternalNames } from "@layerswap/utils";
 import { baseUnitsToNumber, parseUnits } from "@layerswap/utils/common";
-import { ErrorHandler } from "@layerswap/widget-types";
-import { Network } from "@layerswap/widget-types";
-import { GasProps, GasWithToken, GasProvider } from "@layerswap/widget-types";
+import { ErrorHandler, NetworkType, type LayerswapNetwork, type GasProps, type GasWithToken, type GasProvider } from "@layerswap/widget-types";
+import { isTestnetApi } from "@layerswap/utils";
 
 export class BitcoinGasProvider implements GasProvider {
-    supportsNetwork(network: Network): boolean {
-        return KnownInternalNames.Networks.BitcoinMainnet.includes(network.name) || KnownInternalNames.Networks.BitcoinTestnet.includes(network.name)
+    supportsNetwork(network: LayerswapNetwork): boolean {
+        return network.type === NetworkType.Bitcoin
     }
 
     async getGas({ address, network, recipientAddress, amount, amountInBaseUnits, callData }: GasProps): Promise<GasWithToken | undefined> {
         if (!network?.token) throw new Error("No native token provided")
         if (!address) throw new Error("No address provided")
 
-        const version = KnownInternalNames.Networks.BitcoinMainnet.includes(network.name) ? 'mainnet' : 'testnet';
-        const bitcoinAddress = recipientAddress || (version == 'testnet' ? 'tb1q5dc7f552h57tfepls66tgkta8wwjpha3ktw45s': 'bc1plxa9q77gz9r33g8pd4c2ygzezchjffuedtzdrkclyceseyw8v80qasmquf')
+        const version = isTestnetApi() ? 'testnet' : 'mainnet';
+        const bitcoinAddress = recipientAddress || (version === 'testnet'
+            ? 'tb1q5dc7f552h57tfepls66tgkta8wwjpha3ktw45s'
+            : 'bc1plxa9q77gz9r33g8pd4c2ygzezchjffuedtzdrkclyceseyw8v80qasmquf');
 
         try {
             const amountInSatoshi = Number(amountInBaseUnits && amountInBaseUnits !== '0' ? parseUnits(amountInBaseUnits, 0) : parseUnits(amount ?? 0, 8));

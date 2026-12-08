@@ -1,3 +1,5 @@
-import { KnownInternalNames } from "@layerswap/utils";export const name = 'Starknet'
+import { NetworkType, type LayerswapNetwork } from '@layerswap/widget-types'
+
+export const name = 'Starknet'
 export const id = 'starknet'
-export const starknetNames = [KnownInternalNames.Networks.StarkNetMainnet, KnownInternalNames.Networks.StarkNetSepolia, KnownInternalNames.Networks.StarkNetGoerli]
+export const isStarknetNetwork = (network: LayerswapNetwork) => network.type === NetworkType.Starknet

@@ -12,6 +12,7 @@ import type { WalletConnectionProvider, WalletConnectionProviderProps } from "@l
 const DYNAMIC_CONNECTOR_ID = "dynamic-starknet"
 const STARKNET_PROVIDER_NAME = "Starknet"
 
+// The published 2.7.1 SDK still requires a network adapter, unlike the workspace API.
 export const customStarknetNetworkAdapter: WalletConnectionProviderProps["networkAdapter"] = {
   getId: network => network.name,
   getDisplayName: network => network.display_name,
@@ -46,10 +47,7 @@ function useStarknet({ networks }: WalletConnectionProviderProps): WalletConnect
   const userWallets = useUserWallets();
 
   // Starknet network names
-  const starknetNetworkNames = [
-    "STARKNET_MAINNET",
-    "STARKNET_SEPOLIA",
-  ]
+  const starknetNetworkNames = useMemo(() => networks.filter(network => network.type === NetworkType.Starknet).map(network => network.name), [networks])
 
   // Supported-networks
   const supportedNetworks = useMemo(
@@ -131,7 +129,7 @@ function useStarknet({ networks }: WalletConnectionProviderProps): WalletConnect
     [userWallets, networks, supportedNetworks, disconnectWallets],
   );
 
-  const logo = networks.find((n) => n.name.toLowerCase().includes("starknet"))?.logo;
+  const logo = networks.find((n) => n.type === NetworkType.Starknet)?.logo;
   // Keep one connector available even while logged out. The concrete Argent,
   // Braavos, etc. connector is only known after Dynamic finishes authentication.
   const availableConnectors = useMemo<InternalConnector[]>(() => [{
@@ -179,7 +177,7 @@ function resolveWallet(props: {
   if (!connectorName || !address) return;
 
   const displayName = `${connectorName} – ${providerName}`;
-  const networkIcon = networks.find((n) => n.name.toLowerCase().includes("starknet"))?.logo;
+  const networkIcon = networks.find((n) => n.type === NetworkType.Starknet)?.logo;
 
   return {
     id: connectorName,

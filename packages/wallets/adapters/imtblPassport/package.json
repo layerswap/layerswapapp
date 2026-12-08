@@ -38,6 +38,7 @@
   "license": "MIT",
   "peerDependencies": {
     "@layerswap/wallet-core": "workspace:^",
+    "@layerswap/widget-types": "workspace:^",
     "zustand": "catalog:"
   },
   "dependencies": {
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@layerswap/wallet-core": "workspace:^",
+    "@layerswap/widget-types": "workspace:^",
     "zustand": "catalog:"
   },
   "engines": {

@@ -1,11 +1,11 @@
 import { Dispatch, FC, SetStateAction } from 'react';
-import { truncateDecimals } from '@/components/utils/RoundDecimals';
+import { truncateDecimals } from '@layerswap/utils';
 import { useFormikContext } from 'formik';
 import { useBalance } from '@/lib/balances/useBalance';
 import { useQuoteData } from '@/hooks/useFee';
 import GasIcon from '@/components/Icons/GasIcon';
 import { SwapFormValues } from '../SwapFormValues';
-import VaulDrawer from '@/components/Modal/vaulModal';
+import { VaulDrawer } from '@layerswap/ui-kit/internal';
 
 type RefuelModalProps = {
     openModal: boolean,

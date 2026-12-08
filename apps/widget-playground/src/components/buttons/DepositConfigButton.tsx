@@ -3,19 +3,30 @@ import { useWidgetContext } from "@/context/ConfigContext";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { MultiSelect } from "@/components/ui/multiselect";
-import { DEPOSIT_METHODS, type DepositMethodId } from "@layerswap/widget";
+import { BUILT_IN_DEPOSIT_METHODS, type BuiltInDepositMethodId, type DepositMethodId } from "@layerswap/widget";
+import { getDefaultProviders } from "@layerswap/wallets";
+import { useMemo } from "react";
 import clsx from "clsx";
 
-// Friendly labels for the deposit-method allow-list control. Keyed by
-// DepositMethodId so adding a method to the widget surfaces a type error here
-// until it's given a label.
-const METHOD_LABELS: Record<DepositMethodId, string> = {
+const BUILT_IN_METHOD_LABELS: Record<BuiltInDepositMethodId, string> = {
     wallet: "Wallet transfer",
     deposit_address: "Deposit address",
-    hyperliquid: "Hyperliquid",
-    polymarket: "Polymarket",
 };
-const METHOD_OPTIONS = DEPOSIT_METHODS.map((m) => ({ value: m, label: METHOD_LABELS[m] }));
+
+// Extended methods are whatever extended route providers the wallet packages
+// register, so new routes appear here without a playground change.
+function useMethodOptions() {
+    return useMemo(() => {
+        const extendedIds = getDefaultProviders()
+            .flatMap(p => ("extendedRouteProvider" in p && p.extendedRouteProvider) ? [p.extendedRouteProvider].flat() : [])
+            .filter(p => p.direction === "source")
+            .map(p => p.id);
+        return [
+            ...BUILT_IN_DEPOSIT_METHODS.map(m => ({ value: m as DepositMethodId, label: BUILT_IN_METHOD_LABELS[m] })),
+            ...extendedIds.map(id => ({ value: id, label: id.charAt(0).toUpperCase() + id.slice(1) })),
+        ];
+    }, []);
+}
 
 const ToggleRow = ({ label, checked, onCheckedChange }: { label: string, checked: boolean, onCheckedChange: (checked: boolean) => void }) => (
     <div className="rounded-md py-3 px-2 flex items-center justify-between gap-2 hover:bg-secondary-500 transition-colors duration-200">
@@ -61,6 +72,7 @@ const NumberRow = ({ label, value, onChange, placeholder, disabled }: { label: s
 export function DepositConfigButton() {
     const { depositProps, updateDepositProp } = useWidgetContext();
     const isButtonMode = depositProps.mode === "button";
+    const methodOptions = useMethodOptions();
 
     return (
         <div className="flex flex-col gap-2 pb-1">
@@ -99,8 +111,8 @@ export function DepositConfigButton() {
                 {/* Allow-list of funding methods to show. Undefined means "all", so
                     default the control to every method until the user narrows it. */}
                 <MultiSelect
-                    options={METHOD_OPTIONS}
-                    value={depositProps.methods ?? [...DEPOSIT_METHODS]}
+                    options={methodOptions}
+                    value={depositProps.methods ?? methodOptions.map(o => o.value)}
                     onChange={(val) => updateDepositProp("methods", val as DepositMethodId[])}
                     placeholder="Select methods"
                 />
