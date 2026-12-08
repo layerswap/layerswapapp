@@ -7,9 +7,9 @@ export type LayerswapConnectActions = {
     /**
      * Opens the connect flow and resolves with the connected wallet, or `undefined` when cancelled.
      * In controlled mode, a request the host hasn't applied waits for `open={true}`.
-     * `close()`, another `open()`, or unmount cancels the waiting request locally.
+     * `close()`, another `connect()`, or unmount cancels the waiting request locally.
      */
-    open: () => Promise<Wallet | undefined>
+    connect: () => Promise<Wallet | undefined>
     /** Closes the flow, or requests a close in controlled mode and cancels any request still waiting for the host. */
     close: () => void
     /** Disconnects one wallet, or every connected wallet when omitted. */
@@ -25,8 +25,8 @@ export type LayerswapConnectState = LayerswapConnectActions & {
 }
 
 const unmountedActions: LayerswapConnectActions = {
-    open: async () => {
-        console.warn('[layerswap/connect] open() was called while no <LayerswapConnect> is mounted.')
+    connect: async () => {
+        console.warn('[layerswap/connect] connect() was called while no <LayerswapConnect> is mounted.')
         return undefined
     },
     close: () => { },

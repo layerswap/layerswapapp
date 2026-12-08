@@ -75,12 +75,12 @@ export function Wallet() {
 ```tsx
 import { useLayerswapConnect } from "@layerswap/ui-kit"
 
-const { wallets, isOpen, open, close, disconnect } = useLayerswapConnect()
+const { wallets, isOpen, connect, close, disconnect } = useLayerswapConnect()
 ```
 
-The hook works anywhere on the page. A `ref` on `<LayerswapConnect>` exposes the same `open`, `close` and `disconnect`.
+The hook works anywhere on the page. A `ref` on `<LayerswapConnect>` exposes the same `connect`, `close`, and `disconnect` methods.
 
-`await open()` returns the wallet the user connects, or `undefined` if the flow is cancelled. In controlled mode, an already-open modal or drawer starts the picker immediately. A closed one calls `onOpenChange(true)` and waits for the host to set `open={true}`. While it is waiting, `close()`, another `open()`, or unmount settles that request with `undefined`. Once the picker opens, setting `open={false}` cancels the flow.
+`await connect()` returns the wallet the user connects, or `undefined` if the flow is cancelled. In controlled mode, an already-open modal or drawer starts the picker immediately. A closed one calls `onOpenChange(true)` and waits for the host to set `open={true}`. While it is waiting, `close()`, another `connect()`, or unmount settles that request with `undefined`. Once the picker opens, setting `open={false}` cancels the flow.
 
 ## Limits
 

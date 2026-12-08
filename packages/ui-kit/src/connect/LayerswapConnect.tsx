@@ -154,23 +154,23 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
         flow.setOpen(true)
     }, [ready, mode, wallets.length, flow.open])
 
-    const { shown, open, requestOpen, requestClose } = useOpenState({
+    const { shown, connect, requestOpen, requestClose } = useOpenState({
         openProp: mode === "inline" ? undefined : openProp,
         ready: providersConnectReady || wallets.length > 0,
         surfaceOpen,
         openSurface,
         closeAll,
-        connect: flow.connect,
+        connectFlow: flow.connect,
         onOpenChange,
         pendingOpen,
     })
     useWalletCallbacks(reportedWallets, ready, wallets, onConnect, onDisconnect, onWalletsChange)
 
     const actions = useMemo<LayerswapConnectActions>(() => ({
-        open,
+        connect,
         close: requestClose,
         disconnect,
-    }), [open, requestClose, disconnect])
+    }), [connect, requestClose, disconnect])
 
     useImperativeHandle(ref, () => actions, [actions])
     useEffect(() => {
@@ -291,13 +291,13 @@ function ConnectDrawer({ open, onOpen, onClose, container, triggerRef, fullHeigh
     )
 }
 
-function useOpenState({ openProp, ready, surfaceOpen, openSurface, closeAll, connect, onOpenChange, pendingOpen }: {
+function useOpenState({ openProp, ready, surfaceOpen, openSurface, closeAll, connectFlow, onOpenChange, pendingOpen }: {
     openProp: boolean | undefined
     ready: boolean
     surfaceOpen: boolean
     openSurface: () => void
     closeAll: () => void
-    connect: LayerswapConnectActions['open']
+    connectFlow: LayerswapConnectActions['connect']
     onOpenChange: LayerswapConnectProps['onOpenChange']
     pendingOpen: PendingOpen
 }) {
@@ -329,22 +329,22 @@ function useOpenState({ openProp, ready, surfaceOpen, openSurface, closeAll, con
     const reported = useRef(surfaceOpen)
     // Set while a close we reported hasn't reached `open` yet.
     const closeRequested = useRef(false)
-    // An `open()` made in that window ignores the stale close when it arrives.
+    // A `connect()` call in that window ignores the stale close when it arrives.
     const keepOpen = useRef(false)
 
-    const open = useCallback(() => {
+    const connect = useCallback(() => {
         takePendingOpen(pendingOpen)?.(undefined)
         const { openProp, onOpenChange } = controlledProps.current
         if (openProp !== false) {
             if (closeRequested.current) keepOpen.current = true
-            return connect()
+            return connectFlow()
         }
 
         return new Promise<Wallet | undefined>(resolve => {
             pendingOpen.current = resolve
             onOpenChange?.(true)
         })
-    }, [connect, pendingOpen])
+    }, [connectFlow, pendingOpen])
 
     // Apply host changes once. A flow that finishes can then request a close.
     useLayoutEffect(() => {
@@ -367,7 +367,7 @@ function useOpenState({ openProp, ready, surfaceOpen, openSurface, closeAll, con
             const pending = takePendingOpen(pendingOpen)
             if (pending) {
                 appliedOpen.current = true
-                void connect().then(pending)
+                void connectFlow().then(pending)
                 return
             }
             if (!canShow) return
@@ -376,7 +376,7 @@ function useOpenState({ openProp, ready, surfaceOpen, openSurface, closeAll, con
         if (openProp === surfaceOpen) return
         if (openProp) openSurface()
         else closeAll()
-    }, [openProp, canShow, surfaceOpen, pendingOpen, connect, openSurface, closeAll, onOpenChange])
+    }, [openProp, canShow, surfaceOpen, pendingOpen, connectFlow, openSurface, closeAll, onOpenChange])
 
     useEffect(() => {
         if (reported.current === surfaceOpen) return
@@ -403,7 +403,7 @@ function useOpenState({ openProp, ready, surfaceOpen, openSurface, closeAll, con
         } else closeAll()
     }, [closeAll, pendingOpen])
 
-    return { shown: openProp === undefined ? surfaceOpen : (openProp || keepOpen.current) && canShow, open, requestOpen, requestClose }
+    return { shown: openProp === undefined ? surfaceOpen : (openProp || keepOpen.current) && canShow, connect, requestOpen, requestClose }
 }
 
 // providerName is per ecosystem (every EVM wallet is "EVM"), so the connector tells same-address wallets apart.

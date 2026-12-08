@@ -6,7 +6,7 @@ const { connectStore } = await import('../dist/esm/connect/connectStore.js')
 
 test('the store starts unmounted, notifies on change, and resets on unmount', async () => {
     assert.equal(connectStore.getState().isMounted, false)
-    assert.equal(await connectStore.getState().open(), undefined)
+    assert.equal(await connectStore.getState().connect(), undefined)
 
     let notified = 0
     const unsubscribe = connectStore.subscribe(() => { notified++ })

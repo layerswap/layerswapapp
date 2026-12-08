@@ -118,9 +118,9 @@ async function clickButton(label) {
     await act(async () => { button.click() })
 }
 
-function trackOpen(actions) {
+function trackConnection(actions) {
     const result = { settled: false, wallet: undefined }
-    void actions.open().then(wallet => {
+    void actions.connect().then(wallet => {
         result.settled = true
         result.wallet = wallet
     })
@@ -154,7 +154,7 @@ test('a subscribing host can recreate chains and onOpenChange, and real chain up
     assert.ok(renders < 10, `Unexpected host render count: ${renders}`)
 })
 
-test('controlled open waits while the host declines and can be cancelled locally', async t => {
+test('a controlled connection waits while the host declines and can be cancelled locally', async t => {
     const ref = createRef()
     const requests = []
     const unmount = await mount(t, createElement(LayerswapConnect, {
@@ -167,7 +167,7 @@ test('controlled open waits while the host declines and can be cancelled locally
     }))
 
     let request
-    await act(async () => { request = trackOpen(ref.current) })
+    await act(async () => { request = trackConnection(ref.current) })
     assert.equal(connectModalStore.getSnapshot().isWalletModalOpen, false)
     assert.equal(request.settled, false)
     await act(async () => ref.current.close())
@@ -176,8 +176,8 @@ test('controlled open waits while the host declines and can be cancelled locally
 
     let first
     let second
-    await act(async () => { first = trackOpen(ref.current) })
-    await act(async () => { second = trackOpen(ref.current) })
+    await act(async () => { first = trackConnection(ref.current) })
+    await act(async () => { second = trackConnection(ref.current) })
     assert.deepEqual(requests, [true, false, true, true])
     assert.deepEqual(first, { settled: true, wallet: undefined })
     assert.equal(second.settled, false)
@@ -185,7 +185,7 @@ test('controlled open waits while the host declines and can be cancelled locally
     assert.deepEqual(second, { settled: true, wallet: undefined })
 })
 
-test('accepted controlled opens return the chosen wallet and a host close cancels an active request', async t => {
+test('an accepted controlled connection returns the chosen wallet and a host close cancels an active request', async t => {
     const wallet = { id: 'Wallet A', providerName: 'EVM', address: '0xabc' }
     const walletProviders = [walletProvider({ availableConnectors: connectors, connectWallet: async () => wallet })]
     const requests = []
@@ -207,7 +207,7 @@ test('accepted controlled opens return the chosen wallet and a host close cancel
 
     await mount(t, createElement(Host))
     let result
-    await act(async () => { result = trackOpen(actions) })
+    await act(async () => { result = trackConnection(actions) })
     assert.equal(actions.isOpen, true)
     await clickButton('Wallet A')
     assert.deepEqual(result, { settled: true, wallet })
@@ -215,14 +215,14 @@ test('accepted controlled opens return the chosen wallet and a host close cancel
     assert.equal(actions.isOpen, false)
 
     await act(async () => setVisible(true))
-    await act(async () => { result = trackOpen(actions) })
+    await act(async () => { result = trackConnection(actions) })
     assert.deepEqual(requests, [true, false])
     assert.equal(result.settled, false)
     await act(async () => setVisible(false))
     assert.deepEqual(result, { settled: true, wallet: undefined })
 })
 
-test('an open made while a reported close is still pending survives that close', async t => {
+test('a connection requested while a reported close is still pending survives that close', async t => {
     const wallet = { id: 'Wallet A', providerName: 'EVM', address: '0xabc' }
     const walletProviders = [walletProvider({ availableConnectors: connectors, connectWallet: async () => wallet })]
     const requests = []
@@ -240,14 +240,14 @@ test('an open made while a reported close is still pending survives that close',
             onOpenChange: next => {
                 requests.push(next)
                 setOpen(next)
-                if (!next && !reopened) reopened = trackOpen(actions)
+                if (!next && !reopened) reopened = trackConnection(actions)
             },
         })
     }
 
     await mount(t, createElement(Host))
     let first
-    await act(async () => { first = trackOpen(actions) })
+    await act(async () => { first = trackConnection(actions) })
     await clickButton('Wallet A')
     assert.deepEqual(first, { settled: true, wallet })
     assert.deepEqual(requests, [true, false, true])
@@ -290,7 +290,7 @@ test('a mode change closes the surface but keeps a request the host accepts in t
 
     await mount(t, createElement(Host))
     let result
-    await act(async () => { result = trackOpen(actions) })
+    await act(async () => { result = trackConnection(actions) })
     assert.equal(result.settled, false)
     assert.equal(connectModalStore.getSnapshot().isWalletModalOpen, true)
     await clickButton('Wallet A')
@@ -367,7 +367,7 @@ test('a viewport drawer takes and traps focus, and restores its opener when clos
     assert.equal(document.activeElement, trigger)
 
     outside.focus()
-    await act(async () => { void ref.current.open() })
+    await act(async () => { void ref.current.connect() })
     assert.ok(document.querySelector('[role="dialog"]').contains(document.activeElement))
     await clickButton('Close modal')
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
@@ -411,14 +411,14 @@ test('Back lets an open prompt finish until a newer wallet attempt takes over', 
     await mount(t, createElement(LayerswapConnect, { ref, mode: 'modal', chains: [CHAIN], walletProviders }))
 
     let result
-    await act(async () => { result = trackOpen(ref.current) })
+    await act(async () => { result = trackConnection(ref.current) })
     await clickButton('Wallet A')
     await clickButton('Back')
     await act(async () => prompts.get('Wallet A')(walletA))
     assert.deepEqual(result, { settled: true, wallet: walletA })
     assert.equal(connectModalStore.getSnapshot().isWalletModalOpen, false)
 
-    await act(async () => { result = trackOpen(ref.current) })
+    await act(async () => { result = trackConnection(ref.current) })
     await clickButton('Wallet A')
     await clickButton('Back')
     await clickButton('Wallet B')
@@ -446,7 +446,7 @@ test('Back cancels prompt setup while wallet providers are loading', async t => 
     await mount(t, createElement(LayerswapConnect, { ref, mode: 'modal', chains: [CHAIN], walletProviders }))
 
     let result
-    await act(async () => { result = trackOpen(ref.current) })
+    await act(async () => { result = trackConnection(ref.current) })
     await clickButton('Wallet A')
     assert.equal(connectWallet.mock.callCount(), 0)
     await clickButton('Back')
