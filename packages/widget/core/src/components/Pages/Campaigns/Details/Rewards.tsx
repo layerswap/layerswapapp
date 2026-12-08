@@ -7,9 +7,9 @@ import { RewardsComponentSceleton } from "@/components/Common/Sceletons"
 import useSWR from "swr"
 import type { ApiResponse } from "@layerswap/widget-types"
 import ClickTooltip from "@/components/Common/ClickTooltip"
-import { Progress } from "@layerswap/ui-kit";
+import { Progress } from "@layerswap/ui-kit/internal";
 import useWallet from "@/hooks/useWallet";
-import { ImageWithFallback } from "@layerswap/ui-kit";
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 import { getExplorerUrl, shortenString } from "@layerswap/utils";
 
 type Props = {

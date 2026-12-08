@@ -10,9 +10,11 @@ import {
     buildDeepLink,
     chainsToNetworkTypes,
     clearPendingDynamicWcMetadata,
+    createNetworkNamesGate,
     createRegistryConnector,
     getDynamicWcMetadata,
     getPendingDynamicWcMetadata,
+    networkNamesOfType,
     resolveWalletConnectConnection,
     setDynamicWcMetadata,
     setPendingMetadataForRegistry,
@@ -34,16 +36,14 @@ type StellarKitConnectionManager = Pick<
 
 export class StellarConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<WalletConnectServiceDeps, Network> {
     private networks: Network[] = []
-    private networksKey = ''
+    private readonly networksChanged = createNetworkNamesGate()
     private deps: WalletConnectServiceDeps = {}
 
     constructor(private readonly kitManager: StellarKitConnectionManager = stellarKitManager) { }
 
     setNetworks(networks: Network[]): void {
-        const key = networks.map(network => network.name).join('|')
-        if (this.networksKey === key) return
+        if (!this.networksChanged(networks)) return
         this.networks = networks
-        this.networksKey = key
     }
 
     configure(deps: WalletConnectServiceDeps): void {
@@ -249,8 +249,6 @@ export class StellarConnectionService<Network extends LayerswapNetwork = Layersw
     }
 
     private getSupportedNetworks(): string[] {
-        return this.networks
-            .filter(network => network.type === NetworkType.Stellar)
-            .map(network => network.name)
+        return networkNamesOfType(this.networks, NetworkType.Stellar)
     }
 }

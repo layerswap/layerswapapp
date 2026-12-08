@@ -1,5 +1,5 @@
 import { NetworkType } from '@layerswap/widget-types'
-import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
 
 /**
@@ -8,15 +8,11 @@ import { readStorageJson } from "./persistedSession"
  * `google-protobuf` schemas — ~775 KB parsed / ~165 KB gzip — out of the
  * host's entry chunk.
  */
-export function createTronDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
-    const supportedNetworks = options?.supportedNetworks
+export function createTronDescriptor(): DefaultWalletDescriptor {
     return defineWalletDescriptor({
         id: 'tron',
         supportedNetworkTypes: [NetworkType.Tron],
         name: 'Tron',
-        autofillSupportedNetworks: supportedNetworks,
-        withdrawalSupportedNetworks: supportedNetworks,
-        asSourceSupportedNetworks: supportedNetworks,
         hasPersistedSession: () => typeof readStorageJson('tronAdapterName') === 'string',
         loadProvider: async () => {
             const mod = await import('@layerswap/wallet-tron')

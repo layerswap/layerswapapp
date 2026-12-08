@@ -1,6 +1,6 @@
-import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
+import { NetworkType, getNetworkRpcUrls, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { WalletConnectionProvider, WalletConnectionService } from "@layerswap/wallet-core/types";
-import { walletIconResolver } from "@layerswap/wallet-core";
+import { createNetworkNamesGate, networkNamesOfType, walletIconResolver } from "@layerswap/wallet-core";
 import type { Connector } from '@starknet-react/core'
 import { name as PROVIDER_NAME, id as PROVIDER_ID } from '../constants'
 import { resolveStarknetWalletIcon } from '../utils'
@@ -150,17 +150,15 @@ function toStarknetChainHex(chainId: string | null | undefined): string | undefi
 
 export class StarknetConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<never, Network> {
     private _networks: Network[] = []
-    private _networksKey = ''
+    private readonly _networksChanged = createNetworkNamesGate()
     private _restoreTimer: number | undefined
     private _restoringStoredWallets = false
     private _restoreAttempts = 0
     private readonly _maxRestoreAttempts = 20
 
     setNetworks(networks: Network[]): void {
-        const key = networks.map(network => network.name).join('|')
-        if (this._networksKey === key) return
+        if (!this._networksChanged(networks)) return
         this._networks = networks
-        this._networksKey = key
         this.requestStoredWalletHydration()
     }
 
@@ -171,7 +169,7 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
             id: network.name,
             displayName: network.display_name,
             chainId: network.chain_id,
-            rpcUrl: (network.nodes?.length ? network.nodes : [network.node_url])[0],
+            rpcUrl: getNetworkRpcUrls(network)[0],
             icon: network.logo,
         }
     }
@@ -419,6 +417,6 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
     }
 
     private getSupportedNetworks(): string[] {
-        return this._networks.filter(network => network.type === NetworkType.Starknet).map(network => network.name)
+        return networkNamesOfType(this._networks, NetworkType.Starknet)
     }
 }

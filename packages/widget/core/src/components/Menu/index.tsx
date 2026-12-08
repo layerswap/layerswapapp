@@ -1,7 +1,7 @@
 import { WidgetMenuButton } from '../Widget/WidgetNavigationView';
 import { ChevronLeft } from "lucide-react";
 import { FC, Suspense, lazy, useEffect, useState } from "react";
-import IconButton from "../Buttons/iconButton";
+import { IconButton } from "@layerswap/ui-kit/internal";
 import { FormWizardProvider, useFormWizardaUpdate, useFormWizardState } from "../../context/formWizardProvider";
 import { MenuStep } from "../../Models/Wizard";
 import MenuList from "./MenuList";
@@ -9,7 +9,7 @@ import Wizard from "../Wizard/Wizard";
 import WizardItem from "../Wizard/WizardItem";
 import { Modal, ModalContent } from "../Modal/modalWithoutAnimation";
 import { useCallbacks } from "../../context/callbackProvider";
-import { useControllableState } from "../Modal/vaul/use-controllable-state";
+import { useControllableState } from "@layerswap/ui-kit/internal";
 import AddressBookStep from "../AddressBook/AddressBookStep";
 
 // History and Campaigns are only rendered after the user opens this menu

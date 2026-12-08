@@ -31,6 +31,7 @@ function createRegistry() {
         '@/lib/walletConnect/walletProvidersRegistry': loadSource(`${wallets}lib/walletConnect/walletProvidersRegistry.ts`),
         '@/lib/walletConnect/descriptorStubStore': loadSource(`${wallets}lib/walletConnect/descriptorStubStore.ts`, {
             'zustand/vanilla': { createStore },
+            '@/lib/networks': loadSource(`${wallets}lib/networks.ts`, { '@/types/wallet': descriptors }),
         }),
         '@/lib/walletConnect/walletDescriptorLoader': { WalletDescriptorLoaderContext: React.createContext(null) },
         '@/lib/walletConnect/scheduleWalletPreload': loadSource(`${wallets}lib/walletConnect/scheduleWalletPreload.ts`),

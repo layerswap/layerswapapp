@@ -2,15 +2,15 @@ import { type Wallet } from '@layerswap/widget-types';
 import { ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { Network } from "@layerswap/widget-types";
 import { FC, useState } from "react";
-import ResizablePanel from "@/components/Common/ResizablePanel";
+import { ResizablePanel } from "@layerswap/ui-kit/internal";
 import { SelectAccountProps, WalletConnectionProvider } from "@layerswap/wallet-core/types";
-import { WalletIcon } from "@layerswap/ui-kit";
-import { WalletIconView } from "@layerswap/ui-kit";
+import { WalletIcon } from "@layerswap/ui-kit/internal";
+import { WalletIconView } from "@layerswap/ui-kit/internal";
 import { WalletItem } from "@/components/Wallet/WalletComponents/WalletsList";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
 import { AddressItem } from ".";
 import { Partner } from "@/Models/Partner";
-import { AddressIcon } from "@layerswap/ui-kit";
+import { AddressIcon } from "@layerswap/ui-kit/internal";
 import AddressWithIcon from "./AddressWithIcon";
 
 type Props = {

@@ -2,7 +2,7 @@ import {
     Accordion,
     AccordionContent,
     AccordionItem,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { swapFlowTransition } from './swapFlowAnimation';

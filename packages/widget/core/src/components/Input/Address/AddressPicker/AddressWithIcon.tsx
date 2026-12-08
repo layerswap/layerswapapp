@@ -3,7 +3,7 @@ import { AddressGroup, AddressItem } from ".";
 import { Pencil, Link2, WalletIcon } from "lucide-react";
 import { Partner } from "@/Models/Partner";
 import { Network } from "@layerswap/widget-types";
-import { ImageWithFallback, AddressIcon, ExtendedAddress } from "@layerswap/ui-kit";
+import { ImageWithFallback, AddressIcon, ExtendedAddress, WalletBalanceView, walletAddressProps } from "@layerswap/ui-kit/internal";
 import { shortenString } from "@layerswap/utils";
 import { useAddressName } from "@/stores/addressBookStore";
 import { Address } from "@/lib/address/Address";
@@ -82,10 +82,7 @@ const AddressWithIcon: FC<Props> = ({ addressItem, partner, network, balance, on
                             address={addressItem.address}
                             network={network}
                             providerName={addressItem?.wallet?.providerName ?? addressItem?.providerName}
-                            showDetails={addressItem.wallet ? true : false}
-                            title={addressItem.wallet?.displayName?.split("-")[0]}
-                            description={addressItem.wallet?.providerName}
-                            logo={addressItem.wallet?.icon}
+                            {...walletAddressProps(addressItem.wallet)}
                             onRemove={addressItem.group === AddressGroup.ManualAdded ? onRemove : undefined}
                         />
                     ) : (
@@ -119,16 +116,7 @@ const AddressWithIcon: FC<Props> = ({ addressItem, partner, network, balance, on
                 <div className="shrink-0 text-sm text-secondary-text text-right ml-3">
                     {
                         balance.amount != undefined && !isNaN(balance.amount) ?
-                            <div className="text-right text-secondary-text font-normal text-sm">
-                                {
-                                    balance.isLoading ?
-                                        <div className='h-[14px] w-20 inline-flex bg-gray-500 rounded-xs animate-pulse' />
-                                        :
-                                        <>
-                                            <span>{balance.amount.toLocaleString()}</span> <span>{balance.asset}</span>
-                                        </>
-                                }
-                            </div>
+                            <WalletBalanceView amount={balance.amount.toLocaleString()} asset={balance.asset} isLoading={balance.isLoading} />
                             :
                             <></>
                     }

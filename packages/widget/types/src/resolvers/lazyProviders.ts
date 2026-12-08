@@ -1,5 +1,5 @@
 import { TokenBalance, GasProps } from "./balanceModels";
-import { LayerswapNetwork, LayerswapToken } from "../types";
+import { LayerswapNetwork, type LayerswapNetworkWithTokens } from "../types";
 import { BalanceProvider } from "./balance";
 import { GasProvider, GasWithToken } from "./gas";
 
@@ -17,19 +17,19 @@ export class LazyBalanceProvider extends BalanceProvider {
     private loadingPromise: Promise<BalanceProvider> | null = null;
 
     constructor(
-        private readonly networkPredicate: (network: LayerswapNetwork & { tokens: LayerswapToken[] }) => boolean,
+        private readonly networkPredicate: (network: LayerswapNetworkWithTokens) => boolean,
         private readonly loader: () => Promise<BalanceProvider>,
     ) {
         super();
     }
 
-    supportsNetwork = (network: LayerswapNetwork & { tokens: LayerswapToken[] }): boolean => {
+    supportsNetwork = (network: LayerswapNetworkWithTokens): boolean => {
         return this.networkPredicate(network);
     };
 
     fetchBalance = async (
         address: string,
-        network: LayerswapNetwork & { tokens: LayerswapToken[] },
+        network: LayerswapNetworkWithTokens,
         options?: { timeoutMs?: number; retryCount?: number }
     ): Promise<TokenBalance[] | null | undefined> => {
         const provider = await this.resolve();

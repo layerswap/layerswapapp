@@ -1,12 +1,12 @@
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { Info } from "lucide-react";
-import { ExtendedAddress } from "@layerswap/ui-kit";
+import { ExtendedAddress } from "@layerswap/ui-kit/internal";
 import { formatUsd } from "@/components/utils/formatUsdAmount";
 import { TokenBalance } from "@layerswap/widget-types";
 import { useState } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@layerswap/ui-kit";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit";
-import { ImageWithFallback } from "@layerswap/ui-kit";
+import { Popover, PopoverContent, PopoverTrigger } from "@layerswap/ui-kit/internal";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit/internal";
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 
 type TokenTitleWithBalanceProps = {
     item: Token;

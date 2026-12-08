@@ -3,7 +3,7 @@ import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 
 export function StepTransactionLink({
     url,

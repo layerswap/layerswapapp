@@ -1,5 +1,5 @@
 import type { AddressUtilsProvider } from '@layerswap/utils';
-import type { InternalConnector, LayerswapNetwork } from '@layerswap/widget-types';
+import type { InternalConnector, LayerswapNetwork, NetworkType } from '@layerswap/widget-types';
 import { TransferProvider } from '@layerswap/widget-types';
 import { BalanceProvider } from '@layerswap/widget-types';
 import { GasProvider } from '@layerswap/widget-types';
@@ -59,6 +59,8 @@ export type WalletProvider<Network extends LayerswapNetwork = LayerswapNetwork> 
      * during render.
      */
     createConnection: (props: WalletConnectionProviderProps<Network>) => WalletConnectionStore<Network>,
+    /** `createConnection` fails unless the host's networks include one of these types. */
+    requiresNetworkTypes?: readonly NetworkType[],
     addressProvider?: AddressUtilsProvider,
     nftProvider?: NftProvider | NftProvider[],
     gasProvider?: GasProvider | GasProvider[],

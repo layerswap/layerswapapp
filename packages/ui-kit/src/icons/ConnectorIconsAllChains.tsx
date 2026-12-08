@@ -1,5 +1,6 @@
 import { Mail } from "lucide-react";
 import { KnownWalletIcon } from "./KnownWalletIcon";
+import { DefaultEvmIcons, IconsWrapper } from "./ConnectorIconsBase";
 
 export const ResolveConnectorIcon = ({
     connector,
@@ -12,14 +13,7 @@ export const ResolveConnectorIcon = ({
 }) => {
     switch (connector?.toLowerCase()) {
         case KnownConnectors.EVM:
-            return (
-                <IconsWrapper className={className}>
-                    <KnownWalletIcon id="metamask" className={iconClassName} />
-                    <KnownWalletIcon id="walletconnect" className={iconClassName} />
-                    <KnownWalletIcon id="rainbow" className={iconClassName} />
-                    <KnownWalletIcon id="phantom" className={iconClassName} />
-                </IconsWrapper>
-            );
+            return <DefaultEvmIcons iconClassName={iconClassName} className={className} />;
         case KnownConnectors.Starknet:
             return (
                 <IconsWrapper className={className}>
@@ -75,20 +69,9 @@ export const ResolveConnectorIcon = ({
                 </IconsWrapper>
             );
         default:
-            return (
-                <IconsWrapper className={className}>
-                    <KnownWalletIcon id="metamask" className={iconClassName} />
-                    <KnownWalletIcon id="walletconnect" className={iconClassName} />
-                    <KnownWalletIcon id="rainbow" className={iconClassName} />
-                    <KnownWalletIcon id="phantom" className={iconClassName} />
-                </IconsWrapper>
-            );
+            return <DefaultEvmIcons iconClassName={iconClassName} className={className} />;
     }
 };
-
-const IconsWrapper = ({ children, className }: { children: React.ReactNode, className?: string }) => {
-    return <div className={className ?? "-space-x-2 flex"} aria-label="Wallet type">{children}</div>;
-}
 
 const KnownConnectors = {
     Starknet: "starknet",

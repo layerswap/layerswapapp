@@ -1,5 +1,5 @@
 import type { PublicClient } from "viem";
-import { BalanceProvider, TokenBalance, NetworkType } from "@layerswap/widget-types";
+import { BalanceProvider, TokenBalance, NetworkType, getNetworkRpcUrls } from "@layerswap/widget-types";
 import resolveChain from "../../evmUtils/resolveChain";
 import { resolveFallbackTransport } from "../../evmUtils/resolveTransports";
 import { resolvePolymarketHolding } from "./funder";
@@ -27,7 +27,7 @@ export class PolymarketBalanceProvider extends BalanceProvider {
         const { createPublicClient } = await import("viem")
         const publicClient = createPublicClient({
             chain,
-            transport: resolveFallbackTransport(network.nodes?.length ? network.nodes : [network.node_url], { retryCount: options?.retryCount, timeoutMs: options?.timeoutMs }),
+            transport: resolveFallbackTransport(getNetworkRpcUrls(network), { retryCount: options?.retryCount, timeoutMs: options?.timeoutMs }),
         }) as PublicClient
 
         const holding = await resolvePolymarketHolding(address, publicClient)

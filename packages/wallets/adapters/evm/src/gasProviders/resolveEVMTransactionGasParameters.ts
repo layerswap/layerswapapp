@@ -1,4 +1,4 @@
-import { LayerswapNetwork } from "@layerswap/widget-types";
+import { LayerswapNetwork, getNetworkRpcUrls } from "@layerswap/widget-types";
 import { createPublicClient } from "viem";
 import resolveChain from "../evmUtils/resolveChain";
 import { resolveFallbackTransport } from "../evmUtils/resolveTransports";
@@ -28,7 +28,7 @@ export const resolveEVMTransactionGasParameters = async ({
 
     const publicClient = createPublicClient({
         chain: resolveChain(network),
-        transport: resolveFallbackTransport(network.nodes?.length ? network.nodes : [network.node_url]),
+        transport: resolveFallbackTransport(getNetworkRpcUrls(network)),
     })
 
     const [estimatedGas, feesPerGas] = await Promise.all([

@@ -11,19 +11,25 @@ import { ConnectorsBrowser } from "./ConnectorsBrowser"
 import { useAdditionalConnectors } from "./hooks/useAdditionalConnectors"
 import { useFeaturedProviders } from "./hooks/useFeaturedProviders"
 import { useWalletConnection } from "./hooks/useWalletConnection"
+import LayerSwapLogoSmall from "../icons/LayerSwapLogoSmall"
 
 export type ConnectorsListProps = {
     providers: WalletConnectionProvider[]
     onFinish: (result: Wallet | undefined) => void
+    /** Defaults to the Layerswap logo. */
     brandMark?: ReactNode
     enablePortal?: boolean
+    bleedScrollbar?: boolean
 }
+
+const DEFAULT_BRAND_MARK = <LayerSwapLogoSmall className="w-11 h-auto" />
 
 export const ConnectorsList: FC<ConnectorsListProps> = ({
     providers,
     onFinish,
-    brandMark,
+    brandMark = DEFAULT_BRAND_MARK,
     enablePortal,
+    bleedScrollbar,
 }) => {
     const rootRef = useRef<HTMLDivElement>(null)
     const {
@@ -166,6 +172,7 @@ export const ConnectorsList: FC<ConnectorsListProps> = ({
                 }
                 showSourcesLoadingTail={showSourcesLoadingTail}
                 enablePortal={enablePortal}
+                bleedScrollbar={bleedScrollbar}
             />
         )
     }

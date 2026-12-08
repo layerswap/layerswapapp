@@ -6,11 +6,11 @@ import useSWR from "swr"
 import type { ApiResponse } from "@layerswap/widget-types"
 import ClickTooltip from "@/components/Common/ClickTooltip"
 import { truncateDecimals } from "@layerswap/utils"
-import { AddressIcon } from "@layerswap/ui-kit";
-import { ImageWithFallback } from "@layerswap/ui-kit";
+import { AddressIcon } from "@layerswap/ui-kit/internal";
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 import { useSelectedAccount } from "@/context/swapAccounts"
 import { useWallet } from "@/exports"
-import VaulDrawer from "@/components/Modal/vaulModal";
+import { VaulDrawer } from "@layerswap/ui-kit/internal";
 import { getExplorerUrl } from "@layerswap/utils";
 import { Network, Token } from "@layerswap/widget-types";
 import { Address } from "@/lib/address/Address";

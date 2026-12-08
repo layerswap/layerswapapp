@@ -1,0 +1,34 @@
+{
+  "name": "connect-nextjs",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@bigmi/client": "^0.10.1",
+    "@bigmi/core": "^0.9.0",
+    "@layerswap/ui-kit": "next",
+    "@layerswap/wallets": "next",
+    "@tanstack/react-query": "5.90.11",
+    "@wagmi/connectors": "5.7.7",
+    "@wagmi/core": "2.16.4",
+    "next": "^15.5.26",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "viem": "^2.38.6",
+    "wagmi": "2.14.11",
+    "zustand": "4.5.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.8",
+    "@types/react": "19.2.0",
+    "typescript": "5.5.4"
+  },
+  "packageManager": "yarn@1.22.22",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

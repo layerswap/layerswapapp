@@ -6,16 +6,17 @@ import {
     CommandItem,
     CommandList,
     CommandWrapper
-} from '@layerswap/ui-kit'
+} from '@layerswap/ui-kit/internal'
 import React from "react";
 import useWindowDimensions from '../../../hooks/useWindowDimensions';
 import SelectItem from '../Shared/SelectItem';
 import { SelectProps } from '../Shared/Props/SelectProps'
 import SpinIcon from '../../Icons/spinIcon';
-import { LeafletHeight } from '../../Modal/leaflet';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@layerswap/ui-kit';
-import VaulDrawer from '../../Modal/vaulModal';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@layerswap/ui-kit/internal';
+import { VaulDrawer } from '@layerswap/ui-kit/internal';
 import { Search } from 'lucide-react';
+
+export type ModalHeight = 'fit' | 'full' | '80%' | '90%';
 
 export interface CommandSelectProps extends SelectProps {
     show: boolean;
@@ -23,7 +24,7 @@ export interface CommandSelectProps extends SelectProps {
     searchHint: string;
     valueGrouper: (values: ISelectMenuItem[]) => SelectMenuItemGroup[];
     isLoading: boolean;
-    modalHeight?: LeafletHeight;
+    modalHeight?: ModalHeight;
     modalContent?: React.ReactNode;
     header?: string;
 }

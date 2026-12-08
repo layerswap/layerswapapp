@@ -38,6 +38,7 @@ jobs:
           pnpm --filter @layerswap/utils test
           pnpm --filter @layerswap/widget-types test
           pnpm --filter @layerswap/wallet-core test
+          pnpm --filter @layerswap/ui-kit test
           pnpm --filter @layerswap/wallet-evm test
           pnpm --filter @layerswap/wallet-starknet test
           pnpm --filter @layerswap/wallet-paradex test

@@ -1,6 +1,7 @@
 import { addressUtilsResolver } from "@/address/instance";
+import type { AddressNetwork } from "@/types";
 
-export function isValidAddress({address, network, providerName}: {address?: string, network?: { name: string; type: string } | null, providerName?: string}): boolean {
+export function isValidAddress({address, network, providerName}: {address?: string, network?: AddressNetwork | null, providerName?: string}): boolean {
     if (!address || !network || isBlacklistedAddress(address)) {
         return false
     }

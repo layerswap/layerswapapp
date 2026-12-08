@@ -3,7 +3,7 @@ import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import { truncateDecimals } from '@layerswap/utils';
 import { resolveTokenUsdPrice } from '@/helpers/tokenHelper';
 import type {

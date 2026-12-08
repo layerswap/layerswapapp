@@ -9,10 +9,6 @@ export class FuelAddressUtilsProvider implements AddressUtilsProvider {
     readonly label = 'Fuel';
     readonly selection = AddressSelectionMode.Auto;
 
-    supportsNetwork(network: { name: string; type: string; token?: unknown }): boolean {
-        return network.type === NetworkType.Fuel;
-    }
-
     isValidAddress(props: AddressUtilsProviderProps): boolean {
         const { address } = props;
         if (!address) {

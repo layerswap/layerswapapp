@@ -2,6 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import useSWR from "swr";
 import LayerSwapApiClient, { CreateSwapParams, DepositAction, SwapResponse } from "@/lib/apiClients/layerSwapApiClient";
 import type { ApiResponse } from "@layerswap/widget-types";
+import type { AddressNetwork } from "@layerswap/utils";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import useDepositAddressSources from "@/hooks/useDepositAddressSources";
@@ -53,11 +54,11 @@ const DepositPrefetchContext = createContext<DepositPrefetchContextValue | null>
 const makeKey = (
     from: string,
     fromToken: string,
-    to: { name: string; type: string },
+    to: AddressNetwork,
     toToken: string,
     address: string,
     sourceAddress?: string,
-    sourceNetwork?: { name: string; type: string },
+    sourceNetwork?: AddressNetwork,
 ) => {
     const normalizedDestinationAddress = new Address(address, to).normalized;
     const normalizedSourceAddress = sourceAddress && sourceNetwork

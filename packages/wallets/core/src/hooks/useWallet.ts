@@ -7,30 +7,23 @@ import { useWalletProviderSnapshots } from "@/hooks/useWalletProviderSnapshots";
 
 export type WalletPurpose = "autofill" | "withdrawal" | "asSource"
 
-export type UseWalletOptions<TNetwork> = {
-    getNetworkId?: (network: TNetwork) => string
-}
-
 export default function useWallet<TNetwork extends { name: string }>(
     networks: TNetwork[],
     network?: TNetwork | undefined,
-    purpose?: WalletPurpose,
-    options?: UseWalletOptions<TNetwork>
+    purpose?: WalletPurpose
 ) {
     const allSnapshots = useWalletProviderSnapshots()
     const isMobilePlatform = isMobile()
-    const getNetworkId = options?.getNetworkId ?? defaultGetNetworkId
-    const networkId = network ? getNetworkId(network) : undefined
+    const networkId = network?.name
 
     const walletProviders = useMemo(() => allSnapshots.filter(provider =>
         (isMobilePlatform ? !provider.unsupportedPlatforms?.includes('mobile') : !provider.unsupportedPlatforms?.includes('desktop')) &&
-        networks.some(net => {
-            const id = getNetworkId(net)
-            return provider.autofillSupportedNetworks?.includes(id) ||
-                provider.withdrawalSupportedNetworks?.includes(id) ||
-                provider.asSourceSupportedNetworks?.includes(id)
-        })
-    ), [allSnapshots, networks, isMobilePlatform, getNetworkId])
+        networks.some(({ name }) =>
+            provider.autofillSupportedNetworks?.includes(name) ||
+            provider.withdrawalSupportedNetworks?.includes(name) ||
+            provider.asSourceSupportedNetworks?.includes(name)
+        )
+    ), [allSnapshots, networks, isMobilePlatform])
 
     const provider = useMemo(() => networkId ? resolveProvider(networkId, walletProviders, purpose) : undefined, [networkId, purpose, walletProviders])
 
@@ -54,9 +47,9 @@ export default function useWallet<TNetwork extends { name: string }>(
         return wallets.filter(wallet => !wallet.isNotAvailable)
     }, [wallets])
 
-    const getProvider = useCallback((network: TNetwork, purpose: WalletPurpose) => {
-        return network && resolveProvider(getNetworkId(network), walletProviders, purpose)
-    }, [walletProviders, getNetworkId]);
+    const getProvider = useCallback((network: Pick<TNetwork, 'name'>, purpose: WalletPurpose) => {
+        return network && resolveProvider(network.name, walletProviders, purpose)
+    }, [walletProviders]);
 
     const res = useMemo(() => ({
         wallets: availableWallets,
@@ -68,8 +61,6 @@ export default function useWallet<TNetwork extends { name: string }>(
 
     return res
 }
-
-const defaultGetNetworkId = (network: { name: string }) => network.name
 
 // When `isNotAvailableCondition` is set, `resolveProvider` builds a fresh
 // wrapper object (and a fresh `requestAdditionalConnectors` closure) on every

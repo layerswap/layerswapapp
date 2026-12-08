@@ -1,4 +1,4 @@
-import { NetworkType, type WalletConnectConfig, type LayerswapNetwork } from '@layerswap/widget-types';
+import { type WalletConnectConfig, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { WalletConnectionStore, WalletConnectionProviderProps } from "@layerswap/wallet-core/types"
 import type { WalletProvider, WalletInitContext, BaseWalletProviderConfig } from "@layerswap/wallet-core/types"
 import { LazyGasProvider } from "@layerswap/widget-types";
@@ -7,7 +7,7 @@ import { createSvmTransfer } from "./transferProvider/createSvmTransfer"
 import { createSvmConnection } from "./service/createSvmConnection"
 import { retryInitOnModalOpen } from "@layerswap/wallet-core/chunkLoadRecovery"
 import { initSvmProvider } from "./init"
-import { id } from "./constants"
+import { id, isSolanaNetwork } from "./constants"
 
 export type { WalletConnectConfig }
 
@@ -48,7 +48,7 @@ export function createSVMProvider<Network extends LayerswapNetwork = LayerswapNe
 
     const defaultGasProviders = [
         new LazyGasProvider(
-            (n) => n.type === NetworkType.Solana,
+            isSolanaNetwork,
             () => import("./svmGasProvider").then(m => new m.SolanaGasProvider())
         )
     ]

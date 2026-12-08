@@ -11,8 +11,7 @@ import { resolveHyperliquidError } from "./resolveError"
 import { isEvmUserRejection } from "../../evmUtils/resolveError"
 import { userRejectedError } from "@layerswap/wallet-core/errors"
 import { hyperliquidWithdrawal } from './withdrawal'
-
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+import { sleep } from '@layerswap/utils'
 
 /**
  * Thrown for a user-declined wallet prompt: rejected UI copy plus the

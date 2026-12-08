@@ -7,7 +7,7 @@ import type {
 } from '@/lib/apiClients/layerSwapApiClient';
 import { Address } from '@/lib/address/Address';
 import { shortenString } from '@layerswap/utils';
-import { AddressDetailsView } from '@/components/Common/AddressDetailsView';
+import { AddressDetailsView } from '@layerswap/ui-kit/internal';
 import type { SwapValues } from '..';
 import {
     Fees,

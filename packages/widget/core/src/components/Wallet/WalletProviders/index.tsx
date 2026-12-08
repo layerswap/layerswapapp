@@ -1,79 +1,39 @@
 'use client'
-import { FC, ReactNode, createElement, useMemo, createContext, useContext } from "react"
-import { WalletProvidersProvider } from "@/context/walletProviders";
-import { useWalletProviderInits } from "./useWalletProviderInits";
+import { FC, ReactNode, createContext, useContext } from "react"
+import { WalletProvidersRoot } from "@layerswap/wallet-core";
+import type { WalletProviderEntry } from "@layerswap/wallet-core/types"
+import { useSettingsState } from "@/context/settings";
+import { AvailableSourceNetworkTypesPublisher, ConnectModalHost } from "@/context/walletProviders";
 import { WalletModalProvider } from "../WalletModal";
 import { WidgetWalletListAdapters } from "../WalletComponents/walletListAdapters";
-import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
-import { isWalletProviderDescriptor } from "@layerswap/wallet-core/types"
-
-const DynamicProviderWrapper: FC<{
-    providers: WalletWrapper[],
-    children: ReactNode,
-    appName: string | undefined
-}> = ({ providers, children, appName }) => {
-    const createNestedProviders = (providers: WalletWrapper[], currentChildren: ReactNode): ReactNode => {
-        if (providers.length === 0) return currentChildren;
-
-        const [currentProvider, ...remainingProviders] = providers;
-
-        if (!currentProvider.wrapper) {
-            return createNestedProviders(remainingProviders, currentChildren);
-        }
-
-        const wrapperProps = { children: createNestedProviders(remainingProviders, currentChildren), appName };
-
-        return createElement(currentProvider.wrapper, wrapperProps);
-    };
-
-    return <>{createNestedProviders(providers, children)}</>;
-};
 
 /**
- * WalletsProviders - Dynamically renders wallet provider wrappers and runs
- * one-shot `init` lifecycles for providers that opt out of a React wrapper.
- *
- * Each entry in the array may be:
- * - a `WalletProvider`/`WalletWrapper` instance (eager — applied immediately)
- * - a `WalletProviderDescriptor` (lazy — passed through, hydrated by
- *   `DescriptorHydrationBoundary` upstream when the real provider is needed).
- *
- * Descriptors are filtered out before any consumer that requires runtime
- * provider data (`init`, `wrapper`, `createConnection`). They appear in the
- * list context so connector enumeration can see the descriptor id.
+ * The wallet-core provider stack plus the widget's layers inside the registry.
+ * `children` receives the providers with loaded descriptors swapped in.
  */
 const WalletsProviders: FC<{
-    children: ReactNode,
+    children: (resolved: WalletProviderEntry[]) => ReactNode,
     appName: string | undefined,
-    walletProviders: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[]
+    walletProviders: WalletProviderEntry[]
 }> = ({ children, appName, walletProviders }) => {
-
-    const realProviders = useMemo(
-        () => walletProviders.filter((p): p is WalletProvider | WalletWrapper => !isWalletProviderDescriptor(p)),
-        [walletProviders],
-    );
-
-    useWalletProviderInits(realProviders, appName)
-
+    const { networks } = useSettingsState()
     return (
-        <WalletProvidersListContext.Provider value={walletProviders}>
-            <WalletModalProvider>
-                <DynamicProviderWrapper
-                    providers={realProviders}
-                    appName={appName}
-                >
+        <WalletProvidersRoot networks={networks} walletProviders={walletProviders} appName={appName} shell={WalletModalProvider}>
+            {(resolved) => (
+                <WalletProvidersListContext.Provider value={resolved}>
                     <WidgetWalletListAdapters>
-                        <WalletProvidersProvider walletProviders={walletProviders}>
-                            {children}
-                        </WalletProvidersProvider>
+                        <AvailableSourceNetworkTypesPublisher>
+                            {children(resolved)}
+                        </AvailableSourceNetworkTypesPublisher>
+                        <ConnectModalHost />
                     </WidgetWalletListAdapters>
-                </DynamicProviderWrapper>
-            </WalletModalProvider>
-        </WalletProvidersListContext.Provider>
+                </WalletProvidersListContext.Provider>
+            )}
+        </WalletProvidersRoot>
     )
 }
 
 export default WalletsProviders
 
-export const WalletProvidersListContext = createContext<(WalletProvider | WalletWrapper | WalletProviderDescriptor)[]>([])
+export const WalletProvidersListContext = createContext<WalletProviderEntry[]>([])
 export const useWalletProvidersList = () => useContext(WalletProvidersListContext)

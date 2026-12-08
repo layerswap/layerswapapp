@@ -1,6 +1,6 @@
 import { NetworkType } from '@layerswap/widget-types';
 import BN from 'bn.js';
-import { AddressSelectionMode, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
+import { AddressNetwork, AddressSelectionMode, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
 
 export const name = 'Starknet';
 
@@ -59,8 +59,8 @@ export class StarknetAddressUtilsProvider implements AddressUtilsProvider {
     readonly label = 'Starknet';
     readonly selection = AddressSelectionMode.Auto;
 
-    supportsNetwork(network: { name: string; type: string; token?: unknown }): boolean {
-        return network.type === NetworkType.Starknet || network.type === NetworkType.Paradex;
+    supportsNetwork(network: AddressNetwork): boolean {
+        return network.type === NetworkType.Paradex;
     }
 
     isValidAddress(props: AddressUtilsProviderProps): boolean {

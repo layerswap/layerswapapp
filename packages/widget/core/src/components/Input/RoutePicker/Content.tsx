@@ -1,13 +1,13 @@
 import { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NetworkElement, RowElement } from "@/Models/Route";
 import { useVirtualizer } from "@/lib/virtual";
-import { Accordion } from "@layerswap/ui-kit";
+import { Accordion } from "@layerswap/ui-kit/internal";
 import Row from "./Rows";
 import { LayoutGroup, motion } from "framer-motion";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import useWallet from "@/hooks/useWallet";
 import { useProvidersConnectReady } from "@layerswap/wallet-core";
-import { ConnectWalletButton } from "@layerswap/ui-kit";
+import { ConnectWalletButton } from "@layerswap/ui-kit/internal";
 import { SwapDirection } from "@/components/Pages/Swap/Form/SwapFormValues";
 import clsx from "clsx";
 import RouteSearch from "./RouteSearch";

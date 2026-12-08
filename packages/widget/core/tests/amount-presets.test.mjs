@@ -596,7 +596,7 @@ const { default: MinMax } = loadSource('components/Input/Amount/MinMax.tsx', {
   react: { ...React, default: React }, formik: require('formik'),
   '@/lib/gases/useSWRGas': { default: () => ({ gasData: state.previewGas, isGasLoading: false }) },
   'framer-motion': require('framer-motion'), './helpers': maxHelpers,
-  '@layerswap/ui-kit': { Tooltip: ({ children }) => children, TooltipTrigger: ({ children }) => children, TooltipContent: () => null, useHydratedReducedMotion: () => true },
+  '@layerswap/ui-kit/internal': { Tooltip: ({ children }) => children, TooltipTrigger: ({ children }) => children, TooltipContent: () => null, useHydratedReducedMotion: () => true },
   '@/context/swapAccounts': { useSelectedAccount: () => state.account },
   '@/lib/balances/useBalance': { useBalance: () => ({ balances: state.balances, mutate() {} }) },
   '@/hooks/useWallet': { default: () => ({ wallets: state.wallets }) },

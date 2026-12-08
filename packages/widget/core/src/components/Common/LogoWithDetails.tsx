@@ -1,8 +1,8 @@
 import { FC, ReactNode, useCallback, useState } from "react";
-import { CopyButton } from "@layerswap/ui-kit";
+import { CopyButton } from "@layerswap/ui-kit/internal";
 import LayerSwapLogo from "../Icons/layerSwapLogo";
 import { Paperclip } from 'lucide-react'
-import LayerSwapLogoSmall from "../Icons/layerSwapLogoSmall";
+import { LayerSwapLogoSmall } from "@layerswap/ui-kit/internal";
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu';
 import clsx from "clsx";
 import LayerswapMobileLogo from "../Icons/layerSwapMobileLogo";

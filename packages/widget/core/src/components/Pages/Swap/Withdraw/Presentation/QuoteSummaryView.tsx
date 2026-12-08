@@ -1,6 +1,6 @@
 import { swapFlowTransition } from './swapFlowAnimation';
 import { motion } from 'framer-motion';
-import { useHydratedReducedMotion } from '@layerswap/ui-kit';
+import { useHydratedReducedMotion } from '@layerswap/ui-kit/internal';
 import NumFlowWithFallback from '@/components/Common/NumFlowWithFallback';
 import {
     RecipientAddressView,

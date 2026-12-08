@@ -30,11 +30,7 @@ type SwapAccountsUpdateContextType = {
     selectSourceAccount: (account: BaseAccountIdentity) => void;
 }
 
-type BaseAccountIdentity = {
-    address: string;
-    providerName: string;
-    id: string;
-}
+type BaseAccountIdentity = Pick<AccountIdentity, 'address' | 'providerName' | 'id'>
 
 export type AccountIdentityWithSupportedNetworks = AccountIdentity & {
     walletWithdrawalSupportedNetworks: Wallet['withdrawalSupportedNetworks'];

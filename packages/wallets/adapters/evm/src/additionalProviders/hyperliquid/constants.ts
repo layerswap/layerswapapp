@@ -1,5 +1,5 @@
 import { isTestnetApi } from '@layerswap/utils';
-import { NetworkRoute, realRoutePresent, type LayerswapToken, type LayerswapNetwork } from "@layerswap/widget-types";
+import { NetworkRoute, realRoutePresent, type LayerswapNetworkWithTokens } from "@layerswap/widget-types";
 import { depositMethodForFunding } from "@layerswap/widget-types";
 import { HYPERLIQUID_ROUTES, MAINNET_NODE, TESTNET_NODE, pickHyperliquidDestination } from "./routes";
 
@@ -69,7 +69,7 @@ export function resolveHyperliquidNodeUrl(override: string | undefined): string 
 
 export function resolveHyperliquidConfig(
     sourceNetworkName: string | undefined,
-    networks: (LayerswapNetwork & { tokens: LayerswapToken[] })[],
+    networks: LayerswapNetworkWithTokens[],
     toNetworkName?: string,
     toTokenSymbol?: string,
     availableRoutes?: NetworkRoute[],

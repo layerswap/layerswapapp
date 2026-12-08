@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { KnownWalletIcon } from "./KnownWalletIcon";
+import { DefaultEvmIcons } from "./ConnectorIconsBase";
 
 // All chain-specific icon sets (Starknet, TON, Solana, Fuel, Tron, Bitcoin)
 // live in a lazy chunk. They are only displayed when the user is looking
@@ -10,19 +10,6 @@ import { KnownWalletIcon } from "./KnownWalletIcon";
 const LazyChainConnectorIcons = lazy(() =>
     import(/* webpackChunkName: "connector-icons-chains" */ "./ConnectorIconsAllChains")
         .then(m => ({ default: m.ResolveConnectorIcon }))
-);
-
-const IconsWrapper = ({ children, className }: { children: React.ReactNode, className?: string }) => {
-    return <div className={className ?? "-space-x-2 flex"} aria-label="Wallet type">{children}</div>;
-};
-
-const DefaultEvmIcons = ({ iconClassName, className }: { iconClassName: string; className?: string }) => (
-    <IconsWrapper className={className}>
-        <KnownWalletIcon id="metamask" className={iconClassName} />
-        <KnownWalletIcon id="walletconnect" className={iconClassName} />
-        <KnownWalletIcon id="rainbow" className={iconClassName} />
-        <KnownWalletIcon id="phantom" className={iconClassName} />
-    </IconsWrapper>
 );
 
 export const ResolveConnectorIcon = ({

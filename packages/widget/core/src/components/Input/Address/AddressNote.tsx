@@ -1,7 +1,7 @@
 import { FC, useMemo } from "react"
 import { ExternalLink } from "lucide-react"
-import { CopyButton } from "@layerswap/ui-kit";
-import { AddressIcon } from "@layerswap/ui-kit"
+import { CopyButton } from "@layerswap/ui-kit/internal";
+import { AddressIcon } from "@layerswap/ui-kit/internal"
 import { Partner } from "@/components/../Models/Partner"
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues"
 import { getExplorerUrl } from "@layerswap/utils"

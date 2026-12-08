@@ -3,7 +3,7 @@ import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
-} from '@layerswap/ui-kit';
+} from '@layerswap/ui-kit/internal';
 import GaslessBadge from '../GaslessBadge';
 import { RowWrapper } from '../../../Withdraw/Presentation/QuoteEstimateRows';
 

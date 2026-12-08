@@ -7,9 +7,11 @@ export enum AddressSelectionMode {
     Overlap = 'overlap',
 }
 
+export type AddressNetwork = { name: string; type: string }
+
 export interface AddressUtilsProvider {
     providerName: string,
-    supportsNetwork(network: { name: string; type: string }): boolean,
+    supportsNetwork?(network: AddressNetwork): boolean,
     isValidAddress: (props: AddressUtilsProviderProps) => boolean,
     addressFormat?: (props: AddressUtilsProviderProps) => string,
     // The network type this provider validates — used by address classification.
@@ -24,6 +26,6 @@ export interface AddressUtilsProvider {
 
 export type AddressUtilsProviderProps = {
     address: string,
-    network?: { name: string; type: string } | null,
+    network?: AddressNetwork | null,
     providerName?: string
 }

@@ -33,6 +33,7 @@ type ConnectorsBrowserProps = {
     showProviderPicker: boolean;
     showSourcesLoadingTail: boolean;
     enablePortal?: boolean;
+    bleedScrollbar?: boolean;
 }
 
 export function ConnectorsBrowser({
@@ -54,6 +55,7 @@ export function ConnectorsBrowser({
     showProviderPicker,
     showSourcesLoadingTail,
     enablePortal,
+    bleedScrollbar = true,
 }: ConnectorsBrowserProps) {
     const { isMobile } = useWindowDimensions()
     const { isScrolling, handleScroll } = useScrollActivity()
@@ -92,8 +94,9 @@ export function ConnectorsBrowser({
             <div
                 onScroll={handleScroll}
                 className={clsx(
-                    "overflow-y-scroll -mr-4 pr-2 scrollbar:!w-1.5 scrollbar:!h-1.5 overflow-x-hidden scrollbar-thumb:bg-transparent",
+                    "overflow-y-scroll scrollbar:!w-1.5 scrollbar:!h-1.5 overflow-x-hidden scrollbar-thumb:bg-transparent",
                     {
+                        "-mr-4 pr-2": bleedScrollbar,
                         "h-[calc(100svh-160px)]": isMobile && enablePortal,
                         "styled-scroll": isScrolling,
                     }

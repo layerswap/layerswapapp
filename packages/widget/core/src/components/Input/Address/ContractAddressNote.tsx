@@ -1,7 +1,7 @@
 import { FC, useState, useEffect } from "react"
-import { AddressIcon } from "@layerswap/ui-kit"
+import { AddressIcon } from "@layerswap/ui-kit/internal"
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues"
-import { Checkbox } from "@layerswap/ui-kit"
+import { Checkbox } from "@layerswap/ui-kit/internal"
 import { Address } from "@/lib/address/Address"
 
 type Props = {

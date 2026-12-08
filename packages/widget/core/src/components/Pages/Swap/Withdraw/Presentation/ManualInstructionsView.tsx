@@ -9,7 +9,7 @@ import type {
     SwapBasicData,
     SwapQuote,
 } from '@/lib/apiClients/layerSwapApiClient';
-import { ImageWithFallback } from '@layerswap/ui-kit';
+import { ImageWithFallback } from '@layerswap/ui-kit/internal';
 import type { ReactNode } from 'react';
 export function ManualInstructionsView({
     swapBasicData,

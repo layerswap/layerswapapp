@@ -149,7 +149,7 @@ test('the gas provider prices the sender memo, including dust absorbed into the 
     './transferProvider/transactionBuilder/buildPsbt.js': await import('../dist/esm/transferProvider/transactionBuilder/buildPsbt.js'),
     '@layerswap/utils/common': await import('@layerswap/utils/common'),
     '@layerswap/utils': {
-      AppSettings: { isTestnet: () => false },
+      isTestnetApi: () => false,
     },
     '@layerswap/widget-types': await import('@layerswap/widget-types'),
   }
@@ -199,7 +199,7 @@ test('Bitcoin cancellation during preparation stops signing through the transfer
     '@bigmi/client': { getAccount: () => ({ connector }) },
     '@layerswap/utils': {
       JsonRpcClient: class {},
-      AppSettings: { isTestnet: () => false },
+      isTestnetApi: () => false,
     },
     './sendTransaction': { sendTransaction },
     './toTransferError': { toTransferError: error => error },

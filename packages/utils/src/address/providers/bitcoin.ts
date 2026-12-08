@@ -11,10 +11,6 @@ export class BitcoinAddressUtilsProvider implements AddressUtilsProvider {
     readonly label = 'Bitcoin';
     readonly selection = AddressSelectionMode.Auto;
 
-    supportsNetwork(network: { name: string; type: string; token?: unknown }): boolean {
-        return network.type === NetworkType.Bitcoin;
-    }
-
     isValidAddress(props: AddressUtilsProviderProps): boolean {
         const { address, network } = props;
         if (!address) {

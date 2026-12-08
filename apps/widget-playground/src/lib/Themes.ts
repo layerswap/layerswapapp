@@ -1,4 +1,4 @@
-import { ThemeData } from "@layerswap/widget";
+import { ThemeData, THEME_COLORS as WIDGET_THEME_COLORS } from "@layerswap/widget";
 
 export const THEME_OPTIONS: { value: string, label: string }[] = [
     { value: "default", label: "Default" },
@@ -9,49 +9,7 @@ export const THEME_OPTIONS: { value: string, label: string }[] = [
     { value: "forest-camp", label: "Forest Camp" },
 ]
 export const THEME_COLORS: { [key: string]: ThemeData } = {
-    "default": {
-        tertiary: '118, 128, 147',
-        buttonTextColor: '228, 229, 240',
-        borderRadius: 'medium',
-        warning: {
-            Foreground: '255, 201, 74',
-            Background: '47, 43, 29',
-        },
-        error: {
-            Foreground: '255, 97, 97',
-            Background: '46, 27, 27',
-        },
-        success: {
-            Foreground: '89, 224, 125',
-            Background: '14, 43, 22',
-        },
-        primary: {
-            DEFAULT: '204, 45, 93',
-            '100': '255, 148, 176',
-            '200': '245, 103, 141',
-            '300': '235, 84, 129',
-            '400': '229, 64, 114',
-            '500': '204, 45, 93',
-            '600': '178, 29, 74',
-            '700': ' 143, 23, 59',
-            '800': '89, 14, 37',
-            '900': '46, 7, 19',
-            'text': '225, 227, 230',
-        },
-        secondary: {
-            DEFAULT: '17, 29, 54',
-            '100': '60, 72, 97',
-            '200': '52, 63, 87',
-            '300': '40, 50, 71',
-            '400': '31, 40, 61',
-            '500': '23, 31, 49',
-            '600': '18, 25, 41',
-            '700': '14, 21, 36',
-            '800': '11, 17, 31',
-            '900': '7, 12, 23',
-            'text': '163, 173, 194',
-        },
-    },
+    "default": { ...WIDGET_THEME_COLORS.default, borderRadius: 'medium' },
     "light": {
         tertiary: "86, 97, 123",
         buttonTextColor: "17, 17, 17",
