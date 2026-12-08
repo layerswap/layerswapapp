@@ -74,7 +74,7 @@ const NO_PROVIDERS: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[
 let liveProviderInstances = 0
 
 const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callbacks, config, walletProviders = NO_PROVIDERS }) => {
-    let { apiKey, version, settings: _settings, theme, initialValues, loadingComponent, apiUri, imtblPassport, tonConfigs, walletConnect } = config || {}
+    let { apiKey, version, settings: _settings, theme, initialValues, loadingComponent, apiUri, imtblPassport, walletConnect } = config || {}
     const [fetchedSettings, setFetchedSettings] = useState<LayerSwapSettings | null>(null)
     const [settingsError, setSettingsError] = useState<Error | null>(null)
     const [settingsFetchAttempt, setSettingsFetchAttempt] = useState(0)
@@ -107,7 +107,6 @@ const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callb
     AppSettings.LayerswapApiUri = apiUri || AppSettings.LayerswapApiUri
     LayerSwapApiClient.apiBaseEndpoint = AppSettings.LayerswapApiUri
     AppSettings.ImtblPassportConfig = imtblPassport
-    AppSettings.TonClientConfig = tonConfigs || AppSettings.TonClientConfig
     AppSettings.WalletConnectConfig = walletConnect || AppSettings.WalletConnectConfig
     AppSettings.ThemeData = themeData
     if (apiKey) LayerSwapApiClient.apiKey = apiKey
@@ -246,7 +245,6 @@ export const LayerswapProvider: typeof LayerswapProviderComponent = (props) => {
  * @deprecated Pass wallet configurations directly to the wallet provider factories instead.
  * - For walletConnect: use `createEVMProvider({ walletConnectConfigs })`, `createSVMProvider({ walletConnectConfigs })`, etc.
  * - For imtblPassport: use `createImmutablePassportProvider({ imtblPassportConfig })`
- * - For tonConfigs: use `createTONProvider({ tonConfigs })`
  * This type will be removed in a future version.
  */
 type WalletsConfigs = {
@@ -258,8 +256,4 @@ type WalletsConfigs = {
      * @deprecated Pass `imtblPassportConfig` to `createImmutablePassportProvider({ imtblPassportConfig })`
      */
     imtblPassport?: typeof AppSettings.ImtblPassportConfig
-    /**
-     * @deprecated Pass `tonConfigs` to `createTONProvider({ tonConfigs })`
-     */
-    tonConfigs?: typeof AppSettings.TonClientConfig
 }

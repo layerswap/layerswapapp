@@ -1,9 +1,6 @@
-import KnownInternalNames from "@layerswap/utils/known-ids"
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { NetworkType } from '@layerswap/widget-types'
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
-
-const TRON_NETWORKS = [KnownInternalNames.Networks.TronMainnet, KnownInternalNames.Networks.TronTestnet]
 
 /**
  * Tree-shake-safe stand-in for `createTronProvider`. Defers `tronweb` +
@@ -11,10 +8,11 @@ const TRON_NETWORKS = [KnownInternalNames.Networks.TronMainnet, KnownInternalNam
  * `google-protobuf` schemas — ~775 KB parsed / ~165 KB gzip — out of the
  * host's entry chunk.
  */
-export function createTronDescriptor(options?: DescriptorNetworkOptions): WalletProviderDescriptor {
-    const supportedNetworks = options?.supportedNetworks ?? TRON_NETWORKS
+export function createTronDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
+    const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'tron',
+        supportedNetworkTypes: [NetworkType.Tron],
         name: 'Tron',
         autofillSupportedNetworks: supportedNetworks,
         withdrawalSupportedNetworks: supportedNetworks,

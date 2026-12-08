@@ -1,19 +1,17 @@
-import KnownInternalNames from "@layerswap/utils/known-ids"
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { NetworkType } from '@layerswap/widget-types'
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
-
-const BITCOIN_NETWORKS = [KnownInternalNames.Networks.BitcoinMainnet, KnownInternalNames.Networks.BitcoinTestnet]
 
 /**
  * Tree-shake-safe stand-in for `createBitcoinProvider`. Defers `bitcoinjs-lib`,
  * `@bigmi/client`, `bn.js`, and `tweetnacl` — combined ~280 KB parsed /
  * ~88 KB gzip — out of the host's entry chunk.
  */
-export function createBitcoinDescriptor(options?: DescriptorNetworkOptions): WalletProviderDescriptor {
-    const supportedNetworks = options?.supportedNetworks ?? BITCOIN_NETWORKS
+export function createBitcoinDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
+    const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'bitcoin',
+        supportedNetworkTypes: [NetworkType.Bitcoin],
         name: 'Bitcoin',
         autofillSupportedNetworks: supportedNetworks,
         withdrawalSupportedNetworks: supportedNetworks,

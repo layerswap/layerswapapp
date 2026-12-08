@@ -1,10 +1,7 @@
-import KnownInternalNames from "@layerswap/utils/known-ids"
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
+import { NetworkType } from '@layerswap/widget-types'
 import type { TonClientConfig } from "@layerswap/wallet-ton"
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { hasStorageKey } from "./persistedSession"
-
-const TON_NETWORKS = [KnownInternalNames.Networks.TONMainnet, KnownInternalNames.Networks.TONTestnet]
 
 /**
  * Tree-shake-safe stand-in for `createTONProvider`. Defers `@tonconnect/sdk`
@@ -12,10 +9,11 @@ const TON_NETWORKS = [KnownInternalNames.Networks.TONMainnet, KnownInternalNames
  * host's entry chunk. The TON wallet only appears when a tonConfigs is
  * supplied, mirroring the previous conditional in `getDefaultProviders`.
  */
-export function createTONDescriptor(tonConfigs: TonClientConfig, options?: DescriptorNetworkOptions): WalletProviderDescriptor {
-    const supportedNetworks = options?.supportedNetworks ?? TON_NETWORKS
+export function createTONDescriptor(tonConfigs: TonClientConfig, options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
+    const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'ton',
+        supportedNetworkTypes: [NetworkType.TON],
         name: 'Ton',
         autofillSupportedNetworks: supportedNetworks,
         withdrawalSupportedNetworks: supportedNetworks,

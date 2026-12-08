@@ -149,7 +149,7 @@ test('the gas provider prices the sender memo, including dust absorbed into the 
     './transferProvider/transactionBuilder/buildPsbt.js': await import('../dist/esm/transferProvider/transactionBuilder/buildPsbt.js'),
     '@layerswap/utils/common': await import('@layerswap/utils/common'),
     '@layerswap/utils': {
-      KnownInternalNames: (await import('@layerswap/utils/known-ids')).default,
+      AppSettings: { isTestnet: () => false },
     },
     '@layerswap/widget-types': await import('@layerswap/widget-types'),
   }
@@ -172,7 +172,8 @@ test('the gas provider prices the sender memo, including dust absorbed into the 
     try {
       const provider = new BitcoinGasProvider()
       const args = { address: userAddress, recipientAddress: depositAddress, token,
-        network: { name: 'BITCOIN_MAINNET', token, node_url: 'https://example.invalid' }, amount: 9363 / 1e8 }
+        network: { name: 'CUSTOM_BITCOIN', type: deps['@layerswap/widget-types'].NetworkType.Bitcoin, token, node_url: 'https://example.invalid' }, amount: 9363 / 1e8 }
+      assert.equal(provider.supportsNetwork(args.network), true)
       const provisional = await provider.getGas(args)
       const exact = await provider.getGas({ ...args, amount: 9362 / 1e8, callData: '22911311;', amountInBaseUnits: '9363' })
       assert.equal(Math.round(provisional.gas * 1e8), 338)
@@ -198,7 +199,7 @@ test('Bitcoin cancellation during preparation stops signing through the transfer
     '@bigmi/client': { getAccount: () => ({ connector }) },
     '@layerswap/utils': {
       JsonRpcClient: class {},
-      KnownInternalNames: (await import('@layerswap/utils/known-ids')).default,
+      AppSettings: { isTestnet: () => false },
     },
     './sendTransaction': { sendTransaction },
     './toTransferError': { toTransferError: error => error },
@@ -215,6 +216,8 @@ test('Bitcoin cancellation during preparation stops signing through the transfer
     return dependencies[name]
   }, module, module.exports)
   const provider = module.exports.createBitcoinTransfer()
+  const network = { name: 'CUSTOM_BITCOIN', type: widgetTypes.NetworkType.Bitcoin }
+  assert.equal(provider.supportsNetwork(network), true)
 
   await withUtxo(10000, async () => {
     const original = axios.get
@@ -228,7 +231,7 @@ test('Bitcoin cancellation during preparation stops signing through the transfer
           return response
         }
         await assert.rejects(provider.executeTransfer({
-          network: { name: 'BITCOIN_MAINNET', type: widgetTypes.NetworkType.Bitcoin },
+          network,
           selectedWallet: { address: userAddress },
           amount: 0.00008005, depositAddress, callData: '22911311;',
           onWalletPrompt: () => controller.signal.throwIfAborted(),

@@ -1,4 +1,5 @@
 import type { WalletConnectionProvider } from '@layerswap/wallet-core/types'
+import { DEFAULT_WALLET_PROVIDER_IDS } from '@layerswap/widget-types'
 
 export type ConnectedWalletContext = {
     wallet_address: string
@@ -11,7 +12,7 @@ export type ConnectedWalletContext = {
 // Bound the complete JSON, never truncate inside an address or JSON record.
 // Leave headroom under the existing 8,192-character sanitizer limit.
 export const MAX_WALLET_CONTEXT_BYTES = 6_000
-const families = new Set(['evm', 'starknet', 'fuel', 'paradex', 'bitcoin', 'ton', 'solana', 'tron', 'stellar'])
+const families = new Set<string>(DEFAULT_WALLET_PROVIDER_IDS)
 
 function boundedString(value: unknown): string | undefined {
     return typeof value === 'string' && value.length > 0 && value.length <= 256 ? value : undefined

@@ -1,23 +1,17 @@
-import KnownInternalNames from "@layerswap/utils/known-ids"
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { NetworkType } from '@layerswap/widget-types'
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { hasStorageKey } from "./persistedSession"
-
-const FUEL_NETWORKS = [
-    KnownInternalNames.Networks.FuelMainnet,
-    KnownInternalNames.Networks.FuelTestnet,
-    KnownInternalNames.Networks.FuelDevnet,
-]
 
 /**
  * Tree-shake-safe stand-in for `createFuelProvider`. Defers `@fuel-ts/*` +
  * `@fuels/vm-asm` — ~373 KB parsed / ~116 KB gzip — out of the host's entry
  * chunk.
  */
-export function createFuelDescriptor(options?: DescriptorNetworkOptions): WalletProviderDescriptor {
-    const supportedNetworks = options?.supportedNetworks ?? FUEL_NETWORKS
+export function createFuelDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
+    const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'fuel',
+        supportedNetworkTypes: [NetworkType.Fuel],
         name: 'Fuel',
         autofillSupportedNetworks: supportedNetworks,
         withdrawalSupportedNetworks: supportedNetworks,

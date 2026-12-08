@@ -1,18 +1,16 @@
-import KnownInternalNames from "@layerswap/utils/known-ids"
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { NetworkType } from '@layerswap/widget-types'
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { readStorageJson } from "./persistedSession"
-
-const PARADEX_NETWORKS = [KnownInternalNames.Networks.ParadexMainnet, KnownInternalNames.Networks.ParadexTestnet]
 
 /**
  * Tree-shake-safe stand-in for `createParadexProvider` — defers
  * `@paradex/sdk` → `starknet` out of the host's entry chunk.
  */
-export function createParadexDescriptor(options?: DescriptorNetworkOptions): WalletProviderDescriptor {
-    const supportedNetworks = options?.supportedNetworks ?? PARADEX_NETWORKS
+export function createParadexDescriptor(options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
+    const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'paradex',
+        supportedNetworkTypes: [NetworkType.Paradex],
         name: 'Paradex',
         autofillSupportedNetworks: supportedNetworks,
         withdrawalSupportedNetworks: supportedNetworks,

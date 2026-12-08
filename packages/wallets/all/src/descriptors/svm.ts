@@ -1,20 +1,8 @@
-import KnownInternalNames from "@layerswap/utils/known-ids"
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
+import { NetworkType } from '@layerswap/widget-types'
 import type { WalletConnectConfig } from "@layerswap/wallet-evm"
 import { solanaWalletConnectChain } from '@layerswap/wallet-svm'
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DescriptorNetworkOptions, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 import { hasStorageKey } from "./persistedSession"
-
-// SVM's runtime list is built dynamically from `NetworkType.Solana` networks
-// in `SvmConnectionService` — for static gating we mirror the universe of
-// Solana network ids from utils. Extras don't hurt the
-// route filter (it intersects with the active networks list); missing entries
-// would.
-const SVM_NETWORKS = [
-    KnownInternalNames.Networks.SolanaMainnet,
-    KnownInternalNames.Networks.SolanaTestnet,
-    KnownInternalNames.Networks.SolanaDevnet,
-]
 
 /**
  * Tree-shake-safe stand-in for `createSVMProvider`. Defers the eager portion
@@ -22,10 +10,11 @@ const SVM_NETWORKS = [
  * by `SolanaWalletConnectAdapter` (~138 KB parsed) out of the host's entry
  * chunk.
  */
-export function createSVMDescriptor(walletConnectConfigs?: WalletConnectConfig, options?: DescriptorNetworkOptions): WalletProviderDescriptor {
-    const supportedNetworks = options?.supportedNetworks ?? SVM_NETWORKS
+export function createSVMDescriptor(walletConnectConfigs?: WalletConnectConfig, options?: DescriptorNetworkOptions): DefaultWalletDescriptor {
+    const supportedNetworks = options?.supportedNetworks
     return defineWalletDescriptor({
         id: 'solana',
+        supportedNetworkTypes: [NetworkType.Solana],
         name: 'Solana',
         // Keep widget and wallet imports type-only to preserve lazy loading.
         capabilities: {

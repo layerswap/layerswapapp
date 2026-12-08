@@ -103,8 +103,8 @@ All common props are optional. Types can be imported from `@layerswap/widget-rea
 | `callbacks` | `WidgetCallbacks` | Widget errors, telemetry, and swap events. |
 | `wagmiConfig` | `wagmi/Config` | Share your app's EVM wallet connection. |
 | `walletDefaults` | `WalletDefaults` | Configure WalletConnect, TON, and Immutable Passport. |
-| `walletProvidersConfig.include` | `WalletProviderId[]` | Use only these wallet providers, e.g. `['evm', 'solana']`. |
-| `walletProvidersConfig.exclude` | `WalletProviderId[]` | Remove providers after applying `include`. |
+| `walletProvidersConfig.include` | `DefaultWalletProviderId[]` | Use only these wallet providers, e.g. `['evm', 'solana']`. |
+| `walletProvidersConfig.exclude` | `DefaultWalletProviderId[]` | Remove providers after applying `include`. |
 | `fallback` | `ReactNode` | Content shown during loading or after an outer render failure. |
 | `onReady` | `() => void` | Called once when the widget mounts. |
 | `onError` | `(error: unknown) => void` | Load failures and errors caught by the outer render boundary. |
@@ -168,6 +168,18 @@ Telemetry and lifecycle events overlap, so you usually only need telemetry for
 analytics. Recognized wallet rejections are lifecycle outcomes, not error reports.
 Callbacks are not awaited; handle rejected promises inside asynchronous logging
 code.
+
+Telemetry's `attributes.form_mode` identifies the form that started the journey:
+
+| Form mode | Surface |
+|---|---|
+| `cross-chain` | Swap widget's cross-chain form. |
+| `exchange` | Swap widget's exchange form. |
+| `deposit-address` | Swap widget's deposit-address form. |
+| `deposit-widget-address` | Deposit widget's deposit-address flow. |
+| `deposit-widget-wallet` | Deposit widget's connected-wallet flow. |
+
+These are telemetry values, separate from the deposit widget's display `mode` prop.
 
 ## Loading and troubleshooting
 
