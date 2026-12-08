@@ -1,4 +1,4 @@
-import { type InternalConnector, type Wallet } from '@layerswap/widget-types'
+import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types'
 import type {
     RequestAdditionalConnectorsParams,
     RequestAdditionalConnectorsResult,
@@ -10,16 +10,17 @@ import {
     buildDeepLink,
     chainsToNetworkTypes,
     clearPendingDynamicWcMetadata,
+    createNetworkNamesGate,
     createRegistryConnector,
     getDynamicWcMetadata,
     getPendingDynamicWcMetadata,
+    networkNamesOfType,
     resolveWalletConnectConnection,
     setDynamicWcMetadata,
     setPendingMetadataForRegistry,
     subscribeDisplayUri,
     walletIconResolver,
     walletKey,
-    type AppNetworkAdapter,
     type WalletConnectServiceDeps,
 } from '@layerswap/wallet-core'
 import { id as PROVIDER_ID, name as PROVIDER_NAME, stellarWalletConnectChain } from '../constants'
@@ -33,20 +34,16 @@ type StellarKitConnectionManager = Pick<
     'connect' | 'disconnect' | 'onDisplayUri'
 >
 
-export class StellarConnectionService<Network> implements WalletConnectionService<WalletConnectServiceDeps, Network> {
+export class StellarConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<WalletConnectServiceDeps, Network> {
     private networks: Network[] = []
-    private networkAdapter: AppNetworkAdapter<Network> | undefined
-    private networksKey = ''
+    private readonly networksChanged = createNetworkNamesGate()
     private deps: WalletConnectServiceDeps = {}
 
     constructor(private readonly kitManager: StellarKitConnectionManager = stellarKitManager) { }
 
-    setNetworks(networks: Network[], networkAdapter: AppNetworkAdapter<Network>): void {
-        const key = networks.map(network => networkAdapter.getId(network)).join('|')
-        if (this.networksKey === key) return
+    setNetworks(networks: Network[]): void {
+        if (!this.networksChanged(networks)) return
         this.networks = networks
-        this.networkAdapter = networkAdapter
-        this.networksKey = key
     }
 
     configure(deps: WalletConnectServiceDeps): void {
@@ -247,14 +244,11 @@ export class StellarConnectionService<Network> implements WalletConnectionServic
     }
 
     private getNetworkLogo(): string | undefined {
-        const network = this.networks.find(item => this.networkAdapter?.isStellarNetwork(item))
-        return network && this.networkAdapter ? this.networkAdapter.getIcon(network) : undefined
+        const network = this.networks.find(item => item.type === NetworkType.Stellar)
+        return network?.logo
     }
 
     private getSupportedNetworks(): string[] {
-        if (!this.networkAdapter) return []
-        return this.networks
-            .filter(network => this.networkAdapter?.isStellarNetwork(network))
-            .map(network => this.networkAdapter!.getId(network))
+        return networkNamesOfType(this.networks, NetworkType.Stellar)
     }
 }

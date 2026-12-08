@@ -1,4 +1,4 @@
-import type { WalletsIconsProps } from '@/components/Wallet/WalletComponents/WalletsHeaderView';
+import type { WalletsIconsProps } from '@layerswap/ui-kit/internal';
 import type { GasFeePresentation } from '../../Form/FeeDetails/SwapQuote/GasFeeView';
 import type { Network, Token } from '@layerswap/widget-types';
 import type {

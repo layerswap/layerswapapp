@@ -1,5 +1,5 @@
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
-import { ceilToDecimals, truncateDecimals } from '@/components/utils/RoundDecimals';
+import { ceilToDecimals, truncateDecimals } from '@layerswap/utils';
 import { Widget } from '@/components/Widget/Index';
 import { useSettingsState } from '@/context/settings';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';

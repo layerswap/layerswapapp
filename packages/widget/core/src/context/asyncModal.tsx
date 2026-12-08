@@ -1,6 +1,6 @@
 import React, { Context, FC } from "react";
 import { ConfirmationContent } from "../components/Modal/ConfirmationContent";
-import VaulDrawer, { VaulDrawerProps } from "@/components/Modal/vaulModal";
+import { VaulDrawer, type VaulDrawerProps } from "@layerswap/ui-kit/internal";
 
 
 interface AsyncModalProps extends VaulDrawerProps {

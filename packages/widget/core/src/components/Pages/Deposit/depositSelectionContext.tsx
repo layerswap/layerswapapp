@@ -5,7 +5,8 @@ import { generateSwapInitialValues } from "@/lib/generateSwapInitialValues";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import useWallet from "@/hooks/useWallet";
-import { ResolvedDestination, SupportedDestination, useResolvedDestinations } from "./DestinationTokenPicker";
+import { ResolvedDestination, useResolvedDestinations } from "./DestinationTokenPicker";
+import type { SupportedDestination } from "@layerswap/widget-types";
 import { seedDefaultAmount } from "./seedDefaultAmount";
 
 type DepositSelectionContextValue = {

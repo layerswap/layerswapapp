@@ -1,8 +1,6 @@
-import { NetworkType } from '@layerswap/widget-types';
-import { Network } from "@layerswap/widget-types";
-import { TransferProvider, TransferProps } from "@layerswap/widget-types";
+import { TransferProvider, TransferProps, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
 import { getAccount } from '@bigmi/client'
-import { JsonRpcClient, KnownInternalNames } from "@layerswap/utils";
+import { JsonRpcClient, isTestnetApi } from "@layerswap/utils";
 import { sendTransaction } from "./sendTransaction"
 import { toTransferError } from "./toTransferError"
 import { getBitcoinConfig } from "../service/getBitcoinConfig"
@@ -10,7 +8,7 @@ import { connectedPublicKey } from "../service/connectedPublicKey"
 
 export function createBitcoinTransfer(): TransferProvider {
     return {
-        supportsNetwork(network: Network): boolean {
+        supportsNetwork(network: LayerswapNetwork): boolean {
             return network.type === NetworkType.Bitcoin
         },
 
@@ -29,7 +27,7 @@ export function createBitcoinTransfer(): TransferProvider {
             }
 
             const rpcClient = new JsonRpcClient(network.node_url)
-            const isTestnet = network?.name === KnownInternalNames.Networks.BitcoinTestnet
+            const isTestnet = isTestnetApi()
 
             try {
                 const txHash = await sendTransaction({

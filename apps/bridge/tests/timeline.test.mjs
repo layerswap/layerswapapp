@@ -94,7 +94,7 @@ await build({
         export { scenarios, scenarioGroups, scenarioWidgets, EPOCH } from './features/timeline/fixtures';
         export { selectTime, selectScenario } from './features/timeline/model';
         export { MethodCard } from '../../packages/widget/core/dist/esm/components/Pages/Deposit/Options/MethodPickerView.js';
-        export { DepositHeaderView } from '../../packages/widget/core/dist/esm/components/Pages/Deposit/DepositHeaderView.js';
+        export { PanelHeaderView } from '../../packages/ui-kit/dist/esm/panel/PanelHeaderView.js';
         export { DepositAddressFormButtonView } from '../../packages/widget/core/dist/esm/components/Pages/Swap/Form/DepositAddressForm/DepositAddressFormButtonView.js';
         export { default as TimelinePage } from './pages/timeline.dev.mjs';
         export { default as App } from './pages/_app';
@@ -110,7 +110,7 @@ await build({
         export { GasFeeView } from '../../packages/widget/core/dist/esm/components/Pages/Swap/Form/FeeDetails/SwapQuote/GasFeeView.js';
         export { ManualDepositButtonView } from '../../packages/widget/core/dist/esm/components/Pages/Swap/Withdraw/Presentation/ManualDepositButtonView.js';
         export { ConfirmationContent } from '../../packages/widget/core/dist/esm/components/Modal/ConfirmationContent.js';
-        export { CopyButtonView } from '../../packages/ui-kit/dist/esm/components/index.js';
+        export { CopyButtonView } from '@layerswap/ui-kit/internal';
         export { SettingsStateContext } from '../../packages/widget/core/dist/esm/context/settings.js';`,
         resolveDir: resolve(directory, '..'),
         loader: 'tsx',
@@ -166,7 +166,7 @@ await build({
 const {
     TimelinePreview,
     MethodCard,
-    DepositHeaderView,
+    PanelHeaderView,
     DepositAddressFormButtonView,
     resolveSwapPhase,
     resolveSwapFlow,
@@ -476,7 +476,7 @@ test('shared deposit controls retain callbacks in production', async () => {
             await act(async () => root.render(React.createElement(MethodCard, { ...card, ...state })));
             await act(async () => container.querySelector('button').click());
         }
-        await act(async () => root.render(React.createElement(DepositHeaderView, {
+        await act(async () => root.render(React.createElement(PanelHeaderView, {
             canGoBack: true, showClose: true, onBack: () => calls.push('back'), onClose: () => calls.push('close'),
         })));
         await act(async () => {

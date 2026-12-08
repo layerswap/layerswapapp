@@ -82,7 +82,7 @@ const drawerUrl = moduleUrl(`
     return show ? children : null
   }
   Drawer.Snap = ({ children }) => children
-  export default Drawer
+  export { Drawer as VaulDrawer }
 `)
 const containedDetailsUrl = moduleUrl(`
   import { createElement } from ${JSON.stringify(import.meta.resolve('react'))}
@@ -99,6 +99,9 @@ const formFixtures = ['/context/asyncModal', '/stores/contractAddressStore', '/h
   '/lib/generateSwapInitialValues', '/Common/Sceletons', '/Input/Address/ContractAddressNote',
   '/Input/Address/UrlAddressNote', '/validationError/ContractAddressValidationCache']
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
+  if (context.parentURL?.endsWith('/Presentation/walletProgress.js') && specifier === '@layerswap/utils') {
+    return nextResolve(specifier, context)
+  }
   if (specifier.endsWith('/AppSettings')) return { url: settingsUrl, shortCircuit: true }
   if (specifier.endsWith('/context/swap') && ['/TransferBlock.js', '/useSwapRetry.js', '/useResolvedSwapStatus.js', '/useDepositActionPolling.js'].some(path => context.parentURL?.endsWith(path))) {
     return { url: fixtureUrl, shortCircuit: true }
@@ -106,14 +109,14 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   if (context.parentURL?.endsWith('/Form/FormWrapper.js')) {
     if (specifier === './SwapForm') return { url: formUrl, shortCircuit: true }
     if (specifier === '../Withdraw/SwapDetails') return { url: containedDetailsUrl, shortCircuit: true }
-    if (specifier.endsWith('/Modal/vaulModal')) return { url: drawerUrl, shortCircuit: true }
+    if (specifier === '@layerswap/ui-kit/internal') return { url: drawerUrl, shortCircuit: true }
     if (formFixtures.some(path => specifier.endsWith(path))) return { url: fixtureUrl, shortCircuit: true }
   }
   if (['/Wallet/Common/buttons.js', '/Presentation/WalletActionsView.js', '/Presentation/walletProgress.js', '/Form/FormWrapper.js'].some(path => context.parentURL?.endsWith(path))) {
     if (specifier.endsWith('/Buttons/submitButton')) return { url: buttonUrl, shortCircuit: true }
     if (specifier.endsWith('/hooks/useWallet')) return { url: moduleUrl(`import { state } from ${JSON.stringify(fixtureUrl)}; export default () => ({ wallets:[state.wallet], getProvider() {} })`), shortCircuit: true }
     if (specifier.endsWith('/lib/gases/useSWRGas')) return { url: moduleUrl('export default () => ({})'), shortCircuit: true }
-    if (fixtures.some(s => specifier.endsWith(s)) || ['@layerswap/utils', '@layerswap/ui-kit/components', 'lucide-react'].includes(specifier)) return { url: fixtureUrl, shortCircuit: true }
+    if (fixtures.some(s => specifier.endsWith(s)) || ['@layerswap/utils', '@layerswap/ui-kit/internal', 'lucide-react'].includes(specifier)) return { url: fixtureUrl, shortCircuit: true }
   }
   if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
     const file = new URL(specifier + '.js', context.parentURL)
