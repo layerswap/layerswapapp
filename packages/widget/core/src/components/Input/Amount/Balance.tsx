@@ -45,7 +45,6 @@ const Balance = ({ values, direction, minAllowedAmount, maxAllowedAmount, quoteT
         && values.amountPresetSource === amountPresetSource(from?.name, fromCurrency?.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address)
 
     const { outOfGas } = useOutOfGas({
-        wallet: selectedSourceAccount?.provider?.connectedWallets?.find(wallet => wallet.id === selectedSourceAccount.id),
         address: isFromDirection ? selectedSourceAccount?.address : undefined,
         network: isFromDirection ? values.from : undefined,
         token: isFromDirection ? values.fromAsset : undefined,

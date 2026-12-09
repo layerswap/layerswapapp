@@ -36,8 +36,9 @@ const useSWRGas = (
     const hasTransaction = transaction?.recipientAddress != null && transaction.callData != null
     let canEstimate = estimationAmount !== undefined && Number.isFinite(estimationAmount)
         && (hasTransaction ? estimationAmount >= 0 : estimationAmount > 0)
+    const isStarknet = network?.type === NetworkType.Starknet
     let amountInBaseUnits = transaction?.amountInBaseUnits
-    if (amountInBaseUnits == null && network?.type === NetworkType.Starknet && token && canEstimate) {
+    if (amountInBaseUnits == null && isStarknet && token && canEstimate) {
         if (!hasAmount) amountInBaseUnits = balance?.amountInBaseUnits
         else if (typeof amount === 'string' && /^\d*\.?\d+$/.test(amount)) {
             const fraction = amount.split('.')[1] ?? ''
@@ -49,14 +50,18 @@ const useSWRGas = (
     const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${estimationAmount}`
     // Wallet capabilities can change which token pays the fee.
     const gasKey = [baseKey, wallet?.metadata?.capabilities ?? null,
-        ...(network?.type === NetworkType.Starknet ? [wallet?.metadata?.starknetAccount?.address ?? null, amountInBaseUnits ?? null] : []),
+        ...(isStarknet ? [amountInBaseUnits ?? null] : []),
         ...(hasTransaction ? [transaction.recipientAddress, transaction.callData, transaction.amountInBaseUnits ?? null] : [])]
 
-    // Preserve the last values while hidden controls finish their collapse animation.
-    const { data: gasData, error: gasError, isLoading } = useSWR((enabled && network && token && address && canEstimate) ? gasKey : null, () => {
+    // Display-only consumers can read the same estimate. Only a connected Starknet wallet can fetch it.
+    const fetchGas = isStarknet && !wallet ? null : () => {
         if (!network || !token || !address || !canEstimate) return
         return resolverService.getGasResolver().getGas({ address, network, token, amount: estimationAmount, wallet, ...transaction, amountInBaseUnits })
-    }, { refreshInterval: enabled ? 60000 : 0, keepPreviousData: keepPreviousData || !enabled })
+    }
+    // Preserve the last values while hidden controls finish their collapse animation.
+    const { data: gasData, error: gasError, isLoading } = useSWR((enabled && network && token && address && canEstimate) ? gasKey : null, fetchGas, {
+        refreshInterval: enabled ? 60000 : 0, keepPreviousData: keepPreviousData || !enabled,
+    })
 
     return {
         gasData,

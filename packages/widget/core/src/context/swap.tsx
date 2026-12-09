@@ -1,5 +1,4 @@
 import { SwapStatus, type Refuel, type Wallet } from '@layerswap/widget-types';
-import { parseUnits } from '@layerswap/utils/common'
 import { Context, useCallback, useEffect, useState, createContext, useContext, useMemo, useRef } from 'react'
 import LayerSwapApiClient, { BackendTransactionStatus, CreateSwapParams, TransactionStatus, WithdrawType, GaslessAuthorizationResult, SwapResponse, DepositAction, SwapBasicData, SwapQuote, SwapDetails, TransactionType } from '@/lib/apiClients/layerSwapApiClient';
 import { InitialSettings } from '@/Models/InitialSettings';
@@ -722,7 +721,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             .then(amount => {
                 if (source !== latestPresetSource.current) throw new Error('The source account changed. Select an amount preset again.')
                 const decimals = values.fromAsset!.decimals
-                const prepared = parseUnits(amount, decimals)
+                const prepared = parsePresetInputUnits(amount, decimals)
                 const reviewedAmount = values.amount || '0'
                 const reviewed = parsePresetInputUnits(reviewedAmount, decimals)
                 if (prepared < reviewed || (values.amountMode === 'min' && prepared > reviewed)) {

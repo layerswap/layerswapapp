@@ -1,6 +1,6 @@
 import { TokenBalance } from "@layerswap/widget-types";
 import { Token } from "@layerswap/widget-types";
-import { ceilToDecimals, formatUnits, parseUnits } from "@layerswap/utils";
+import { truncateToDecimals } from "@layerswap/utils";
 import { resolveGasBalanceBudget } from "@/lib/gases/resolveGasBalanceBudget";
 
 
@@ -14,30 +14,30 @@ type ResolveMaxAllowedAmountProps = {
     depositMethod: 'wallet' | 'deposit_address' | undefined
 }
 
-/** Gas estimation, preset previews and confirmation share the same spendable balance. */
-export function resolveMaxAllowedUnits({ limitsMaxAmount, walletBalance, gasAmount, gasReserve = 0, fromCurrency, native_currency, depositMethod }: ResolveMaxAllowedAmountProps): bigint | undefined {
-    const decimals = fromCurrency.decimals
-    const limit = limitsMaxAmount != null && Number.isFinite(limitsMaxAmount) ? parseUnits(Math.max(0, limitsMaxAmount), decimals) : undefined
-    if (!walletBalance || depositMethod !== 'wallet') return limit
+export const resolveMaxAllowedAmount = (props: ResolveMaxAllowedAmountProps) => {
+    const { limitsMaxAmount, walletBalance, gasAmount, gasReserve = 0, fromCurrency, native_currency, depositMethod } = props
 
-    const { amount, amountInBaseUnits } = walletBalance
-    if (walletBalance.error || amount == null || !Number.isFinite(amount) || amount < 0) return undefined
-    if (amount === 0) return 0n
+    if (!walletBalance || depositMethod !== 'wallet')
+        return limitsMaxAmount
 
-    let fee = 0
-    if (!native_currency || native_currency.symbol === fromCurrency.symbol) {
-        if (gasAmount == null || !Number.isFinite(gasAmount) || gasAmount < 0 || !Number.isFinite(gasReserve) || gasReserve < 0) return undefined
-        fee = resolveGasBalanceBudget({ gas: gasAmount, reserve: gasReserve })
-    }
-    // Number-only adapters retain their existing balance-minus-fee rounding.
-    const spendable = amountInBaseUnits == null
-        ? parseUnits(Math.max(0, amount - fee), decimals)
-        : BigInt(amountInBaseUnits) - parseUnits(ceilToDecimals(fee, decimals), decimals)
-    if (spendable <= 0n) return 0n
-    return limit != null && limit < spendable ? limit : spendable
+    if (walletBalance.error || walletBalance.amount == null || !Number.isFinite(walletBalance.amount) || walletBalance.amount < 0) return undefined
+    const cap = (value: number) => Math.max(0, Math.min(value, limitsMaxAmount ?? Infinity))
+    if (walletBalance.amount === 0) return 0
+    const shouldPayGasWithTheToken = native_currency?.symbol === fromCurrency?.symbol || !native_currency
+    if (!shouldPayGasWithTheToken)
+        return cap(Number(walletBalance.amount))
+
+    // An unavailable estimate is not a zero fee. In particular, changing the
+    // amount starts a new estimate; another Max click must not spend its reserve.
+    if (gasAmount == null || !Number.isFinite(gasAmount) || gasAmount < 0 || !Number.isFinite(gasReserve) || gasReserve < 0)
+        return undefined
+
+    const res = resolveNativePayableAmount(Number(walletBalance.amount), gasAmount, gasReserve, fromCurrency.decimals)
+    return cap(res)
 }
 
-export function resolveMaxAllowedAmount(props: ResolveMaxAllowedAmountProps) {
-    const units = resolveMaxAllowedUnits(props)
-    return units == null ? undefined : Number(formatUnits(units, props.fromCurrency.decimals))
+/** Native balance left to send after the buffered gas fee and the reserve the network requires to stay in the account. */
+export const resolveNativePayableAmount = (balance: number, gasAmount: number, gasReserve: number, decimals: number) => {
+    const payableAmount = balance - resolveGasBalanceBudget({ gas: gasAmount, reserve: gasReserve })
+    return Number(truncateToDecimals(String(payableAmount), decimals))
 }

@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module'
 import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
-import { act, createElement, Fragment, StrictMode } from 'react'
+import { act, createElement, StrictMode } from 'react'
 import { Formik, useFormikContext } from 'formik'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://widget.example' })
@@ -33,8 +33,8 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
 `)}`
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   const parent = context.parentURL ?? ''
-  if ((parent.endsWith('/components/Input/Amount/MinMax.js') || parent.endsWith('/components/Input/Amount/Balance.js')) && (specifier === '@layerswap/ui-kit/internal' || [
-    '/context/swapAccounts', '/hooks/useWallet', '/lib/balances/useBalance', '/Form/SecondaryComponents/ReserveGasNote',
+  if (parent.endsWith('/components/Input/Amount/MinMax.js') && (specifier === '@layerswap/ui-kit/internal' || [
+    '/context/swapAccounts', '/hooks/useWallet', '/lib/balances/useBalance',
   ].some(path => specifier.endsWith(path)))) return { url: mockUrl, shortCircuit: true }
   if (parent.includes('/dist/esm/') && specifier.endsWith('/resolvers/resolverService')) {
     return { url: mockUrl, shortCircuit: true }
@@ -50,7 +50,6 @@ const { state } = await import(mockUrl)
 const { createRoot } = await import('react-dom/client')
 const { SWRConfig, useSWRConfig } = await import('swr')
 const { default: MinMax } = await import('../dist/esm/components/Input/Amount/MinMax.js')
-const { default: Balance } = await import('../dist/esm/components/Input/Amount/Balance.js')
 const { resolveMaxAllowedAmount } = await import('../dist/esm/components/Input/Amount/helpers.js')
 const { getKey, useBalanceStore } = await import('../dist/esm/stores/balanceStore.js')
 const token = { symbol: 'ETH', decimals: 18, price_in_usd: 2000 }
@@ -59,10 +58,7 @@ let root, container, props, swrConfig, formik, mutateGas
 function Probe() {
   formik = useFormikContext()
   mutateGas = useSWRConfig().mutate
-  const presets = createElement(MinMax, props)
-  if (!state.showBalance) return presets
-  return createElement(Fragment, null, presets, createElement(Balance, { direction: 'from',
-    values: { ...formik.values, from: props.from, fromAsset: props.fromCurrency } }))
+  return createElement(MinMax, props)
 }
 const render = () => act(() => root.render(createElement(StrictMode, null,
   createElement(SWRConfig, { value: swrConfig },
@@ -82,7 +78,7 @@ beforeEach(() => {
     account: { id: 'wallet', address: 'source' },
     wallets: [{ id: 'wallet', address: 'source' }],
     balances: [{ network: network.name, token: token.symbol, amount: 1 }],
-    requests: [], prefill: undefined, showBalance: false,
+    requests: [], prefill: undefined,
   })
   useBalanceStore.setState({ balances: {
     [getKey('source', network.name)]: { status: 'success', data: { balances: state.balances } },
@@ -438,13 +434,3 @@ for (const [draft, units] of [[' 1 ', '500000000000000000'], [' 0.49999999999999
     assert.equal(state.requests[0].args.amountInBaseUnits, units)
   })
 }
-
-test('the balance warning and preset preview share one estimate for the connected Starknet account', async () => {
-  props.from = { ...network, type: 'starknet' }
-  state.showBalance = true
-  state.wallets[0].metadata = { starknetAccount: { address: state.account.address } }
-  state.account.provider = { connectedWallets: state.wallets }
-  await render()
-  assert.equal(state.requests.length, 1)
-  assert.equal(state.requests[0].args.wallet, state.wallets[0])
-})

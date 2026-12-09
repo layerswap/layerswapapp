@@ -22,7 +22,6 @@ export function createSwapContext({ Client, getSwapId, getAccount, stores, swapT
     }
     const resolved = {}
     const imports = {
-        '@layerswap/utils/common': require('@layerswap/utils/common'),
         '@/components/utils/formatTokenAmount': { formatTokenAmount },
         '@/lib/amountPresets': amountPresets,
         '@/lib/preparePresetAmount': { preparePresetAmount: () => { throw new Error('Unexpected preset preparation') } },

@@ -250,3 +250,21 @@ test('a token switch waits for a representable Starknet amount', async () => {
   await render()
   assert.equal(requests[0].args.amountInBaseUnits, '49007')
 })
+
+test('a walletless Starknet fee display shares the estimate fetched by the connected wallet', async () => {
+  props.network = { ...network, type: 'starknet' }
+  props.amount = '1'
+  let display
+  function Display() {
+    display = useSWRGas(props.address, props.network, token, props.amount)
+    return null
+  }
+  const tree = connected => createElement(SWRConfig, { value: swrConfig },
+    createElement(Display), connected && createElement(Probe))
+  await act(() => root.render(tree(false)))
+  assert.equal(requests.length, 0)
+  await act(() => root.render(tree(true)))
+  assert.equal(requests.length, 1)
+  await settle(requests[0], 0.01)
+  assert.equal(display.gasData.gas, 0.01)
+})
