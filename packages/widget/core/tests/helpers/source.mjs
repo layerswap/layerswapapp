@@ -17,7 +17,7 @@ export function loadSource(path, imports = {}) {
     }, module, module.exports)
     return module.exports
 }
-export const rounding = loadSource('../../../utils/src/truncateDecimals.ts')
+export const rounding = { ...loadSource('../../../utils/src/truncateDecimals.ts'), ...loadSource('../../../utils/src/parseUnits.ts'), ...loadSource('../../../utils/src/formatUnits.ts') }
 export const maxHelpers = loadSource('components/Input/Amount/helpers.ts', { '@layerswap/utils': rounding, '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts') })
 export const amountPresets = loadSource('lib/amountPresets.ts', {
     '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),

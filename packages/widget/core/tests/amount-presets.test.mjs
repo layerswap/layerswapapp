@@ -276,19 +276,21 @@ test('the amount lowered by the final check stays visible while live Max resumes
   assert.equal(formik.values.amount, '0.796')
 })
 
-test('tiny fee increases on every RPC read do not turn a valid balance into an error', async () => {
-  const native = { ...token, decimals: 18 }
-  let latestFee = 0.000001846
-  let reads = 0
-  const balance = 0.05399312
-  const result = await amountPresets.calculatePresetAmount({ network: { ...network, token: native }, token: native,
-    balance: { amount: balance }, limit: 10, probeAmount: '0.05399123503545234',
-    estimateGas: async () => { reads++; latestFee += 0.000000000001; return { token: native, gas: latestFee } },
+for (const amountInBaseUnits of [undefined, '53993120000000000']) {
+  test(`tiny fee increases on each read still converge with ${amountInBaseUnits ? 'an exact' : 'a numeric'} balance`, async () => {
+    const native = { ...token, decimals: 18 }
+    let latestFee = 0.000001846
+    let reads = 0
+    const balance = 0.05399312
+    const result = await amountPresets.calculatePresetAmount({ network: { ...network, token: native }, token: native,
+      balance: { amount: balance, amountInBaseUnits }, limit: 10, probeAmount: '0.05399123503545234',
+      estimateGas: async () => { reads++; latestFee += 0.000000000001; return { token: native, gas: latestFee } },
+    })
+    assert.equal(reads, 3)
+    assert.ok(Number(result) > 0)
+    assert.ok(Number(result) + latestFee * 1.02 <= balance, 'The newest buffered fee is covered')
   })
-  assert.equal(reads, 3)
-  assert.ok(Number(result) > 0)
-  assert.ok(Number(result) + latestFee * 1.02 <= balance, 'The newest buffered fee is covered')
-})
+}
 
 test('large fee increases still reduce the amount before returning an affordable result', async () => {
   let reads = 0
@@ -603,6 +605,7 @@ const { default: MinMax } = loadSource('components/Input/Amount/MinMax.tsx', {
   '@/stores/usdModeStore': { useUsdModeStore: usdStore }, '@/hooks/useUsdTokenSync': { skipNextUsdSync() {} },
   '@/components/utils/formatUsdAmount': require('@layerswap/utils/common'),
   '@layerswap/utils': rounding,
+  '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
   '@/lib/amountPresets': amountPresets,
 })
 function PresetButtons() {
@@ -983,5 +986,53 @@ for (const exit of ['manual mode', 'widget unmount']) {
       assert.equal(formik.values.amount, '0.9898')
       assert.equal(formik.values.amountPresetGas, undefined, 'a departed calculation cannot update the manual draft')
     }
+  })
+}
+
+test('Starknet Max probes and confirms the exact affordable amount across a one-wei balance change', async () => {
+  const eth = { symbol: 'ETH', decimals: 18 }
+  const strk = { symbol: 'STRK', decimals: 18 }
+  const exact = '40628320751147058'
+  const options = {
+    token: eth, network: { name: 'STARKNET_MAINNET', token: strk }, limit: 1,
+    balance: { amount: 0.04062832075114706, amountInBaseUnits: exact },
+    estimateGas: async (_amount, units) => {
+      assert.equal(units, exact)
+      return { gas: 0.05, token: strk }
+    },
+  }
+  const max = await amountPresets.calculatePresetAmount(options)
+  assert.equal(max, '0.040628320751147058')
+  const lowered = '40628320751147057'
+  const prepared = await amountPresets.calculatePresetAmount({ ...options, preserveAmount: true, probeAmount: max,
+    balance: { amount: Number(max), amountInBaseUnits: lowered },
+    estimateGas: async (_amount, units) => {
+      assert.equal(units, lowered)
+      return { gas: 0.05, token: strk }
+    },
+  })
+  assert.equal(prepared, '0.040628320751147057')
+})
+
+for (const [mode, scale] of [['max', 1n], ['half', 2n]]) {
+  test(`${mode} blocks submission one wei below the minimum and accepts the exact minimum`, async () => {
+    initialValues.fromAsset = { ...token, decimals: 18 }
+    initialValues.amountMode = mode
+    state.gas = 0
+    state.minimum = 0.1
+    state.renderValidation = true
+    const minimum = 100000000000000000n
+    const setUnits = units => {
+      state.balances = [{ ...state.balances[0], amount: Number(units * scale) / 1e18,
+        amountInBaseUnits: String(units * scale) }]
+      return render()
+    }
+    await setUnits(minimum - 1n)
+    assert.equal(formik.values.amount, '0.099999999999999999')
+    assert.equal(submitButton().textContent, 'Minimum is 0.1 ETH')
+    assert.equal(submitButton().disabled, true)
+    await setUnits(minimum)
+    assert.equal(formik.values.amount, '0.1')
+    assert.equal(submitButton().disabled, false)
   })
 }

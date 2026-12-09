@@ -1,6 +1,6 @@
 import { NetworkType, type GasWithToken, type NetworkRoute, type Token, type TokenBalance } from '@layerswap/widget-types'
-import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers'
-import { isTestnetApi, ceilToDecimals, truncateToDecimals } from '@layerswap/utils'
+import { resolveMaxAllowedUnits } from '@/components/Input/Amount/helpers'
+import { isTestnetApi, ceilToDecimals, truncateToDecimals, parseUnits, formatUnits } from '@layerswap/utils'
 import { resolveGasBalanceBudget } from '@/lib/gases/resolveGasBalanceBudget'
 
 export type AmountPreset = 'min' | 'half' | 'max'
@@ -51,8 +51,17 @@ export function resolvePresetAmount(mode: AmountPreset, spendable: number, minim
     return amountText(mode === 'min' ? ceilToDecimals(minimum, decimals) : spendable * (mode === 'half' ? 0.5 : 1), decimals)
 }
 
-/** Estimate the preset at its actual transfer amount, then verify affordability.
- * The gas buffer absorbs small RPC movements; large changes have bounded retries. */
+/** Preserve decimal digits from the form, including partner-provided prefills. */
+export function parsePresetInputUnits(amount: string, decimals: number): bigint {
+    const draft = String(amount).trim()
+    return parseUnits(/^(?:\d+\.?\d*|\.\d+)$/.test(draft) ? draft : Number(draft), decimals)
+}
+
+export function isPresetBelowMinimum(amount: string, minimum: number, decimals: number): boolean {
+    return minimum > 0 && parseUnits(amount, decimals) < parseUnits(ceilToDecimals(minimum, decimals), decimals)
+}
+
+/** Estimate the actual transfer amount and recheck it when the fee changes. */
 export async function calculatePresetAmount({ network, token, balance, limit, minimum, mode = 'max', probeAmount, preserveAmount = false, estimateGas }: {
     network: NetworkRoute
     token: Token
@@ -61,69 +70,72 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
     minimum?: number
     mode?: AmountPreset
     probeAmount?: string
-    /** At confirmation, keep the reviewed amount if it still fits this preset's bounds. */
     preserveAmount?: boolean
-    estimateGas: (amount: number) => Promise<GasWithToken | undefined>
+    estimateGas: (amount: number, amountInBaseUnits?: string) => Promise<GasWithToken | undefined>
 }): Promise<string> {
     if (balance?.error || balance?.amount == null || !Number.isFinite(balance.amount) || balance.amount < 0)
         throw new Error('Could not refresh your balance. Try again.')
     if (limit == null || !Number.isFinite(limit) || limit < 0 || (mode === 'min' && (minimum == null || !Number.isFinite(minimum) || minimum <= 0)))
         throw new AmountPresetUnavailableError('Route limits unavailable')
-    const upperBound = Math.min(balance.amount, limit)
-    const insufficientBalanceMessage = `Insufficient ${token.symbol} balance`
-    const minAmount = resolvePresetAmount('min', 0, minimum ?? 0, token.decimals)
-    if (mode === 'min' && Number(minAmount) > limit)
+    const decimals = token.decimals
+    const balanceUnits = balance.amountInBaseUnits == null ? parseUnits(balance.amount, decimals) : BigInt(balance.amountInBaseUnits)
+    const limitUnits = parseUnits(limit, decimals)
+    const upperBound = balanceUnits < limitUnits ? balanceUnits : limitUnits
+    const minAmount = resolvePresetAmount('min', 0, minimum ?? 0, decimals)
+    const minUnits = parseUnits(minAmount, decimals)
+    if (mode === 'min' && minUnits > limitUnits)
         throw new AmountPresetUnavailableError('Route limits unavailable', minAmount)
-    if (upperBound === 0) {
-        if (mode === 'min') throw new AmountPresetUnavailableError(insufficientBalanceMessage, minAmount)
+    if (upperBound === 0n) {
+        if (mode === 'min') throw new AmountPresetUnavailableError(`Insufficient ${token.symbol} balance`, minAmount)
         return '0'
     }
 
-    const probe = Number(probeAmount)
-    const initialAmount = mode === 'min'
-        ? (preserveAmount && probe >= Number(minAmount) && probe <= upperBound ? probe : Number(minAmount))
-        : Math.min(Number.isFinite(probe) && probe > 0 ? probe : upperBound, upperBound)
-    let candidate = Number(amountText(initialAmount, token.decimals))
-    if (candidate === 0) return '0'
+    const probe = probeAmount && Number.isFinite(Number(probeAmount)) && Number(probeAmount) > 0
+        ? parsePresetInputUnits(probeAmount, decimals) : undefined
+    let candidate = probe != null && probe <= upperBound ? probe : upperBound
+    if (mode === 'min' && (!preserveAmount || probe !== candidate || candidate < minUnits)) {
+        candidate = minUnits < upperBound ? minUnits : upperBound
+    }
+    if (candidate === 0n) return '0'
+
+    const divisor = mode === 'half' ? 2n : 1n
     for (let attempt = 0; attempt < 4; attempt++) {
-        const gas = await estimateGas(candidate)
-        const payable = resolveMaxAllowedAmount({
-            fromCurrency: token, native_currency: gas?.token ?? network.token,
-            walletBalance: balance, limitsMaxAmount: limit,
-            gasAmount: gas?.maxFee ?? gas?.requiredFee ?? gas?.gas, gasReserve: gas?.reserve, depositMethod: 'wallet',
+        const text = formatUnits(candidate, decimals)
+        const gas = await estimateGas(Number(text), balance.amountInBaseUnits == null ? undefined : candidate.toString())
+        if (mode === 'min' && minUnits > balanceUnits)
+            throw new AmountPresetUnavailableError(`Insufficient ${token.symbol} balance`, minAmount)
+        const feeToken = gas?.token ?? network.token
+        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas
+        const payable = resolveMaxAllowedUnits({
+            fromCurrency: token, native_currency: feeToken, walletBalance: balance, limitsMaxAmount: limit,
+            gasAmount: maximumFee, gasReserve: gas?.reserve, depositMethod: 'wallet',
         })
         if (payable == null) throw new Error('Could not estimate the network fee. Try again.')
-        const target = Number(resolvePresetAmount(mode, payable, minimum ?? 0, token.decimals))
-        const feeToken = gas?.token ?? network.token
+        if (mode === 'min' && minUnits > payable)
+            throw new AmountPresetUnavailableError(`Not enough ${feeToken?.symbol ?? token.symbol} for network fees`, minAmount)
+
+        const maximum = payable / divisor
+        const target = mode === 'min' ? minUnits : maximum
+        if (target === 0n) return '0'
+        // UTXO providers can absorb change into the actual fee. Use their required
+        // fee to choose the next amount and their actual fee to verify this one.
         const paysFeeInSource = !feeToken || feeToken.symbol === token.symbol
-        const requiredFee = paysFeeInSource ? resolveGasBalanceBudget(gas) : 0
-        const totalNeeded = candidate + requiredFee
-        const affordable = totalNeeded <= balance.amount + Number.EPSILON * Math.max(balance.amount, totalNeeded)
-        const withinPreset = affordable && candidate <= payable * (mode === 'half' ? 0.5 : 1)
-            && (mode !== 'min' || candidate >= Number(minAmount))
-        if (preserveAmount && candidate === probe && withinPreset) return amountText(candidate, token.decimals)
-        if (mode === 'min' && target > payable)
-            throw new AmountPresetUnavailableError(balance.amount >= target && paysFeeInSource
-                ? `Not enough ${feeToken?.symbol ?? token.symbol} for network fees`
-                : insufficientBalanceMessage, minAmount)
-        if (target === 0) return '0'
-        // First establish the preset from the buffered spendable balance. Later
-        // reads verify it instead of requiring exactly identical fee estimates.
-        const canIncrease = mode === 'max' && gas?.requiredFee !== undefined && target > candidate
-        if (affordable && (target === candidate || (mode !== 'min' && withinPreset && attempt > 0 && !canIncrease)))
-            return amountText(candidate, token.decimals)
-        // Small fee increases can otherwise consume every retry: the previous
-        // target sits exactly at the buffered limit. Leave another fee margin
-        // when that happens, then verify the reduced amount on the next read.
-        // Account reserves stay separate and are never multiplied.
-        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas ?? 0
-        const feeMargin = paysFeeInSource ? resolveGasBalanceBudget({ gas: maximumFee }) - maximumFee : 0
-        const presetScale = mode === 'half' ? 0.5 : 1
-        const smallFeeIncrease = attempt > 0 && mode !== 'min'
-            && candidate > target && candidate - target <= feeMargin * presetScale
-        const cushionedTarget = Number(resolvePresetAmount(mode, Math.max(0, payable - feeMargin), minimum ?? 0, token.decimals))
-        // Extra headroom must not push an otherwise valid transfer below minimum.
-        candidate = smallFeeIncrease ? Math.max(Math.min(target, Number(minAmount)), cushionedTarget) : target
+        const affordable = !paysFeeInSource || !gas || gas.gas <= (maximumFee ?? 0)
+            || candidate + parseUnits(ceilToDecimals(gas.gas + (gas.reserve ?? 0), decimals), decimals) <= balanceUnits
+        if (affordable && (candidate === target || (preserveAmount && candidate === probe && candidate <= maximum))) return text
+        // If a later fee drops, a verified candidate still fits. Providers with an
+        // explicit required fee can quote a higher Max for the revised transfer.
+        const canIncrease = mode === 'max' && gas?.requiredFee !== undefined
+        if (affordable && attempt > 0 && mode !== 'min' && candidate < target && !canIncrease) return text
+
+        const fee = maximumFee ?? 0
+        const margin = paysFeeInSource ? parseUnits(resolveGasBalanceBudget({ gas: fee }) - fee, decimals) / divisor : 0n
+        // Leave headroom for a small increase on the next read, down to the route minimum.
+        if (attempt > 0 && mode !== 'min' && candidate > target && candidate - target <= margin && target > minUnits) {
+            candidate = target - margin > minUnits ? target - margin : minUnits
+        } else {
+            candidate = target
+        }
     }
     throw new Error('Network fees are changing. Wait a moment and try again.')
 }

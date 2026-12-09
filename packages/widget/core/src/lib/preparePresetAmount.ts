@@ -7,7 +7,7 @@ import { resolveExtendedRoutePlan } from './extendedRoutes/registry'
 import { transformLimitsForExtendedRoute, type ExtendedLimits } from './extendedRoutes/transforms'
 import { useBalanceStore } from '@/stores/balanceStore'
 import { resolverService } from './resolvers/resolverService'
-import { calculatePresetAmount, isAmountPreset, isWalletAmountFlow, supportsLiveAmountPreset } from './amountPresets'
+import { calculatePresetAmount, isPresetBelowMinimum, isAmountPreset, isWalletAmountFlow, supportsLiveAmountPreset } from './amountPresets'
 import { wantsFrontendSwap } from '@/helpers/swapFlow'
 
 /** Fresh reads before creation. Never changes a created swap or its actions. */
@@ -54,9 +54,9 @@ export async function preparePresetAmount(values: SwapFormValues, address: strin
         network: from, token: fromAsset, probeAmount: values.amount, preserveAmount: true,
         balance: balanceData?.balances?.find(b => b.network === from.name && b.token === fromAsset.symbol),
         limit: limits?.max_amount,
-        estimateGas: async amount => resolverService.getGasResolver().getGas({ address: address!, network: from, token: fromAsset, amount, wallet }),
+        estimateGas: async (amount, amountInBaseUnits) => resolverService.getGasResolver().getGas({ address: address!, network: from, token: fromAsset, amount, amountInBaseUnits, wallet }),
     })
-    if (Number(amount) <= 0 || (limits && Number(amount) < limits.min_amount))
+    if (amount === '0' || isPresetBelowMinimum(amount, limits.min_amount, fromAsset.decimals))
         throw new Error('Your available balance is below the minimum swap amount.')
     return amount
 }

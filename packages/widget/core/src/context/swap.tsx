@@ -1,4 +1,5 @@
 import { SwapStatus, type Refuel, type Wallet } from '@layerswap/widget-types';
+import { parseUnits } from '@layerswap/utils/common'
 import { Context, useCallback, useEffect, useState, createContext, useContext, useMemo, useRef } from 'react'
 import LayerSwapApiClient, { BackendTransactionStatus, CreateSwapParams, TransactionStatus, WithdrawType, GaslessAuthorizationResult, SwapResponse, DepositAction, SwapBasicData, SwapQuote, SwapDetails, TransactionType } from '@/lib/apiClients/layerSwapApiClient';
 import { InitialSettings } from '@/Models/InitialSettings';
@@ -47,7 +48,7 @@ import { useClientLayoutEffect } from '@/hooks/useClientLayoutEffect';
 import { hasSwapExecutionProgress, hasUnacknowledgedWalletAction } from '@/helpers/swapProgress';
 import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 import { preparePresetAmount } from '@/lib/preparePresetAmount';
-import { isAmountPreset, isWalletAmountFlow, amountPresetSource, AmountPresetChangedError } from '@/lib/amountPresets';
+import { isAmountPreset, isWalletAmountFlow, amountPresetSource, parsePresetInputUnits, AmountPresetChangedError } from '@/lib/amountPresets';
 
 export const SwapDataStateContext = createContext<SwapContextData | null>(null);
 
@@ -720,7 +721,11 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             (key, response) => mutateCache(key, response, { revalidate: false }))
             .then(amount => {
                 if (source !== latestPresetSource.current) throw new Error('The source account changed. Select an amount preset again.')
-                if (Number(amount) < Number(values.amount) || (values.amountMode === 'min' && Number(amount) > Number(values.amount))) {
+                const decimals = values.fromAsset!.decimals
+                const prepared = parseUnits(amount, decimals)
+                const reviewedAmount = values.amount || '0'
+                const reviewed = parsePresetInputUnits(reviewedAmount, decimals)
+                if (prepared < reviewed || (values.amountMode === 'min' && prepared > reviewed)) {
                     setSwapBasicFormData(current => current ? { ...current, requested_amount: amount, amountPresetPending: true } : current)
                     throw new AmountPresetChangedError()
                 }

@@ -29,6 +29,8 @@ export type TokenBalanceError = {
 export type TokenBalance = {
     network: string,
     amount: number | undefined,
+    /** Exact on-chain balance when supplied by the adapter. */
+    amountInBaseUnits?: string,
     decimals: number,
     isNativeCurrency: boolean,
     token: string,

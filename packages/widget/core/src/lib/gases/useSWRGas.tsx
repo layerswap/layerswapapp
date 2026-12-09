@@ -1,9 +1,10 @@
 'use client'
 import { type Wallet } from '@layerswap/widget-types';
-import { Network, Token } from "@layerswap/widget-types";
+import { NetworkType, type Network, type Token } from "@layerswap/widget-types";
 import { resolverService } from "../resolvers/resolverService"
 import { GasWithToken } from "@layerswap/widget-types";
 import useSWR from "swr"
+import { parseUnits } from "@layerswap/utils/common"
 import { getKey, useBalanceStore } from "../../stores/balanceStore"
 import type { GasProps } from '@layerswap/widget-types'
 
@@ -23,26 +24,38 @@ const useSWRGas = (
     { enabled = true, transaction, keepPreviousData = false }: GasOptions = {},
 ): { gasData: GasWithToken | undefined, isGasLoading: boolean, gasError: any } => {
 
+    if (typeof amount === 'string') amount = amount.trim()
     const hasAmount = amount != null && amount !== ''
-    const balanceAmount = useBalanceStore(state => {
+    const balance = useBalanceStore(state => {
         if (hasAmount || !address || !network || !token) return undefined
         return state.balances[getKey(address, network.name)]?.data?.balances?.find(
             balance => balance.network === network.name && balance.token === token.symbol
-        )?.amount
+        )
     })
-    const estimationAmount = hasAmount ? Number(amount) : balanceAmount
+    const estimationAmount = hasAmount ? Number(amount) : balance?.amount
     const hasTransaction = transaction?.recipientAddress != null && transaction.callData != null
-    const canEstimate = estimationAmount !== undefined && Number.isFinite(estimationAmount)
+    let canEstimate = estimationAmount !== undefined && Number.isFinite(estimationAmount)
         && (hasTransaction ? estimationAmount >= 0 : estimationAmount > 0)
+    let amountInBaseUnits = transaction?.amountInBaseUnits
+    if (amountInBaseUnits == null && network?.type === NetworkType.Starknet && token && canEstimate) {
+        if (!hasAmount) amountInBaseUnits = balance?.amountInBaseUnits
+        else if (typeof amount === 'string' && /^\d*\.?\d+$/.test(amount)) {
+            const fraction = amount.split('.')[1] ?? ''
+            // A token switch can leave a draft with more decimals than the new token supports.
+            canEstimate = !/[1-9]/.test(fraction.slice(token.decimals))
+            if (canEstimate) amountInBaseUnits = parseUnits(amount, token.decimals).toString()
+        }
+    }
     const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${estimationAmount}`
     // Wallet capabilities can change which token pays the fee.
     const gasKey = [baseKey, wallet?.metadata?.capabilities ?? null,
+        ...(network?.type === NetworkType.Starknet ? [wallet?.metadata?.starknetAccount?.address ?? null, amountInBaseUnits ?? null] : []),
         ...(hasTransaction ? [transaction.recipientAddress, transaction.callData, transaction.amountInBaseUnits ?? null] : [])]
 
     // Preserve the last values while hidden controls finish their collapse animation.
     const { data: gasData, error: gasError, isLoading } = useSWR((enabled && network && token && address && canEstimate) ? gasKey : null, () => {
         if (!network || !token || !address || !canEstimate) return
-        return resolverService.getGasResolver().getGas({ address, network, token, amount: estimationAmount, wallet, ...transaction })
+        return resolverService.getGasResolver().getGas({ address, network, token, amount: estimationAmount, wallet, ...transaction, amountInBaseUnits })
     }, { refreshInterval: enabled ? 60000 : 0, keepPreviousData: keepPreviousData || !enabled })
 
     return {

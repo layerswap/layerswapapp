@@ -177,7 +177,7 @@ test('live amount confirmation refreshes Polymarket limits without opting into f
         './resolvers/resolverService': {},
         './amountPresets': {
             isWalletAmountFlow: () => true, isAmountPreset: () => true, supportsLiveAmountPreset: () => true,
-            calculatePresetAmount: async () => '10',
+            isPresetBelowMinimum: () => false, calculatePresetAmount: async () => '10',
         },
     })
     assert.equal(await preparePresetAmount({ ...values, amountMode: 'max' }, owner, {}, [polygon], false), '10')

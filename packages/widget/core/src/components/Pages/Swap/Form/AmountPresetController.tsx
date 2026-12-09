@@ -9,7 +9,7 @@ import useWallet from '@/hooks/useWallet'
 import { transformFormValuesToQuoteArgs, useQuoteData } from '@/hooks/useFee'
 import { resolveQuoteError } from '@/hooks/useFormValidation'
 import { useBalance } from '@/lib/balances/useBalance'
-import { calculatePresetAmount, amountPresetSource, isAmountPreset, isWalletAmountFlow, supportsLiveAmountPreset, AmountPresetUnavailableError, type AmountPreset } from '@/lib/amountPresets'
+import { calculatePresetAmount, isPresetBelowMinimum, amountPresetSource, isAmountPreset, isWalletAmountFlow, supportsLiveAmountPreset, AmountPresetUnavailableError, type AmountPreset } from '@/lib/amountPresets'
 import { resolverService } from '@/lib/resolvers/resolverService'
 import { minimumAmountMessage } from '@/lib/amountMessages'
 import { useUsdModeStore } from '@/stores/usdModeStore'
@@ -49,7 +49,7 @@ function ActiveAmountPreset({ mode }: { mode: AmountPreset }) {
     // The chosen preset and both limits identify the calculation. The amount is
     // intentionally excluded: applying a result must not start another request.
     const key = !frozen && sameSource && liveSupported && balance && maxAllowedAmount !== undefined && minAllowedAmount !== undefined
-        ? ['amount-preset', mode, source, values.depositMethod, balance?.amount, balance?.request_time, maxAllowedAmount, minAllowedAmount,
+        ? ['amount-preset', mode, source, values.depositMethod, balance.amountInBaseUnits ?? balance.amount, balance.request_time, maxAllowedAmount, minAllowedAmount,
             values.to?.name, values.toAsset?.symbol, values.destination_address, !!values.refuel, revision]
         : null
     const { data: calculation, error, isValidating } = useSWR<{ amount: string; gas?: GasWithToken }>(key, async () => {
@@ -57,9 +57,9 @@ function ActiveAmountPreset({ mode }: { mode: AmountPreset }) {
         const amount = await calculatePresetAmount({
             mode, network: values.from!, token: values.fromAsset!, balance,
             limit: maxAllowedAmount, minimum: minAllowedAmount, probeAmount: values.amount,
-            estimateGas: async amount => {
+            estimateGas: async (amount, amountInBaseUnits) => {
                 gas = await resolverService.getGasResolver().getGas({
-                    address: account!.address, network: values.from!, token: values.fromAsset!, amount, wallet,
+                    address: account!.address, network: values.from!, token: values.fromAsset!, amount, amountInBaseUnits, wallet,
                 })
                 return gas
             },
@@ -82,7 +82,7 @@ function ActiveAmountPreset({ mode }: { mode: AmountPreset }) {
         : amount !== undefined && Number(amount) <= 0
             ? feeExhaustsBalance ? `Not enough ${feeToken?.symbol ?? values.fromAsset?.symbol} for network fees`
                 : `Insufficient ${values.fromAsset?.symbol} balance`
-        : amount !== undefined && minAllowedAmount != null && Number(amount) < minAllowedAmount
+        : amount !== undefined && minAllowedAmount != null && values.fromAsset && isPresetBelowMinimum(amount, minAllowedAmount, values.fromAsset.decimals)
             ? minimumAmountMessage(minAllowedAmount, values.fromAsset, minAllowedAmountInUsd, isUsdMode) : undefined
     const pending = liveSupported && sameSource && !message && (amount === undefined || retrying)
 

@@ -2,13 +2,14 @@ import { NetworkType, TokenBalance } from "@layerswap/widget-types";
 import { Network, Token } from "@layerswap/widget-types";
 import useSWRGas from "./useSWRGas"
 import { resolveGasBalanceBudget } from "./resolveGasBalanceBudget"
-import type { GasWithToken, GasProps } from "@layerswap/widget-types"
+import type { GasWithToken, GasProps, Wallet } from "@layerswap/widget-types"
 
 interface UseOutOfGasParams {
     address: string | undefined
     network: Network | undefined | null
     token: Token | undefined | null
     amount: number | string | undefined
+    wallet?: Wallet
     balances: TokenBalance[] | null | undefined
     minAllowedAmount?: number
     maxAllowedAmount?: number
@@ -28,13 +29,14 @@ const useOutOfGas = ({
     network,
     token,
     amount,
+    wallet,
     balances,
     minAllowedAmount,
     maxAllowedAmount,
     transaction,
     gasEstimate,
 }: UseOutOfGasParams): { outOfGas: boolean, nativeGasShortage?: NativeGasShortage } => {
-    const { gasData: fetchedGas } = useSWRGas(address, network, token, amount, undefined, { transaction, enabled: gasEstimate === undefined })
+    const { gasData: fetchedGas } = useSWRGas(address, network, token, amount, wallet, { transaction, enabled: gasEstimate === undefined })
     const gasData = gasEstimate ? gasEstimate.gasData : fetchedGas
     const nativeTokenBalance = balances?.find(balance =>
         balance.network === network?.name

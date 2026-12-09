@@ -202,7 +202,7 @@ export function useSendTransactionController({
     useClientLayoutEffect(() => { selectedWalletRef.current = selectedWallet }, [selectedWallet])
     const depositTransfer = resolveDepositTransfer(getActionableDepositAction(depositActionsResponse), networkWithTokens, swapBasicData.source_token, selectedSourceAccount?.address)
     const { gasData } = useSWRGas(selectedSourceAccount?.address, networkWithTokens, swapBasicData.source_token,
-        depositTransfer?.amount ?? swapBasicData.requested_amount, undefined, { enabled: active, transaction: depositTransfer?.transaction })
+        depositTransfer?.amount ?? swapBasicData.requested_amount, selectedWallet, { enabled: active, transaction: depositTransfer?.transaction })
     const [actionStateText, setActionStateText] = useState<string | undefined>()
     const [observationNow, setObservationNow] = useState(Date.now)
     const firstObservedAt = useMemo(() => Date.now(), [swapId])

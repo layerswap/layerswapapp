@@ -361,3 +361,24 @@ test('a second mounted flow shadows the first until it unmounts; the first flow 
     assert.equal(events.at(-1).attributes.flow_id, flow.id)
     assert.equal(events.at(-1).attributes.form_mode, 'cross-chain')
 })
+
+test('gas estimate failures report the provider code or sender mismatch without the RPC body', async () => {
+    const { loadSource } = await import('./helpers/source.mjs')
+    const errors = await import('@layerswap/wallet-core/errors')
+    const { telemetry, events } = setup()
+    const { GasResolver } = loadSource('lib/gases/gasResolver.ts', {
+        '@layerswap/wallet-core/errors': errors,
+        '../widgetTelemetry': { widgetTelemetry: telemetry },
+    })
+    const rpcError = Object.assign(new Error('RPC request with private calldata'), { code: 41, response: { status: 429 } })
+    const mismatch = Object.assign(new Error('Account changed'), { code: 'STARKNET_SENDER_MISMATCH' })
+    for (const error of [rpcError, mismatch]) {
+        const resolver = new GasResolver([{ supportsNetwork: () => true, getGas: async () => { throw error } }])
+        await assert.rejects(resolver.getGas({ network: { name: 'STARKNET_MAINNET' } }), e => e === error)
+    }
+    const operations = events.filter(e => e.name === 'widget_operation').map(e => e.attributes)
+    assert.deepEqual(operations.map(e => [e.outcome, e.error_code, e.http_status]), [
+        ['failed', '41', 429], ['failed', 'STARKNET_SENDER_MISMATCH', undefined],
+    ])
+    assert.ok(!JSON.stringify(operations).includes('private calldata'))
+})

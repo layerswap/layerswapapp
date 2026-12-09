@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { EventEmitter } from 'node:events'
 import { config, hash } from 'starknet-rpc'
 import { StarknetBalanceProvider } from '../dist/esm/starknetBalanceProvider.js'
 import { StarknetNftProvider } from '../dist/esm/starknetNftProvider.js'
 import { StarknetGasProvider } from '../dist/esm/starknetGasProvider.js'
-import { resolveStarknetWallet } from '../dist/esm/service/StarknetConnectionService.js'
+import { StarknetConnectionService, resolveStarknetWallet } from '../dist/esm/service/StarknetConnectionService.js'
 import { createStarknetTransfer } from '../dist/esm/transferProvider/createStarknetTransfer.js'
+
+import { starknetConnectorManager } from '../dist/esm/service/starknetConnectorManager.js'
+import { useStarknetStore } from '../dist/esm/service/starknetStore.js'
 
 const address = '0x123'
 const token = { symbol: 'STRK', contract: '0x456', decimals: 6 }
@@ -19,7 +23,7 @@ const network = {
     tokens: [token],
 }
 
-function mockRpc(t, specVersion) {
+function mockRpc(t, specVersion, balanceInWei = 1250000n) {
     const requests = []
     const originalFetch = config.get('fetch')
     t.after(() => config.set('fetch', originalFetch))
@@ -33,7 +37,7 @@ function mockRpc(t, specVersion) {
             case 'starknet_call':
                 assert.equal(request.params.request.entry_point_selector, hash.getSelectorFromName('balanceOf'))
                 assert.deepEqual(request.params.request.calldata, [address])
-                result = request.params.request.contract_address === nftContract ? ['0x3'] : ['0x1312d0', '0x0']
+                result = request.params.request.contract_address === nftContract ? ['0x3'] : ['0x' + balanceInWei.toString(16), '0x0']
                 break
             case 'starknet_chainId': result = chainId; break
             case 'starknet_getNonce': result = '0x1'; break
@@ -74,9 +78,8 @@ async function connectWallet(version = '5.1.0') {
         },
     }
     Object.defineProperty(walletProvider, 'version', typeof version === 'function' ? { get: version } : { value: version })
-    const wallet = await resolveStarknetWallet({
+    const { wallet } = await resolveStarknetWallet({
         name: 'Starknet',
-        address,
         network: { id: network.name, displayName: 'Starknet Sepolia', chainId, rpcUrl: network.node_url },
         withdrawalSupportedNetworks: [network.name],
         disconnectWallets: async () => {},
@@ -154,4 +157,113 @@ test('rejects unsupported RPC versions before requesting a balance', async t => 
     const requests = mockRpc(t, '0.8.1')
     await assert.rejects(new StarknetBalanceProvider().fetchBalance(address, network), /not compatible/)
     assert.deepEqual(requests.map(r => r.method), ['starknet_specVersion'])
+})
+
+test('restoring a changed account uses and persists the wallet-reported sender', async t => {
+    const requests = mockRpc(t, '0.10.3')
+    const originalState = useStarknetStore.getState()
+    t.after(() => { starknetConnectorManager.dispose(); useStarknetStore.setState(originalState, true) })
+    const walletRequests = []
+    const connector = { id: 'braavos', name: 'Braavos', icon: '', wallet: {
+        on() {},
+        async request(request) { walletRequests.push(request); return [address] },
+    } }
+    const stale = '0x456'
+    originalState.addAccount(connector.id, stale)
+    originalState.setActiveWallet(stale)
+    starknetConnectorManager.register([connector])
+    const service = new StarknetConnectionService()
+    t.after(() => service.dispose())
+    service.setNetworks([network])
+    await service.hydrateStoredWallets()
+    const state = useStarknetStore.getState()
+    assert.equal(state.activeWalletAddress, address)
+    assert.equal(state.starknetAccounts.braavos, address)
+    assert.deepEqual(walletRequests, [{ type: 'wallet_requestAccounts', params: { silent_mode: true } }])
+    const [wallet] = state.connectedWallets
+    assert.equal(wallet.address, address)
+    const provider = new StarknetGasProvider()
+    await provider.getGas({ address: '0x000123', network, token, wallet, amount: 1 })
+    await assert.rejects(provider.getGas({ address: stale, network, token, wallet, amount: 1 }), {
+        code: 'STARKNET_SENDER_MISMATCH',
+    })
+    const estimates = requests.filter(request => request.method === 'starknet_estimateFee')
+    assert.deepEqual(estimates.map(e => e.params.request[0].sender_address), [address])
+})
+
+test('the exact Max balance reaches transfer calldata even when Number rounds it up by two wei', async t => {
+    const wei = 40628320751147058n
+    mockRpc(t, '0.10.3', wei)
+    const eth = { ...token, symbol: 'ETH', decimals: 18 }
+    const [balance] = await new StarknetBalanceProvider().fetchBalance(address, { ...network, token: eth, tokens: [eth] })
+    assert.equal(balance.amountInBaseUnits, String(wei))
+    assert.equal(String(balance.amount), '0.04062832075114706')
+    let calldata
+    const wallet = { address, metadata: { starknetAccount: { address, estimateInvokeFee: async ([call]) => {
+        calldata = call.calldata
+        return { overall_fee: 1n }
+    } } } }
+    await new StarknetGasProvider().getGas({ network, token: eth, wallet, amount: balance.amount, amountInBaseUnits: balance.amountInBaseUnits })
+    assert.deepEqual(calldata.slice(1).map(BigInt), [wei, 0n])
+})
+
+test('an extension account switch rejects the pending estimate and the next requests use the new sender', async t => {
+    const requests = mockRpc(t, '0.10.3')
+    const originalState = useStarknetStore.getState()
+    const service = new StarknetConnectionService()
+    t.after(() => { service.dispose(); starknetConnectorManager.dispose(); useStarknetStore.setState(originalState, true) })
+    let selected = address
+    const extension = new EventEmitter()
+    extension.request = async request => {
+        assert.equal(request.type, 'wallet_requestAccounts')
+        return [selected]
+    }
+    const connector = { id: 'braavos', name: 'Braavos', icon: '', wallet: extension,
+        connect: async () => ({ account: selected, chainId: BigInt(chainId) }), disconnect: async () => {} }
+    starknetConnectorManager.register([connector])
+    service.setNetworks([network])
+    const wallet = await service.connectWallet({ connector })
+    const provider = new StarknetGasProvider()
+    const estimate = wallet => provider.getGas({ network, token, wallet, address: wallet.address, amount: 1 })
+    const account = wallet.metadata.starknetAccount
+    const estimateInvokeFee = account.estimateInvokeFee.bind(account)
+    const started = Promise.withResolvers(), resume = Promise.withResolvers()
+    account.estimateInvokeFee = async (...args) => {
+        const result = await estimateInvokeFee(...args)
+        started.resolve()
+        await resume.promise
+        return result
+    }
+    const pending = estimate(wallet)
+    await started.promise
+    selected = '0xabc'
+    extension.emit('accountsChanged', [selected])
+    resume.resolve()
+    await assert.rejects(pending, { code: 'STARKNET_SENDER_MISMATCH' })
+    const updated = service.buildProvider().activeWallet
+    assert.equal(updated.address, selected)
+    assert.deepEqual(updated.addresses, [selected])
+    assert.equal(useStarknetStore.getState().starknetAccounts.braavos, selected)
+    await estimate(updated)
+    await estimate(updated)
+    assert.deepEqual(requests.filter(r => r.method === 'starknet_estimateFee').map(r => r.params.request[0].sender_address),
+        [address, selected, selected])
+
+    await service.hydrateStoredWallets()
+    assert.equal(extension.listenerCount('accountsChanged'), 1)
+    extension.emit('accountsChanged', [])
+    assert.deepEqual(service.buildProvider().connectedWallets, [])
+    assert.equal(useStarknetStore.getState().starknetAccounts.braavos, undefined)
+    assert.equal(extension.listenerCount('accountsChanged'), 0)
+    await service.connectWallet({ connector })
+    const secondWidget = new StarknetConnectionService()
+    t.after(() => secondWidget.dispose())
+    service.dispose()
+    extension.emit('accountsChanged', ['0xdef'])
+    assert.equal(secondWidget.buildProvider().activeWallet.address, '0xdef')
+    secondWidget.dispose()
+    assert.equal(extension.listenerCount('accountsChanged'), 0)
+    assert.equal(extension.listenerCount('networkChanged'), 0)
+    extension.emit('accountsChanged', [address])
+    assert.equal(useStarknetStore.getState().starknetAccounts.braavos, '0xdef')
 })

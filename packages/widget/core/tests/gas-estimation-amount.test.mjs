@@ -46,7 +46,7 @@ function Probe() {
 const render = () => act(() => root.render(createElement(StrictMode, null,
   createElement(SWRConfig, { value: swrConfig }, createElement(Probe)),
 )))
-const setBalance = (amount, { address = props.address, network = props.network, token = props.token } = {}) => act(() => {
+const setBalance = (amount, { address = props.address, network = props.network, token = props.token, amountInBaseUnits } = {}) => act(() => {
   useBalanceStore.setState(state => ({
     balances: {
       ...state.balances,
@@ -54,7 +54,7 @@ const setBalance = (amount, { address = props.address, network = props.network, 
         status: 'success',
         data: { balances: [
           { network: network.name, token: 'OTHER_TOKEN', amount: 99 },
-          { network: network.name, token: token.symbol, amount },
+          { network: network.name, token: token.symbol, amount, amountInBaseUnits },
         ] },
       },
     },
@@ -224,4 +224,29 @@ test('a zero-value deposit action still estimates its actual calldata', async ()
   assert.equal(requests.length, 1)
   assert.equal(requests[0].args.amount, 0)
   assert.equal(requests[0].args.callData, '0x1234')
+})
+
+test('Starknet estimates keep distinct wei amounts separate in the cache', async () => {
+  props.network = { ...network, type: 'starknet' }
+  const exact = '0.040628320751147058'
+  const rounded = '0.040628320751147060'
+  assert.equal(Number(exact), Number(rounded))
+  await setBalance(Number(exact), { amountInBaseUnits: '40628320751147058' })
+  await render()
+  assert.equal(requests[0].args.amountInBaseUnits, '40628320751147058')
+  await settle(requests[0], 0.01)
+  props.amount = rounded
+  await render()
+  assert.equal(requests[1].args.amountInBaseUnits, '40628320751147060')
+})
+
+test('a token switch waits for a representable Starknet amount', async () => {
+  props.network = { ...network, type: 'starknet' }
+  props.token = { symbol: 'USDT', decimals: 6 }
+  props.amount = '0.04900722792371034'
+  await render()
+  assert.equal(requests.length, 0)
+  props.amount = '0.0490070000'
+  await render()
+  assert.equal(requests[0].args.amountInBaseUnits, '49007')
 })

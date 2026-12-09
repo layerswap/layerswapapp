@@ -293,3 +293,16 @@ for (const [mode, fresh] of [['min', '1'], ['half', '0.4']]) {
     assert.equal(updates.syncAmountPresetDraft({ ...values, amount: '0.1' }), false)
   })
 }
+
+test('a one-wei reduction to Max requires review before creating the swap', async () => {
+  const reviewed = '0.040628320751147058'
+  const revised = '0.040628320751147057'
+  assert.equal(Number(reviewed), Number(revised))
+  let rejected
+  await act(() => {
+    rejected = assert.rejects(updates.createSwap({ ...values, amount: reviewed }, {}), amountPresets.AmountPresetChangedError)
+  })
+  await act(async () => { state.preparation.resolve(revised); await rejected })
+  assert.equal(state.created.length, 0)
+  assert.equal(data.swapBasicData.requested_amount, revised)
+})

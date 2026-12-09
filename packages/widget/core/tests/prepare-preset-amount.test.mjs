@@ -8,7 +8,7 @@ const token = { symbol: 'ETH', decimals: 6 }
 const network = { name: 'ETHEREUM_MAINNET', token }
 const values = { amount: '0.95', from: network, fromAsset: token, to: { name: 'BASE_MAINNET' },
   toAsset: token, destination_address: 'destination', depositMethod: 'wallet', refuel: false }
-const setup = ({ balance = 1, gas = 0.1, maxFee, reserve, limits = { min_amount: 0.001, max_amount: 2 } } = {}) => {
+const setup = ({ balance = 1, amountInBaseUnits, gas = 0.1, maxFee, reserve, limits = { min_amount: 0.001, max_amount: 2 } } = {}) => {
   const calls = []
   const { preparePresetAmount } = loadSource('lib/preparePresetAmount.ts', {
     '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
@@ -19,7 +19,7 @@ const setup = ({ balance = 1, gas = 0.1, maxFee, reserve, limits = { min_amount:
     './extendedRoutes/transforms': {},
     '@/stores/balanceStore': { useBalanceStore: { getState: () => ({ fetchBalance: async (address, chain, options) => {
       calls.push(['balance', address, chain.name, options])
-      return { balances: [{ network: chain.name, token: token.symbol, amount: balance }] }
+      return { balances: [{ network: chain.name, token: token.symbol, amount: balance, amountInBaseUnits }] }
     } }) } },
     './resolvers/resolverService': { resolverService: { getGasResolver: () => ({ getGas: async args => {
       calls.push(['gas', args]); return { gas, maxFee, reserve, token }
@@ -143,3 +143,15 @@ test('confirmation preserves a reviewed amount that covers the buffered fee', as
   assert.equal(await preparePresetAmount({ ...values, amount: '0.897' }, 'source', {}, [], false), '0.897')
   assert.equal(calls.filter(([name]) => name === 'gas').length, 1)
 })
+
+for (const [mode, scale] of [['max', 1n], ['half', 2n]]) {
+  test(`${mode} final preparation enforces the route minimum to the wei`, async () => {
+    const draft = { ...values, fromAsset: { ...token, decimals: 18 }, amountMode: mode }
+    const minimum = 100000000000000000n
+    const prepare = units => setup({ balance: Number(units * scale) / 1e18,
+      amountInBaseUnits: String(units * scale), gas: 0, limits: { min_amount: 0.1, max_amount: 2 } })
+      .preparePresetAmount(draft, 'source', {}, [], false)
+    await assert.rejects(prepare(minimum - 1n), /below the minimum/)
+    assert.equal(await prepare(minimum), '0.1')
+  })
+}

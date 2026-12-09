@@ -8,7 +8,7 @@ import { isStarknetNetwork } from "./constants";
 export class StarknetGasProvider implements GasProvider {
     supportsNetwork = isStarknetNetwork
 
-    getGas = async ({ network, token, wallet, amount }: GasProps) => {
+    getGas = async ({ network, token, wallet, address = wallet?.address, amount, amountInBaseUnits }: GasProps) => {
 
         const testnetWatchdog = '0x0423074c4bf903478daaa719bb3b1539d23af07db07101d263c78d75e5e6e0a3'
         const mainnetWatchdog = '0x022993789c33e54e0d296fc266a9c9a2e9dcabe2e48941f5fa1bd5692ac4a8c4'
@@ -21,19 +21,30 @@ export class StarknetGasProvider implements GasProvider {
 
         if (!token || !network.token || !token.contract || !starknetWalletAccount) return
 
-        // GasProps.amount is in token units, while Cairo expects base units.
-        const amountText = amount?.toString();
-        const amt = amountText == null ? 100000n : utils.parseUnits(
-            amountText.includes('e') ? Number(amount).toFixed(token.decimals) : amountText,
-            token.decimals,
-        ).toBigInt();
+        const checkSender = () => {
+            if (!address) return
+            if (!starknetWalletAccount.address || BigInt(address) !== BigInt(starknetWalletAccount.address)) {
+                throw Object.assign(new Error('The selected Starknet wallet account changed.'), {
+                    code: 'STARKNET_SENDER_MISMATCH',
+                })
+            }
+        }
+        checkSender()
+
+        let transferAmount = 100000n
+        if (amountInBaseUnits != null) {
+            transferAmount = BigInt(amountInBaseUnits)
+        } else if (amount != null) {
+            const text = amount.toString()
+            transferAmount = utils.parseUnits(/e/i.test(text) ? amount.toFixed(token.decimals) : text, token.decimals).toBigInt()
+        }
 
         const transferCall: Call = {
             contractAddress: token.contract.toLowerCase(),
             entrypoint: "transfer",
             calldata: CallData.compile({
                 recipient,
-                amount: cairo.uint256(amt),
+                amount: cairo.uint256(transferAmount),
             })
         };
 
@@ -42,14 +53,14 @@ export class StarknetGasProvider implements GasProvider {
             entrypoint: "watch",
             calldata: ["69420"],
         };
-        const resp: EstimateFeeResponseOverhead = await starknetWalletAccount.estimateInvokeFee(
-            [transferCall, watch],
-            { skipValidate: true }
-        );
-        if (!resp?.overall_fee) {
-            throw new Error(`Couldn't get fee estimation for the transfer. Response: ${JSON.stringify(resp)}`);
-        };
-
+        let resp: EstimateFeeResponseOverhead
+        try {
+            resp = await starknetWalletAccount.estimateInvokeFee([transferCall, watch], { skipValidate: true })
+        } finally {
+            // The SDK can change its sender while the RPC request is in flight.
+            checkSender()
+        }
+        if (!resp?.overall_fee) throw new Error('Missing Starknet fee estimate')
         const feeInWei = resp.overall_fee.toString();
         const gas = Number(formatUnits(BigInt(feeInWei), network.token.decimals))
 
