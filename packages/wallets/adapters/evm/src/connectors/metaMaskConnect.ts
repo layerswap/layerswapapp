@@ -1,5 +1,4 @@
 import type { createEVMClient } from '@metamask/connect-evm'
-import { isMobile } from '@layerswap/utils'
 import { ChainNotConfiguredError, createConnector, extractRpcUrls } from '@wagmi/core'
 import { getAddress, numberToHex, type AddEthereumChainParameter } from 'viem'
 import { ensureEvmChain } from '../service/ensureEvmChain'
@@ -15,6 +14,7 @@ type MetaMaskConnectParameters = Pick<Parameters<typeof createEVMClient>[0], 'da
 export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
     return createConnector<ReturnType<Client['getProvider']>>((config) => {
         let clientPromise: Promise<Client> | undefined
+        let authorizationSession = {}
         const getClient = (): Promise<Client> => {
             if (!clientPromise) {
                 clientPromise = import('@metamask/connect-evm')
@@ -55,6 +55,7 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
             name: 'MetaMask',
             type: 'metaMask',
             rdns: ['io.metamask', 'io.metamask.mobile'],
+            getAuthorizationSession: () => authorizationSession,
             async connect({ chainId, isReconnecting }: { chainId?: number; isReconnecting?: boolean } = {}) {
                 if (chainId && !config.chains.some(chain => chain.id === chainId)) throw new ChainNotConfiguredError()
                 const client = await getClient()
@@ -77,6 +78,7 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
                 if (client.status !== 'disconnected' || client.accounts.length > 0) {
                     await client.disconnect()
                 }
+                authorizationSession = {}
             },
             async getAccounts() {
                 return (await getClient()).accounts.map(address => getAddress(address))
@@ -91,8 +93,14 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
             },
             async reauthorize({ chainId, account }: { chainId: number; account: `0x${string}` }) {
                 if (!config.chains.some(chain => chain.id === chainId)) throw new ChainNotConfiguredError()
+                const session = authorizationSession
                 const client = await getClient()
-                if (isMobile()) {
+                const { getPlatformType, PlatformType } = await import('@metamask/connect-multichain')
+                if (session !== authorizationSession) {
+                    throw Object.assign(new Error('The MetaMask session changed. Please try again.'), { code: 4900 })
+                }
+                const platform = getPlatformType()
+                if (platform === PlatformType.MobileWeb || platform === PlatformType.ReactNative) {
                     // Connect Multichain 1.2.0 drops forceRequest on mobile deep links.
                     await connector.disconnect()
                     throw Object.assign(new Error('Reconnect MetaMask to renew wallet permissions'), { code: 4900 })
@@ -137,6 +145,7 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
                 config.emitter.emit('change', { chainId: Number(chainId) })
             },
             onDisconnect() {
+                authorizationSession = {}
                 config.emitter.emit('disconnect')
             },
         }

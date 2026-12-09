@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
 import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
-import { createConfig, createConnector, getAccount, http } from '@wagmi/core'
+import { createConfig, createConnector, disconnect, getAccount, http } from '@wagmi/core'
 import { mainnet } from 'viem/chains'
 
 const hooks = registerHooks({
@@ -138,6 +138,74 @@ test('a disconnected selected connector cannot fall back to MetaMask', async () 
     config.setState(state => ({ ...state, connections: new Map([[metamask.uid, state.connections.get(metamask.uid)]]) }))
     assert.throws(() => resolveWalletConnector(config, wallet), /Reconnect your wallet/)
     assert.deepEqual(calls, [])
+})
+
+test('disconnecting the selected wallet during preparation prevents signing even if it still exposes accounts', async () => {
+    const { config, calls, wallet, rainbow } = fixture()
+    const started = Promise.withResolvers()
+    const prepared = Promise.withResolvers()
+    const provider = createEVMTransferProvider(config, () => true, async () => {
+        started.resolve()
+        await prepared.promise
+        return buildTransaction()
+    })
+    const transfer = provider.executeTransfer({ selectedWallet: wallet, network: { chain_id: '1' } })
+    await started.promise
+    await disconnect(config, { connector: rainbow })
+    assert.deepEqual(await rainbow.getAccounts(), [address])
+    prepared.resolve()
+    await assert.rejects(transfer, /Selected wallet is no longer connected/)
+    assert.equal(calls.filter(call => call.method === 'eth_sendTransaction').length, 0)
+})
+
+test('replacing a MetaMask session during preparation stops the old transfer on the same connector', async () => {
+    const { config, calls, wallet, metamask } = fixture()
+    let session = {}
+    metamask.getAuthorizationSession = () => session
+    const started = Promise.withResolvers()
+    const prepared = Promise.withResolvers()
+    const provider = createEVMTransferProvider(config, () => true, async () => {
+        started.resolve()
+        await prepared.promise
+        return buildTransaction()
+    })
+    const transfer = provider.executeTransfer({
+        selectedWallet: { ...wallet, metadata: { evmConnectorUid: metamask.uid } },
+        network: { chain_id: '1' },
+    })
+    await started.promise
+    session = {}
+    prepared.resolve()
+    await assert.rejects(transfer, error => normalizeWalletErrorCode(error) === 'wallet_disconnected')
+    assert.equal(calls.filter(call => call.method === 'eth_sendTransaction').length, 0)
+})
+
+test('an unauthorized send that finishes after reconnect cannot trigger recovery on the new session', async () => {
+    const f = fixture()
+    let session = {}
+    f.metamask.getAuthorizationSession = () => session
+    const getProvider = f.metamask.getProvider
+    const walletProvider = await getProvider()
+    const started = Promise.withResolvers()
+    const failed = Promise.withResolvers()
+    f.metamask.getProvider = async () => ({ request: async args => {
+        if (args.method !== 'eth_sendTransaction') return walletProvider.request(args)
+        started.resolve()
+        return failed.promise
+    } })
+    const provider = createEVMTransferProvider(f.config, () => true, buildTransaction)
+    const params = {
+        selectedWallet: { ...f.wallet, metadata: { evmConnectorUid: f.metamask.uid } },
+        network: { chain_id: '1' },
+    }
+    const transfer = provider.executeTransfer(params)
+    await started.promise
+    session = {}
+    f.metamask.getProvider = getProvider
+    failed.reject({ code: 4100, message: 'Unauthorized' })
+    await assert.rejects(transfer, error => normalizeWalletErrorCode(error) === 'unauthorized')
+    assert.equal(await provider.executeTransfer(params), hash)
+    assert.deepEqual(f.authorizations, [])
 })
 
 test('pending Rainbow metadata takes precedence over an old MetaMask record for the same address', () => {

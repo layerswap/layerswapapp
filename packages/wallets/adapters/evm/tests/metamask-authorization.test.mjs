@@ -8,7 +8,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
     return nextResolve(specifier, context)
 } })
 after(() => hooks.deregister())
-const { rememberMetaMaskUnauthorized, recoverMetaMaskAuthorization } = await import('../dist/esm/transferProvider/metaMaskAuthorization.js')
+const { getAuthorizationSession, rememberMetaMaskUnauthorized, recoverMetaMaskAuthorization } = await import('../dist/esm/transferProvider/metaMaskAuthorization.js')
 const authorization = { chainId: 2818, account: `0x${'12'.repeat(20)}` }
 
 test('only a definite unauthorized result schedules recovery on the next deliberate attempt', async () => {
@@ -49,6 +49,24 @@ test('recovery never affects another connector or a non-SDK wallet', async () =>
     rememberMetaMaskUnauthorized(injected, authorization, { code: 4100 })
     await recoverMetaMaskAuthorization(injected, authorization)
     assert.deepEqual(calls, [])
+    await recoverMetaMaskAuthorization(connector, authorization)
+    assert.deepEqual(calls, [authorization])
+})
+
+test('a late unauthorized response from an ended session cannot mark the new session for recovery', async () => {
+    let session = {}
+    const calls = []
+    const connector = {
+        id: 'metaMaskSDK', getAuthorizationSession: () => session,
+        reauthorize: async args => calls.push(args),
+    }
+    const requestSession = getAuthorizationSession(connector)
+    session = {}
+    rememberMetaMaskUnauthorized(connector, authorization, { code: 4100 }, requestSession)
+    await recoverMetaMaskAuthorization(connector, authorization)
+    assert.deepEqual(calls, [])
+
+    rememberMetaMaskUnauthorized(connector, authorization, { code: 4100 })
     await recoverMetaMaskAuthorization(connector, authorization)
     assert.deepEqual(calls, [authorization])
 })

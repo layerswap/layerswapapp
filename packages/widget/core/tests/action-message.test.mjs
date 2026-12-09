@@ -42,13 +42,11 @@ const renderError = (error, overrides = {}) => renderToStaticMarkup(createElemen
   selectedSourceAddress: 'source', swapError: true, ...overrides,
 }))
 
-test('an unauthorized send explains the deliberate permission recovery', () => {
+test('an unauthorized action gives wallet-neutral reconnect instructions', () => {
   const html = renderError({ cause: { code: 4100 } })
   assert.match(html, /Wallet permission needed/)
-  assert.match(html, /renew MetaMask permissions/)
-  assert.match(html, /Reconnect your wallet with the selected account and network/)
-  assert.match(html, /On desktop/)
-  assert.match(html, /Optimism/)
+  assert.match(html, /Reconnect your wallet with the selected account on Optimism, then try again/)
+  assert.doesNotMatch(html, /MetaMask|renew|desktop/)
 })
 
 test('a nested wallet RPC failure shows network recovery instead of the generic swap error', () => {

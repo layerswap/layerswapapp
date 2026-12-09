@@ -4,32 +4,30 @@ import { normalizeWalletErrorCode } from '@layerswap/wallet-core/errors'
 type Authorization = { chainId: number; account: `0x${string}` }
 type RecoverableConnector = Connector & {
     reauthorize?: (authorization: Authorization) => Promise<void>
+    getAuthorizationSession?: () => object
 }
 
-const unauthorizedRequests = new WeakMap<Connector, Authorization>()
+const unauthorizedRequests = new WeakMap<object, Authorization>()
 
-export function rememberMetaMaskUnauthorized(connector: Connector, authorization: Authorization, error: unknown) {
+export function getAuthorizationSession(connector: RecoverableConnector): object {
+    return connector.getAuthorizationSession?.() ?? connector
+}
+
+export function rememberMetaMaskUnauthorized(connector: Connector, authorization: Authorization, error: unknown, session = getAuthorizationSession(connector)) {
     if (connector.id === 'metaMaskSDK' && normalizeWalletErrorCode(error) === 'unauthorized') {
-        unauthorizedRequests.set(connector, authorization)
+        unauthorizedRequests.set(session, authorization)
         return true
     }
     return false
 }
 
 /** Called once at the start of a new user attempt, never from the send catch block. */
-export async function recoverMetaMaskAuthorization(connector: RecoverableConnector, authorization: Authorization) {
-    const failed = unauthorizedRequests.get(connector)
+export async function recoverMetaMaskAuthorization(connector: RecoverableConnector, authorization: Authorization, session = getAuthorizationSession(connector)) {
+    const failed = unauthorizedRequests.get(session)
     if (!failed || !connector.reauthorize) return false
     if (failed.chainId !== authorization.chainId || failed.account.toLowerCase() !== authorization.account.toLowerCase()) return false
-    try {
-        await connector.reauthorize(authorization)
-    } catch (error) {
-        if (normalizeWalletErrorCode(error) === 'wallet_disconnected') {
-            unauthorizedRequests.delete(connector)
-        }
-        throw error
-    }
-    unauthorizedRequests.delete(connector)
+    await connector.reauthorize(authorization)
+    unauthorizedRequests.delete(session)
     return true
 }
 

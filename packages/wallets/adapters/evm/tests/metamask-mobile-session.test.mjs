@@ -4,7 +4,7 @@ import { createRequire, registerHooks } from 'node:module'
 import { extname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test, { after } from 'node:test'
-import { connect, createConfig, getAccount, http, reconnect } from '@wagmi/core'
+import { connect, createConfig, disconnect, getAccount, http, reconnect } from '@wagmi/core'
 import { mainnet, optimism } from 'viem/chains'
 
 const account = '0x0000000000000000000000000000000000000001'
@@ -90,7 +90,7 @@ const protocolModule = moduleUrl(`
 `)
 const dappModule = moduleUrl(`export class DappClient { constructor() { return globalThis.__mobileMetaMask.dapp } }`)
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
-    if (specifier === '@metamask/connect-multichain' && context.parentURL?.includes('/connect-evm')) {
+    if (specifier === '@metamask/connect-multichain') {
         return { url: multichainModule, shortCircuit: true }
     }
     if (specifier === '@metamask/mobile-wallet-protocol-core') return { url: protocolModule, shortCircuit: true }
@@ -108,7 +108,7 @@ after(() => {
     Object.defineProperty(globalThis, 'navigator', navigatorDescriptor)
 })
 
-test('a restored mobile session must reconnect and request a new grant before another send', { timeout: 5000 }, async () => {
+test('mobile recovery requests a new grant without revoking a manually reconnected session', { timeout: 5000 }, async t => {
     const { metaMaskConnect } = await import('../dist/esm/connectors/metaMaskConnect.js')
     const { createEVMTransferProvider } = await import('../dist/esm/transferProvider/createEVMTransferProvider.js')
     const { normalizeWalletErrorCode } = await import('@layerswap/wallet-core/errors')
@@ -126,21 +126,31 @@ test('a restored mobile session must reconnect and request a new grant before an
     const params = { network: { chain_id: '10' }, selectedWallet: {
         address: account, internalId: 'metaMaskSDK', metadata: { evmConnectorUid: connector.uid },
     } }
-    await assert.rejects(provider.executeTransfer(params), error => normalizeWalletErrorCode(error) === 'unauthorized')
-    await openedLink.promise
-    await assert.rejects(provider.executeTransfer(params), error => normalizeWalletErrorCode(error) === 'wallet_disconnected')
-    assert.equal(getAccount(config).status, 'disconnected')
-    assert.deepEqual(await connector.getAccounts(), [])
-    assert.equal(cache.has('cache_wallet_getSession'), false)
-    assert.deepEqual(requests.map(request => request.method), ['wallet_invokeMethod', 'wallet_revokeSession'])
-    await reconnect(config)
-    assert.equal(getAccount(config).status, 'disconnected')
+    for (const recovery of ['retry', 'manual reconnect']) {
+        await t.test(recovery, async () => {
+            const firstRequest = requests.length
+            unauthorized = true
+            openedLink = Promise.withResolvers()
+            await assert.rejects(provider.executeTransfer(params), error => normalizeWalletErrorCode(error) === 'unauthorized')
+            await openedLink.promise
+            if (recovery === 'retry') {
+                await assert.rejects(provider.executeTransfer(params), error => normalizeWalletErrorCode(error) === 'wallet_disconnected')
+            } else {
+                await disconnect(config, { connector })
+            }
+            assert.equal(getAccount(config).status, 'disconnected')
+            assert.deepEqual(await connector.getAccounts(), [])
+            assert.equal(cache.has('cache_wallet_getSession'), false)
+            await reconnect(config)
+            assert.equal(getAccount(config).status, 'disconnected')
 
-    await connect(config, { connector, chainId: 10 })
-    openedLink = Promise.withResolvers()
-    assert.equal(await provider.executeTransfer(params), hash)
-    await openedLink.promise
-    assert.deepEqual(requests.map(request => request.method), [
-        'wallet_invokeMethod', 'wallet_revokeSession', 'wallet_createSession', 'wallet_invokeMethod',
-    ])
+            await connect(config, { connector, chainId: 10 })
+            openedLink = Promise.withResolvers()
+            assert.equal(await provider.executeTransfer(params), hash)
+            await openedLink.promise
+            assert.deepEqual(requests.slice(firstRequest).map(request => request.method), [
+                'wallet_invokeMethod', 'wallet_revokeSession', 'wallet_createSession', 'wallet_invokeMethod',
+            ])
+        })
+    }
 })
