@@ -37,6 +37,7 @@ import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
 import { useDepositSignatureStore, useGaslessAuthorizationStore, useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { walletRequestStore } from '@layerswap/wallet-core';
+import type { Wallet } from '@layerswap/widget-types';
 import { useWalletRequestRecovery } from '../../Presentation/WalletRequestRecovery';
 import { ComponentProps, FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWithdrawalExecution } from '../../useWithdrawalExecution';
@@ -69,7 +70,7 @@ const MAX_DEPOSIT_WORKFLOW_ACTIONS = 10;
 const NO_NETWORK_SWITCH: ActionData = { isPending: false, isError: false, error: null };
 const SWITCH_PROMPT_DELAY_MS = 1000;
 const SUBMISSION_DETECTION_TIMEOUT_MS = 150_000;
-export function useConnectWalletController(props: SubmitButtonProps = {}) {
+export function useConnectWalletController(props: SubmitButtonProps = {}, reconnectWallet?: Wallet) {
     const { swapBasicData, swapDetails } = useSwapDataState()
     const { source_network } = swapBasicData || {}
     const [loading, setLoading] = useState(false)
@@ -94,6 +95,7 @@ export function useConnectWalletController(props: SubmitButtonProps = {}) {
 
             if (!provider) throw new Error(`No provider from ${source_network?.name}`)
 
+            if (reconnectWallet?.disconnect) await reconnectWallet.disconnect()
             const wallet = await connect(provider)
             onSwapLifecycle({
                 step: wallet ? 'wallet_connected' : 'wallet_connection_failed',
@@ -123,7 +125,7 @@ export function useConnectWalletController(props: SubmitButtonProps = {}) {
         finally {
             setLoading(false)
         }
-    }, [connect, onSwapLifecycle, provider, source_network?.name, swapBasicData, swapDetails])
+    }, [connect, onSwapLifecycle, provider, reconnectWallet, source_network?.name, swapBasicData, swapDetails])
 
     return { ...props, loading, connectError, onConnect: clickHandler, onDismiss: () => setConnectError('') };
 }

@@ -30,6 +30,16 @@ export function createEVMTransferProvider(
                 params.onWalletPrompt?.()
                 let hash: string
                 try {
+                    // Temporary local simulation: fail only the first MetaMask send in this tab.
+                    if (
+                        process.env.NODE_ENV === 'development'
+                        && liveConnector.id === 'metaMaskSDK'
+                        && typeof window !== 'undefined'
+                        && window.sessionStorage.getItem('layerswap:metamask-4100-simulated') !== '1'
+                    ) {
+                        window.sessionStorage.setItem('layerswap:metamask-4100-simulated', '1')
+                        throw Object.assign(new Error('Simulated MetaMask unauthorized request'), { code: 4100 })
+                    }
                     hash = await sendTransaction(config, { ...tx, connector: liveConnector })
                 } catch (error) {
                     if (rememberMetaMaskUnauthorized(connector, authorization, error, session)) {

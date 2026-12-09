@@ -383,7 +383,8 @@ function createWorkflow({
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/ErrorDismissButton': { default: noop },
         '@/components/Icons/FailIcon': { default: noop },
         '../../messages/Message': { default: noop },
-        '@/components/Wallet/WalletModal': { useConnectModal: () => ({}) },
+        '@/components/Wallet/WalletModal': { useConnectModal: () => ({ connect: provider => state.connect?.(provider) }) },
+        '@layerswap/wallet-core/errors': walletErrors,
         '@/context/settings': { useInitialSettings: () => ({}), useSettingsState: () => ({ networks: [network] }) },
         '@/stores/swapTransactionStore': stores,
         '@/stores/gaslessPreferenceStore': preferenceStore,
@@ -2332,6 +2333,53 @@ test('an ordinary wallet retry cannot release the original unmounted request loc
     assert.deepEqual(flow.calls.storedTransactions, [])
 })
 
+
+test('a 4100 offers reconnect, disconnects before opening the connection flow, and never resends', async () => {
+    const dom = new JSDOM('<div id="root"></div>')
+    globalThis.window = dom.window
+    globalThis.document = dom.window.document
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    const root = createRoot(document.getElementById('root'))
+    const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
+    const events = []
+    const connection = Promise.withResolvers()
+    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
+    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
+    flow.state.depositActionsResponse = flow.state.apiActions
+    flow.state.provider = { name: 'EVM' }
+    flow.state.executeTransfer = async () => { events.push('send'); throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
+    flow.wallet.disconnect = async () => { events.push('disconnect'); flow.state.disconnected = true }
+    flow.state.connect = provider => {
+        assert.equal(provider, flow.state.provider)
+        events.push('connect')
+        return connection.promise
+    }
+    const render = () => act(() => root.render(createElement(flow.Component)))
+    try {
+        await render()
+        await act(async () => flow.view.handleClick())
+        const reconnect = document.querySelector('button')
+        assert.equal(reconnect.textContent, 'Reconnect wallet')
+        await act(() => reconnect.click())
+        assert.deepEqual(events, ['send', 'disconnect', 'connect'])
+        assert.equal(document.querySelector('button:not([disabled])'), null)
+        await render()
+        flow.state.disconnected = false
+        await act(async () => connection.resolve(flow.wallet))
+        await render()
+        assert.doesNotMatch(document.body.textContent, /Reconnect wallet/)
+        assert.equal(document.querySelector('button').disabled, false)
+        assert.deepEqual(events, ['send', 'disconnect', 'connect'])
+        assert.deepEqual(flow.calls.storedTransactions, [])
+    } finally {
+        connection.resolve(undefined)
+        await act(() => root.unmount())
+        dom.window.close()
+        delete globalThis.window
+        delete globalThis.document
+        delete globalThis.IS_REACT_ACT_ENVIRONMENT
+    }
+})
 
 test('Page 2 keeps its controller through creation, gasless changes, processing and retry, and gates inactive work', async () => {
     const dom = new JSDOM('<div id="root"></div>')
