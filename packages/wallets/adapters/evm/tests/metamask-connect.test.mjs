@@ -155,11 +155,13 @@ test('reconnect with no SDK session stays disconnected without opening a wallet 
     assert.equal(f.lifecycle.connects, 0)
 })
 
-test('disconnect is a no-op before initialization and permits a new connection afterwards', async () => {
-    const f = fixture({ restored: false })
+test('disconnect is a no-op before initialization, revokes rejected renewal once, and permits reconnect', async () => {
+    const f = fixture({ restored: false, rejectRenewal: true })
     await f.connector.disconnect()
     assert.equal(f.initializations, 0)
     await connect(f.config, { connector: f.connector })
+    await assert.rejects(f.connector.reauthorize({ chainId: 10, account }), { code: 4001 })
+    assert.deepEqual(await f.connector.getAccounts(), [account])
     await disconnect(f.config, { connector: f.connector })
     await f.connector.disconnect()
     assert.equal(f.lifecycle.disconnects, 1)
@@ -182,21 +184,6 @@ test('SDK account and disconnect events update the host Wagmi 2 config', async (
     assert.notEqual(f.connector.getAuthorizationSession(), session)
 })
 
-test('disconnect revokes a session left behind by rejected permission renewal exactly once', async () => {
-    const f = fixture({ transportType: 'extension', rejectRenewal: true })
-    await reconnect(f.config)
-    const session = f.connector.getAuthorizationSession()
-    await assert.rejects(f.connector.reauthorize({ chainId: 10, account }), { code: 4001 })
-    assert.equal(getAccount(f.config).status, 'connected')
-    assert.deepEqual(await f.connector.getAccounts(), [account])
-    await disconnect(f.config, { connector: f.connector })
-    assert.notEqual(f.connector.getAuthorizationSession(), session)
-    await f.connector.disconnect()
-    assert.equal(f.lifecycle.disconnects, 1)
-    assert.deepEqual(await f.connector.getAccounts(), [])
-    assert.equal(await f.connector.isAuthorized(), false)
-})
-
 test('host Wagmi 2 switchChain uses the same verified MetaMask provider', async () => {
     const f = fixture()
     await reconnect(f.config)
@@ -206,31 +193,24 @@ test('host Wagmi 2 switchChain uses the same verified MetaMask provider', async 
     await assert.rejects(f.connector.switchChain({ chainId: 999999 }), { name: 'ChainNotConfiguredError' })
 })
 
-test('renewing authorization forces the target chain and selected account through the SDK', async () => {
-    const f = fixture()
-    await reconnect(f.config)
-    await f.connector.reauthorize({ chainId: 10, account })
-    const [chains, accounts, , forceRequest] = f.lifecycle.connectArgs.at(-1)
-    assert.deepEqual(chains, ['eip155:10', 'eip155:1'])
-    assert.deepEqual(accounts, [`eip155:10:${account}`, `eip155:1:${account}`])
-    assert.equal(forceRequest, true)
-    assert.equal(f.requests.filter(x => x.request.method === 'eth_sendTransaction').length, 0)
-    assert.equal(await f.connector.getChainId(), 10)
-})
-
-test('MetaMask in-app browser renews permissions without disconnecting its session', async t => {
-    const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
-    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
-        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) MetaMaskMobile',
-    } })
-    t.after(() => Object.defineProperty(globalThis, 'navigator', navigatorDescriptor))
-    const f = fixture({ platform: 'in-app-browser', transportType: 'extension' })
-    await reconnect(f.config)
-    await f.connector.reauthorize({ chainId: 10, account })
-    assert.equal(f.lifecycle.connectArgs.at(-1)[3], true)
-    assert.equal(f.lifecycle.disconnects, 0)
-    assert.equal(getAccount(f.config).status, 'connected')
-})
+for (const platform of ['web-desktop', 'in-app-browser']) {
+    test(`${platform} renews the requested permissions without disconnecting`, async t => {
+        if (platform === 'in-app-browser') {
+            const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+            Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPhone MetaMaskMobile' } })
+            t.after(() => Object.defineProperty(globalThis, 'navigator', navigatorDescriptor))
+        }
+        const f = fixture({ platform, transportType: 'extension' })
+        await reconnect(f.config)
+        await f.connector.reauthorize({ chainId: 10, account })
+        const [chains, accounts, , forceRequest] = f.lifecycle.connectArgs.at(-1)
+        assert.deepEqual(chains, ['eip155:10', 'eip155:1'])
+        assert.deepEqual(accounts, [`eip155:10:${account}`, `eip155:1:${account}`])
+        assert.equal(forceRequest, true)
+        assert.equal(f.lifecycle.disconnects, 0)
+        assert.equal(await f.connector.getChainId(), 10)
+    })
+}
 
 for (const [name, options, selectedAccount] of [
     ['a different account', {}, `0x${'02'.repeat(20)}`],

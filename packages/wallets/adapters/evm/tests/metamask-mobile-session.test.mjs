@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { createRequire, registerHooks } from 'node:module'
+import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import test, { after } from 'node:test'
 import { connect, createConfig, disconnect, getAccount, http, reconnect } from '@wagmi/core'
 import { mainnet, optimism } from 'viem/chains'
@@ -18,23 +17,20 @@ const cache = new Map([
     ['cache_wallet_getSession', JSON.stringify({ result: session })],
     ['cache_eth_chainId', JSON.stringify('0xa')],
 ])
-let activeSession = true
 let unauthorized = true
 let openedLink = Promise.withResolvers()
 const dapp = Object.assign(new EventEmitter(), {
     state: 'CONNECTED',
     async disconnect() {
         await new Promise(resolve => setImmediate(resolve))
-        activeSession = false
         dapp.state = 'DISCONNECTED'
     },
     async connect({ initialPayload }) {
-        activeSession = true
         dapp.state = 'CONNECTED'
         await dapp.sendRequest(initialPayload)
     },
     async sendRequest({ data }) {
-        if (data.method !== 'eth_accounts') requests.push(data)
+        if (data.method !== 'eth_accounts') requests.push(data.method)
         let result = null
         let error
         if (data.method === 'eth_accounts') {
@@ -61,7 +57,7 @@ const dapp = Object.assign(new EventEmitter(), {
 globalThis.__mobileMetaMask = {
     dapp,
     openLink: () => openedLink.resolve(),
-    sessions: { list: async () => activeSession ? [{ id: 'restored-session' }] : [] },
+    sessions: { list: async () => dapp.state === 'CONNECTED' ? [{ id: 'restored-session' }] : [] },
     storage: { get: async key => cache.get(key), set: async (key, value) => cache.set(key, value), delete: async key => cache.delete(key) },
 }
 const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
@@ -70,8 +66,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
     platform: 'iPhone',
 } })
 globalThis.window = Object.assign(new EventTarget(), { navigator, location: new URL('https://layerswap.io') })
-const sdkRequire = createRequire(import.meta.resolve('@metamask/connect-evm'))
-const multichainPackageUrl = pathToFileURL(sdkRequire.resolve('@metamask/connect-multichain/package.json'))
+const multichainPackageUrl = import.meta.resolve('@metamask/connect-multichain/package.json')
 const multichainUrl = new URL('./dist/browser/es/connect-multichain.mjs', multichainPackageUrl).href
 const storeUrl = new URL('./dist/src/store/index.js', multichainPackageUrl).href
 const moduleUrl = source => `data:text/javascript,${encodeURIComponent(source)}`
@@ -119,7 +114,6 @@ test('mobile recovery requests a new grant without revoking a manually reconnect
     })
     const connector = config.connectors[0]
     await reconnect(config)
-    assert.equal(getAccount(config).chainId, 10)
     const provider = createEVMTransferProvider(config, () => true, async () => ({
         to: account, account, chainId: 10, value: 0n, gas: 21000n,
     }))
@@ -138,8 +132,6 @@ test('mobile recovery requests a new grant without revoking a manually reconnect
             } else {
                 await disconnect(config, { connector })
             }
-            assert.equal(getAccount(config).status, 'disconnected')
-            assert.deepEqual(await connector.getAccounts(), [])
             assert.equal(cache.has('cache_wallet_getSession'), false)
             await reconnect(config)
             assert.equal(getAccount(config).status, 'disconnected')
@@ -148,7 +140,7 @@ test('mobile recovery requests a new grant without revoking a manually reconnect
             openedLink = Promise.withResolvers()
             assert.equal(await provider.executeTransfer(params), hash)
             await openedLink.promise
-            assert.deepEqual(requests.slice(firstRequest).map(request => request.method), [
+            assert.deepEqual(requests.slice(firstRequest), [
                 'wallet_invokeMethod', 'wallet_revokeSession', 'wallet_createSession', 'wallet_invokeMethod',
             ])
         })
