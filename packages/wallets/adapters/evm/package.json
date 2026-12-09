@@ -59,7 +59,6 @@
   },
   "dependencies": {
     "@metamask/connect-evm": "2.1.1",
-    "@metamask/connect-multichain": "1.2.0",
     "@walletconnect/ethereum-provider": "catalog:",
     "ethers": "5.7.2",
     "js-sha3": "^0.8.0"

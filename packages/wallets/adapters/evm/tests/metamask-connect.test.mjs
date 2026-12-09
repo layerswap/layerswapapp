@@ -6,12 +6,11 @@ import test, { after } from 'node:test'
 import { connect, createConfig, disconnect, getAccount, http, reconnect, switchChain } from '@wagmi/core'
 import { mainnet, optimism } from 'viem/chains'
 
-// Exercise Wagmi and Connect EVM with a stubbed multichain client.
+// Exercise the Wagmi 2 connector AND MetaMask Connect EVM provider. Only
+// the multichain transport is replaced, so these tests need no wallet or network.
 const transportModule = `data:text/javascript,${encodeURIComponent(`
     export { EventEmitter } from 'node:events';
     export const TransportType = { MWP: 'mwp', EXTENSION: 'extension' };
-    export const PlatformType = { MobileWeb: 'web-mobile', ReactNative: 'react-native', MetaMaskMobileWebview: 'in-app-browser', DesktopWeb: 'web-desktop' };
-    export const getPlatformType = () => globalThis.__metamaskTransportFixture.platform;
     export class RPCInvokeMethodErr extends Error {}
     export const isRejectionError = error => error?.code === 4001;
     export const getWalletActionAnalyticsProperties = async () => ({});
@@ -31,7 +30,7 @@ const transportModule = `data:text/javascript,${encodeURIComponent(`
     };
 `)}`
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
-    if (specifier === '@metamask/connect-multichain') {
+    if (specifier === '@metamask/connect-multichain' && context.parentURL?.includes('/connect-evm')) {
         return { url: transportModule, shortCircuit: true }
     }
     if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
@@ -47,21 +46,19 @@ const { confirmConnectorChain } = await import('../dist/esm/service/confirmConne
 const account = '0x0000000000000000000000000000000000000001'
 const hash = `0x${'ab'.repeat(32)}`
 
-function fixture({ restored = true, transportType = 'mwp', platform = 'web-desktop', rejectSwitch = false, rejectRenewal = false, approvedChainIds = [1, 10] } = {}) {
+function fixture({ restored = true, transportType = 'mwp', rejectSwitch = false } = {}) {
     const requests = []
     const storage = new Map([['cache_eth_chainId', JSON.stringify('0xa')]])
-    const session = { sessionScopes: Object.fromEntries(approvedChainIds.map(id => [
+    const session = { sessionScopes: Object.fromEntries([1, 10].map(id => [
         `eip155:${id}`, { accounts: [`eip155:${id}:${account}`], methods: [], notifications: [] },
     ])) }
-    const lifecycle = { connects: 0, disconnects: 0, connectArgs: [] }
+    const lifecycle = { connects: 0, disconnects: 0 }
     const core = Object.assign(new EventEmitter(), {
         version: '1.2.0', transportType, status: restored ? 'connected' : 'disconnected',
         provider: { getSession: async () => restored ? session : { sessionScopes: {} } },
         storage: { adapter: { get: async key => storage.get(key), set: async (key, value) => storage.set(key, value) } },
-        async connect(...args) {
+        async connect() {
             lifecycle.connects++
-            lifecycle.connectArgs.push(args)
-            if (rejectRenewal && args[3]) throw Object.assign(new Error('User rejected'), { code: 4001 })
             core.status = 'connected'
             core.emit('wallet_sessionChanged', session)
         },
@@ -81,7 +78,7 @@ function fixture({ restored = true, transportType = 'mwp', platform = 'web-deskt
             assert.fail(`Unexpected wallet request: ${method}`)
         },
     })
-    const f = { core, requests, storage, lifecycle, platform, initializations: 0, failInitialization: false }
+    const f = { core, requests, storage, lifecycle, initializations: 0, failInitialization: false }
     globalThis.__metamaskTransportFixture = f
     const factories = buildEVMConnectors({ name: 'Layerswap', url: 'https://layerswap.io', icons: ['https://layerswap.io/icon.png'], projectId: 'test' })
     // No setup for the other connectors: this test must not initialize WalletConnect.
@@ -155,13 +152,11 @@ test('reconnect with no SDK session stays disconnected without opening a wallet 
     assert.equal(f.lifecycle.connects, 0)
 })
 
-test('disconnect is a no-op before initialization, revokes rejected renewal once, and permits reconnect', async () => {
-    const f = fixture({ restored: false, rejectRenewal: true })
+test('disconnect is a no-op before initialization and permits a new connection afterwards', async () => {
+    const f = fixture({ restored: false })
     await f.connector.disconnect()
     assert.equal(f.initializations, 0)
     await connect(f.config, { connector: f.connector })
-    await assert.rejects(f.connector.reauthorize({ chainId: 10, account }), { code: 4001 })
-    assert.deepEqual(await f.connector.getAccounts(), [account])
     await disconnect(f.config, { connector: f.connector })
     await f.connector.disconnect()
     assert.equal(f.lifecycle.disconnects, 1)
@@ -175,13 +170,11 @@ test('disconnect is a no-op before initialization, revokes rejected renewal once
 test('SDK account and disconnect events update the host Wagmi 2 config', async () => {
     const f = fixture()
     await reconnect(f.config)
-    const session = f.connector.getAuthorizationSession()
     const nextAccount = '0x0000000000000000000000000000000000000002'
     f.core.emit('metamask_accountsChanged', [nextAccount])
     assert.equal(getAccount(f.config).address, nextAccount)
     f.core.emit('metamask_accountsChanged', [])
     assert.equal(getAccount(f.config).status, 'disconnected')
-    assert.notEqual(f.connector.getAuthorizationSession(), session)
 })
 
 test('host Wagmi 2 switchChain uses the same verified MetaMask provider', async () => {
@@ -192,34 +185,3 @@ test('host Wagmi 2 switchChain uses the same verified MetaMask provider', async 
     assert.equal(f.requests.filter(x => x.request.method === 'wallet_switchEthereumChain').length, 0)
     await assert.rejects(f.connector.switchChain({ chainId: 999999 }), { name: 'ChainNotConfiguredError' })
 })
-
-for (const platform of ['web-desktop', 'in-app-browser']) {
-    test(`${platform} renews the requested permissions without disconnecting`, async t => {
-        if (platform === 'in-app-browser') {
-            const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
-            Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPhone MetaMaskMobile' } })
-            t.after(() => Object.defineProperty(globalThis, 'navigator', navigatorDescriptor))
-        }
-        const f = fixture({ platform, transportType: 'extension' })
-        await reconnect(f.config)
-        await f.connector.reauthorize({ chainId: 10, account })
-        const [chains, accounts, , forceRequest] = f.lifecycle.connectArgs.at(-1)
-        assert.deepEqual(chains, ['eip155:10', 'eip155:1'])
-        assert.deepEqual(accounts, [`eip155:10:${account}`, `eip155:1:${account}`])
-        assert.equal(forceRequest, true)
-        assert.equal(f.lifecycle.disconnects, 0)
-        assert.equal(await f.connector.getChainId(), 10)
-    })
-}
-
-for (const [name, options, selectedAccount] of [
-    ['a different account', {}, `0x${'02'.repeat(20)}`],
-    ['an unapproved chain', { approvedChainIds: [1] }, account],
-]) {
-    test(`authorization refuses ${name} before sending`, async () => {
-        const f = fixture(options)
-        await reconnect(f.config)
-        await assert.rejects(f.connector.reauthorize({ chainId: 10, account: selectedAccount }), { code: 4100 })
-        assert.equal(f.requests.filter(x => x.request.method === 'eth_sendTransaction').length, 0)
-    })
-}

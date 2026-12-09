@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
 import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
-import { createConfig, createConnector, disconnect, getAccount, http } from '@wagmi/core'
+import { connect, createConfig, createConnector, disconnect, getAccount, http } from '@wagmi/core'
 import { mainnet } from 'viem/chains'
 
 const hooks = registerHooks({
@@ -20,17 +20,13 @@ const { createEVMGaslessProvider } = await import('../dist/esm/gaslessProvider/c
 const { resolveWalletConnector } = await import('../dist/esm/service/resolveWalletConnector.js')
 const { resolveWallet } = await import('../dist/esm/service/resolveWallet.js')
 const { setPendingMetadataForRegistry, clearPendingDynamicWcMetadata, setDynamicWcMetadata } = await import('@layerswap/wallet-core')
-const { normalizeWalletErrorCode } = await import('@layerswap/wallet-core/errors')
 
 const address = '0x0000000000000000000000000000000000000001'
 const hash = `0x${'ab'.repeat(32)}`
 const signature = `0x${'cd'.repeat(65)}`
-const buildTransaction = async () => ({ to: address, account: address, chainId: 1, value: 0n, gas: 21000n })
 
-function fixture({ onSend } = {}) {
+function fixture() {
     const calls = []
-    const sendErrors = []
-    const authorizations = []
     const connector = (id, name) => createConnector(() => ({
         id, name, type: 'test',
         connect: async () => ({ accounts: [address], chainId: 1 }),
@@ -38,16 +34,11 @@ function fixture({ onSend } = {}) {
         getAccounts: async () => [address],
         getChainId: async () => 1,
         isAuthorized: async () => true,
-        reauthorize: async args => { authorizations.push(args) },
         getProvider: async () => ({
             request: async ({ method }) => {
                 calls.push({ name, method })
                 if (method === 'eth_chainId') return '0x1'
-                if (method === 'eth_sendTransaction') {
-                    if (onSend) return onSend()
-                    if (sendErrors.length) throw sendErrors.shift()
-                    return hash
-                }
+                if (method === 'eth_sendTransaction') return hash
                 if (method === 'eth_signTypedData_v4') return signature
                 throw new Error(`Unexpected request ${method}`)
             },
@@ -72,35 +63,18 @@ function fixture({ onSend } = {}) {
         id: 'Rainbow', internalId: 'rainbow', address, addresses: [address],
         isActive: false, providerName: 'EVM', metadata: { evmConnectorUid: rainbow.uid },
     }
-    return { config, calls, wallet, rainbow, metamask, sendErrors, authorizations }
+    return { config, calls, wallet, rainbow, metamask }
 }
 
 test('a Rainbow transfer uses its connector even while MetaMask is the active wagmi account', async () => {
     const { config, calls, wallet } = fixture()
-    const provider = createEVMTransferProvider(config, () => true, buildTransaction)
+    const provider = createEVMTransferProvider(config, () => true, async () => ({
+        to: address, account: address, chainId: 1, value: 0n, gas: 21000n,
+    }))
     assert.equal(getAccount(config).connector.name, 'MetaMask')
-    assert.equal(await provider.executeTransfer({ selectedWallet: wallet, network: { chain_id: '1' } }), hash)
+    assert.equal(await provider.executeTransfer({ selectedWallet: wallet }), hash)
     assert.ok(calls.some(call => call.method === 'eth_sendTransaction'))
     assert.ok(calls.every(call => call.name === 'Hidden WalletConnect'))
-})
-
-test('a MetaMask 4100 never resends automatically and renews permission on the next user retry', async () => {
-    const f = fixture()
-    const wallet = { ...f.wallet, internalId: 'metaMaskSDK', metadata: { evmConnectorUid: f.metamask.uid } }
-    const provider = createEVMTransferProvider(f.config, () => true, buildTransaction)
-    const params = { selectedWallet: wallet, network: { chain_id: '1' } }
-    f.sendErrors.push({ code: 4100, message: 'Unauthorized' })
-    await assert.rejects(provider.executeTransfer(params), error => normalizeWalletErrorCode(error) === 'unauthorized')
-    assert.equal(f.calls.filter(call => call.method === 'eth_sendTransaction').length, 1)
-    assert.deepEqual(f.authorizations, [])
-    const reauthorize = f.metamask.reauthorize
-    f.metamask.reauthorize = async () => { throw { code: 4001, message: 'User rejected' } }
-    await assert.rejects(provider.executeTransfer(params), error => normalizeWalletErrorCode(error) === 'user_rejected')
-    assert.equal(f.calls.filter(call => call.method === 'eth_sendTransaction').length, 1)
-    f.metamask.reauthorize = reauthorize
-    assert.equal(await provider.executeTransfer(params), hash)
-    assert.deepEqual(f.authorizations, [{ chainId: 1, account: address }])
-    assert.equal(f.calls.filter(call => call.method === 'eth_sendTransaction').length, 2)
 })
 
 test('gasless Rainbow signatures use the selected connector with the same address in MetaMask', async () => {
@@ -110,32 +84,6 @@ test('gasless Rainbow signatures use the selected connector with the same addres
     assert.deepEqual(calls, [{ name: 'Hidden WalletConnect', method: 'eth_signTypedData_v4' }])
 })
 
-test('cancelling while MetaMask permission renewal is pending prevents a second transaction prompt', async () => {
-    const f = fixture()
-    const wallet = { ...f.wallet, internalId: 'metaMaskSDK', metadata: { evmConnectorUid: f.metamask.uid } }
-    const provider = createEVMTransferProvider(f.config, () => true, buildTransaction)
-    const controller = new AbortController()
-    const params = {
-        selectedWallet: wallet,
-        network: { chain_id: '1' },
-        onWalletPrompt: () => controller.signal.throwIfAborted(),
-    }
-    f.sendErrors.push({ code: 4100, message: 'Unauthorized' })
-    await assert.rejects(provider.executeTransfer(params))
-    const renewalStarted = Promise.withResolvers()
-    const renewal = Promise.withResolvers()
-    f.metamask.reauthorize = async () => {
-        renewalStarted.resolve()
-        await renewal.promise
-    }
-    const retry = provider.executeTransfer(params)
-    await renewalStarted.promise
-    controller.abort()
-    renewal.resolve()
-    await assert.rejects(retry, error => error.cause === controller.signal.reason)
-    assert.equal(f.calls.filter(call => call.method === 'eth_sendTransaction').length, 1)
-})
-
 test('a disconnected selected connector cannot fall back to MetaMask', async () => {
     const { config, calls, wallet, metamask } = fixture()
     config.setState(state => ({ ...state, connections: new Map([[metamask.uid, state.connections.get(metamask.uid)]]) }))
@@ -143,51 +91,26 @@ test('a disconnected selected connector cannot fall back to MetaMask', async () 
     assert.deepEqual(calls, [])
 })
 
-for (const change of ['disconnect', 'replace session']) {
-    test(`${change} during preparation stops signing, even when the provider still exposes accounts`, async () => {
-        const { config, calls, wallet, metamask } = fixture()
-        let session = {}
-        metamask.getAuthorizationSession = () => session
-        const started = Promise.withResolvers()
+for (const change of ['disconnect', 'reconnect', 'cancel']) {
+    test(`${change} during transaction preparation prevents signing`, async () => {
+        const { config, calls, wallet, rainbow } = fixture()
         const prepared = Promise.withResolvers()
-        const provider = createEVMTransferProvider(config, () => true, async () => {
-            started.resolve()
-            await prepared.promise
-            return buildTransaction()
-        })
+        const controller = new AbortController()
+        const provider = createEVMTransferProvider(config, () => true, () => prepared.promise)
         const transfer = provider.executeTransfer({
-            selectedWallet: { ...wallet, metadata: { evmConnectorUid: metamask.uid } }, network: { chain_id: '1' },
+            selectedWallet: wallet, onWalletPrompt: () => controller.signal.throwIfAborted(),
         })
-        await started.promise
-        if (change === 'disconnect') await disconnect(config, { connector: metamask })
-        else session = {}
-        assert.deepEqual(await metamask.getAccounts(), [address])
-        prepared.resolve()
-        await assert.rejects(transfer, /no longer connected|connection changed/)
+        if (change === 'cancel') {
+            controller.abort()
+        } else {
+            await disconnect(config, { connector: rainbow })
+            if (change === 'reconnect') await connect(config, { connector: rainbow })
+        }
+        prepared.resolve({ to: address, account: address, chainId: 1, value: 0n, gas: 21000n })
+        await assert.rejects(transfer, change === 'cancel' ? /aborted/ : /no longer connected|connection changed/)
         assert.equal(calls.filter(call => call.method === 'eth_sendTransaction').length, 0)
     })
 }
-
-test('an unauthorized send that finishes after reconnect cannot trigger recovery on the new session', async () => {
-    const started = Promise.withResolvers()
-    const failed = Promise.withResolvers()
-    let pending = true
-    const f = fixture({ onSend: () => { started.resolve(); return pending ? failed.promise : hash } })
-    let session = {}
-    f.metamask.getAuthorizationSession = () => session
-    const provider = createEVMTransferProvider(f.config, () => true, buildTransaction)
-    const params = {
-        selectedWallet: { ...f.wallet, metadata: { evmConnectorUid: f.metamask.uid } }, network: { chain_id: '1' },
-    }
-    const transfer = provider.executeTransfer(params)
-    await started.promise
-    session = {}
-    pending = false
-    failed.reject({ code: 4100, message: 'Unauthorized' })
-    await assert.rejects(transfer, error => normalizeWalletErrorCode(error) === 'unauthorized')
-    assert.equal(await provider.executeTransfer(params), hash)
-    assert.deepEqual(f.authorizations, [])
-})
 
 test('pending Rainbow metadata takes precedence over an old MetaMask record for the same address', () => {
     // Simulate a browser for the metadata store without loading a wallet SDK.

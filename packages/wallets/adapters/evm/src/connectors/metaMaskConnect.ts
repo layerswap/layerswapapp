@@ -14,7 +14,6 @@ type MetaMaskConnectParameters = Pick<Parameters<typeof createEVMClient>[0], 'da
 export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
     return createConnector<ReturnType<Client['getProvider']>>((config) => {
         let clientPromise: Promise<Client> | undefined
-        let authorizationSession = {}
         const getClient = (): Promise<Client> => {
             if (!clientPromise) {
                 clientPromise = import('@metamask/connect-evm')
@@ -55,7 +54,6 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
             name: 'MetaMask',
             type: 'metaMask',
             rdns: ['io.metamask', 'io.metamask.mobile'],
-            getAuthorizationSession: () => authorizationSession,
             async connect({ chainId, isReconnecting }: { chainId?: number; isReconnecting?: boolean } = {}) {
                 if (chainId && !config.chains.some(chain => chain.id === chainId)) throw new ChainNotConfiguredError()
                 const client = await getClient()
@@ -72,13 +70,11 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
                 return { accounts, chainId: await connector.getChainId() }
             },
             async disconnect() {
+                // Wagmi can call disconnect before the first connect. Do not load the SDK
+                // for that no-op, or revoke an already disconnected session a second time.
                 if (!clientPromise) return
                 const client = await clientPromise
-                // A rejected renewal marks the SDK disconnected but can leave accounts authorized.
-                if (client.status !== 'disconnected' || client.accounts.length > 0) {
-                    await client.disconnect()
-                }
-                authorizationSession = {}
+                if (client.status !== 'disconnected') await client.disconnect()
             },
             async getAccounts() {
                 return (await getClient()).accounts.map(address => getAddress(address))
@@ -90,35 +86,6 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
             },
             async getProvider() {
                 return (await getClient()).getProvider()
-            },
-            async reauthorize({ chainId, account }: { chainId: number; account: `0x${string}` }) {
-                if (!config.chains.some(chain => chain.id === chainId)) throw new ChainNotConfiguredError()
-                const session = authorizationSession
-                const client = await getClient()
-                const { getPlatformType, PlatformType } = await import('@metamask/connect-multichain')
-                if (session !== authorizationSession) {
-                    throw Object.assign(new Error('The MetaMask session changed. Please try again.'), { code: 4900 })
-                }
-                const platform = getPlatformType()
-                if (platform === PlatformType.MobileWeb || platform === PlatformType.ReactNative) {
-                    // Connect Multichain 1.2.0 drops forceRequest on mobile deep links.
-                    await connector.disconnect()
-                    throw Object.assign(new Error('Reconnect MetaMask to renew wallet permissions'), { code: 4900 })
-                }
-                // Switching the selected chain does not renew a restored CAIP-25
-                // session's permissions. Request the target scope explicitly.
-                const result = await client.connect({
-                    chainIds: [numberToHex(chainId)],
-                    account,
-                    forceRequest: true,
-                })
-                if (Number(result.chainId) !== chainId) {
-                    throw Object.assign(new Error(`MetaMask did not authorize chain ${chainId}`), { code: 4100 })
-                }
-                if (!result.accounts.some(address => address.toLowerCase() === account.toLowerCase())) {
-                    throw Object.assign(new Error('Reconnect the selected MetaMask account before trying again'), { code: 4100 })
-                }
-                await connector.switchChain({ chainId })
             },
             async isAuthorized() {
                 try { return (await connector.getAccounts()).length > 0 } catch { return false }
@@ -145,7 +112,6 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
                 config.emitter.emit('change', { chainId: Number(chainId) })
             },
             onDisconnect() {
-                authorizationSession = {}
                 config.emitter.emit('disconnect')
             },
         }
