@@ -12,7 +12,6 @@ import useWallet from "@/hooks/useWallet";
 import { useUsdModeStore } from "@/stores/usdModeStore";
 import { skipNextUsdSync } from "@/hooks/useUsdTokenSync";
 import { ceilUsd, floorUsd } from "@/components/utils/formatUsdAmount";
-import { formatUnits } from "@layerswap/utils";
 
 import { amountPresetSource, isAmountPreset, isWalletAmountFlow, parsePresetInputUnits, resolvePresetAmount, supportsLiveAmountPreset, type AmountPreset } from '@/lib/amountPresets';
 
@@ -53,12 +52,10 @@ const MinMax = (props: MinMaxProps) => {
     const balanceAmount = walletBalance?.amount
     let maxEstimationAmount = enteredAmount > 0 && Number.isFinite(enteredAmount) ? draft : undefined
     if (maxEstimationAmount != null && balanceAmount != null && balanceAmount >= 0 && enteredAmount >= balanceAmount) {
-        if (walletBalance?.amountInBaseUnits == null) {
-            maxEstimationAmount = String(balanceAmount)
-        } else {
-            const balance = BigInt(walletBalance.amountInBaseUnits)
-            const entered = parsePresetInputUnits(draft, fromCurrency.decimals)
-            if (entered >= balance) maxEstimationAmount = formatUnits(balance, fromCurrency.decimals)
+        const balanceUnits = walletBalance?.amountInBaseUnits
+        if (balanceUnits == null || parsePresetInputUnits(draft, fromCurrency.decimals) >= BigInt(balanceUnits)) {
+            // An omitted amount makes the estimator use the balance directly.
+            maxEstimationAmount = undefined
         }
     }
     const hasLivePreset = live && isAmountPreset(selectedPreset)

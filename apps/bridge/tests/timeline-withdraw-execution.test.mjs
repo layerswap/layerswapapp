@@ -134,14 +134,19 @@ test('exact gas loading preserves the pending wallet request and its execution l
     const helpers = loadSource('helpers/depositActions.ts');
     const pendingGas = exactEstimate.promise;
     const { default: realGasHook } = loadSource('lib/gases/useSWRGas.tsx', {
-        '@layerswap/utils': loadSource('../../../utils/src/formatUnits.ts'),
         swr: { default: useSWR },
-        '../../context/resolverContext': { useGasResolver: () => ({
-            getFetcher: args => () => {
-                requests.push(args);
-                return args.recipientAddress ? pendingGas : Promise.resolve({ gas: 0.1, token });
+        '../resolvers/resolverService': {
+            resolverService: {
+                getGasResolver: () => ({
+                    getGas(args) {
+                        requests.push(args);
+                        return args.recipientAddress
+                            ? pendingGas
+                            : Promise.resolve({ gas: 0.1, token });
+                    },
+                }),
             },
-        }) },
+        },
         '../../stores/balanceStore': {
             getKey: noop,
             useBalanceStore: (selector) => selector({ balances: {} }),

@@ -12,6 +12,8 @@ export type GasProps = {
     amountInBaseUnits?: string,
     wallet?: Wallet,
     amount?: number,
+    /** Original decimal input, before conversion to a JavaScript number. */
+    amountText?: string,
 }
 
 export type TokenBalanceError = {

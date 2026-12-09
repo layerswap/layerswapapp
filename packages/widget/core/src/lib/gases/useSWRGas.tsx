@@ -1,9 +1,11 @@
 'use client'
-import type { GasProps, GasWithToken, Network, Token, Wallet } from '@layerswap/widget-types'
-import { useGasResolver } from '../../context/resolverContext'
+import { type Wallet } from '@layerswap/widget-types';
+import { Network, Token } from "@layerswap/widget-types";
+import { resolverService } from "../resolvers/resolverService"
+import { GasWithToken } from "@layerswap/widget-types";
 import useSWR from "swr"
-import { formatUnits } from "@layerswap/utils"
 import { getKey, useBalanceStore } from "../../stores/balanceStore"
+import type { GasProps } from '@layerswap/widget-types'
 
 type GasOptions = {
     enabled?: boolean
@@ -21,8 +23,8 @@ const useSWRGas = (
     { enabled = true, transaction, keepPreviousData = false }: GasOptions = {},
 ): { gasData: GasWithToken | undefined, isGasLoading: boolean, gasError: any } => {
 
-    if (typeof amount === 'string') amount = amount.trim()
-    const hasAmount = amount != null && amount !== ''
+    const amountText = typeof amount === 'string' ? amount.trim() : undefined
+    const hasAmount = amount != null && amountText !== ''
     const balance = useBalanceStore(state => {
         if (hasAmount || !address || !network || !token) return undefined
         return state.balances[getKey(address, network.name)]?.data?.balances?.find(
@@ -33,28 +35,22 @@ const useSWRGas = (
     const hasTransaction = transaction?.recipientAddress != null && transaction.callData != null
     const canEstimate = estimationAmount !== undefined && Number.isFinite(estimationAmount)
         && (hasTransaction ? estimationAmount >= 0 : estimationAmount > 0)
-    const cacheAmount = balance?.amountInBaseUnits != null && token
-        ? formatUnits(BigInt(balance.amountInBaseUnits), token.decimals) : amount || estimationAmount
-    const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${cacheAmount}`
-    // Wallet capabilities can change which token pays the fee.
-    const gasKey = [baseKey, wallet?.metadata?.capabilities ?? null,
+    const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${amountText || estimationAmount}`
+    // An adapter can use account metadata to simulate the transfer or select its fee token.
+    const gasKey = [baseKey, wallet?.metadata?.capabilities ?? (wallet?.metadata ? wallet.id : null),
+        ...(balance?.amountInBaseUnits != null ? [balance.amountInBaseUnits] : []),
         ...(hasTransaction ? [transaction.recipientAddress, transaction.callData, transaction.amountInBaseUnits ?? null] : [])]
 
-    const resolver = useGasResolver()
-    const args = enabled && address && network && token && canEstimate
-        ? { address, network, token, amount: estimationAmount, wallet, amountInBaseUnits: balance?.amountInBaseUnits, ...transaction }
-        : undefined
-    const key = args ? gasKey : null
-    const fetchGas = args && resolver?.getFetcher(args, typeof amount === 'string' ? amount : undefined)
-    // A wallet can connect while the display stays mounted on the same cache key.
-    const estimate = useSWR(fetchGas ? key : null, fetchGas ?? null, { refreshInterval: 60000 })
-    const { data: gasData, error: gasError, isLoading } = useSWR<GasWithToken>(key, null, {
-        keepPreviousData: keepPreviousData || !enabled,
-    })
+    // Preserve the last values while hidden controls finish their collapse animation.
+    const { data: gasData, error: gasError, isLoading } = useSWR((enabled && network && token && address && canEstimate) ? gasKey : null, () => {
+        if (!network || !token || !address || !canEstimate) return
+        return resolverService.getGasResolver().getGas({ address, network, token, amount: estimationAmount, amountText,
+            amountInBaseUnits: balance?.amountInBaseUnits, wallet, ...transaction })
+    }, { refreshInterval: enabled ? 60000 : 0, keepPreviousData: keepPreviousData || !enabled })
 
     return {
         gasData,
-        isGasLoading: estimate.isLoading || isLoading,
+        isGasLoading: isLoading,
         gasError: gasError
     }
 }

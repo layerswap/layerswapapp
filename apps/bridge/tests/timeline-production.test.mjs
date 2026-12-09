@@ -425,12 +425,11 @@ test('compact quote controls retain their nodes and cached values without gas or
         },
     } });
     const gasHook = loadSource('lib/gases/useSWRGas.tsx', {
-        '@layerswap/utils': loadSource('../../../utils/src/formatUnits.ts'),
         swr: { default: useSWR },
         '../../stores/balanceStore': balanceStore,
-        '../../context/resolverContext': { useGasResolver: () => ({
-            getFetcher: args => async () => { requests.push(args); return { gas: 0.01, token: { asset: 'ETH' } }; },
-        }) },
+        '../resolvers/resolverService': { resolverService: { getGasResolver: () => ({
+            getGas: async args => { requests.push(args); return { gas: 0.01, token: { asset: 'ETH' } }; },
+        }) } },
     });
     const nftHook = loadSource('lib/nft/useSWRNftBalance.tsx', {
         swr: { default: useSWR },

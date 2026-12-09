@@ -161,10 +161,10 @@ test('preview waits for the wallet and sends only amounts representable by the s
         return { overall_fee: 1000n }
     } } } }
     const args = { network, wallet, token: { ...token, decimals: 6 }, amount: 0.04900722792371034 }
-    assert.equal(provider.prepareEstimate({ ...args, wallet: undefined }, '1'), undefined)
-    assert.equal(provider.prepareEstimate(args, '0.04900722792371034'), undefined)
-    await provider.getGas(provider.prepareEstimate(args, '0.0490070000'))
-    await provider.getGas(provider.prepareEstimate({ ...args, token: { ...token, decimals: 18 } }, '+0.499999999999999999'))
+    assert.equal(await provider.getGas({ ...args, wallet: undefined }), undefined)
+    assert.equal(await provider.getGas({ ...args, amountText: '0.04900722792371034' }), undefined)
+    await provider.getGas({ ...args, amount: 0.049007, amountText: '0.0490070000' })
+    await provider.getGas({ ...args, token: { ...token, decimals: 18 }, amount: 0.5, amountText: '+0.499999999999999999' })
     assert.deepEqual(calls, [49007n, 499999999999999999n])
 })
 

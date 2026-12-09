@@ -29,13 +29,13 @@ export class StarknetBalanceProvider extends BalanceProvider {
 
                 const erc20 = new Contract({ abi: Erc20Abi, address: token.contract!, providerOrAccount: provider });
                 const balanceResult = await erc20.balanceOf(address);
-                const balanceInWei = uint256.uint256ToBN(balanceResult.balance);
+                const balanceInBaseUnits = uint256.uint256ToBN(balanceResult.balance);
 
                 const balance = {
                     network: network.name,
                     token: token.symbol,
-                    amount: baseUnitsToNumber(balanceInWei, token.decimals),
-                    amountInBaseUnits: balanceInWei.toString(),
+                    amount: baseUnitsToNumber(balanceInBaseUnits, token.decimals),
+                    amountInBaseUnits: balanceInBaseUnits.toString(),
                     request_time: new Date().toJSON(),
                     decimals: token.decimals,
                     isNativeCurrency: false,

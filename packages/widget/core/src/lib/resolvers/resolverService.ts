@@ -1,6 +1,6 @@
 import { BalanceResolver } from "@/lib/balances/balanceResolver";
 import { GasResolver } from "@/lib/gases/gasResolver";
-import { BalanceProvider, ContractAddressCheckerProvider, NftProvider, TransferProvider, GaslessProvider } from "@layerswap/widget-types";
+import { BalanceProvider, ContractAddressCheckerProvider, GasProvider, NftProvider, TransferProvider, GaslessProvider } from "@layerswap/widget-types";
 import { RpcHealthCheckProvider } from "@layerswap/widget-types";
 import { NftBalanceResolver } from "../nft/nftBalanceResolver";
 import { TransferResolver } from "../transfers/transferResolver";
@@ -19,7 +19,7 @@ class UtilsResolverService {
 
     setProviders(
         balanceProviders: BalanceProvider[],
-        gasResolver: GasResolver,
+        gasProviders: GasProvider[],
         nftProviders: NftProvider[],
         transferProviders: TransferProvider[],
         contractAddressProviders: ContractAddressCheckerProvider[],
@@ -27,7 +27,7 @@ class UtilsResolverService {
         gaslessProviders: GaslessProvider[] = [],
     ) {
         this.balanceResolver = new BalanceResolver(balanceProviders);
-        this.gasResolver = gasResolver;
+        this.gasResolver = new GasResolver(gasProviders);
         this.nftResolver = new NftBalanceResolver(nftProviders);
         this.transferResolver = new TransferResolver(transferProviders);
         this.contractAddressResolver = new ContractAddressResolver(contractAddressProviders);

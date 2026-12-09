@@ -25,19 +25,18 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const TooltipTrigger = ({ children }) => children
   export const TooltipContent = () => null
   export const useHydratedReducedMotion = () => true
-  export const resolverService = {}
-  export const useGasResolver = () => ({ getFetcher: (args, enteredAmount) => () => {
+  export const resolverService = { getGasResolver: () => ({ getGas(args) {
     const request = Promise.withResolvers()
-    state.requests.push({ ...request, args, enteredAmount })
+    state.requests.push({ ...request, args })
     return request.promise
-  } })
+  } }) }
 `)}`
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   const parent = context.parentURL ?? ''
   if (parent.endsWith('/components/Input/Amount/MinMax.js') && (specifier === '@layerswap/ui-kit/internal' || [
     '/context/swapAccounts', '/hooks/useWallet', '/lib/balances/useBalance',
   ].some(path => specifier.endsWith(path)))) return { url: mockUrl, shortCircuit: true }
-  if (parent.includes('/dist/esm/') && (specifier.endsWith('/resolvers/resolverService') || specifier.endsWith('/context/resolverContext'))) {
+  if (parent.includes('/dist/esm/') && specifier.endsWith('/resolvers/resolverService')) {
     return { url: mockUrl, shortCircuit: true }
   }
   if (specifier.startsWith('.') && !extname(specifier) && parent.includes('/dist/esm/')) {
@@ -61,10 +60,13 @@ function Probe() {
   mutateGas = useSWRConfig().mutate
   return createElement(MinMax, props)
 }
-const render = () => act(() => root.render(createElement(StrictMode, null,
-  createElement(SWRConfig, { value: swrConfig },
-    createElement(Formik, { initialValues: { amount: state.prefill ?? '0.5' }, onSubmit() {} }, createElement(Probe))),
-)))
+const render = () => act(() => {
+  useBalanceStore.setState({ balances: state.account ? {
+    [getKey(state.account.address, props.from.name)]: { status: 'success', data: { balances: state.balances } },
+  } : {} })
+  root.render(createElement(StrictMode, null, createElement(SWRConfig, { value: swrConfig },
+    createElement(Formik, { initialValues: { amount: state.prefill ?? '0.5' }, onSubmit() {} }, createElement(Probe)))))
+})
 const maxButton = () => container.querySelector('[data-attr="max-amount"]')
 const settle = (request, gas, extras = {}) => act(async () => {
   request.resolve(gas === undefined ? undefined : { gas, token: request.args.network.token, ...extras })
@@ -81,9 +83,6 @@ beforeEach(() => {
     balances: [{ network: network.name, token: token.symbol, amount: 1 }],
     requests: [], prefill: undefined,
   })
-  useBalanceStore.setState({ balances: {
-    [getKey('source', network.name)]: { status: 'success', data: { balances: state.balances } },
-  } })
   props = { from: network, fromCurrency: token, limitsMinAmount: 0.001, limitsMaxAmount: 10, depositMethod: 'wallet', onActionHover() {} }
   swrConfig = { provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false }
 })
@@ -420,18 +419,23 @@ test('Starknet Max fills the exact ERC20 balance and estimates it in base units'
   props = { ...props, from: chain, fromCurrency: eth }
   state.balances = [{ network: chain.name, token: eth.symbol, amount: 0.04062832075114706, amountInBaseUnits: raw }]
   await render()
-  assert.equal(state.requests[0].enteredAmount, '0.040628320751147058')
+  assert.equal(state.requests[0].args.amountInBaseUnits, raw)
   await act(() => maxButton().click())
   assert.equal(formik.values.amount, '0.040628320751147058')
 })
 
-for (const [draft, preview] of [[' 1 ', '0.5'], [' 0.499999999999999999 ', '0.499999999999999999'], ['+0.499999999999999999', '+0.499999999999999999'], ['+1', '0.5']]) {
+for (const [draft, usesBalance] of [
+  [' 1 ', true], [' 0.499999999999999999 ', false],
+  ['+0.499999999999999999', false], ['+1', true],
+]) {
   test(`Starknet previews the host prefill "${draft}" without changing the form value`, async () => {
     props.from = { ...network, type: 'starknet' }
     state.prefill = draft
     state.balances = [{ ...state.balances[0], amount: 0.5, amountInBaseUnits: '500000000000000000' }]
     await render()
     assert.equal(formik.values.amount, draft)
-    assert.equal(state.requests[0].enteredAmount, preview)
+    const { amountText, amountInBaseUnits } = state.requests[0].args
+    if (usesBalance) assert.equal(amountInBaseUnits, '500000000000000000')
+    else assert.equal(amountText, draft.trim())
   })
 }
