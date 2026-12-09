@@ -48,6 +48,7 @@ function loadSource(path, imports = {}) {
             return imports[name];
         }
         if (name === '@/lib/gases/depositTransfer') return depositTransfer;
+        if (name === '@layerswap/utils/common') return common;
         if (path === `${withdraw}SwapDetails.tsx`) {
             if (name === './Page2Controller') return { Page2Controller: ({ children }) => children({ controls: imports['@/hooks/useResolvedSwapStatus'].useResolvedSwapStatus().showWithdrawScreen ? React.createElement(imports['./Withdraw'].default) : null }) };
             if (name === './Processing/Processing') return { useProcessingController: props => props };
@@ -71,10 +72,11 @@ function loadSource(path, imports = {}) {
         if (name === '@/lib/amountPresets') return loadSource('lib/amountPresets.ts', {
             '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
             '@/components/Input/Amount/helpers': loadSource('components/Input/Amount/helpers.ts', {
-                '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+                '@layerswap/utils': { ...units, ...loadSource('../../../utils/src/truncateDecimals.ts') },
                 '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
             }),
             '@layerswap/utils': {
+                ...units,
                 ...loadSource('../../../utils/src/truncateDecimals.ts'),
                 ...loadSource('../../../utils/src/environment.ts'),
             },
@@ -110,10 +112,12 @@ function loadDepositActionPolling(api, stores, swapContext) {
 const withdraw = 'components/Pages/Swap/Withdraw/';
 const fees = 'components/Pages/Swap/Form/FeeDetails/';
 const gasless = loadSource('helpers/gasless.ts');
-const { browserOnlyMiddleware } = loadSource('../../../utils/src/common.ts', {
-    './formatUnits.js': { formatUnits: () => '' },
-    './parseUnits.js': { parseUnits: () => 0n },
+const units = { ...loadSource('../../../utils/src/parseUnits.ts'), ...loadSource('../../../utils/src/formatUnits.ts') };
+const common = loadSource('../../../utils/src/common.ts', {
+    './formatUnits.js': units,
+    './parseUnits.js': units,
 });
+const { browserOnlyMiddleware } = common;
 const { resolveSwapFlow } = loadSource('components/utils/resolveSwapFlow.ts');
 const addressModule = loadSource('../../../utils/src/address/Address.ts', {
     './validator': { isValidAddress: () => false },
@@ -424,6 +428,7 @@ test('compact quote controls retain their nodes and cached values without gas or
         },
     } });
     const gasHook = loadSource('lib/gases/useSWRGas.tsx', {
+        '@layerswap/widget-types': loadSource('../../types/src/network.ts'),
         swr: { default: useSWR },
         '../../stores/balanceStore': balanceStore,
         '../resolvers/resolverService': { resolverService: { getGasResolver: () => ({

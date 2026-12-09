@@ -133,7 +133,10 @@ test('exact gas loading preserves the pending wallet request and its execution l
         requests = [];
     const helpers = loadSource('helpers/depositActions.ts');
     const pendingGas = exactEstimate.promise;
+    const units = { ...loadSource('../../../utils/src/parseUnits.ts'), ...loadSource('../../../utils/src/formatUnits.ts') };
     const { default: realGasHook } = loadSource('lib/gases/useSWRGas.tsx', {
+        '@layerswap/widget-types': loadSource('../../types/src/network.ts'),
+        '@layerswap/utils/common': units,
         swr: { default: useSWR },
         '../resolvers/resolverService': {
             resolverService: {
@@ -356,7 +359,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
         '@/components/Input/Amount/helpers': loadSource(
             'components/Input/Amount/helpers.ts',
             {
-                '@layerswap/utils': decimals,
+                '@layerswap/utils': { ...decimals, ...units },
                 '@/lib/gases/resolveGasBalanceBudget': budget,
             },
         ),
