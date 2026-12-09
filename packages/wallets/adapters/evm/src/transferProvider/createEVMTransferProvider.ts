@@ -3,7 +3,6 @@ import { TransferProvider, TransferProps } from "@layerswap/widget-types";
 import { sendTransaction, Config } from '@wagmi/core'
 import { toTransferError } from "./toTransferError"
 import { resolveWalletConnector } from '../service/resolveWalletConnector'
-import { describeMetaMaskUnauthorized, recoverMetaMaskAuthorization, rememberMetaMaskUnauthorized } from './metaMaskAuthorization'
 import { normalizeWalletErrorCode } from '@layerswap/wallet-core/errors'
 
 type TransactionBuilder = (params: TransferProps) => Promise<any>
@@ -21,20 +20,10 @@ export function createEVMTransferProvider(
             let walletRequestStarted = false
 
             try {
-                const connector = resolveWalletConnector(config, selectedWallet)
-                const authorization = { chainId: Number(params.network.chain_id), account: selectedWallet.address as `0x${string}` }
-                const authorizationRenewed = await recoverMetaMaskAuthorization(connector, authorization)
                 const tx = await buildTransaction(params)
-                let hash: string
-                try {
-                    walletRequestStarted = true
-                    hash = await sendTransaction(config, { ...tx, connector })
-                } catch (error) {
-                    if (rememberMetaMaskUnauthorized(connector, authorization, error)) {
-                        throw await describeMetaMaskUnauthorized(connector, authorization, authorizationRenewed, error)
-                    }
-                    throw error
-                }
+                const connector = resolveWalletConnector(config, selectedWallet)
+                walletRequestStarted = true
+                const hash = await sendTransaction(config, { ...tx, connector })
 
                 if (hash) {
                     return hash

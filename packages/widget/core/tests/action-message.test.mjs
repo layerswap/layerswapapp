@@ -40,13 +40,6 @@ const renderError = (error, overrides = {}) => renderToStaticMarkup(createElemen
   selectedSourceAddress: 'source', swapError: true, ...overrides,
 }))
 
-test('an unauthorized send explains the deliberate permission recovery', () => {
-  const html = renderError({ cause: { code: 4100 } })
-  assert.match(html, /Wallet permission needed/)
-  assert.match(html, /renew MetaMask permissions/)
-  assert.match(html, /Optimism/)
-})
-
 test('a fresh balance check explains the amount adjustment without hiding its reason', () => {
   const html = renderError({ name: 'TransferBalanceChanged', message: 'Leave at least 0.12 CELO for this transaction.' })
   assert.match(html, /Check your balance/)
