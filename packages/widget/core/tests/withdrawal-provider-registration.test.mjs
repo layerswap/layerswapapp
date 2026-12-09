@@ -61,6 +61,7 @@ function createRegistry() {
         react: React,
         '@layerswap/wallet-core/types': descriptors,
         '@/lib/resolvers/resolverService': { resolverService },
+        '@/lib/gases/gasResolver': loadSource('lib/gases/gasResolver.ts', { '../widgetTelemetry': {} }),
         '@/lib/extendedRoutes': { setExtendedRouteProviders() {} },
     })
     const { useWithdrawalProvider } = loadSource('hooks/useWithdrawalProvider.ts', {

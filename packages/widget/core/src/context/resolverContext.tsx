@@ -1,10 +1,14 @@
-import React, { useEffect, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useMemo } from "react";
 import { NftProvider, BalanceProvider, GasProvider, TransferProvider, ContractAddressCheckerProvider, RpcHealthCheckProvider, GaslessProvider } from "@layerswap/widget-types";
 import type { WalletProvider, WalletProviderEntry } from "@layerswap/wallet-core/types"
 import { isWalletProviderDescriptor } from "@layerswap/wallet-core/types"
 import { resolverService } from "@/lib/resolvers/resolverService";
+import { GasResolver } from "@/lib/gases/gasResolver";
 import { setExtendedRouteProviders } from "@/lib/extendedRoutes";
 import { ExtendedRouteProvider } from "@layerswap/widget-types";
+
+const GasResolverContext = createContext<GasResolver | null>(null)
+export const useGasResolver = () => useContext(GasResolverContext)
 
 export const isWalletProviderWithResolvers = (
     p: WalletProviderEntry
@@ -65,10 +69,10 @@ export const ResolverProviders: React.FC<React.PropsWithChildren<{
             .filter((provider): provider is BalanceProvider => Boolean(provider)),
             [realProviders]);
 
-        const gasProviders: GasProvider[] = useMemo(() => realProviders
+        const gasResolver = useMemo(() => new GasResolver(realProviders
             .map(provider => provider.gasProvider)
             .flat()
-            .filter((provider): provider is GasProvider => Boolean(provider)),
+            .filter((provider): provider is GasProvider => Boolean(provider))),
             [realProviders]);
 
         const nftProviders: NftProvider[] = useMemo(() => realProviders
@@ -81,10 +85,10 @@ export const ResolverProviders: React.FC<React.PropsWithChildren<{
         // `useWalletProvidersReady()`, which tracks the wallet-connection
         // registry they actually read (see `WalletProvidersProvider`).
         useEffect(() => {
-            resolverService.setProviders(balanceProviders, gasProviders, nftProviders, transferProviders, contractAddressProviders, rpcHealthCheckProviders, gaslessProviders)
+            resolverService.setProviders(balanceProviders, gasResolver, nftProviders, transferProviders, contractAddressProviders, rpcHealthCheckProviders, gaslessProviders)
 
             setExtendedRouteProviders(extractExtendedRouteProviders(walletProviders))
-        }, [walletProviders, balanceProviders, gasProviders, nftProviders, transferProviders, contractAddressProviders, rpcHealthCheckProviders, gaslessProviders]);
+        }, [walletProviders, balanceProviders, gasResolver, nftProviders, transferProviders, contractAddressProviders, rpcHealthCheckProviders, gaslessProviders]);
 
-        return <>{children}</>;
+        return <GasResolverContext.Provider value={gasResolver}>{children}</GasResolverContext.Provider>;
     };

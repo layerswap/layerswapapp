@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, afterEach, beforeEach } from 'node:test'
 import { registerHooks } from 'node:module'
+import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode } from 'react'
@@ -14,23 +15,33 @@ for (const [key, value] of Object.entries(globals)) {
 
 // Keep the real gas hook, balance subscriptions and SWR cache; replace the RPC boundary.
 const mockUrl = `data:text/javascript,${encodeURIComponent(`
-  export const requests = []
-  export const resolverService = { getGasResolver: () => ({ getGas(args) {
-    const request = Promise.withResolvers()
-    requests.push({ ...request, args })
-    return request.promise
-  } }) }
+  export const state = {}
+  export const useGasResolver = () => state.resolver
 `)}`
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   const parent = context.parentURL ?? ''
-  if (parent.includes('/dist/esm/') && specifier.endsWith('/resolvers/resolverService')) {
+  if (parent.endsWith('/gases/useSWRGas.js') && specifier.endsWith('/context/resolverContext')) {
     return { url: mockUrl, shortCircuit: true }
   }
-  if (specifier.startsWith('.') && !extname(specifier) && parent.includes('/dist/esm/')) return nextResolve(`${specifier}.js`, context)
+  if (specifier.startsWith('.') && !extname(specifier) && parent.includes('/dist/esm/')) {
+    const file = new URL(`${specifier}.js`, context.parentURL)
+    return nextResolve(existsSync(file) ? `${specifier}.js` : `${specifier}/index.js`, context)
+  }
   return nextResolve(specifier, context)
 } })
 
-const { requests } = await import(mockUrl)
+const { state } = await import(mockUrl)
+const { GasResolver } = await import('../dist/esm/lib/gases/gasResolver.js')
+const requests = []
+const provider = {
+  supportsNetwork: () => true,
+  getGas(args) {
+    const request = Promise.withResolvers()
+    requests.push({ ...request, args })
+    return request.promise
+  },
+}
+state.resolver = new GasResolver([provider])
 const { createRoot } = await import('react-dom/client')
 const { SWRConfig } = await import('swr')
 const { default: useSWRGas } = await import('../dist/esm/lib/gases/useSWRGas.js')
@@ -70,6 +81,7 @@ beforeEach(() => {
   document.body.append(container)
   root = createRoot(container)
   requests.length = 0
+  delete provider.prepareEstimate
   useBalanceStore.setState({ balances: {} })
   props = { address: 'source', network, token, amount: '', wallet: { id: 'wallet', address: 'source' } }
   swrConfig = { provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false }
@@ -226,8 +238,8 @@ test('a zero-value deposit action still estimates its actual calldata', async ()
   assert.equal(requests[0].args.callData, '0x1234')
 })
 
-test('Starknet estimates keep distinct wei amounts separate in the cache', async () => {
-  props.network = { ...network, type: 'starknet' }
+test('exact balances and entered amounts keep distinct wei amounts separate in the cache', async () => {
+  provider.prepareEstimate = (args, enteredAmount) => ({ ...args, enteredAmount })
   const exact = '0.040628320751147058'
   const rounded = '0.040628320751147060'
   assert.equal(Number(exact), Number(rounded))
@@ -237,22 +249,19 @@ test('Starknet estimates keep distinct wei amounts separate in the cache', async
   await settle(requests[0], 0.01)
   props.amount = rounded
   await render()
-  assert.equal(requests[1].args.amountInBaseUnits, '40628320751147060')
+  assert.equal(requests[1].args.enteredAmount, rounded)
 })
 
-test('a token switch waits for a representable Starknet amount', async () => {
-  props.network = { ...network, type: 'starknet' }
+test('providers without input preparation keep the numeric preview for a fractional draft', async () => {
   props.token = { symbol: 'USDT', decimals: 6 }
   props.amount = '0.04900722792371034'
   await render()
-  assert.equal(requests.length, 0)
-  props.amount = '0.0490070000'
-  await render()
-  assert.equal(requests[0].args.amountInBaseUnits, '49007')
+  assert.equal(requests[0].args.amount, Number(props.amount))
+  assert.equal(requests[0].args.amountInBaseUnits, undefined)
 })
 
-test('a walletless Starknet fee display shares the estimate fetched by the connected wallet', async () => {
-  props.network = { ...network, type: 'starknet' }
+test('a wallet-backed provider lets a walletless display read the connected estimate', async () => {
+  provider.prepareEstimate = args => args.wallet ? args : undefined
   props.amount = '1'
   let display
   function Display() {
@@ -267,4 +276,23 @@ test('a walletless Starknet fee display shares the estimate fetched by the conne
   assert.equal(requests.length, 1)
   await settle(requests[0], 0.01)
   assert.equal(display.gasData.gas, 0.01)
+})
+
+test('an address-only provider can estimate without a connected wallet', async () => {
+  props.wallet = undefined
+  props.amount = '0.25'
+  await render()
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].args.wallet, undefined)
+})
+
+test('a mounted estimate starts when its provider gets the required wallet', async () => {
+  provider.prepareEstimate = args => args.wallet ? args : undefined
+  props.wallet = undefined
+  props.amount = '0.25'
+  await render()
+  assert.equal(requests.length, 0)
+  props.wallet = { id: 'wallet', address: props.address }
+  await render()
+  assert.equal(requests.length, 1)
 })

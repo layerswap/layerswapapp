@@ -153,6 +153,21 @@ test('gas estimation converts fractional and scientific-notation amounts to base
     }
 })
 
+test('preview waits for the wallet and sends only amounts representable by the selected token', async () => {
+    const provider = new StarknetGasProvider()
+    const calls = []
+    const wallet = { metadata: { starknetAccount: { estimateInvokeFee: async ([transfer]) => {
+        calls.push(BigInt(transfer.calldata[1]))
+        return { overall_fee: 1000n }
+    } } } }
+    const args = { network, wallet, token: { ...token, decimals: 6 }, amount: 0.04900722792371034 }
+    assert.equal(provider.prepareEstimate({ ...args, wallet: undefined }, '1'), undefined)
+    assert.equal(provider.prepareEstimate(args, '0.04900722792371034'), undefined)
+    await provider.getGas(provider.prepareEstimate(args, '0.0490070000'))
+    await provider.getGas(provider.prepareEstimate({ ...args, token: { ...token, decimals: 18 } }, '+0.499999999999999999'))
+    assert.deepEqual(calls, [49007n, 499999999999999999n])
+})
+
 test('rejects unsupported RPC versions before requesting a balance', async t => {
     const requests = mockRpc(t, '0.8.1')
     await assert.rejects(new StarknetBalanceProvider().fetchBalance(address, network), /not compatible/)

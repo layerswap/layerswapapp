@@ -8,6 +8,18 @@ import { isStarknetNetwork } from "./constants";
 export class StarknetGasProvider implements GasProvider {
     supportsNetwork = isStarknetNetwork
 
+    prepareEstimate(args: GasProps, enteredAmount?: string) {
+        if (!args.wallet?.metadata?.starknetAccount) return
+        if (args.amountInBaseUnits != null || !enteredAmount || !/^\+?(?:\d+\.?\d*|\.\d+)$/.test(enteredAmount)) return args
+        try {
+            const units = utils.parseUnits(enteredAmount.replace(/^\+/, ''), args.token.decimals)
+            return { ...args, amountInBaseUnits: units.toString() }
+        } catch {
+            // Switching tokens can leave a draft with more decimals than the selected token supports.
+            return undefined
+        }
+    }
+
     getGas = async ({ network, token, wallet, address = wallet?.address, amount, amountInBaseUnits }: GasProps) => {
 
         const testnetWatchdog = '0x0423074c4bf903478daaa719bb3b1539d23af07db07101d263c78d75e5e6e0a3'

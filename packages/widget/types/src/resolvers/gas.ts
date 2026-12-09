@@ -2,6 +2,8 @@ import { GasProps } from "./balanceModels"
 import { LayerswapNetwork, LayerswapToken } from "../types"
 
 export interface GasProvider {
+    /** Pure input preparation. Return undefined while required inputs are unavailable. */
+    prepareEstimate?(args: GasProps, enteredAmount?: string): GasProps | undefined
     supportsNetwork(network: LayerswapNetwork): boolean,
     getGas(args: GasProps): Promise<GasWithToken | undefined>
 }

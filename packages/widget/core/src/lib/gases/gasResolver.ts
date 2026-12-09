@@ -11,10 +11,18 @@ export class GasResolver {
     }
 
     getGas(args: GasProps) {
-        const { network, token } = args
-        const provider = this.providers.find(p => p.supportsNetwork(network));
-        if (!provider) return;
+        return this.getFetcher(args)?.()
+    }
 
+    getFetcher(args: GasProps, enteredAmount?: string) {
+        const provider = this.providers.find(provider => provider.supportsNetwork(args.network))
+        if (!provider) return
+        const prepared = provider.prepareEstimate ? provider.prepareEstimate(args, enteredAmount) : args
+        if (prepared) return () => this.estimate(provider, prepared)
+    }
+
+    private estimate(provider: GasProvider, args: GasProps) {
+        const { network, token } = args
         const finishTelemetry = widgetTelemetry.beginOperation('gas_estimation', { network: network.name, token: token?.symbol })
         try {
             return provider.getGas(args).then(result => {

@@ -1,12 +1,9 @@
 'use client'
-import { type Wallet } from '@layerswap/widget-types';
-import { NetworkType, type Network, type Token } from "@layerswap/widget-types";
-import { resolverService } from "../resolvers/resolverService"
-import { GasWithToken } from "@layerswap/widget-types";
+import type { GasProps, GasWithToken, Network, Token, Wallet } from '@layerswap/widget-types'
+import { useGasResolver } from '../../context/resolverContext'
 import useSWR from "swr"
-import { parseUnits } from "@layerswap/utils/common"
+import { formatUnits } from "@layerswap/utils"
 import { getKey, useBalanceStore } from "../../stores/balanceStore"
-import type { GasProps } from '@layerswap/widget-types'
 
 type GasOptions = {
     enabled?: boolean
@@ -34,38 +31,30 @@ const useSWRGas = (
     })
     const estimationAmount = hasAmount ? Number(amount) : balance?.amount
     const hasTransaction = transaction?.recipientAddress != null && transaction.callData != null
-    let canEstimate = estimationAmount !== undefined && Number.isFinite(estimationAmount)
+    const canEstimate = estimationAmount !== undefined && Number.isFinite(estimationAmount)
         && (hasTransaction ? estimationAmount >= 0 : estimationAmount > 0)
-    const isStarknet = network?.type === NetworkType.Starknet
-    let amountInBaseUnits = transaction?.amountInBaseUnits
-    if (amountInBaseUnits == null && isStarknet && token && canEstimate) {
-        if (!hasAmount) amountInBaseUnits = balance?.amountInBaseUnits
-        else if (typeof amount === 'string' && /^\+?\d*\.?\d*$/.test(amount)) {
-            const fraction = amount.split('.')[1] ?? ''
-            // A token switch can leave a draft with more decimals than the new token supports.
-            canEstimate = !/[1-9]/.test(fraction.slice(token.decimals))
-            if (canEstimate) amountInBaseUnits = parseUnits(amount.replace(/^\+/, ''), token.decimals).toString()
-        }
-    }
-    const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${estimationAmount}`
+    const cacheAmount = balance?.amountInBaseUnits != null && token
+        ? formatUnits(BigInt(balance.amountInBaseUnits), token.decimals) : amount || estimationAmount
+    const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${cacheAmount}`
     // Wallet capabilities can change which token pays the fee.
     const gasKey = [baseKey, wallet?.metadata?.capabilities ?? null,
-        ...(isStarknet ? [amountInBaseUnits ?? null] : []),
         ...(hasTransaction ? [transaction.recipientAddress, transaction.callData, transaction.amountInBaseUnits ?? null] : [])]
 
-    // Display-only consumers can read the same estimate. Only a connected Starknet wallet can fetch it.
-    const fetchGas = isStarknet && !wallet ? null : () => {
-        if (!network || !token || !address || !canEstimate) return
-        return resolverService.getGasResolver().getGas({ address, network, token, amount: estimationAmount, wallet, ...transaction, amountInBaseUnits })
-    }
-    // Preserve the last values while hidden controls finish their collapse animation.
-    const { data: gasData, error: gasError, isLoading } = useSWR((enabled && network && token && address && canEstimate) ? gasKey : null, fetchGas, {
-        refreshInterval: enabled ? 60000 : 0, keepPreviousData: keepPreviousData || !enabled,
+    const resolver = useGasResolver()
+    const args = enabled && address && network && token && canEstimate
+        ? { address, network, token, amount: estimationAmount, wallet, amountInBaseUnits: balance?.amountInBaseUnits, ...transaction }
+        : undefined
+    const key = args ? gasKey : null
+    const fetchGas = args && resolver?.getFetcher(args, typeof amount === 'string' ? amount : undefined)
+    // A wallet can connect while the display stays mounted on the same cache key.
+    const estimate = useSWR(fetchGas ? key : null, fetchGas ?? null, { refreshInterval: 60000 })
+    const { data: gasData, error: gasError, isLoading } = useSWR<GasWithToken>(key, null, {
+        keepPreviousData: keepPreviousData || !enabled,
     })
 
     return {
         gasData,
-        isGasLoading: isLoading,
+        isGasLoading: estimate.isLoading || isLoading,
         gasError: gasError
     }
 }
