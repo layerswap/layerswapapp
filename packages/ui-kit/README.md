@@ -61,7 +61,7 @@ export function Wallet() {
 | Prop | Description |
 |---|---|
 | `mode` | `"modal"`, `"drawer"` or `"inline"`. |
-| `chains` | The chains to connect wallets on. Without an EVM chain, the EVM provider is left out unless it was created with your own wagmi config. |
+| `chains` | The chains to connect wallets on. EVM wallets are listed only for the EVM chains here, even when the EVM provider was created with your own wagmi config, so list your wagmi chains too. |
 | `walletProviders` | Wallet providers, usually `getDefaultProviders()` from `@layerswap/wallets`. Lazy providers with declared chain types are loaded only when one of those types is in `chains`. |
 | `version` | `"mainnet"` (default) or `"testnet"`, as in the Layerswap widget. |
 | `theme` | Theme overrides, the same `ThemeData` the widget accepts. `THEME_COLORS` has the presets. |
