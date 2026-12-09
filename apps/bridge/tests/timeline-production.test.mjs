@@ -72,12 +72,11 @@ function loadSource(path, imports = {}) {
         if (name === '@/lib/amountPresets') return loadSource('lib/amountPresets.ts', {
             '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
             '@/components/Input/Amount/helpers': loadSource('components/Input/Amount/helpers.ts', {
-                '@layerswap/utils': { ...units, ...loadSource('../../../utils/src/truncateDecimals.ts') },
+                '@layerswap/utils': amountUtils,
                 '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
             }),
             '@layerswap/utils': {
-                ...units,
-                ...loadSource('../../../utils/src/truncateDecimals.ts'),
+                ...amountUtils,
                 ...loadSource('../../../utils/src/environment.ts'),
             },
             '@layerswap/widget-types': loadSource('../../types/src/network.ts'),
@@ -113,6 +112,7 @@ const withdraw = 'components/Pages/Swap/Withdraw/';
 const fees = 'components/Pages/Swap/Form/FeeDetails/';
 const gasless = loadSource('helpers/gasless.ts');
 const units = { ...loadSource('../../../utils/src/parseUnits.ts'), ...loadSource('../../../utils/src/formatUnits.ts') };
+const amountUtils = { ...units, ...loadSource('../../../utils/src/truncateDecimals.ts') };
 const common = loadSource('../../../utils/src/common.ts', {
     './formatUnits.js': units,
     './parseUnits.js': units,
@@ -584,7 +584,7 @@ function createSwapHistoryHarness(fetcher, { onCreate, selectedAccount } = {}) {
         '@/lib/apiClients/layerSwapApiClient': api,
         '@/components/utils/resolveSwapPhase': phases,
         '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
-        '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+        '@layerswap/utils': amountUtils,
         './TransferStatusHeader': loadSource(`${withdraw}Presentation/TransferStatusHeader.tsx`, {
             ...motion,
             './StepText': { stepTextTransition: {} },
@@ -1210,14 +1210,14 @@ for (const failure of ['rejected', 'failed']) {
             '@/stores/swapTransactionStore': stores,
             '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
             '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
-            '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+            '@layerswap/utils': amountUtils,
             '@/helpers/gasless': gasless,
             '@/hooks/useIsGaslessActive': { useIsGaslessActive: () => false },
             '@/hooks/useSelectedSourceWallet': { useSelectedSourceWallet: () => undefined },
             '@/helpers/walletCapabilities': { getWalletCapabilities: () => undefined },
             '@/components/utils/formatTokenAmount': { formatTokenAmount: value => String(value) },
             '@/components/Input/Amount/helpers': loadSource('components/Input/Amount/helpers.ts', {
-                '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+                '@layerswap/utils': amountUtils,
                 '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
             }),
             '@/components/Widget/Index': { Widget: { Footer: childrenOnly } },
