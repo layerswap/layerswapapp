@@ -434,8 +434,6 @@ for (const [draft, usesBalance] of [
     state.balances = [{ ...state.balances[0], amount: 0.5, amountInBaseUnits: '500000000000000000' }]
     await render()
     assert.equal(formik.values.amount, draft)
-    const { amountText, amountInBaseUnits } = state.requests[0].args
-    if (usesBalance) assert.equal(amountInBaseUnits, '500000000000000000')
-    else assert.equal(amountText, draft.trim())
+    assert.equal(state.requests[0].args.amountInBaseUnits, usesBalance ? '500000000000000000' : '499999999999999999')
   })
 }

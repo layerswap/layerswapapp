@@ -426,6 +426,7 @@ test('compact quote controls retain their nodes and cached values without gas or
     } });
     const gasHook = loadSource('lib/gases/useSWRGas.tsx', {
         swr: { default: useSWR },
+        '@layerswap/utils/common': loadSource('../../../utils/src/parseUnits.ts'),
         '../../stores/balanceStore': balanceStore,
         '../resolvers/resolverService': { resolverService: { getGasResolver: () => ({
             getGas: async args => { requests.push(args); return { gas: 0.01, token: { asset: 'ETH' } }; },

@@ -8,7 +8,7 @@ import { isStarknetNetwork } from "./constants";
 export class StarknetGasProvider implements GasProvider {
     supportsNetwork = isStarknetNetwork
 
-    getGas = async ({ network, token, wallet, address = wallet?.address, amount, amountText, amountInBaseUnits }: GasProps) => {
+    getGas = async ({ network, token, wallet, address = wallet?.address, amount, amountInBaseUnits }: GasProps) => {
 
         const testnetWatchdog = '0x0423074c4bf903478daaa719bb3b1539d23af07db07101d263c78d75e5e6e0a3'
         const mainnetWatchdog = '0x022993789c33e54e0d296fc266a9c9a2e9dcabe2e48941f5fa1bd5692ac4a8c4'
@@ -35,7 +35,7 @@ export class StarknetGasProvider implements GasProvider {
         if (amountInBaseUnits != null) {
             transferAmount = BigInt(amountInBaseUnits)
         } else if (amount != null) {
-            const text = amountText?.trim().replace(/^\+/, '') || amount.toString()
+            const text = amount.toString()
             try {
                 transferAmount = utils.parseUnits(/e/i.test(text) ? amount.toFixed(token.decimals) : text, token.decimals).toBigInt()
             } catch {

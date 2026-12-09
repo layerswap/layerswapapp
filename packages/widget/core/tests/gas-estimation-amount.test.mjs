@@ -125,9 +125,19 @@ test('fee requests preserve the exact balance and distinguish drafts that round 
   for (const [index, draft] of [exact, rounded].entries()) {
     props.amount = draft
     await render()
-    assert.equal(requests[index + 1].args.amountText, draft)
+    assert.equal(requests[index + 1].args.amountInBaseUnits, index === 0 ? '40628320751147058' : '40628320751147060')
     await settle(requests[index + 1], 0.01)
   }
+})
+
+test('a token switch waits for a representable amount and allows extra trailing zeros', async () => {
+  props.token = { ...token, decimals: 6 }
+  props.amount = '0.049007000000000000001'
+  await render()
+  assert.equal(requests.length, 0)
+  props.amount = '0.0490070000'
+  await render()
+  assert.equal(requests[0].args.amountInBaseUnits, '49007')
 })
 
 test('connecting an account-backed wallet fetches a fresh estimate after an address-only lookup', async () => {
