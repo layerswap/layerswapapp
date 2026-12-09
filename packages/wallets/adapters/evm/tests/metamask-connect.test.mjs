@@ -46,19 +46,20 @@ const { confirmConnectorChain } = await import('../dist/esm/service/confirmConne
 const account = '0x0000000000000000000000000000000000000001'
 const hash = `0x${'ab'.repeat(32)}`
 
-function fixture({ restored = true, transportType = 'mwp', rejectSwitch = false } = {}) {
+function fixture({ restored = true, transportType = 'mwp', rejectSwitch = false, approvedChainIds = [1, 10] } = {}) {
     const requests = []
     const storage = new Map([['cache_eth_chainId', JSON.stringify('0xa')]])
-    const session = { sessionScopes: Object.fromEntries([1, 10].map(id => [
+    const session = { sessionScopes: Object.fromEntries(approvedChainIds.map(id => [
         `eip155:${id}`, { accounts: [`eip155:${id}:${account}`], methods: [], notifications: [] },
     ])) }
-    const lifecycle = { connects: 0, disconnects: 0 }
+    const lifecycle = { connects: 0, disconnects: 0, connectArgs: [] }
     const core = Object.assign(new EventEmitter(), {
         version: '1.2.0', transportType, status: restored ? 'connected' : 'disconnected',
         provider: { getSession: async () => restored ? session : { sessionScopes: {} } },
         storage: { adapter: { get: async key => storage.get(key), set: async (key, value) => storage.set(key, value) } },
-        async connect() {
+        async connect(...args) {
             lifecycle.connects++
+            lifecycle.connectArgs.push(args)
             core.status = 'connected'
             core.emit('wallet_sessionChanged', session)
         },
@@ -185,3 +186,27 @@ test('host Wagmi 2 switchChain uses the same verified MetaMask provider', async 
     assert.equal(f.requests.filter(x => x.request.method === 'wallet_switchEthereumChain').length, 0)
     await assert.rejects(f.connector.switchChain({ chainId: 999999 }), { name: 'ChainNotConfiguredError' })
 })
+
+test('renewing authorization forces the target chain and selected account through the SDK', async () => {
+    const f = fixture()
+    await reconnect(f.config)
+    await f.connector.reauthorize({ chainId: 10, account })
+    const [chains, accounts, , forceRequest] = f.lifecycle.connectArgs.at(-1)
+    assert.deepEqual(chains, ['eip155:10', 'eip155:1'])
+    assert.deepEqual(accounts, [`eip155:10:${account}`, `eip155:1:${account}`])
+    assert.equal(forceRequest, true)
+    assert.equal(f.requests.filter(x => x.request.method === 'eth_sendTransaction').length, 0)
+    assert.equal(await f.connector.getChainId(), 10)
+})
+
+for (const [name, options, selectedAccount] of [
+    ['a different account', {}, `0x${'02'.repeat(20)}`],
+    ['an unapproved chain', { approvedChainIds: [1] }, account],
+]) {
+    test(`authorization refuses ${name} before sending`, async () => {
+        const f = fixture(options)
+        await reconnect(f.config)
+        await assert.rejects(f.connector.reauthorize({ chainId: 10, account: selectedAccount }), { code: 4100 })
+        assert.equal(f.requests.filter(x => x.request.method === 'eth_sendTransaction').length, 0)
+    })
+}

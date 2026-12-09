@@ -20,13 +20,17 @@ const { createEVMGaslessProvider } = await import('../dist/esm/gaslessProvider/c
 const { resolveWalletConnector } = await import('../dist/esm/service/resolveWalletConnector.js')
 const { resolveWallet } = await import('../dist/esm/service/resolveWallet.js')
 const { setPendingMetadataForRegistry, clearPendingDynamicWcMetadata, setDynamicWcMetadata } = await import('@layerswap/wallet-core')
+const { normalizeWalletErrorCode } = await import('@layerswap/wallet-core/errors')
 
 const address = '0x0000000000000000000000000000000000000001'
 const hash = `0x${'ab'.repeat(32)}`
 const signature = `0x${'cd'.repeat(65)}`
+const buildTransaction = async () => ({ to: address, account: address, chainId: 1, value: 0n, gas: 21000n })
 
 function fixture() {
     const calls = []
+    const sendErrors = []
+    const authorizations = []
     const connector = (id, name) => createConnector(() => ({
         id, name, type: 'test',
         connect: async () => ({ accounts: [address], chainId: 1 }),
@@ -34,11 +38,15 @@ function fixture() {
         getAccounts: async () => [address],
         getChainId: async () => 1,
         isAuthorized: async () => true,
+        reauthorize: async args => { authorizations.push(args) },
         getProvider: async () => ({
             request: async ({ method }) => {
                 calls.push({ name, method })
                 if (method === 'eth_chainId') return '0x1'
-                if (method === 'eth_sendTransaction') return hash
+                if (method === 'eth_sendTransaction') {
+                    if (sendErrors.length) throw sendErrors.shift()
+                    return hash
+                }
                 if (method === 'eth_signTypedData_v4') return signature
                 throw new Error(`Unexpected request ${method}`)
             },
@@ -63,18 +71,33 @@ function fixture() {
         id: 'Rainbow', internalId: 'rainbow', address, addresses: [address],
         isActive: false, providerName: 'EVM', metadata: { evmConnectorUid: rainbow.uid },
     }
-    return { config, calls, wallet, rainbow, metamask }
+    return { config, calls, wallet, rainbow, metamask, sendErrors, authorizations }
 }
 
 test('a Rainbow transfer uses its connector even while MetaMask is the active wagmi account', async () => {
     const { config, calls, wallet } = fixture()
-    const provider = createEVMTransferProvider(config, () => true, async () => ({
-        to: address, account: address, chainId: 1, value: 0n, gas: 21000n,
-    }))
+    const provider = createEVMTransferProvider(config, () => true, buildTransaction)
     assert.equal(getAccount(config).connector.name, 'MetaMask')
-    assert.equal(await provider.executeTransfer({ selectedWallet: wallet }), hash)
+    assert.equal(await provider.executeTransfer({ selectedWallet: wallet, network: { chain_id: '1' } }), hash)
     assert.ok(calls.some(call => call.method === 'eth_sendTransaction'))
     assert.ok(calls.every(call => call.name === 'Hidden WalletConnect'))
+})
+
+test('a MetaMask 4100 never resends automatically and renews permission on the next user retry', async () => {
+    const f = fixture()
+    const wallet = { ...f.wallet, internalId: 'metaMaskSDK', metadata: { evmConnectorUid: f.metamask.uid } }
+    const provider = createEVMTransferProvider(f.config, () => true, buildTransaction)
+    const params = { selectedWallet: wallet, network: { chain_id: '1' } }
+    f.sendErrors.push({ code: 4100, message: 'Unauthorized' })
+    await assert.rejects(provider.executeTransfer(params), error => {
+        assert.equal(normalizeWalletErrorCode(error), 'unauthorized')
+        return true
+    })
+    assert.equal(f.calls.filter(call => call.method === 'eth_sendTransaction').length, 1)
+    assert.deepEqual(f.authorizations, [])
+    assert.equal(await provider.executeTransfer(params), hash)
+    assert.deepEqual(f.authorizations, [{ chainId: 1, account: address }])
+    assert.equal(f.calls.filter(call => call.method === 'eth_sendTransaction').length, 2)
 })
 
 test('gasless Rainbow signatures use the selected connector with the same address in MetaMask', async () => {
