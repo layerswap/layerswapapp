@@ -21,7 +21,14 @@ export async function recoverMetaMaskAuthorization(connector: RecoverableConnect
     const failed = unauthorizedRequests.get(connector)
     if (!failed || !connector.reauthorize) return false
     if (failed.chainId !== authorization.chainId || failed.account.toLowerCase() !== authorization.account.toLowerCase()) return false
-    await connector.reauthorize(authorization)
+    try {
+        await connector.reauthorize(authorization)
+    } catch (error) {
+        if (normalizeWalletErrorCode(error) === 'wallet_disconnected') {
+            unauthorizedRequests.delete(connector)
+        }
+        throw error
+    }
     unauthorizedRequests.delete(connector)
     return true
 }

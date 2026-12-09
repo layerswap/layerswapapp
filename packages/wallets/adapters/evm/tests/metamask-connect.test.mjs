@@ -6,8 +6,7 @@ import test, { after } from 'node:test'
 import { connect, createConfig, disconnect, getAccount, http, reconnect, switchChain } from '@wagmi/core'
 import { mainnet, optimism } from 'viem/chains'
 
-// Exercise the Wagmi 2 connector AND MetaMask Connect EVM provider. Only
-// the multichain transport is replaced, so these tests need no wallet or network.
+// Exercise Wagmi and Connect EVM with a stubbed multichain client.
 const transportModule = `data:text/javascript,${encodeURIComponent(`
     export { EventEmitter } from 'node:events';
     export const TransportType = { MWP: 'mwp', EXTENSION: 'extension' };
@@ -46,7 +45,7 @@ const { confirmConnectorChain } = await import('../dist/esm/service/confirmConne
 const account = '0x0000000000000000000000000000000000000001'
 const hash = `0x${'ab'.repeat(32)}`
 
-function fixture({ restored = true, transportType = 'mwp', rejectSwitch = false, approvedChainIds = [1, 10] } = {}) {
+function fixture({ restored = true, transportType = 'mwp', rejectSwitch = false, rejectRenewal = false, approvedChainIds = [1, 10] } = {}) {
     const requests = []
     const storage = new Map([['cache_eth_chainId', JSON.stringify('0xa')]])
     const session = { sessionScopes: Object.fromEntries(approvedChainIds.map(id => [
@@ -60,6 +59,7 @@ function fixture({ restored = true, transportType = 'mwp', rejectSwitch = false,
         async connect(...args) {
             lifecycle.connects++
             lifecycle.connectArgs.push(args)
+            if (rejectRenewal && args[3]) throw Object.assign(new Error('User rejected'), { code: 4001 })
             core.status = 'connected'
             core.emit('wallet_sessionChanged', session)
         },
@@ -176,6 +176,19 @@ test('SDK account and disconnect events update the host Wagmi 2 config', async (
     assert.equal(getAccount(f.config).address, nextAccount)
     f.core.emit('metamask_accountsChanged', [])
     assert.equal(getAccount(f.config).status, 'disconnected')
+})
+
+test('disconnect revokes a session left behind by rejected permission renewal exactly once', async () => {
+    const f = fixture({ transportType: 'extension', rejectRenewal: true })
+    await reconnect(f.config)
+    await assert.rejects(f.connector.reauthorize({ chainId: 10, account }), { code: 4001 })
+    assert.equal(getAccount(f.config).status, 'connected')
+    assert.deepEqual(await f.connector.getAccounts(), [account])
+    await disconnect(f.config, { connector: f.connector })
+    await f.connector.disconnect()
+    assert.equal(f.lifecycle.disconnects, 1)
+    assert.deepEqual(await f.connector.getAccounts(), [])
+    assert.equal(await f.connector.isAuthorized(), false)
 })
 
 test('host Wagmi 2 switchChain uses the same verified MetaMask provider', async () => {

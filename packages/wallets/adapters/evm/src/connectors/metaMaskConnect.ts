@@ -1,4 +1,5 @@
 import type { createEVMClient } from '@metamask/connect-evm'
+import { isMobile } from '@layerswap/utils'
 import { ChainNotConfiguredError, createConnector, extractRpcUrls } from '@wagmi/core'
 import { getAddress, numberToHex, type AddEthereumChainParameter } from 'viem'
 import { ensureEvmChain } from '../service/ensureEvmChain'
@@ -70,11 +71,12 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
                 return { accounts, chainId: await connector.getChainId() }
             },
             async disconnect() {
-                // Wagmi can call disconnect before the first connect. Do not load the SDK
-                // for that no-op, or revoke an already disconnected session a second time.
                 if (!clientPromise) return
                 const client = await clientPromise
-                if (client.status !== 'disconnected') await client.disconnect()
+                // A rejected renewal marks the SDK disconnected but can leave accounts authorized.
+                if (client.status !== 'disconnected' || client.accounts.length > 0) {
+                    await client.disconnect()
+                }
             },
             async getAccounts() {
                 return (await getClient()).accounts.map(address => getAddress(address))
@@ -90,6 +92,11 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
             async reauthorize({ chainId, account }: { chainId: number; account: `0x${string}` }) {
                 if (!config.chains.some(chain => chain.id === chainId)) throw new ChainNotConfiguredError()
                 const client = await getClient()
+                if (isMobile()) {
+                    // Connect Multichain 1.2.0 drops forceRequest on mobile deep links.
+                    await connector.disconnect()
+                    throw Object.assign(new Error('Reconnect MetaMask to renew wallet permissions'), { code: 4900 })
+                }
                 // Switching the selected chain does not renew a restored CAIP-25
                 // session's permissions. Request the target scope explicitly.
                 const result = await client.connect({

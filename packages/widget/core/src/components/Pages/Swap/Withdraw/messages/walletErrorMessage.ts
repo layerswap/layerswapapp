@@ -18,7 +18,7 @@ export function walletErrorMessage(
             return {
                 status: 'error',
                 header: 'Wallet permission needed',
-                details: `Your wallet has not authorized this account on ${networkName}. Try again to renew MetaMask permissions, or reconnect your wallet with the selected account and network.`,
+                details: `Your wallet has not authorized this account on ${networkName}. Reconnect your wallet with the selected account and network. On desktop, you can also retry to renew MetaMask permissions.`,
             };
         case 'network_error':
             return {

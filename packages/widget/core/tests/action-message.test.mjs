@@ -46,6 +46,8 @@ test('an unauthorized send explains the deliberate permission recovery', () => {
   const html = renderError({ cause: { code: 4100 } })
   assert.match(html, /Wallet permission needed/)
   assert.match(html, /renew MetaMask permissions/)
+  assert.match(html, /Reconnect your wallet with the selected account and network/)
+  assert.match(html, /On desktop/)
   assert.match(html, /Optimism/)
 })
 

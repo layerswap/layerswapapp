@@ -107,6 +107,32 @@ test('gasless Rainbow signatures use the selected connector with the same addres
     assert.deepEqual(calls, [{ name: 'Hidden WalletConnect', method: 'eth_signTypedData_v4' }])
 })
 
+test('cancelling while MetaMask permission renewal is pending prevents a second transaction prompt', async () => {
+    const f = fixture()
+    const wallet = { ...f.wallet, internalId: 'metaMaskSDK', metadata: { evmConnectorUid: f.metamask.uid } }
+    const provider = createEVMTransferProvider(f.config, () => true, buildTransaction)
+    const controller = new AbortController()
+    const params = {
+        selectedWallet: wallet,
+        network: { chain_id: '1' },
+        onWalletPrompt: () => controller.signal.throwIfAborted(),
+    }
+    f.sendErrors.push({ code: 4100, message: 'Unauthorized' })
+    await assert.rejects(provider.executeTransfer(params))
+    const renewalStarted = Promise.withResolvers()
+    const renewal = Promise.withResolvers()
+    f.metamask.reauthorize = async () => {
+        renewalStarted.resolve()
+        await renewal.promise
+    }
+    const retry = provider.executeTransfer(params)
+    await renewalStarted.promise
+    controller.abort()
+    renewal.resolve()
+    await assert.rejects(retry, error => error.cause === controller.signal.reason)
+    assert.equal(f.calls.filter(call => call.method === 'eth_sendTransaction').length, 1)
+})
+
 test('a disconnected selected connector cannot fall back to MetaMask', async () => {
     const { config, calls, wallet, metamask } = fixture()
     config.setState(state => ({ ...state, connections: new Map([[metamask.uid, state.connections.get(metamask.uid)]]) }))

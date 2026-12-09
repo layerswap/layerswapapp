@@ -22,6 +22,7 @@ export function createEVMTransferProvider(
                 const authorization = { chainId: Number(params.network.chain_id), account: selectedWallet.address as `0x${string}` }
                 const authorizationRenewed = await recoverMetaMaskAuthorization(connector, authorization)
                 const tx = await buildTransaction(params)
+                params.onWalletPrompt?.()
                 let hash: string
                 try {
                     hash = await sendTransaction(config, { ...tx, connector })
