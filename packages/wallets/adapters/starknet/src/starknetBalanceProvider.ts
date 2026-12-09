@@ -1,13 +1,11 @@
-import { NetworkType } from '@layerswap/widget-types';
+import { isStarknetNetwork } from './constants';
 import Erc20Abi from './jsons/ERC20.json'
-import { formatUnits } from "@layerswap/utils";
+import { baseUnitsToNumber } from "@layerswap/utils";
 import { insertIfNotExists } from "@layerswap/widget-types";
 import { BalanceProvider, TokenBalance } from "@layerswap/widget-types";
 
 export class StarknetBalanceProvider extends BalanceProvider {
-    supportsNetwork: BalanceProvider['supportsNetwork'] = (network) => {
-        return network.type === NetworkType.Starknet
-    }
+    supportsNetwork = isStarknetNetwork
 
     fetchBalance: BalanceProvider['fetchBalance'] = async (address, network) => {
         const {
@@ -36,7 +34,7 @@ export class StarknetBalanceProvider extends BalanceProvider {
                 const balance = {
                     network: network.name,
                     token: token.symbol,
-                    amount: Number(formatUnits(balanceInWei, token.decimals)),
+                    amount: baseUnitsToNumber(balanceInWei, token.decimals),
                     amountInBaseUnits: balanceInWei.toString(),
                     request_time: new Date().toJSON(),
                     decimals: token.decimals,

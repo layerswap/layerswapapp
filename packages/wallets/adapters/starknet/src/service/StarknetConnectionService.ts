@@ -340,6 +340,19 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
         }
     }
 
+    private resolveWallet(connector: Connector, network: StarknetNetwork) {
+        const supportedNetworks = this.getSupportedNetworks()
+        return resolveStarknetWallet({
+            name: PROVIDER_NAME,
+            connector,
+            network,
+            disconnectWallets: address => this.disconnectWallets(connector.id, address),
+            withdrawalSupportedNetworks: supportedNetworks,
+            autofillSupportedNetworks: supportedNetworks,
+            asSourceSupportedNetworks: supportedNetworks,
+        })
+    }
+
     async connectWallet({ connector }: { connector: InternalConnector }): Promise<Wallet | undefined> {
         const starknetConnector = starknetConnectorManager.getConnector(connector.id)
         if (!starknetConnector) throw new Error('Connector not found')
@@ -377,15 +390,7 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
         if (!result?.account) return undefined
 
         const store = useStarknetStore.getState()
-        const connection = await resolveStarknetWallet({
-            name: PROVIDER_NAME,
-            connector: starknetConnector,
-            network: starknetNetwork,
-            disconnectWallets: address => this.disconnectWallets(starknetConnector.id, address),
-            withdrawalSupportedNetworks: this.getSupportedNetworks(),
-            autofillSupportedNetworks: this.getSupportedNetworks(),
-            asSourceSupportedNetworks: this.getSupportedNetworks(),
-        })
+        const connection = await this.resolveWallet(starknetConnector, starknetNetwork)
 
         if (this._disposed) {
             connection?.unsubscribe()
@@ -418,15 +423,7 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
         for (const connector of connectors) {
             const address = starknetAccounts[connector.id]
             if (!address || !this.connectorIsAvailable(connector)) continue
-            const connection = await resolveStarknetWallet({
-                name: PROVIDER_NAME,
-                connector,
-                network: starknetNetwork,
-                disconnectWallets: account => this.disconnectWallets(connector.id, account),
-                withdrawalSupportedNetworks: this.getSupportedNetworks(),
-                autofillSupportedNetworks: this.getSupportedNetworks(),
-                asSourceSupportedNetworks: this.getSupportedNetworks(),
-            })
+            const connection = await this.resolveWallet(connector, starknetNetwork)
             const current = useStarknetStore.getState()
             if (!connection) continue
             if (this._disposed || current.starknetAccounts?.[connector.id] !== address) {

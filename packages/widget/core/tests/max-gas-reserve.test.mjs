@@ -424,7 +424,7 @@ test('Starknet Max fills the exact ERC20 balance and estimates it in base units'
   assert.equal(formik.values.amount, '0.040628320751147058')
 })
 
-for (const [draft, units] of [[' 1 ', '500000000000000000'], [' 0.499999999999999999 ', '499999999999999999'], ['+1', '500000000000000000']]) {
+for (const [draft, units] of [[' 1 ', '500000000000000000'], [' 0.499999999999999999 ', '499999999999999999'], ['+0.499999999999999999', '499999999999999999'], ['+1', '500000000000000000']]) {
   test(`Starknet previews the host prefill "${draft}" without changing the form value`, async () => {
     props.from = { ...network, type: 'starknet' }
     state.prefill = draft

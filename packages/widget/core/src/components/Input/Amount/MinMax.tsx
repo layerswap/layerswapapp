@@ -3,7 +3,7 @@ import useSWRGas from "@/lib/gases/useSWRGas";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import React, { useEffect, useId, useMemo, useRef } from "react";
 import { LayoutGroup, motion } from "framer-motion";
-import { resolveMaxAllowedAmount } from "./helpers";
+import { resolveSpendableAmount } from "./helpers";
 import { Tooltip, TooltipContent, TooltipTrigger, useHydratedReducedMotion } from "@layerswap/ui-kit/internal";
 import { useSelectedAccount } from "@/context/swapAccounts";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
@@ -12,10 +12,9 @@ import useWallet from "@/hooks/useWallet";
 import { useUsdModeStore } from "@/stores/usdModeStore";
 import { skipNextUsdSync } from "@/hooks/useUsdTokenSync";
 import { ceilUsd, floorUsd } from "@/components/utils/formatUsdAmount";
-import { resolveGasBalanceBudget } from "@/lib/gases/resolveGasBalanceBudget";
-import { formatUnits, isScientific, truncateToDecimals } from "@layerswap/utils";
+import { formatUnits } from "@layerswap/utils";
 
-import { amountPresetSource, isAmountPreset, isWalletAmountFlow, exactSpendableUnits, parsePresetInputUnits, resolvePresetAmount, supportsLiveAmountPreset, type AmountPreset } from '@/lib/amountPresets';
+import { amountPresetSource, isAmountPreset, isWalletAmountFlow, parsePresetInputUnits, resolvePresetAmount, supportsLiveAmountPreset, type AmountPreset } from '@/lib/amountPresets';
 
 type MinMaxProps = {
     fromCurrency: Token,
@@ -85,26 +84,22 @@ const MinMax = (props: MinMaxProps) => {
         isGasLoading && previousGas.current?.source === gasSource ? previousGas.current.data : undefined
     );
 
-    const gasAmount = previewGas?.maxFee ?? previewGas?.gas;
-    const gasReserve = previewGas?.reserve;
-
     const native_currency = previewGas?.token || from?.token
 
     const shouldPayGasWithTheToken = (native_currency?.symbol === fromCurrency?.symbol) || !native_currency
 
     const maxAllowedAmount = useMemo(() => {
-        return resolveMaxAllowedAmount({ fromCurrency, limitsMaxAmount, walletBalance, gasAmount, gasReserve, native_currency, depositMethod: walletFlow ? 'wallet' : 'deposit_address' });
-    }, [fromCurrency, limitsMaxAmount, walletBalance, gasAmount, gasReserve, native_currency, walletFlow])
+        // For numeric balances, preview the quoted fee even if a UTXO quote also lists a lower required fee.
+        const gas = previewGas && walletBalance?.amountInBaseUnits == null
+            ? { gas: previewGas.maxFee ?? previewGas.gas, reserve: previewGas.reserve }
+            : previewGas;
+        return resolveSpendableAmount({ fromCurrency, limitsMaxAmount, walletBalance, gas, native_currency, depositMethod: walletFlow ? 'wallet' : 'deposit_address' });
+    }, [fromCurrency, limitsMaxAmount, walletBalance, previewGas, native_currency, walletFlow])
 
-    const exactUnits = live && walletBalance?.amountInBaseUnits != null && maxAllowedAmount != null
-        ? exactSpendableUnits(walletBalance.amountInBaseUnits, fromCurrency.decimals, limitsMaxAmount,
-            shouldPayGasWithTheToken ? resolveGasBalanceBudget(previewGas) : 0)
-        : undefined
-    const minValue = limitsMinAmount === undefined ? undefined : resolvePresetAmount('min', 0, limitsMinAmount, fromCurrency.decimals);
-    const maxValue = exactUnits !== undefined ? formatUnits(exactUnits, fromCurrency.decimals)
-        : maxAllowedAmount === undefined ? undefined : resolvePresetAmount('max', maxAllowedAmount, 0, fromCurrency.decimals);
+    const minValue = resolvePresetAmount('min', limitsMinAmount, fromCurrency.decimals);
+    const maxValue = resolvePresetAmount('max', maxAllowedAmount, fromCurrency.decimals);
     const halfUsesRouteLimit = !walletFlow || !isWalletConnected;
-    let halfBase: number | undefined;
+    let halfBase: number | string | undefined;
     if (halfUsesRouteLimit) {
         // Manual transfers cannot rely on a connected wallet's balance.
         halfBase = limitsMaxAmount;
@@ -114,10 +109,7 @@ const MinMax = (props: MinMaxProps) => {
         // Keep the existing one-time shortcut for adapters without live presets.
         halfBase = walletBalance?.amount || maxAllowedAmount || 0;
     }
-    const halfValue = exactUnits !== undefined ? formatUnits(exactUnits / 2n, fromCurrency.decimals)
-        : halfBase === undefined || !Number.isFinite(halfBase) || halfBase < 0
-        ? undefined
-        : resolvePresetAmount('half', halfBase, 0, fromCurrency.decimals);
+    const halfValue = resolvePresetAmount('half', halfBase, fromCurrency.decimals);
     const halfDescription = halfUsesRouteLimit
         ? 'Set 50% of the route maximum once. Available when the route maximum has loaded.'
         : live ? undefined : 'Set 50% once, using your wallet balance when available or the maximum amount otherwise.';
@@ -130,27 +122,21 @@ const MinMax = (props: MinMaxProps) => {
 
     const handleSetValue = (mode: AmountPreset, value: string, usdValue?: string) => {
         if (walletFlow && isWalletConnected) void Promise.resolve(mutateBalances()).catch(() => undefined)
-        const truncatedValue = truncateToDecimals(value, fromCurrency.decimals)
-        const sanitizedValue = exactUnits == null && value !== '' && Number.isFinite(Number(value))
-            ? (isScientific(truncatedValue)
-                ? Number(truncatedValue).toFixed(fromCurrency.decimals).replace(/\.?0+$/, '')
-                : truncatedValue)
-            : value
         if (isUsdMode && usdValue) {
             // Only skip sync if the amount will actually change,
             // otherwise the sync effect won't fire to clear the flag.
-            if (values.amount !== sanitizedValue) {
+            if (values.amount !== value) {
                 skipNextUsdSync();
             }
             setUsdAmount(usdValue);
         }
-        void setValues({ ...values, amount: sanitizedValue, amountMode: live ? mode : 'fixed',
+        void setValues({ ...values, amount: value, amountMode: live ? mode : 'fixed',
             amountPresetSource: live ? amountPresetSource(from.name, fromCurrency.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address) : undefined,
             amountPresetPending: live, amountPresetError: undefined, amountPresetBalance: undefined, amountPresetGas: undefined }, true)
         onActionHover(undefined)
     }
 
-    const maxIsFromLimits = limitsMaxAmount !== undefined && maxAllowedAmount !== undefined && Math.abs(maxAllowedAmount - limitsMaxAmount) < 1e-10;
+    const maxIsFromLimits = limitsMaxAmount !== undefined && maxAllowedAmount !== undefined && Math.abs(Number(maxAllowedAmount) - limitsMaxAmount) < 1e-10;
     const minUsdFormatted = limitsMinAmountInUsd != undefined ? ceilUsd(limitsMinAmountInUsd) : undefined;
     const maxUsdFormatted = maxIsFromLimits && limitsMaxAmountInUsd != undefined ? floorUsd(limitsMaxAmountInUsd) : undefined;
 

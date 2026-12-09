@@ -40,11 +40,11 @@ const useSWRGas = (
     let amountInBaseUnits = transaction?.amountInBaseUnits
     if (amountInBaseUnits == null && isStarknet && token && canEstimate) {
         if (!hasAmount) amountInBaseUnits = balance?.amountInBaseUnits
-        else if (typeof amount === 'string' && /^\d*\.?\d+$/.test(amount)) {
+        else if (typeof amount === 'string' && /^\+?\d*\.?\d*$/.test(amount)) {
             const fraction = amount.split('.')[1] ?? ''
             // A token switch can leave a draft with more decimals than the new token supports.
             canEstimate = !/[1-9]/.test(fraction.slice(token.decimals))
-            if (canEstimate) amountInBaseUnits = parseUnits(amount, token.decimals).toString()
+            if (canEstimate) amountInBaseUnits = parseUnits(amount.replace(/^\+/, ''), token.decimals).toString()
         }
     }
     const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${estimationAmount}`

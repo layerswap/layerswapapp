@@ -1,4 +1,4 @@
-import { isTestnetApi, formatUnits } from "@layerswap/utils";
+import { isTestnetApi, baseUnitsToNumber } from "@layerswap/utils";
 import { CallData, cairo, type Call } from "starknet";
 import type { EstimateFeeResponseOverhead } from "starknet-rpc";
 import { GasProvider, GasProps } from "@layerswap/widget-types";
@@ -61,8 +61,7 @@ export class StarknetGasProvider implements GasProvider {
             checkSender()
         }
         if (!resp?.overall_fee) throw new Error('Missing Starknet fee estimate')
-        const feeInWei = resp.overall_fee.toString();
-        const gas = Number(formatUnits(BigInt(feeInWei), network.token.decimals))
+        const gas = baseUnitsToNumber(BigInt(resp.overall_fee), network.token.decimals)
 
         return { gas, token: network.token }
 

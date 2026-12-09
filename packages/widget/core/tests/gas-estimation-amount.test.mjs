@@ -166,7 +166,7 @@ test('gas estimation does not send a missing, zero or invalid amount', async () 
   assert.equal(requests.length, 1)
   await settle(requests[0], 0.01)
 
-  for (const amount of [0, '0', -1, NaN, Infinity, 'invalid']) {
+  for (const amount of [0, '0', -1, NaN, Infinity, 'invalid', '+']) {
     props.amount = amount
     await render()
     assert.equal(requests.length, 1)
