@@ -11,6 +11,7 @@ import Error500 from "@/components/Error500";
 import { SwapData, Swap, TransactionType } from "@/models/Swap";
 import { formatAmount } from "@/helpers/formatAmount";
 import { apiClient } from "@/lib/apiClient";
+import { getExplorerUrl } from "@layerswap/utils";
 
 export default function DataTable() {
     const { data, error, isLoading } = useSWR<ApiResponse<SwapData[]>>(`/explorer?version=${process.env.NEXT_PUBLIC_API_VERSION}&statuses=1&statuses=4&compact=true`, apiClient.fetcher, { dedupingInterval: 60000 });
@@ -92,7 +93,7 @@ export default function DataTable() {
                                                                     </span>
                                                                 </div>
                                                                 <div className="mx-2 text-primary-text">
-                                                                    <Link href={`${sourceNetwork?.transaction_explorer_template?.replace('{0}', (input_transaction?.transaction_hash || ''))}`} onClick={(e) => e.stopPropagation()} target="_blank" className="inline-flex w-fit items-center hover:text-secondary-text">
+                                                                    <Link href={getExplorerUrl(sourceNetwork?.transaction_explorer_template, input_transaction?.transaction_hash) || '#'} onClick={(e) => e.stopPropagation()} target="_blank" className="inline-flex w-fit items-center hover:text-secondary-text">
                                                                         <span className="mx-0.5 underline hover:no-underline">{sourceExchange ? sourceExchange?.display_name : sourceNetwork?.display_name}</span>
                                                                     </Link>
                                                                 </div>
@@ -133,7 +134,7 @@ export default function DataTable() {
                                                                 <div className="mx-2 text-primary-text">
                                                                     {
                                                                         output_transaction?.transaction_hash ?
-                                                                            <Link href={`${destinationNetwork?.transaction_explorer_template?.replace('{0}', (output_transaction?.transaction_hash || ''))}`} onClick={(e) => e.stopPropagation()} target="_blank" className={`${!output_transaction ? "disabled" : ""} inline-flex w-fit items-center hover:text-secondary-text`}>
+                                                                            <Link href={getExplorerUrl(destinationNetwork?.transaction_explorer_template, output_transaction?.transaction_hash) || '#'} onClick={(e) => e.stopPropagation()} target="_blank" className={`${!output_transaction ? "disabled" : ""} inline-flex w-fit items-center hover:text-secondary-text`}>
                                                                                 <span className="mx-0.5 underline hover:no-underline">{destinationExchange ? destinationExchange?.display_name : destinationNetwork?.display_name}</span>
                                                                             </Link>
                                                                             :

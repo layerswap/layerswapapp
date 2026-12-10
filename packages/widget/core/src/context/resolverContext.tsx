@@ -1,25 +1,25 @@
 import React, { useEffect, useMemo } from "react";
 import { NftProvider, BalanceProvider, GasProvider, TransferProvider, ContractAddressCheckerProvider, RpcHealthCheckProvider, GaslessProvider } from "@layerswap/widget-types";
-import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
+import type { WalletProvider, WalletProviderEntry } from "@layerswap/wallet-core/types"
 import { isWalletProviderDescriptor } from "@layerswap/wallet-core/types"
 import { resolverService } from "@/lib/resolvers/resolverService";
 import { setExtendedRouteProviders } from "@/lib/extendedRoutes";
 import { ExtendedRouteProvider } from "@layerswap/widget-types";
 
 export const isWalletProviderWithResolvers = (
-    p: WalletProvider | WalletWrapper | WalletProviderDescriptor
+    p: WalletProviderEntry
 ): p is WalletProvider =>
     !isWalletProviderDescriptor(p) && 'createConnection' in p
 
 export const extractExtendedRouteProviders = (
-    providers: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[]
+    providers: WalletProviderEntry[]
 ): ExtendedRouteProvider[] =>
     providers
         .filter(isWalletProviderWithResolvers)
         .flatMap(p => p.extendedRouteProvider ?? [])
 
 export const ResolverProviders: React.FC<React.PropsWithChildren<{
-    walletProviders: (WalletProvider | WalletWrapper | WalletProviderDescriptor)[]
+    walletProviders: WalletProviderEntry[]
 }>> = ({
     children,
     walletProviders

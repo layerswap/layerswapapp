@@ -53,7 +53,7 @@ await build({
             export { WalletActionTransition } from '../../packages/widget/core/dist/esm/components/Pages/Swap/Withdraw/Presentation/WalletActionTransition.js';
             export { getSendTransactionPresentation, SendTransactionView } from '../../packages/widget/core/dist/esm/components/Pages/Swap/Withdraw/Presentation/WalletActionsView.js';
             export { RetryView } from '../../packages/widget/core/dist/esm/components/Pages/Swap/Withdraw/Presentation/RetryView.js';
-            export { DepositLayoutView } from '../../packages/widget/core/dist/esm/components/Pages/Deposit/DepositLayoutView.js';
+            export { PanelLayoutView } from '../../packages/ui-kit/dist/esm/panel/PanelLayoutView.js';
             export { DepositAddressTransition } from '../../packages/widget/core/dist/esm/components/Pages/Swap/Form/DepositAddressForm/DepositAddressTransition.js';
         `,
         resolveDir: join(directory, '..'),
@@ -76,7 +76,7 @@ await build({
     mainFields: ['module', 'main'],
     logLevel: 'silent',
 });
-const { Page2Presenter, getProcessingProgress, getSendTransactionPresentation, SwapContentView, ProcessingSectionView, StepsPanel, ProcessingView, Page2Preview, scenarios, EPOCH, resolveSwapPhase, resolveSwapFlow, Steps, TransferStatusHeader, QuoteView, QuoteSummaryView, WalletExecutionTransition, WalletActionTransition, SendTransactionView, RetryView, DepositLayoutView, DepositAddressTransition } = await import(pathToFileURL(outfile));
+const { Page2Presenter, getProcessingProgress, getSendTransactionPresentation, SwapContentView, ProcessingSectionView, StepsPanel, ProcessingView, Page2Preview, scenarios, EPOCH, resolveSwapPhase, resolveSwapFlow, Steps, TransferStatusHeader, QuoteView, QuoteSummaryView, WalletExecutionTransition, WalletActionTransition, SendTransactionView, RetryView, PanelLayoutView, DepositAddressTransition } = await import(pathToFileURL(outfile));
 const container = document.getElementById('root');
 const surface = node => node?.closest('[data-wallet-execution-panel="workflow"]') ?? node;
 const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 400)));
@@ -423,7 +423,7 @@ test('deposit screen height tweens in both directions without double-animating c
     const originalBounds = dom.window.HTMLElement.prototype.getBoundingClientRect;
     let measuredHeight = 400;
     dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 472, bottom: measuredHeight, width: 472, height: measuredHeight });
-    const scene = step => React.createElement(DepositLayoutView, {
+    const scene = step => React.createElement(PanelLayoutView, {
         transitionKey: step,
         header: React.createElement('header', null, 'Deposit'),
         footer: React.createElement('footer', null, 'Layerswap'),

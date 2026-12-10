@@ -1,11 +1,8 @@
-import KnownInternalNames from '@layerswap/utils/known-ids'
-import type { WalletConnectConfig } from '@layerswap/widget-types'
-import type { WalletProviderDescriptor } from '@layerswap/wallet-core/types'
+import { NetworkType, type WalletConnectConfig } from '@layerswap/widget-types'
 import { stellarWalletConnectChain } from '@layerswap/wallet-stellar'
-import { defineWalletDescriptor, type DescriptorNetworkOptions } from './defineWalletDescriptor'
+import { defineWalletDescriptor, type DefaultWalletDescriptor } from './defineWalletDescriptor'
 import { readStorageJson } from './persistedSession'
 
-const STELLAR_NETWORKS = [KnownInternalNames.Networks.StellarMainnet, KnownInternalNames.Networks.StellarTestnet]
 const STELLAR_SESSION_KEY = 'layerswap:stellar-wallet'
 
 type StellarPersistedSession = {
@@ -13,22 +10,16 @@ type StellarPersistedSession = {
     address?: unknown
 }
 
-export function createStellarDescriptor(
-    walletConnect?: WalletConnectConfig,
-    options?: DescriptorNetworkOptions,
-): WalletProviderDescriptor {
-    const supportedNetworks = options?.supportedNetworks ?? STELLAR_NETWORKS
+export function createStellarDescriptor(walletConnect?: WalletConnectConfig): DefaultWalletDescriptor {
     return defineWalletDescriptor({
         id: 'stellar',
+        supportedNetworkTypes: [NetworkType.Stellar],
         name: 'Stellar',
         capabilities: walletConnect?.projectId ? {
             walletConnectRegistry: {
                 networkTypes: [stellarWalletConnectChain.networkType],
             },
         } : undefined,
-        autofillSupportedNetworks: supportedNetworks,
-        withdrawalSupportedNetworks: supportedNetworks,
-        asSourceSupportedNetworks: supportedNetworks,
         hasPersistedSession: () => {
             const persisted = readStorageJson(STELLAR_SESSION_KEY) as StellarPersistedSession | undefined
             return typeof persisted?.walletId === 'string' && typeof persisted.address === 'string'

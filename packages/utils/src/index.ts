@@ -15,7 +15,7 @@ export {
 } from '@/common'
 export type { StorageType } from '@/common'
 
-export type { AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
+export type { AddressNetwork, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
 export { AddressSelectionMode } from "@/types";
 
 export { AddressUtilsResolver } from "@/address/addressUtilsResolver";
@@ -32,6 +32,7 @@ export { StellarAddressUtilsProvider, isValidStellarAddress } from "@/address/pr
 export {
     addressUtilsProviders,
     addressUtilsResolver,
+    registerAddressProviders,
     classifyAddress,
     addressTypeLabel,
     addressSelectionType,
@@ -46,10 +47,14 @@ export { addressFormat } from "@/address/formatter";
 export { isAndroid, isIOS, isMobile } from "@/isMobile";
 export { default as sleep } from "@/sleep";
 
+export { cn } from "@/cn";
 export { formatUnits } from "@/formatUnits";
 export { parseUnits } from "@/parseUnits";
+export { truncateDecimals, isScientific, ceilToDecimals, truncateToDecimals, roundToDecimals } from "@/truncateDecimals";
+export { shortenString } from "@/shortenString";
+export { getExplorerUrl } from "@/explorerUrl";
 export { retry, retryWithExponentialBackoff } from "@/retry";
 export { fetchWithTimeout } from "@/fetchWithTimeout";
 export { JsonRpcClient } from "@/jsonRpcClient";
 export type { JsonRpcRequest, JsonRpcError, JsonRpcResponse } from "@/jsonRpcClient";
-export { default as AppSettings } from "@/AppSettings";
+export { setApiVersion, getApiVersion, isTestnetApi } from "@/environment";

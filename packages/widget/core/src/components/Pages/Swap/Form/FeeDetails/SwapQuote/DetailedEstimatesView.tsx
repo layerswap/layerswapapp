@@ -6,8 +6,8 @@ import type {
     QuoteReward,
 } from '@/lib/apiClients/layerSwapApiClient';
 import { Address } from '@/lib/address/Address';
-import shortenString from '@/components/utils/ShortenString';
-import { AddressDetailsView } from '@/components/Common/AddressDetailsView';
+import { shortenString } from '@layerswap/utils';
+import { AddressDetailsView } from '@layerswap/ui-kit/internal';
 import type { SwapValues } from '..';
 import {
     Fees,

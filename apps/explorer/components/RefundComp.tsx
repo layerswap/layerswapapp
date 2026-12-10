@@ -4,6 +4,7 @@ import { formatAmount } from "@/helpers/formatAmount";
 import CopyButton from "./buttons/copyButton";
 import { shortenAddress } from "@/lib/utils";
 import Link from "next/link";
+import { getExplorerUrl } from "@layerswap/utils";
 
 export default function Refund({ refund }: { refund: Transaction }) {
     const asset = refund.token;
@@ -38,7 +39,7 @@ export default function Refund({ refund }: { refund: Transaction }) {
                         <div className="flex justify-between items-center text-primary-text">
 
                             <Link
-                                href={network?.transaction_explorer_template?.replace('{0}', txHash) || '#'}
+                                href={getExplorerUrl(network?.transaction_explorer_template, txHash) || '#'}
                                 target="_blank"
                                 className="hover:text-secondary-text w-fit contents items-center"
                             >

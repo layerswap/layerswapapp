@@ -22,10 +22,6 @@ const REMOTE_PATTERNS = [
   },
   {
     protocol: 'https',
-    hostname: 'cdn.layerswap.cloud',
-  },
-  {
-    protocol: 'https',
     hostname: 'devlslayerswapbridgesa.blob.core.windows.net',
   },
   {

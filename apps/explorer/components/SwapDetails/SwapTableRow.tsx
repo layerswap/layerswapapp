@@ -7,6 +7,7 @@ import Image from "next/image";
 import StatusIcon from "../SwapHistory/StatusIcons";
 import { formatAmount } from "@/helpers/formatAmount";
 import { Transaction, Swap } from "@/models/Swap";
+import { getExplorerUrl } from "@layerswap/utils";
 
 interface SwapTableRowProps {
     swap: Swap;
@@ -87,7 +88,7 @@ export default function SwapTableRow({
                             </div>
                             <div className="mx-2 text-primary-text">
                                 <Link
-                                    href={source_network?.transaction_explorer_template?.replace('{0}', swap.source_address || inputTransaction.from || '') || '#'}
+                                    href={getExplorerUrl(source_network?.transaction_explorer_template, swap.source_address || inputTransaction.from) || '#'}
                                     onClick={stopPropagation}
                                     target="_blank"
                                     className="inline-flex w-fit items-center hover:text-secondary-text"
@@ -145,7 +146,7 @@ export default function SwapTableRow({
                             </div>
                             <div className="mx-2 text-primary-text">
                                 <Link
-                                    href={destination_network?.transaction_explorer_template?.replace('{0}', outputTransaction?.transaction_hash || '') || '#'}
+                                    href={getExplorerUrl(destination_network?.transaction_explorer_template, outputTransaction?.transaction_hash) || '#'}
                                     onClick={stopPropagation}
                                     target="_blank"
                                     className={`${!outputTransaction ? "disabled" : ""} inline-flex w-fit items-center hover:text-secondary-text`}

@@ -10,7 +10,7 @@ import YoutubeLogo from "../Icons/YoutubeLogo";
 import Menu from "./Menu";
 import { MenuStep } from "../../Models/Wizard";
 import { WalletsMenu } from "../Wallet/WalletComponents/ConnectedWallets";
-import VaulDrawer from "../Modal/vaulModal";
+import { VaulDrawer } from "@layerswap/ui-kit/internal";
 
 const MenuList: FC<{ goToStep: (step: MenuStep, path?: string) => void }> = ({ goToStep }) => {
     const { boot, show, update } = useIntercom()

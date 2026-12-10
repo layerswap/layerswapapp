@@ -1,4 +1,4 @@
-import { ImageWithFallback } from "@layerswap/ui-kit/components";
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 import clsx from 'clsx';
 import { ReactNode } from 'react';
 import type { JSX } from 'react';
