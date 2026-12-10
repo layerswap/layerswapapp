@@ -144,6 +144,7 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         : Math.min(Number.isFinite(probe) && probe > 0 ? probe : upperBound, upperBound)
     let candidate = Number(amountText(initialAmount, token.decimals))
     if (candidate === 0) return '0'
+    let bestVerifiedBitcoinMax: number | undefined
     for (let attempt = 0; attempt < 4; attempt++) {
         const gas = await estimateGas(candidate)
         const payable = resolveMaxAllowedAmount({
@@ -177,9 +178,17 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         if (target === 0) return '0'
         // First establish the preset from the buffered spendable balance. Later
         // reads verify it instead of requiring exactly identical fee estimates.
-        const canIncrease = mode === 'max' && gas?.requiredFee !== undefined && target > candidate
+        // More Bitcoin inputs can make a larger target unaffordable at a fixed
+        // fee rate. When we revisit the best verified amount, keep it only if
+        // this fresh estimate still covers its fee, buffer and route limits.
+        const revisitingVerifiedBitcoinMax = candidate === bestVerifiedBitcoinMax
+        const canIncrease = mode === 'max' && gas?.requiredFee !== undefined
+            && target > candidate && !revisitingVerifiedBitcoinMax
         if (affordable && (target === candidate || (mode !== 'min' && withinPreset && attempt > 0 && !canIncrease)))
             return amountText(candidate, token.decimals)
+        if (network.type === NetworkType.Bitcoin && mode === 'max' && withinPreset && candidate >= Number(minAmount)) {
+            bestVerifiedBitcoinMax = Math.max(bestVerifiedBitcoinMax ?? 0, candidate)
+        }
         // Small fee increases can otherwise consume every retry: the previous
         // target sits exactly at the buffered limit. Leave another fee margin
         // when that happens, then verify the reduced amount on the next read.
