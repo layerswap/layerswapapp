@@ -6,8 +6,8 @@ export class BlockstreamProvider extends EsploraProvider {
 
     async fetchFeeRate(network: BitcoinNetwork, signal: AbortSignal): Promise<number> {
         const estimates = await this.get<Record<string, number>>(network, 'fee-estimates', signal)
-        // Esplora can omit individual targets. Stay within one block of the requested six.
-        for (const target of [6, 5, 7]) {
+        // Esplora can omit individual targets. Prefer next block, then the closest ones after it.
+        for (const target of [1, 2, 3]) {
             const rate = estimates[target]
             if (Number.isFinite(rate) && rate > 0) {
                 return Math.max(1, rate)
