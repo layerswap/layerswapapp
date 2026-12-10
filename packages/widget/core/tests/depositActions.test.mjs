@@ -470,7 +470,6 @@ function createWorkflow({
     let Page2Controller
     if (walletController) {
         const messages = loadSource('../src/components/Pages/Swap/Withdraw/messages/TransactionMessages.tsx', {
-            '@/lib/amountPresets': amountPresets,
             './Message': { default: ({ header, details }) => createElement('div', null, header, details), WalletUnknownError: noop },
             '@/lib/address/Address': {},
         })
@@ -783,6 +782,18 @@ test('an accepted batch automatically becomes unconfirmed after the detection ti
             if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
         }
     }
+})
+
+test('a revised Max asks for confirmation without a generic swap error', async () => {
+    const flow = createWorkflow()
+    flow.state.swapId = undefined
+    flow.state.swapDetails = undefined
+    flow.state.createSwap = async () => { throw new amountPresets.AmountPresetChangedError() }
+    await flow.render().viewProps.handleClick()
+    const { swapError, actionButtonText } = flow.render().viewProps
+    assert.equal(swapError, false)
+    assert.equal(actionButtonText, 'Confirm updated amount')
+    assert.deepEqual(flow.calls.transfer, [])
 })
 
 for (const [name, actions] of [

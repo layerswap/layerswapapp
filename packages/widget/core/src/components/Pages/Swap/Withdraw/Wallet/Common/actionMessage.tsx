@@ -43,7 +43,7 @@ function useActionMessageProps({ error, isSignatureError, isLoading, selectedSou
     return {
         error, isSignatureError, isLoading, selectedSourceAddress, sourceNetwork,
         gaslessUnavailable, gaslessErrorMessage: gaslessErrorMessage ?? undefined,
-        swapError: swapError || undefined,
+        swapError: !!swapError,
         depositActionsError,
     };
 }

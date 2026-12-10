@@ -204,6 +204,7 @@ export function useSendTransactionController({
     const { gasData } = useSWRGas(selectedSourceAccount?.address, networkWithTokens, swapBasicData.source_token,
         depositTransfer?.amount ?? swapBasicData.requested_amount, undefined, { enabled: active, transaction: depositTransfer?.transaction })
     const [actionStateText, setActionStateText] = useState<string | undefined>()
+    const [amountUpdated, setAmountUpdated] = useState(false)
     const [observationNow, setObservationNow] = useState(Date.now)
     const firstObservedAt = useMemo(() => Date.now(), [swapId])
     const awaitingSubmission = pendingSubmission || acceptedBatch
@@ -231,6 +232,7 @@ export function useSendTransactionController({
         wasActive.current = active;
         if (!becameEligible || executionInFlight.current) return;
         setActionStateText(undefined);
+        setAmountUpdated(false);
         setNetworkSwitch(NO_NETWORK_SWITCH);
         setCriticalConfirmation(undefined);
         setWorkflowState(undefined);
@@ -362,6 +364,7 @@ export function useSendTransactionController({
 
             setWalletRequestPending(false)
             setActionStateText(undefined)
+            setAmountUpdated(false)
             setNetworkSwitch(NO_NETWORK_SWITCH)
             clearError?.()
             setSwapError?.("")
@@ -626,7 +629,8 @@ export function useSendTransactionController({
         catch (e) {
             if (signal.aborted) return
             if (e instanceof AmountPresetChangedError) {
-                setSwapError?.(e.message)
+                setSwapError?.(null)
+                setAmountUpdated(true)
                 return
             }
             if (e instanceof NetworkSwitchError) {
@@ -760,6 +764,7 @@ export function useSendTransactionController({
             sourceNetworkName: swapBasicData.source_network.display_name,
             actionStateText: actionStateText,
             actionButtonText: storedWalletTransaction?.hash ? 'Transaction submitted'
+                : amountUpdated && !swapId ? 'Confirm updated amount'
                 : actionButtonText ?? flow?.actionButtonText,
             showSwapProgress: walletActionFeedback.showSwapProgress,
             depositActions: depositActions,

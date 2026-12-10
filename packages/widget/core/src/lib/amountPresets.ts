@@ -28,10 +28,8 @@ export function amountPresetSource(network?: string, token?: string, accountId?:
 }
 
 export class AmountPresetChangedError extends Error {
-    static readonly reviewMessage = 'Your balance, network fee, or route limits changed. Review the updated amount and quote, then continue.'
-
     constructor() {
-        super(AmountPresetChangedError.reviewMessage)
+        super('Your balance, network fee, or route limits changed. Review the updated amount and quote, then continue.')
         this.name = 'AmountPresetChangedError'
     }
 }
