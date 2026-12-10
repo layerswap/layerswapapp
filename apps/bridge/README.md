@@ -1,14 +1,18 @@
-# Layerswap Bridge
+# Layerswap bridge
+
+The Next.js Pages Router app that serves the Layerswap transfer interface. It fetches settings on the server and configures the bundled widget for the selected partner and network environment.
 
 ## Run locally
 
-From the repository root, run `pnpm install`, `pnpm build:packages`, and `pnpm dev`.
+Install dependencies, build the workspace packages, and start the app from the
+repository root with `pnpm dev`. Open the URL printed by Next.js.
+[Repository setup](../../README.md#local-development)
 
 The bridge uses `https://api.layerswap.io` and defaults to mainnet. For
-testnets, set `NEXT_PUBLIC_API_KEY` in `apps/bridge/.env.local` using the
-[testnet setup](../../README.md#run-against-testnets).
+testnets, set `NEXT_PUBLIC_API_KEY` in `apps/bridge/.env.local` and restart the
+dev server. [Testnet setup](../../README.md#run-against-testnets)
 
-### Routes
+## Routes
 
 Pages and API routes use the normal `.tsx`, `.ts`, `.jsx`, or `.js` extensions.
 
@@ -16,7 +20,7 @@ Use a `.dev.mjs` entry for non-production tools, re-exporting the TypeScript com
 
 Pages can choose their wrapper with Next.js's `getLayout` convention. The default layout supplies the app's providers and analytics; the timeline returns its page directly so those providers never mount.
 
-### Axiom browser telemetry
+## Axiom browser telemetry
 
 Set these server-side environment variables before starting the dev server or
 building a deployment. Use an ingest-only token for the dataset.
@@ -32,7 +36,7 @@ AXIOM_EDGE=https://us-east-1.aws.edge.axiom.co
 exceptions, and Web Vitals are batched through the same-origin `/api/axiom`
 route. Successful ingestion returns HTTP 204.
 
-### Local browser logs
+## Local browser logs
 
 During `pnpm dev` without Axiom credentials, browser events, errors, console
 output, and Web Vitals are written to a gitignored JSON Lines file.

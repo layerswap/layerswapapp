@@ -91,6 +91,7 @@ export default function SwapDetailView({
                                 amount={inputTransaction.amount}
                                 tokenLogo={source_token?.logo}
                                 tokenSymbol={source_token?.asset}
+                                tokenPrecision={source_token?.precision}
                                 networkLogo={source_network?.logo}
                                 networkName={source_exchange ? source_network?.display_name : undefined}
                                 exchangeLogo={source_exchange?.logo}
@@ -115,6 +116,7 @@ export default function SwapDetailView({
                                 amount={(outputTransaction || refundedTransaction)?.amount}
                                 tokenLogo={(refundToken || destination_token)?.logo}
                                 tokenSymbol={(refundToken || destination_token)?.asset}
+                                tokenPrecision={(refundToken || destination_token)?.precision}
                                 networkLogo={(refundNetwork || destination_network)?.logo}
                                 networkName={destination_exchange ? destination_network?.display_name : undefined}
                                 exchangeLogo={destination_exchange?.logo}

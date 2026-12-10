@@ -1,68 +1,33 @@
 # @layerswap/wallet-bitcoin
 
-Bitcoin wallet provider for the Layerswap Widget. Enables Bitcoin wallet connections and transactions within the Layerswap ecosystem.
+Connect Bitcoin wallets through Bigmi, read BTC balances, estimate fees and request wallet transfers. The adapter includes Xverse, UniSat and Leather connectors.
 
-## Installation
+## Add Bitcoin to the widget
 
-```bash
-npm install @layerswap/wallet-bitcoin @bigmi/client @bigmi/core @bigmi/react @tanstack/react-query
-# or
-yarn add @layerswap/wallet-bitcoin @bigmi/client @bigmi/core @bigmi/react @tanstack/react-query
-# or
-pnpm add @layerswap/wallet-bitcoin @bigmi/client @bigmi/core @bigmi/react @tanstack/react-query
+In an app using [@layerswap/widget](../../../widget/core/README.md), install the adapter and its chain-specific peers.
+
+```sh
+pnpm add @layerswap/wallet-bitcoin @bigmi/client@^0.10.1 @bigmi/core@^0.9.0
 ```
 
-## Quick Start
-
 ```tsx
-import { LayerswapProvider, Swap } from "@layerswap/widget";
-import { createBitcoinProvider } from "@layerswap/wallet-bitcoin";
+'use client';
 
-export default function Page() {
-  const bitcoinProvider = createBitcoinProvider();
-  
+import { LayerswapProvider, Swap } from '@layerswap/widget';
+import { createBitcoinProvider } from '@layerswap/wallet-bitcoin';
+import '@layerswap/widget/index.css';
+
+const walletProviders = [createBitcoinProvider()];
+
+export function SwapPage() {
   return (
-    <LayerswapProvider walletProviders={[bitcoinProvider]}>
+    <LayerswapProvider walletProviders={walletProviders}>
       <Swap />
     </LayerswapProvider>
   );
 }
 ```
 
-## Usage
+The adapter initializes Bigmi when the widget supplies its networks. For testnet, use the widget's `testnet` version and a Bitcoin testnet network with an RPC URL. If you access the shared Bigmi config yourself, call `hasBitcoinConfig()` before `getBitcoinConfig()`.
 
-Use `createBitcoinProvider()` to create a Bitcoin wallet provider:
-
-```tsx
-import { createBitcoinProvider } from "@layerswap/wallet-bitcoin";
-
-const bitcoinProvider = createBitcoinProvider({
-  // Custom configuration options
-});
-```
-
-## Documentation
-
-For detailed setup instructions, configuration options, and usage examples, see the [Bitcoin Wallet Provider documentation](https://docs.layerswap.io/integration/UI/Widget/WalletManagement/BitcoinProvider).
-
-## Features
-
-- Bitcoin wallet connection via Bigmi
-- Balance checking
-- Gas/fee estimation
-- Address validation and utilities
-- Bitcoin transaction support
-
-## TypeScript
-
-Network checks use the shared `NetworkType` returned by the app adapter. See [host network types](../../core/README.md#host-network-types).
-
-This package includes TypeScript definitions. All types are exported from the main entry point.
-
-## License
-
-MIT
-
-## Repository
-
-[GitHub](https://github.com/layerswap/layerswapapp/tree/main/packages/wallets/bitcoin)
+For a host that loads multiple chains on demand, use `createBitcoinDescriptor` from [@layerswap/wallets](../../all/README.md).

@@ -1,18 +1,10 @@
-# Welcome to React Router!
+# Layerswap widget with React Router 7
 
-A modern, production-ready template for building full-stack React applications using React Router.
+An example of serving the bundled swap and deposit forms with React Router SSR. The home route lets you switch forms inside one `LayerswapProvider`. The [app root](app/root.tsx) loads the widget stylesheet, and the [Vite config](vite.config.ts) configures wallet dependencies for the server build.
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
+## Configure the widget
 
-## Features
-
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
+Set your WalletConnect project ID and TON configuration in the [widget component](app/components/LayerswapWidget.tsx). The demo targets mainnet. Replace the example deposit recipient with your own address before using the deposit flow.
 
 ## Getting Started
 
@@ -56,34 +48,3 @@ docker build -t my-app .
 # Run the container
 docker run -p 3000:3000 my-app
 ```
-
-The containerized application can be deployed to any platform that supports Docker, including:
-
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
-
-### DIY Deployment
-
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
-
-Make sure to deploy the output of `yarn build`
-
-```
-├── package.json
-├── yarn.lock
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.

@@ -119,9 +119,10 @@ function AnalyticsUnavailable({
                         type="button"
                         onClick={onRetry}
                         disabled={isRetrying}
-                        className="rounded-lg bg-primary-400 px-4 py-2.5 text-sm font-semibold text-primary-buttonTextColor transition-colors hover:bg-primary-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400/60 disabled:cursor-wait disabled:opacity-60"
+                        className="grid rounded-lg bg-primary-400 px-4 py-2.5 text-sm font-semibold text-primary-buttonTextColor transition-colors hover:bg-primary-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400/60 disabled:cursor-wait disabled:opacity-60"
                     >
-                        {isRetrying ? "Trying again…" : "Try again"}
+                        <span className={`col-start-1 row-start-1 ${isRetrying ? "invisible" : ""}`}>Try again</span>
+                        <span className={`col-start-1 row-start-1 ${isRetrying ? "" : "invisible"}`}>Trying again…</span>
                     </button>
                     <Link
                         href="/"
@@ -228,6 +229,15 @@ export default function Analytics() {
                                 >
                                     {generatedAtLabel(response.generated_at)}
                                 </time>
+                            </div>
+                        ) : !isFatalError ? (
+                            <div className="flex animate-pulse flex-col gap-1 motion-reduce:animate-none sm:hidden" aria-hidden="true">
+                                <div className="flex h-5 items-center">
+                                    <div className="h-3.5 w-64 max-w-full rounded-md bg-secondary-300" />
+                                </div>
+                                <div className="flex h-4 items-center">
+                                    <div className="h-3 w-40 rounded-md bg-secondary-300" />
+                                </div>
                             </div>
                         ) : null}
                     </div>
