@@ -92,8 +92,9 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
     const minAmount = formatUnits(minUnits, decimals)
     if (mode === 'min' && minUnits > limitUnits)
         throw new AmountPresetUnavailableError('Route limits unavailable', minAmount)
+    const insufficientForMin = mode === 'min' && minUnits > balanceUnits
     const emptyBalance = exactBalance == null ? Math.min(balance.amount, limit) === 0 : upperBound === 0n
-    if (mode === 'min' && (emptyBalance || (exactBalance != null && minUnits > balanceUnits)))
+    if (insufficientForMin && (emptyBalance || exactBalance != null))
         throw new AmountPresetUnavailableError(`Insufficient ${token.symbol} balance`, minAmount)
     if (emptyBalance) return '0'
 
@@ -111,47 +112,47 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const amount = Number(text)
         const gas = await estimateGas(amount, exactBalance == null ? undefined : candidate.toString())
         const feeToken = gas?.token ?? network.token
-        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas
         const payable = resolveSpendableAmount({
             fromCurrency: token, native_currency: feeToken, walletBalance: balance, limitsMaxAmount: limit,
             gas, depositMethod: 'wallet',
         })
         if (payable == null) throw new Error('Could not estimate the network fee. Try again.')
         const ceiling = parseUnits(payable, decimals)
-        if (mode === 'min' && minUnits > balanceUnits)
+        if (insufficientForMin)
             throw new AmountPresetUnavailableError(`Insufficient ${token.symbol} balance`, minAmount)
         if (mode === 'min' && minUnits > ceiling)
             throw new AmountPresetUnavailableError(`Not enough ${feeToken?.symbol ?? token.symbol} for network fees`, minAmount)
         const target = mode === 'min' ? minUnits : presetUnits(mode, payable, decimals)
         if (target === 0n) return '0'
 
-        // A UTXO quote can absorb change into its actual fee, even when the fee used to choose Max is lower.
-        const paysFee = !feeToken || feeToken.symbol === token.symbol
-        const requiredFee = paysFee ? resolveGasBalanceBudget(gas) : 0
-        const total = amount + requiredFee
-        const affordable = exactBalance == null
+        // A Bitcoin transaction can absorb change into its actual fee.
+        const sourceGas = !feeToken || feeToken.symbol === token.symbol ? gas : undefined
+        const feeBudget = resolveGasBalanceBudget(sourceGas)
+        const total = amount + feeBudget
+        const coversActualFee = exactBalance == null
             ? total <= balance.amount + Number.EPSILON * Math.max(balance.amount, total)
-            : candidate + parseUnits(ceilToDecimals(requiredFee, decimals), decimals) <= balanceUnits
+            : candidate + parseUnits(ceilToDecimals(feeBudget, decimals), decimals) <= balanceUnits
         const withinPreset = candidate <= (mode === 'min' ? ceiling : target)
         const matchesProbe = exactBalance == null ? amount === probeNumber : candidate === probe
-        if (affordable && preserveAmount && matchesProbe && withinPreset) return text
-        const canIncrease = mode === 'max' && gas?.requiredFee != null && exactBalance == null
-        if (affordable && (candidate === target || (attempt > 0 && mode !== 'min' && candidate < target && !canIncrease))) return text
+        const keepReviewedAmount = preserveAmount && matchesProbe && withinPreset
+        // Bitcoin's required fee can fall when the transaction stops creating a change output.
+        const canIncrease = mode === 'max' && gas?.requiredFee != null
+        const verifiedLowerAmount = attempt > 0 && mode !== 'min' && candidate < target && !canIncrease
+        if (coversActualFee && (keepReviewedAmount || candidate === target || verifiedLowerAmount)) return text
 
-        // Leave extra headroom for a rising fee without crossing the route minimum.
-        const previous = candidate
+        const decrease = candidate - target
         candidate = target
-        if (attempt > 0 && mode !== 'min' && paysFee && gas && target > minUnits) {
-            const fee = maximumFee ?? 0
-            const margin = exactBalance == null ? resolveGasBalanceBudget({ gas: fee }) - fee
-                : Math.max(0, requiredFee - gas.gas - (gas.reserve ?? 0))
-            const marginUnits = parseUnits(margin, decimals) / (mode === 'half' ? 2n : 1n)
-            if (previous > target && previous - target <= marginUnits) {
-                const cushioned = typeof payable === 'number'
-                    ? presetUnits(mode, Math.max(0, payable - margin), decimals)
-                    : target - marginUnits
-                candidate = cushioned > minUnits ? cushioned : minUnits
-            }
+        if (attempt === 0 || decrease <= 0n || target <= minUnits) continue
+
+        // On a small fee increase leave one extra fee buffer, capped at the route minimum.
+        const fee = sourceGas?.maxFee ?? sourceGas?.requiredFee ?? sourceGas?.gas ?? 0
+        const margin = resolveGasBalanceBudget({ gas: fee }) - fee
+        const marginUnits = parseUnits(margin, decimals) / (mode === 'half' ? 2n : 1n)
+        if (decrease <= marginUnits) {
+            const cushioned = typeof payable === 'number'
+                ? presetUnits(mode, Math.max(0, payable - margin), decimals)
+                : target - marginUnits
+            candidate = cushioned > minUnits ? cushioned : minUnits
         }
     }
     throw new Error('Network fees are changing. Wait a moment and try again.')

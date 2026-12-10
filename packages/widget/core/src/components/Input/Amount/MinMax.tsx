@@ -50,13 +50,13 @@ const MinMax = (props: MinMaxProps) => {
     const draft = String(values.amount ?? '').trim()
     const enteredAmount = Number(draft)
     const balanceAmount = walletBalance?.amount
-    let maxEstimationAmount = enteredAmount > 0 && Number.isFinite(enteredAmount) ? draft : undefined
-    if (maxEstimationAmount != null && balanceAmount != null && balanceAmount >= 0 && enteredAmount >= balanceAmount) {
-        const balanceUnits = walletBalance?.amountInBaseUnits
-        if (balanceUnits == null || parsePresetInputUnits(draft, fromCurrency.decimals) >= BigInt(balanceUnits)) {
-            // An omitted amount makes the estimator use the balance directly.
-            maxEstimationAmount = undefined
-        }
+    let maxEstimationAmount: string | undefined
+    if (Number.isFinite(enteredAmount) && enteredAmount > 0) {
+        const reachesBalance = walletBalance?.amountInBaseUnits != null
+            ? parsePresetInputUnits(draft, fromCurrency.decimals) >= BigInt(walletBalance.amountInBaseUnits)
+            : balanceAmount != null && balanceAmount >= 0 && enteredAmount >= balanceAmount
+        // With no draft, the estimator uses the wallet balance.
+        if (!reachesBalance) maxEstimationAmount = draft
     }
     const hasLivePreset = live && isAmountPreset(selectedPreset)
         && values.amountPresetSource === amountPresetSource(from?.name, fromCurrency?.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address)
@@ -86,10 +86,8 @@ const MinMax = (props: MinMaxProps) => {
     const shouldPayGasWithTheToken = (native_currency?.symbol === fromCurrency?.symbol) || !native_currency
 
     const maxAllowedAmount = useMemo(() => {
-        // For numeric balances, preview the quoted fee even if a UTXO quote also lists a lower required fee.
-        const gas = previewGas && walletBalance?.amountInBaseUnits == null
-            ? { gas: previewGas.maxFee ?? previewGas.gas, reserve: previewGas.reserve }
-            : previewGas;
+        // Preview the quoted fee, including any change absorbed by a Bitcoin transaction.
+        const gas = previewGas && { gas: previewGas.maxFee ?? previewGas.gas, reserve: previewGas.reserve };
         return resolveSpendableAmount({ fromCurrency, limitsMaxAmount, walletBalance, gas, native_currency, depositMethod: walletFlow ? 'wallet' : 'deposit_address' });
     }, [fromCurrency, limitsMaxAmount, walletBalance, previewGas, native_currency, walletFlow])
 

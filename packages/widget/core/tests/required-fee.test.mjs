@@ -9,23 +9,26 @@ const token = { symbol: 'NATIVE', decimals: 8 }
 const network = { name: 'source', token }
 const unit = 1e8
 
-test('Max converges when a fee includes an unspendable remainder', async () => {
-  for (const probeAmount of ['0.00009362', '0.00009363', undefined]) {
-    const probes = []
-    const result = await amountPresets.calculatePresetAmount({
-      network, token, balance: { amount: 10000 / unit }, limit: 1, probeAmount,
-      estimateGas: async amount => {
-        const sats = Math.round(amount * unit)
-        probes.push(sats)
-        const withChange = 10000 - sats - 344 >= 294
-        return { token, gas: (withChange || sats > 9718 ? 344 : 10000 - sats) / unit,
-          requiredFee: (withChange || sats > 9718 ? 344 : 282) / unit }
-      },
-    })
-    assert.equal(result, '0.00009712')
-    assert.ok(probes.length <= 4)
-  }
-})
+for (const balance of [{ amount: 10000 / unit }, { amount: 10000 / unit, amountInBaseUnits: '10000' }]) {
+  const precision = balance.amountInBaseUnits ? 'exact' : 'numeric'
+  test(`Max converges with ${precision} balances when the fee absorbs unspendable change`, async () => {
+    for (const probeAmount of ['0.00009362', '0.00009363', undefined]) {
+      const probes = []
+      const result = await amountPresets.calculatePresetAmount({
+        network, token, balance, limit: 1, probeAmount,
+        estimateGas: async amount => {
+          const sats = Math.round(amount * unit)
+          probes.push(sats)
+          const withChange = 10000 - sats - 344 >= 294
+          return { token, gas: (withChange || sats > 9718 ? 344 : 10000 - sats) / unit,
+            requiredFee: (withChange || sats > 9718 ? 344 : 282) / unit }
+        },
+      })
+      assert.equal(result, '0.00009712')
+      assert.ok(probes.length <= 4)
+    }
+  })
+}
 
 test('Half settles on an affordable amount across a Bitcoin input boundary', async () => {
   const probes = []

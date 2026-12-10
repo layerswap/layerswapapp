@@ -24,12 +24,13 @@ export function resolveSpendableAmount({
     const paysFee = !native_currency || native_currency.symbol === fromCurrency.symbol
     let fee = 0
     if (paysFee) {
-        const gasAmount = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas
-        const gasReserve = gas?.reserve ?? 0
-        if (gasAmount == null || !Number.isFinite(gasAmount) || gasAmount < 0 || !Number.isFinite(gasReserve) || gasReserve < 0)
+        if (!gas) return undefined
+        const quotedFee = gas.maxFee ?? gas.requiredFee ?? gas.gas
+        const reserve = gas.reserve ?? 0
+        if (![gas.gas, quotedFee, reserve].every(value => Number.isFinite(value) && value >= 0)) {
             return undefined
-        if (amountInBaseUnits != null && (!gas || !Number.isFinite(gas.gas) || gas.gas < 0)) return undefined
-        fee = resolveGasBalanceBudget(amountInBaseUnits == null ? { gas: gasAmount, reserve: gasReserve } : gas)
+        }
+        fee = resolveGasBalanceBudget({ gas: quotedFee, reserve })
     }
 
     const decimals = fromCurrency.decimals
