@@ -30,7 +30,7 @@ NEXT_PUBLIC_API_KEY = YOUR_API_KEY
 
 YOUR_API_KEY is used for accessing the widget. You can generate and input the API key from the [Partner Dashboard](https://docs.layerswap.io/api-reference/api-keys)
 
-You'll also need to configure your Dynamic environment ID in [components/PageComponent.tsx:24](components/PageComponent.tsx#L24). Get your environment ID from the [Dynamic Dashboard](https://app.dynamic.xyz/dashboard/developer).
+You'll also need to configure your Dynamic environment ID in [the Dynamic provider configuration](components/PageComponent.tsx). Get your environment ID from the [Dynamic Dashboard](https://app.dynamic.xyz/dashboard/developer).
 
 ### Running the Development Server
 

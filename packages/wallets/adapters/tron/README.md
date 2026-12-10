@@ -1,80 +1,33 @@
 # @layerswap/wallet-tron
 
-Tron wallet provider for the Layerswap Widget. Enables Tron wallet connections and transactions.
+Connect Tron wallets to read balances, estimate fees and send transfers from the widget. The adapter loads connectors in the browser, including TronLink, MetaMask, OKX, BitKeep, Bybit, GateWallet and Trust Wallet.
 
-## Installation
+## Add Tron to the widget
 
-```bash
-npm install @layerswap/wallet-tron
-# or
-yarn add @layerswap/wallet-tron
-# or
+In an app using [@layerswap/widget](../../../widget/core/README.md), install the adapter.
+
+```sh
 pnpm add @layerswap/wallet-tron
 ```
 
-## Quick Start
-
 ```tsx
-import { LayerswapProvider, Swap } from "@layerswap/widget";
-import { createTronProvider } from "@layerswap/wallet-tron";
+'use client';
 
-export default function Page() {
-  const tronProvider = createTronProvider();
-  
+import { LayerswapProvider, Swap } from '@layerswap/widget';
+import { createTronProvider } from '@layerswap/wallet-tron';
+import '@layerswap/widget/index.css';
+
+const walletProviders = [createTronProvider()];
+
+export function SwapPage() {
   return (
-    <LayerswapProvider walletProviders={[tronProvider]}>
+    <LayerswapProvider walletProviders={walletProviders}>
       <Swap />
     </LayerswapProvider>
   );
 }
 ```
 
-## Usage
+The default connector setup needs no options. To replace a service, pass `customConnection`, `balanceProviders`, `gasProviders` or `transferProviders` in `TronProviderConfig`. The adapter also exports `useTronStore` and `createTronConnection` for a host that consumes the connection directly.
 
-Use `createTronProvider()` to create a Tron wallet provider:
-
-```tsx
-import { createTronProvider } from "@layerswap/wallet-tron";
-
-const tronProvider = createTronProvider({
-  // Custom configuration options
-});
-```
-
-## Documentation
-
-For detailed setup instructions, configuration options, and usage examples, see the [Tron Wallet Provider documentation](https://docs.layerswap.io/integration/UI/Widget/WalletManagement/TronProvider).
-
-## Features
-
-- Tron wallet connection via multiple wallet adapters
-- Support for multiple Tron wallets:
-  - TronLink
-  - Ledger
-  - OKX Wallet
-  - TokenPocket
-  - BitKeep
-  - Bybit
-  - GateWallet
-  - FoxWallet
-  - imToken
-  - Trust Wallet
-- Balance checking
-- Gas estimation
-- Address validation and utilities
-- Tron transaction support
-
-## TypeScript
-
-Network checks use the shared `NetworkType` returned by the app adapter. See [host network types](../../core/README.md#host-network-types).
-
-This package includes TypeScript definitions. All types are exported from the main entry point.
-
-## License
-
-MIT
-
-## Repository
-
-[GitHub](https://github.com/layerswap/layerswapapp/tree/main/packages/wallets/tron)
-
+For a host that loads multiple chains on demand, use `createTronDescriptor` from [@layerswap/wallets](../../all/README.md).
