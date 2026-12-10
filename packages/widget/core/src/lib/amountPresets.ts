@@ -58,6 +58,13 @@ export function parsePresetInputUnits(amount: string, decimals: number): bigint 
     return parseUnits(/^(?:\d+\.?\d*|\.\d+)$/.test(draft) ? draft : Number(draft), decimals)
 }
 
+/** Convert a positive draft to token units before comparing it with the wallet balance. */
+export function presetProbeUnits(draft: string | number | undefined, decimals: number): bigint | undefined {
+    const amount = Number(draft)
+    if (!Number.isFinite(amount) || amount <= 0) return undefined
+    return typeof draft === 'string' ? parsePresetInputUnits(draft, decimals) : parseUnits(amount, decimals)
+}
+
 export function isPresetBelowMinimum(amount: string, minimum: number, decimals: number): boolean {
     return minimum > 0 && parseUnits(amount, decimals) < presetUnits('min', minimum, decimals)
 }
@@ -95,11 +102,7 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         throw new AmountPresetUnavailableError(`Insufficient ${token.symbol} balance`, minAmount)
     if (emptyBalance) return '0'
 
-    const probeNumber = Number(probeAmount)
-    let probe: bigint | undefined
-    if (probeAmount && Number.isFinite(probeNumber) && probeNumber > 0) {
-        probe = exactBalance == null ? parseUnits(probeNumber, decimals) : parsePresetInputUnits(probeAmount, decimals)
-    }
+    const probe = presetProbeUnits(exactBalance == null ? Number(probeAmount) : probeAmount, decimals)
     let candidate = probe != null && probe <= upperBound ? probe : upperBound
     if (mode === 'min' && (!preserveAmount || candidate !== probe || candidate < minUnits)) candidate = minUnits
     if (candidate === 0n && exactBalance == null) return '0'
@@ -116,26 +119,24 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         }, exactBalance)
         if (payable == null || (sourceGas && (!Number.isFinite(sourceGas.gas) || sourceGas.gas < 0)))
             throw new Error('Could not estimate the network fee. Try again.')
-        const confirmingMax = preserveAmount && mode === 'max' && candidate === probe
-        if (confirmingMax && network.type === NetworkType.Starknet && sourceGas?.maxFee != null) {
-            const required = resolveGasBalanceBudget(sourceGas, 'confirmation')
-            if (candidate + parseUnits(ceilToDecimals(required, decimals), decimals) <= balanceUnits) return text
-        }
         const ceiling = presetUnits(mode === 'half' ? 'half' : 'max', payable, decimals)
         if (insufficientForMin)
             throw new AmountPresetUnavailableError(`Insufficient ${token.symbol} balance`, minAmount)
         if (mode === 'min' && minUnits > ceiling)
             throw new AmountPresetUnavailableError(`Not enough ${feeToken?.symbol ?? token.symbol} for network fees`, minAmount)
         const target = mode === 'min' ? minUnits : ceiling
+        // A reviewed Starknet Max can use the headroom left for the wallet's signing cap.
+        const useSigningCap = preserveAmount && mode === 'max' && candidate === probe
+            && network.type === NetworkType.Starknet && sourceGas?.maxFee != null
+        const feeBudget = resolveGasBalanceBudget(sourceGas, useSigningCap ? 'confirmation' : 'preset')
+        const total = amount + feeBudget
+        const coversActualFee = exactBalance != null || useSigningCap
+            ? candidate + parseUnits(ceilToDecimals(feeBudget, decimals), decimals) <= balanceUnits
+            : total <= balance.amount + Number.EPSILON * Math.max(balance.amount, total)
+        if (useSigningCap && coversActualFee) return text
         if (target === 0n) return '0'
 
-        // A Bitcoin transaction can absorb change into its actual fee.
-        const feeBudget = resolveGasBalanceBudget(sourceGas)
-        const total = amount + feeBudget
-        const coversActualFee = exactBalance == null
-            ? total <= balance.amount + Number.EPSILON * Math.max(balance.amount, total)
-            : candidate + parseUnits(ceilToDecimals(feeBudget, decimals), decimals) <= balanceUnits
-        const matchesProbe = exactBalance == null ? amount === probeNumber : candidate === probe
+        const matchesProbe = exactBalance == null ? amount === Number(probeAmount) : candidate === probe
         const keepReviewedAmount = preserveAmount && matchesProbe && candidate <= ceiling
         // Bitcoin's required fee can fall when the transaction stops creating a change output.
         const canIncrease = mode === 'max' && gas?.requiredFee != null

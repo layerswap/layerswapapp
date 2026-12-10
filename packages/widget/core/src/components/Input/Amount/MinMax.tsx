@@ -14,7 +14,7 @@ import { useUsdModeStore } from "@/stores/usdModeStore";
 import { skipNextUsdSync } from "@/hooks/useUsdTokenSync";
 import { ceilUsd, floorUsd } from "@/components/utils/formatUsdAmount";
 
-import { amountPresetSource, isAmountPreset, isWalletAmountFlow, parsePresetInputUnits, resolvePresetAmount, supportsLiveAmountPreset, type AmountPreset } from '@/lib/amountPresets';
+import { amountPresetSource, isAmountPreset, isWalletAmountFlow, presetProbeUnits, resolvePresetAmount, supportsLiveAmountPreset, type AmountPreset } from '@/lib/amountPresets';
 
 type MinMaxProps = {
     fromCurrency: Token,
@@ -48,20 +48,12 @@ const MinMax = (props: MinMaxProps) => {
     }, [isWalletConnected, selectedSourceAccount?.address, balances, from?.name, fromCurrency?.symbol])
 
     // Max must be able to correct an amount that exceeds the available balance.
-    const draft = String(values.amount ?? '').trim()
-    const enteredAmount = Number(draft)
-    const balanceAmount = walletBalance?.amount
     const balanceUnits = walletBalance?.amountInBaseUnits == null ? undefined : BigInt(walletBalance.amountInBaseUnits)
-    let maxEstimationAmount: string | undefined
-    if (Number.isFinite(enteredAmount) && enteredAmount > 0) {
-        const draftUnits = parsePresetInputUnits(draft, fromCurrency.decimals)
-        const reachesBalance = balanceUnits != null
-            ? draftUnits >= balanceUnits
-            : balanceAmount != null && balanceAmount >= 0 && enteredAmount >= balanceAmount
-        // A source switch can carry extra decimals. Probe whole base units and
-        // fall back to the wallet balance if the draft is below one base unit.
-        if (!reachesBalance && draftUnits > 0n) maxEstimationAmount = formatUnits(draftUnits, fromCurrency.decimals)
-    }
+    const probe = presetProbeUnits(values.amount, fromCurrency.decimals)
+    const belowBalance = balanceUnits != null
+        ? probe != null && probe < balanceUnits
+        : walletBalance?.amount == null || Number(values.amount) < walletBalance.amount
+    const maxEstimationAmount = probe != null && probe > 0n && belowBalance ? formatUnits(probe, fromCurrency.decimals) : undefined
     const hasLivePreset = live && isAmountPreset(selectedPreset)
         && values.amountPresetSource === amountPresetSource(from?.name, fromCurrency?.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address)
     const { gasData: previewEstimate, gasError: previewError, isGasLoading: previewLoading } = useSWRGas(selectedSourceAccount?.address, from, fromCurrency, maxEstimationAmount, wallet, { enabled: !hasLivePreset })

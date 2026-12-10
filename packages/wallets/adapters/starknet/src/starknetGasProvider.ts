@@ -1,6 +1,5 @@
 import { isTestnetApi, baseUnitsToNumber } from "@layerswap/utils";
 import { CallData, cairo, type Call } from "starknet";
-import type { EstimateFeeResponseOverhead } from "starknet-rpc";
 import { GasProvider, GasProps } from "@layerswap/widget-types";
 import { utils } from "ethers";
 import { isStarknetNetwork, READY_X_CONNECTOR_ID } from "./constants";
@@ -31,13 +30,11 @@ export class StarknetGasProvider implements GasProvider {
         }
         checkSender()
 
-        let transferAmount = 100000n
-        if (amountInBaseUnits != null) {
-            transferAmount = BigInt(amountInBaseUnits)
-        } else if (amount != null) {
+        let transferAmount = amountInBaseUnits
+        if (transferAmount == null && amount != null) {
             const text = amount.toString()
             try {
-                transferAmount = utils.parseUnits(/e/i.test(text) ? amount.toFixed(token.decimals) : text, token.decimals).toBigInt()
+                transferAmount = utils.parseUnits(/e/i.test(text) ? amount.toFixed(token.decimals) : text, token.decimals).toString()
             } catch {
                 // A token switch can leave an amount with more decimals than this token supports.
                 return
@@ -49,7 +46,7 @@ export class StarknetGasProvider implements GasProvider {
             entrypoint: "transfer",
             calldata: CallData.compile({
                 recipient,
-                amount: cairo.uint256(transferAmount),
+                amount: cairo.uint256(transferAmount ?? 100000n),
             })
         };
 
@@ -58,13 +55,8 @@ export class StarknetGasProvider implements GasProvider {
             entrypoint: "watch",
             calldata: ["69420"],
         };
-        let resp: EstimateFeeResponseOverhead
-        try {
-            resp = await starknetWalletAccount.estimateInvokeFee([transferCall, watch], { skipValidate: true })
-        } finally {
-            // The SDK can change its sender while the RPC request is in flight.
-            checkSender()
-        }
+        const resp = await starknetWalletAccount.estimateInvokeFee([transferCall, watch], { skipValidate: true })
+            .finally(checkSender)
         if (!resp?.overall_fee) throw new Error('Missing Starknet fee estimate')
         const gas = baseUnitsToNumber(BigInt(resp.overall_fee), network.token.decimals)
 

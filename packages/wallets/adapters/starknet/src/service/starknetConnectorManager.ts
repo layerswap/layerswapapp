@@ -5,7 +5,7 @@ import { useStarknetStore, type StarknetConnectorSnapshot } from './starknetStor
 export type StarknetConnection = { wallet: Wallet; unsubscribe: () => void }
 
 class StarknetConnectorManager {
-    private readonly _connections = new Map<string, StarknetConnection>()
+    private readonly _subscriptions = new Map<string, () => void>()
     private _consumers = 0
     private _connectors: Connector[] = []
 
@@ -37,19 +37,19 @@ class StarknetConnectorManager {
 
     acceptConnection(id: string, connection: StarknetConnection): void {
         this.forgetConnection(id)
-        this._connections.set(id, connection)
+        this._subscriptions.set(id, connection.unsubscribe)
         useStarknetStore.getState().connectWallet(connection.wallet)
     }
 
     forgetConnection(id: string): void {
-        this._connections.get(id)?.unsubscribe()
-        this._connections.delete(id)
+        this._subscriptions.get(id)?.()
+        this._subscriptions.delete(id)
     }
 
     private clearConnections(): void {
-        if (!this._connections.size) return
-        for (const connection of this._connections.values()) connection.unsubscribe()
-        this._connections.clear()
+        if (!this._subscriptions.size) return
+        for (const unsubscribe of this._subscriptions.values()) unsubscribe()
+        this._subscriptions.clear()
         // A later mount rehydrates persisted selections with fresh listeners.
         useStarknetStore.setState({ connectedWallets: [] })
     }

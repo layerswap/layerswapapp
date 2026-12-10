@@ -1,5 +1,4 @@
 import { type Wallet } from '@layerswap/widget-types';
-import type { WalletAccount } from 'starknet-rpc'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { browserOnlyMiddleware } from '@layerswap/utils/common'
@@ -15,10 +14,9 @@ export type StarknetConnectorSnapshot = {
 interface StarknetStoreState {
     connectedWallets: Wallet[]
     connectWallet: (wallet: Wallet) => void
-    updateAccount: (connectorId: string, account: WalletAccount, next: Wallet | undefined) => void
     starknetAccounts?: StarknetAccountMap
     addAccount: (connectorId: string, l1Address: string) => void
-    removeAccount: (address: string) => void
+    removeAccount: (address: string, connectorId?: string) => void
     activeWalletAddress?: string
     setActiveWallet: (address: string) => void
 
@@ -39,53 +37,30 @@ export const useStarknetStore = create<StarknetStoreState>()(
                         [connectorId]: l1Address,
                     },
                 })),
-            removeAccount: (address) =>
-                set((state) => {
-                    const updatedAccounts = Object.entries(state.starknetAccounts || {}).reduce(
-                        (acc, [key, value]) => {
-                            if (value.toLowerCase() !== address.toLowerCase()) {
-                                acc[key] = value
-                            }
-                            return acc
-                        },
-                        {} as StarknetAccountMap,
-                    )
-
-                    const updatedWallets = state.connectedWallets.filter(
-                        (w) => w.address.toLowerCase() !== address.toLowerCase(),
-                    )
-
-                    let newActiveAddress: string | undefined = state.activeWalletAddress
-                    if (state.activeWalletAddress?.toLowerCase() === address.toLowerCase()) {
-                        newActiveAddress = updatedWallets.length > 0 ? updatedWallets[0].address : undefined
-                    }
-                    return {
-                        starknetAccounts: updatedAccounts,
-                        connectedWallets: updatedWallets,
-                        activeWalletAddress: newActiveAddress,
-                    }
-                }),
-            updateAccount: (connectorId, account, next) => set(state => {
-                const previous = state.connectedWallets.find(wallet => wallet.metadata?.starknetAccount === account)
-                if (!previous || previous.address === next?.address) return state
-                const connectedWallets = next
-                    ? state.connectedWallets.map(wallet => wallet === previous ? next : wallet)
-                    : state.connectedWallets.filter(wallet => wallet !== previous)
-                const starknetAccounts = { ...state.starknetAccounts }
-                if (next) starknetAccounts[connectorId] = next.address
-                else delete starknetAccounts[connectorId]
-                const activeWalletAddress = state.activeWalletAddress === previous.address
-                    ? next?.address ?? connectedWallets[0]?.address : state.activeWalletAddress
+            removeAccount: (address, connectorId) => set(state => {
+                const matchesAddress = (value: string) => value.toLowerCase() === address.toLowerCase()
+                const starknetAccounts = Object.fromEntries(Object.entries(state.starknetAccounts ?? {})
+                    .filter(([id, value]) => connectorId ? id !== connectorId : !matchesAddress(value)))
+                const connectedWallets = state.connectedWallets.filter(wallet =>
+                    connectorId ? wallet.metadata?.connectorId !== connectorId : !matchesAddress(wallet.address))
+                const activeWalletAddress = state.activeWalletAddress && matchesAddress(state.activeWalletAddress)
+                    && !connectedWallets.some(wallet => matchesAddress(wallet.address))
+                    ? connectedWallets[0]?.address : state.activeWalletAddress
                 return { connectedWallets, starknetAccounts, activeWalletAddress }
             }),
-            connectWallet: (wallet) => set((state) => {
-                const previous = state.connectedWallets.find(w => w.id === wallet.id && w.providerName === wallet.providerName)
-                if (previous === wallet) {
-                    return state
-                }
-                // Each injected connector exposes one selected Starknet account.
-                const otherWallets = state.connectedWallets.filter(w => w !== previous)
-                return { connectedWallets: [...otherWallets, wallet] }
+            connectWallet: (wallet) => set(state => {
+                const connectorId = wallet.metadata?.connectorId
+                const previous = state.connectedWallets.find(other => connectorId
+                    ? other.metadata?.connectorId === connectorId
+                    : other.providerName === wallet.providerName && other.id === wallet.id)
+                if (previous === wallet) return state
+                const connectedWallets = previous
+                    ? state.connectedWallets.map(other => other === previous ? wallet : other)
+                    : [...state.connectedWallets, wallet]
+                if (!connectorId) return { connectedWallets }
+                const oldAddress = state.starknetAccounts?.[connectorId]
+                const activeWalletAddress = oldAddress && oldAddress === state.activeWalletAddress ? wallet.address : state.activeWalletAddress
+                return { connectedWallets, activeWalletAddress, starknetAccounts: { ...state.starknetAccounts, [connectorId]: wallet.address } }
             }),
 
             connectors: [],

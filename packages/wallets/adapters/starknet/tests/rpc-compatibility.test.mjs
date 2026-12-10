@@ -5,7 +5,7 @@ import { config, hash } from 'starknet-rpc'
 import { StarknetBalanceProvider } from '../dist/esm/starknetBalanceProvider.js'
 import { StarknetNftProvider } from '../dist/esm/starknetNftProvider.js'
 import { StarknetGasProvider } from '../dist/esm/starknetGasProvider.js'
-import { StarknetConnectionService, resolveStarknetWallet } from '../dist/esm/service/StarknetConnectionService.js'
+import { StarknetConnectionService } from '../dist/esm/service/StarknetConnectionService.js'
 import { createStarknetTransfer } from '../dist/esm/transferProvider/createStarknetTransfer.js'
 
 import { starknetConnectorManager } from '../dist/esm/service/starknetConnectorManager.js'
@@ -68,7 +68,20 @@ function mockRpc(t, specVersion, balanceInWei = 1250000n, feeEstimate) {
     return requests
 }
 
-async function connectWallet(version = '5.1.0', connectorId = 'argentX') {
+function walletService(t, connector) {
+    const originalState = useStarknetStore.getState()
+    const service = new StarknetConnectionService()
+    t.after(() => {
+        service.dispose()
+        starknetConnectorManager.dispose()
+        useStarknetStore.setState(originalState, true)
+    })
+    starknetConnectorManager.register([connector])
+    service.setNetworks([network])
+    return service
+}
+
+async function connectWallet(t, version = '5.1.0', connectorId = 'argentX') {
     const walletRequests = []
     const walletProvider = {
         on: () => {},
@@ -81,16 +94,9 @@ async function connectWallet(version = '5.1.0', connectorId = 'argentX') {
         },
     }
     Object.defineProperty(walletProvider, 'version', typeof version === 'function' ? { get: version } : { value: version })
-    const { wallet } = await resolveStarknetWallet({
-        name: 'Starknet',
-        network: { id: network.name, displayName: 'Starknet Sepolia', chainId, rpcUrl: network.node_url },
-        withdrawalSupportedNetworks: [network.name],
-        disconnectWallets: async () => {},
-        connector: {
-            id: connectorId, name: connectorId, icon: '',
-            wallet: walletProvider,
-        },
-    })
+    const connector = { id: connectorId, name: connectorId, icon: '', wallet: walletProvider,
+        connect: async () => ({ account: address, chainId: BigInt(chainId) }) }
+    const wallet = await walletService(t, connector).connectWallet({ connector })
     assert.ok(wallet, 'Wallet initialization must succeed')
     return { wallet, walletRequests }
 }
@@ -110,7 +116,7 @@ for (const specVersion of ['0.10.0', '0.10.1', '0.10.2', '0.10.3', '0.10.4', '0.
 
     test(`wallet fee estimation, transfers, and signing work with RPC ${specVersion}`, async t => {
         const requests = mockRpc(t, specVersion)
-        const { wallet, walletRequests } = await connectWallet()
+        const { wallet, walletRequests } = await connectWallet(t)
         assert.equal(wallet.version, '5.1.0')
         assert.equal(wallet.metadata.starknetAccount.provider.readSpecVersion(), specVersion)
 
@@ -153,7 +159,7 @@ test('STRK Max reserves the native fee cap from the Ready X review', async t => 
         l1_data_gas_consumed: hex(192n), l1_data_gas_price: hex(37664004614n),
         l1_gas_consumed: '0x0', l1_gas_price: '0x1', unit: 'FRI', overall_fee: hex(32486969781367488n),
     })
-    const { wallet } = await connectWallet()
+    const { wallet } = await connectWallet(t)
     const fee = await new StarknetGasProvider().getGas({ wallet, network: strkNetwork, token: strk, amountInBaseUnits: String(previousMax) })
     assert.ok(balance - previousMax < walletCap)
     assert.equal(fee.gas, 0.032486969781367488)
@@ -162,7 +168,7 @@ test('STRK Max reserves the native fee cap from the Ready X review', async t => 
 
 test('other Starknet wallets retain the SDK fee overhead', async t => {
     mockRpc(t, '0.10.3')
-    const { wallet } = await connectWallet('5.1.0', 'braavos')
+    const { wallet } = await connectWallet(t, '5.1.0', 'braavos')
     const fee = await new StarknetGasProvider().getGas({ network, token, wallet, amount: 1 })
     assert.equal(fee.gas, 0.0675)
     assert.equal(fee.maxFee, undefined)
@@ -209,20 +215,16 @@ test('rejects unsupported RPC versions before requesting a balance', async t => 
 
 test('restoring a changed account uses and persists the wallet-reported sender', async t => {
     const requests = mockRpc(t, '0.10.3')
-    const originalState = useStarknetStore.getState()
-    t.after(() => { starknetConnectorManager.dispose(); useStarknetStore.setState(originalState, true) })
     const walletRequests = []
     const connector = { id: 'braavos', name: 'Braavos', icon: '', wallet: {
         on() {},
         async request(request) { walletRequests.push(request); return [address] },
     } }
     const stale = '0x456'
-    originalState.addAccount(connector.id, stale)
-    originalState.setActiveWallet(stale)
-    starknetConnectorManager.register([connector])
-    const service = new StarknetConnectionService()
-    t.after(() => service.dispose())
-    service.setNetworks([network])
+    const service = walletService(t, connector)
+    const store = useStarknetStore.getState()
+    store.addAccount(connector.id, stale)
+    store.setActiveWallet(stale)
     await service.hydrateStoredWallets()
     const state = useStarknetStore.getState()
     assert.equal(state.activeWalletAddress, address)
@@ -257,9 +259,6 @@ test('the exact Max balance reaches transfer calldata even when Number rounds it
 
 test('switching from Cairo 0 to Cairo 1 rejects the pending estimate and encodes the next one for the new sender', async t => {
     const requests = mockRpc(t, '0.10.3')
-    const originalState = useStarknetStore.getState()
-    const service = new StarknetConnectionService()
-    t.after(() => { service.dispose(); starknetConnectorManager.dispose(); useStarknetStore.setState(originalState, true) })
     let selected = cairo0Address
     const extension = new EventEmitter()
     extension.request = async request => {
@@ -268,8 +267,7 @@ test('switching from Cairo 0 to Cairo 1 rejects the pending estimate and encodes
     }
     const connector = { id: 'braavos', name: 'Braavos', icon: '', wallet: extension,
         connect: async () => ({ account: selected, chainId: BigInt(chainId) }), disconnect: async () => {} }
-    starknetConnectorManager.register([connector])
-    service.setNetworks([network])
+    const service = walletService(t, connector)
     const wallet = await service.connectWallet({ connector })
     const provider = new StarknetGasProvider()
     const estimate = wallet => provider.getGas({ network, token, wallet, address: wallet.address, amount: 1 })
