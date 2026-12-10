@@ -4,8 +4,7 @@ import { GasProps, GasProvider, GasWithToken, NetworkType, LayerswapNetwork } fr
 /**
  * Headroom HL reserves for the `sendToEvmWithData` HyperCore-side processing, in
  * USDC. The action requires the source pool balance strictly greater than the
- * action amount, so we surface this as a "gas" fee in USDC — `resolveMaxAllowedAmount`
- * then deducts it from MAX so the user can't hit the boundary with one click.
+ * action amount, so we surface this as a "gas" fee in USDC and deduct it from MAX.
  * Shared with the withdrawal flow (`HYPERLIQUID_WITHDRAW_HEADROOM`) so MAX and the
  * flow's source-pool `required` math stay in lockstep.
  */

@@ -3,11 +3,10 @@ import { ceilToDecimals, formatUnits, parseUnits, truncateToDecimals } from "@la
 import { resolveGasBalanceBudget } from "@/lib/gases/resolveGasBalanceBudget";
 
 
-type ResolveMaxAllowedAmountProps = {
+type SpendableAmountProps = {
     limitsMaxAmount: number | undefined
     walletBalance: TokenBalance | undefined
-    gasAmount: number | undefined
-    gasReserve?: number
+    gas?: Pick<GasWithToken, 'gas' | 'maxFee' | 'requiredFee' | 'reserve'>
     fromCurrency: Token
     native_currency: Pick<Token, 'symbol'> | undefined
     depositMethod: 'wallet' | 'deposit_address' | undefined
@@ -16,7 +15,7 @@ type ResolveMaxAllowedAmountProps = {
 /** Token amount after the route cap and fee reserve. A decimal string preserves an exact on-chain balance. */
 export function resolveSpendableAmount({
     limitsMaxAmount, walletBalance, gas, fromCurrency, native_currency, depositMethod,
-}: Omit<ResolveMaxAllowedAmountProps, 'gasAmount' | 'gasReserve'> & { gas?: Pick<GasWithToken, 'gas' | 'maxFee' | 'requiredFee' | 'reserve'> }): number | string | undefined {
+}: SpendableAmountProps): number | string | undefined {
     if (!walletBalance || depositMethod !== 'wallet') return limitsMaxAmount
     const { amount, amountInBaseUnits, error } = walletBalance
     if (error || amount == null || !Number.isFinite(amount) || amount < 0) return undefined
@@ -44,10 +43,4 @@ export function resolveSpendableAmount({
     }
     const payable = paysFee ? Number(truncateToDecimals(String(amount - fee), decimals)) : amount
     return Math.max(0, Math.min(payable, limitsMaxAmount ?? Infinity))
-}
-
-export function resolveMaxAllowedAmount(props: ResolveMaxAllowedAmountProps): number | undefined {
-    const gas = props.gasAmount == null ? undefined : { gas: props.gasAmount, reserve: props.gasReserve }
-    const amount = resolveSpendableAmount({ ...props, gas })
-    return amount == null ? undefined : Number(amount)
 }

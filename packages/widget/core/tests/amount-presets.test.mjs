@@ -872,8 +872,8 @@ for (const preserveAmount of [false, true]) {
         probeAmount: preserveAmount ? (mode === 'max' ? '0.99898' : '0.49949') : '1',
         estimateGas: async () => ({ token: native, gas: ++reads === 1 && !preserveAmount ? 0.001 : 0.00101 }),
       })
-      const spendable = maxHelpers.resolveMaxAllowedAmount({ walletBalance: { amount: 1 },
-        gasAmount: 0.00101, fromCurrency: native, native_currency: native,
+      const spendable = maxHelpers.resolveSpendableAmount({ walletBalance: { amount: 1 },
+        gas: { gas: 0.00101 }, fromCurrency: native, native_currency: native,
         limitsMaxAmount: 10, depositMethod: 'wallet' })
       assert.ok(Number(result) <= spendable * (mode === 'half' ? 0.5 : 1))
       assert.ok(reads <= 4)
