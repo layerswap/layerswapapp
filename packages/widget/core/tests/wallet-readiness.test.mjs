@@ -55,6 +55,7 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const useSwapDataUpdate = () => ({ reportWalletActionFeedback: () => () => {} })
   export const useWalletWithdrawalState = () => ({ showProgress: false })
   export const useConnectWalletController = () => ({})
+  export const useReconnectWalletController = () => ({})
   export const useConnectModal = () => ({})
   export const useSendTransactionController = () => ({})
   export const getSendTransactionPresentation = () => ({ controls: createElement('button', null, 'Send transaction') })

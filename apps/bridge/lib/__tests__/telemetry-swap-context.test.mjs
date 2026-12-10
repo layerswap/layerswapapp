@@ -1,29 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
-import { createSwapContextWriter, createWalletContextWriter, SwapContextInstrumentation } from '../faro-session-context.ts'
-import { createSwapLifecycleTelemetry } from '../faro-swap-lifecycle.ts'
-
-const require = createRequire(import.meta.url)
-const sdkRequire = createRequire(require.resolve('@grafana/faro-web-sdk'))
-const coreDir = dirname(sdkRequire.resolve('@grafana/faro-core'))
-const { initializeMetas } = require(join(coreDir, 'metas/initialize.js'))
-const { initializeMetaAPI } = require(join(coreDir, 'api/meta/initialize.js'))
-const { initializeFaro, BaseInstrumentation } = sdkRequire('@grafana/faro-core')
-const { mockConfig } = require(join(coreDir, 'testUtils/mockConfig.js'))
-const logger = { debug() {}, error() {}, warn() {} }
+import { createSwapContextWriter, updateSessionContext } from '../telemetry-session-context.ts'
+import { createSwapLifecycleTelemetry } from '../telemetry-swap-lifecycle.ts'
 
 function harness() {
-    // Real installed SDK metadata API, not browser/storage evidence.
-    const metas = initializeMetas(console, logger, {})
-    const api = initializeMetaAPI({ metas, internalLogger: logger })
-    const listen = fn => metas.addListener(fn)
-    const write = createSwapContextWriter(api, listen)
-    api.setSession({ id: 'test-session', overrides: { serviceName: 'test-service' }, attributes: {
-        isSampled: 'true', previousSession: 'test-previous', journey_id: 'persisted-journey',
-        swap_id: 'persisted-swap', reason: 'stale', connected_wallets: '[]', custom_host: 'keep',
-    } })
+    let session = { id: 'test-session', attributes: {} }
+    const api = { getSession: () => session, setSession: next => { session = next } }
+    const write = createSwapContextWriter(api)
     const records = []
     let accepts = true
     let contextClears = 0
@@ -34,16 +17,16 @@ function harness() {
                 .filter(([, value]) => value !== undefined && value !== null).map(([key, value]) => [key, String(value)])), options?.replaceAttributes)
         },
         captureEvent: (name, attrs) => {
-            records.push({ name, attrs: structuredClone(attrs), meta: structuredClone(metas.value) })
+            records.push({ name, attrs: structuredClone(attrs), meta: structuredClone({ session }) })
             return accepts
         },
     })
-    return { api, metas, write, controller, records, listen, attrs: () => api.getSession().attributes,
+    return { api, write, controller, records, attrs: () => api.getSession().attributes,
         reject: () => { accepts = false }, contextClears: () => contextClears }
 }
 const event = (step, swapId, extra = {}) => ({ step, swapId, stage: 'flow', outcome: 'pending', path: 'unit-test', ...extra })
 
-test('a returning phase updates Faro context and restarts its stall timer without replay duplicates', t => {
+test('a returning phase updates session context and restarts its stall timer without replay duplicates', t => {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
     const h = harness()
     t.after(() => h.controller.dispose())
@@ -63,45 +46,6 @@ test('a returning phase updates Faro context and restarts its stall timer withou
     assert.equal(h.attrs().journey_id, journeyId)
     t.mock.timers.tick(30 * 60_000 + 1)
     assert.equal(h.records.at(-1).attrs.stalled_step, 'output_transfer_pending')
-})
-
-test('SDK instrumentation registration clears restored metadata before startup events enqueue', () => {
-    const sent = []
-    let write
-    class RestoreTestSession extends BaseInstrumentation {
-        name = 'test-restore-session'
-        version = 'test'
-        initialize() {
-            this.api.setSession({ id: 'test-restored', attributes: { swap_id: 'stale-swap',
-                journey_id: 'stale-journey', connected_wallets: '[]', isSampled: 'true' } })
-            this.api.pushEvent('test-session-resume')
-        }
-    }
-    const faro = initializeFaro(mockConfig({
-        instrumentations: [new SwapContextInstrumentation(writer => { write = writer }), new RestoreTestSession()],
-        transports: [{ name: 'test-memory', version: 'test', isBatched: () => false, send: item => sent.push(item) }],
-    }))
-    assert.equal(sent.length, 1)
-    assert.equal(sent[0].meta.session.id, 'test-restored')
-    assert.equal(sent[0].meta.session.attributes.swap_id, undefined)
-    assert.equal(sent[0].meta.session.attributes.connected_wallets, '[]')
-    write({ swap_id: 'current-swap', journey_id: 'current-journey' }, true)
-    faro.api.pushEvent('test-current-event')
-    write({}, true)
-    assert.equal(sent[1].meta.session.attributes.swap_id, 'current-swap')
-    assert.equal(faro.api.getSession().attributes.swap_id, undefined)
-})
-
-test('SDK restore clears stale swap before startup snapshot; preserves wallets and session identity', () => {
-    const h = harness()
-    assert.equal(h.attrs().swap_id, undefined)
-    assert.equal(h.attrs().journey_id, undefined)
-    assert.equal(h.attrs().reason, undefined)
-    assert.equal(h.attrs().isSampled, 'true')
-    assert.equal(h.attrs().previousSession, 'test-previous')
-    assert.equal(h.attrs().connected_wallets, '[]')
-    assert.equal(h.api.getSession().id, 'test-session')
-    assert.equal(h.api.getSession().overrides.serviceName, 'test-service')
 })
 
 test('same-swap legacy merges preserve journey; different-swap legacy replaces old context', () => {
@@ -221,21 +165,17 @@ test('close clears context even if capture is unavailable; explicit reopening ca
     h.controller.dispose()
 })
 
-test('SDK session adoption and independent wallet updates preserve current-page swap ownership', () => {
+test('wallet updates preserve the current swap and session identity', () => {
     const h = harness()
-    const walletWrite = createWalletContextWriter(h.api, h.listen)
-    walletWrite({ connected_wallets: '[{"wallet_address":"test-wallet"}]', connected_wallet_count: '1' })
     h.write({ swap_id: 'swap-a', journey_id: 'journey-a' }, true)
-    h.api.setSession({ id: 'rotated-session', attributes: { isSampled: 'false',
-        journey_id: 'foreign-journey', swap_id: 'foreign-swap', connected_wallets: 'foreign-wallet' } })
-    assert.equal(h.api.getSession().id, 'rotated-session')
-    assert.equal(h.attrs().isSampled, 'false')
-    assert.equal(h.attrs().journey_id, 'journey-a')
+    updateSessionContext(h.api, 'wallet', { connected_wallets: '[]' })
+    assert.equal(h.api.getSession().id, 'test-session')
     assert.equal(h.attrs().swap_id, 'swap-a')
-    assert.equal(h.attrs().connected_wallets, '[{"wallet_address":"test-wallet"}]')
-    h.controller.dispose()
+    assert.equal(h.attrs().journey_id, 'journey-a')
+    assert.equal(h.attrs().connected_wallets, '[]')
+    h.write({}, true)
     assert.equal(h.attrs().swap_id, undefined)
-    assert.equal(h.attrs().connected_wallet_count, '1')
+    assert.equal(h.attrs().connected_wallets, '[]')
 })
 
 test('different-swap legacy ownership retires prior lifecycle, not just its current fields', () => {

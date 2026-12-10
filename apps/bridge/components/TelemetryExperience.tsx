@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/router'
-import { captureEvent } from '../lib/faro'
-import { createEngagementClock } from '../lib/faro-engagement'
-import { createJourneyId } from '../lib/faro-swap-lifecycle'
+import { captureEvent } from '../lib/telemetry'
+import { createEngagementClock } from '../lib/telemetry-engagement'
+import { createJourneyId } from '../lib/telemetry-swap-lifecycle'
 
-export default function FaroExperience() {
+export default function TelemetryExperience() {
     const { pathname } = useRouter()
     useEffect(() => {
         let disposed = false
@@ -29,12 +29,11 @@ export default function FaroExperience() {
             }
         })
         const interval = window.setInterval(flush, 60_000)
-        // Capture phase: Faro's own visibilitychange listener flushes its batch on
-        // hide, so the final engagement event must be queued before it runs.
+        // Queue final engagement before the telemetry transport flushes on hide.
         document.addEventListener('visibilitychange', visibility, { capture: true })
         window.addEventListener('focus', visibility)
         window.addEventListener('blur', visibility)
-        window.addEventListener('pagehide', hide)
+        window.addEventListener('pagehide', hide, { capture: true })
         window.addEventListener('pageshow', visibility)
         for (const name of ['pointerdown', 'keydown', 'scroll']) document.addEventListener(name, activity, { passive: true, capture: true })
         return () => {
@@ -44,7 +43,7 @@ export default function FaroExperience() {
             document.removeEventListener('visibilitychange', visibility, { capture: true })
             window.removeEventListener('focus', visibility)
             window.removeEventListener('blur', visibility)
-            window.removeEventListener('pagehide', hide)
+            window.removeEventListener('pagehide', hide, true)
             window.removeEventListener('pageshow', visibility)
             for (const name of ['pointerdown', 'keydown', 'scroll']) document.removeEventListener(name, activity, true)
         }

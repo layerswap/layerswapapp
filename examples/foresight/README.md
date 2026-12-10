@@ -31,11 +31,13 @@ Put your **public browser credentials** into `.env.local`:
 ```dotenv
 NEXT_PUBLIC_REOWN_PROJECT_ID=your_reown_project_id
 NEXT_PUBLIC_PRIVY_APP_ID=your_privy_app_id
-NEXT_PUBLIC_LAYERSWAP_API_KEY=your_layerswap_widget_key
+NEXT_PUBLIC_LAYERSWAP_API_KEY=your_layerswap_mainnet_widget_key
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_DEPOSIT_NETWORK=BASE_MAINNET
 NEXT_PUBLIC_DEPOSIT_TOKEN=USDC
 ```
+
+The Layerswap widget uses the production API at `https://api.layerswap.io`.
 
 Next.js embeds these values at build time. Restart development or rebuild production after changing them. Never put server secrets, seed phrases, or private keys in a `NEXT_PUBLIC_` variable.
 

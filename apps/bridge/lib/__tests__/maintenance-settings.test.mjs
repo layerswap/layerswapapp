@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url)
 const root = new URL('../../', import.meta.url)
 const widgetRequire = createRequire(new URL('../../packages/widget/core/package.json', root))
 const NETWORKS = [{ name: 'ETHEREUM_MAINNET', tokens: [] }]
-const ENV = { NEXT_PUBLIC_API_KEY: 'mainnet', NEXT_PUBLIC_LS_API: 'https://backend.invalid', API_KEYS: '{"partner":"partner-key"}' }
+const ENV = { NEXT_PUBLIC_API_KEY: 'mainnet', API_KEYS: '{"partner":"partner-key"}' }
 
 function load(path, imports, globals = {}) {
     const compiled = ts.transpileModule(readFileSync(new URL(path, root), 'utf8'), {
@@ -24,6 +24,10 @@ function load(path, imports, globals = {}) {
     })
     return exports
 }
+
+const apiConfig = load('lib/apiConfig.ts', {
+    '@layerswap/utils': { LAYERSWAP_API_URL: 'https://api.layerswap.io', LAYERSWAP_API_KEYS: { mainnet: 'mainnet', testnet: 'testnet' } },
+})
 
 function response() {
     return Object.assign(new EventEmitter(), {
@@ -42,7 +46,8 @@ function health({ getSettings = async () => ({ networks: NETWORKS }), networks =
     }
     const { default: handler } = load('pages/api/settings-health.ts', {
         '@layerswap/widget': { getSettings },
-        '@layerswap/widget/internal': { LayerswapApiClient, AppSettings: { LayerswapApiUri: 'https://default.invalid' } },
+        '@layerswap/widget/internal': { LayerswapApiClient },
+        '../../lib/apiConfig': apiConfig,
     }, {
         setTimeout: (fn, delay) => { timers.set(fn, delay); return fn },
         clearTimeout: fn => timers.delete(fn),
@@ -82,7 +87,8 @@ test('a settings outage serves an uncacheable 503 maintenance page', async () =>
     const { getServerSideProps } = load('helpers/getSettings.ts', {
         './settingsHelper': { getThemeData: async () => null },
         '@layerswap/widget': { getSettings: async () => settings, encodeSettingsForSSR: value => value && 'encoded' },
-        '@layerswap/widget/internal': { LayerswapApiClient: class {}, AppSettings: {} },
+        '@layerswap/widget/internal': { LayerswapApiClient: class {} },
+        '../lib/apiConfig': apiConfig,
         './querryHelper': { resolvePersistantQueryParams: () => ({}) },
         '../flags': { resolveExtendedRouteFlags: async () => ({}) },
         './settingsResponse': load('helpers/settingsResponse.ts', {}),
@@ -125,7 +131,7 @@ test('readiness returns an empty 204 only when settings include networks', async
         assert.equal(call.options.includeFeatureFlags, false)
         assert.equal(call.options.signal.aborted, true, 'leftover settings requests are cancelled')
     }
-    assert.equal(h.LayerswapApiClient.apiBaseEndpoint, 'https://backend.invalid')
+    assert.equal(h.LayerswapApiClient.apiBaseEndpoint, apiConfig.bridgeApiUrl)
     await h.probe({ addressSource: 'partner' })
     assert.equal(call.apiKey, 'partner-key')
     await h.probe({ appName: 'unknown' })

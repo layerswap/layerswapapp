@@ -1,22 +1,18 @@
+# Layerswap bridge
 
-<br />
-<div align="left">
-  <h1 align="left">UI for Layerswap web application</h1>
-</div>
- 
-This repository contains implementation of Layerswap UI
+The Next.js Pages Router app that serves the Layerswap transfer interface. It fetches settings on the server and configures the bundled widget for the selected partner and network environment.
 
+## Run locally
 
+Install dependencies, build the workspace packages, and start the app from the
+repository root with `pnpm dev`. Open the URL printed by Next.js.
+[Repository setup](../../README.md#local-development)
 
-### Run locally
+The bridge uses `https://api.layerswap.io` and defaults to mainnet. For
+testnets, set `NEXT_PUBLIC_API_KEY` in `apps/bridge/.env.local` and restart the
+dev server. [Testnet setup](../../README.md#run-against-testnets)
 
-
-  ```sh
-  pnpm install
-  pnpm dev
-  ```
-
-### Routes
+## Routes
 
 Pages and API routes use the normal `.tsx`, `.ts`, `.jsx`, or `.js` extensions.
 
@@ -24,65 +20,31 @@ Use a `.dev.mjs` entry for non-production tools, re-exporting the TypeScript com
 
 Pages can choose their wrapper with Next.js's `getLayout` convention. The default layout supplies the app's providers and analytics; the timeline returns its page directly so those providers never mount.
 
- 
-### Required environment variables
+## Axiom browser telemetry
 
-  ```yaml
-  NEXT_PUBLIC_LS_API = https://api-dev.layerswap.cloud/
-  NEXT_PUBLIC_API_KEY = mainnet #sandbox for testnets
-  ```
+Set these server-side environment variables before starting the dev server or
+building a deployment. Use an ingest-only token for the dataset.
 
-### Local browser logs
+```dotenv
+AXIOM_TOKEN=your-ingest-only-token
+AXIOM_DATASET=layerswap-frontend
+AXIOM_EDGE=https://us-east-1.aws.edge.axiom.co
+```
 
-Unless Axiom is selected below, `pnpm dev` automatically writes browser telemetry to `apps/bridge/.next/local-logs/browser.jsonl`
-(relative to the repository root). No Faro configuration or access is needed;
-an existing `NEXT_PUBLIC_FARO_COLLECTOR_URL` is ignored during development.
+`AXIOM_EDGE` defaults to the US endpoint. Use
+`https://eu-central-1.aws.edge.axiom.co` for an EU dataset. Browser events,
+exceptions, and Web Vitals are batched through the same-origin `/api/axiom`
+route. Successful ingestion returns HTTP 204.
+
+## Local browser logs
+
+During `pnpm dev` without Axiom credentials, browser events, errors, console
+output, and Web Vitals are written to a gitignored JSON Lines file.
 
 ```sh
 tail -f apps/bridge/.next/local-logs/browser.jsonl
 ```
 
-Each JSON line contains a signal's `type`, `payload`, `meta` (including session,
-wallet and swap context when available), and server `receivedAt`. Console output,
-errors, widget events, performance signals and request traces use the existing
-Faro instrumentation, with all sessions captured and local volume filters disabled.
-Credentials still pass through the existing redaction. Batches flush about once
-per second. The file is created on the first batch, appends across restarts, and
-is gitignored. It lives under `.next` so log writes cannot trigger Fast Refresh;
-clearing `.next` also clears the logs. Delete the file whenever you want a fresh log.
-`/timeline` remains telemetry-free.
-Next.js server/terminal output still goes to the terminal.
-
-The local collector only accepts writes during `next dev`. Restart the dev server
-and reload the browser after changing this setup.
-
-### Axiom browser telemetry
-
-Create an Axiom dataset and an API token with ingest-only access to it. Add the
-following to `apps/bridge/.env` or `.env.local`, then restart `pnpm dev` and reload
-the browser:
-
-```dotenv
-NEXT_PUBLIC_TELEMETRY_PROVIDER=axiom
-AXIOM_TOKEN=your-ingest-only-token
-AXIOM_DATASET=layerswap-frontend-dev
-AXIOM_EDGE=https://us-east-1.aws.edge.axiom.co
-# For an EU dataset: https://eu-central-1.aws.edge.axiom.co
-```
-
-Keep `AXIOM_TOKEN` server-side; never prefix it with `NEXT_PUBLIC_`.
-Axiom mode sends browser telemetry to Axiom instead of the local log file or Faro
-collector. Verify that POST requests to `/api/axiom` return **204** and events
-appear in the dataset.
-
-### Faro browser observability (production builds)
-
-Set the collector URL and restart/rebuild the app to enable browser telemetry.
-
-```yaml
-NEXT_PUBLIC_FARO_COLLECTOR_URL: https://your-faro-collector.example/collect
-NEXT_PUBLIC_FARO_SAMPLE_RATE: 1 # optional; defaults to all sessions
-```
-
-See the [Grafana guide](grafana/README.md) for configuration, dashboards,
-lifecycle event fields, tracing and source maps.
+Each line includes the signal type, payload, session metadata, and receipt
+timestamp. The local collector appends across restarts. The preview
+`/timeline` does not emit telemetry.

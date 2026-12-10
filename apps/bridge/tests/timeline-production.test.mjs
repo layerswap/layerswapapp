@@ -88,6 +88,7 @@ function loadSource(path, imports = {}) {
                 './isUserRejection': imports['./isUserRejection'],
             });
         }
+        if (name === '@layerswap/wallet-core/errors') return { normalizeWalletErrorCode: () => 'unknown' };
         if (name.endsWith('/TransferBlock')) return { TransferBlock: ({ children }) => React.createElement(React.Fragment, null, children) };
         if (name === '@/hooks/useHasSubmittedTransfer') return { useHasSubmittedTransfer: () => false };
         throw new Error(`Unexpected dependency: ${name}`);

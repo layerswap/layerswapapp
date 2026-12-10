@@ -1,10 +1,7 @@
 /** @type {import('next').NextConfig} */
 
 const REMOTE_PATTERNS = [
-    { protocol: 'https', hostname: 'cdn.layerswap.io', },
-    { protocol: 'https', hostname: 'cdn.layerswap.cloud', },
-    { protocol: 'https', hostname: 'devlslayerswapbridgesa.blob.core.windows.net', },
-    { protocol: 'https', hostname: 'prodlslayerswapbridgesa.blob.core.windows.net', },
+    { protocol: 'https', hostname: 'cdn.layerswap.io', }
 ]
 
 const nextConfig = {

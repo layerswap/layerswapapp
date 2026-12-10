@@ -2,6 +2,12 @@
 
 Scope: the 24 projects in `pnpm-workspace.yaml`, plus all nine standalone examples. Each example retains its own package manager and lockfile; its results are reported separately below.
 
+## Merge validation — 2026-12-10
+
+Merged `origin/dev`'s telemetry cleanup, production API configuration, documentation, and wallet reconnection changes. The bridge manifest retains the patched Bigmi and Vercel flags versions while removing the retired Faro dependencies. The regenerated lockfile adds the playground's workspace utility dependency, removes 32 unused package versions, and preserves all existing security resolutions and the Node runtime version.
+
+Frozen installation, package builds, the bridge production build (including lint and type checking), 1,802 workspace tests, 92 bridge timeline tests, and Explorer/playground type checking pass. Test suites that initially encountered shared build outputs during regeneration pass when rerun after package builds finish. The bridge build retains the existing wallet SDK optional-dependency warnings. Current audits of the pre-merge and merged lockfiles report the same five findings: 3 high, 1 moderate, and 1 low.
+
 ## Merge validation — 2026-12-08
 
 Merged `origin/dev`'s wallet API and UI-kit refactor while retaining the dependency security upgrades. The regenerated workspace lockfile adds no new package versions and removes unused Radix dependencies. The Dynamic example retains the network adapter required by its pinned published 2.7.1 SDK; workspace code uses the new `LayerswapNetwork` API.

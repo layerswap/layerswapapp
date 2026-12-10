@@ -1,5 +1,5 @@
 import type { AvailableSourceNetworkTypes, ImtblPassportConfig, ThemeData, WalletConnectConfig } from "@layerswap/widget-types"
-import { getApiVersion, isTestnetApi, setApiVersion } from "@layerswap/utils"
+import { getApiVersion, isTestnetApi, LAYERSWAP_API_URL, LAYERSWAP_API_KEYS, setApiVersion } from "@layerswap/utils"
 
 class WalletsConfigs {
     /**
@@ -37,8 +37,7 @@ export default class AppSettings extends WalletsConfigs {
         setApiVersion(version)
     }
     static ExplorerURl: string = `https://www.layerswap.io/explorer/`
-    static LayerswapApiUri?: string = 'https://api.layerswap.io'
-    static ResourseStorageUrl: string = 'https://prodlslayerswapbridgesa.blob.core.windows.net/'
+    static LayerswapApiUri?: string = LAYERSWAP_API_URL
     static TelegramLogConfigs = {
         feedback_token: '',
         feedback_chat_id: '',
@@ -47,10 +46,7 @@ export default class AppSettings extends WalletsConfigs {
     }
     static LayerswapApiKeys: {
         [key: string]: string
-    } = {
-            'mainnet': 'NDBxG+aon6WlbgIA2LfwmcbLU52qUL9qTnztTuTRPNSohf/VnxXpRaJlA5uLSQVqP8YGIiy/0mz+mMeZhLY4/Q',
-            'testnet': 'Dz1jVir9WUD0gBWoGbOmS1oe5K4985SGptaZXjF4z9VVrvO5nC9q55h8TE/3CIESRxWdYVpPnz/H2BogL2eG+A'
-        }
+    } = { ...LAYERSWAP_API_KEYS }
     static ThemeData?: ThemeData | null
     static AvailableSourceNetworkTypes?: AvailableSourceNetworkTypes
 }

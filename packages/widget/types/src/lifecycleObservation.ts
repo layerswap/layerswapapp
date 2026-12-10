@@ -46,7 +46,7 @@ export type SwapLifecycleObservationKey = 'phase' | SwapLifecycleTransactionStep
  * each transaction step owns its own slot (interleaved effect replay must not
  * reset a sibling); every other step is unslotted and always delivered.
  *
- * Shared by the host callback, `onTelemetry` and the bridge's Faro recorder so
+ * Shared by the host callback, `onTelemetry` and the bridge's telemetry recorder so
  * no consumer can be stricter than the public `onSwapLifecycle` contract.
  */
 export function lifecycleObservationKey(event: Pick<SwapLifecycleEvent, 'step'>): SwapLifecycleObservationKey | undefined {

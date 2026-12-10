@@ -1,6 +1,6 @@
 import type { ErrorEventType } from '@layerswap/widget-types'
-import { captureEvent, captureException } from '../../lib/faro'
-import { widgetErrorImpact } from '../../lib/faro-error-policy'
+import { captureEvent, captureException } from '../../lib/telemetry'
+import { widgetErrorImpact } from '../../lib/telemetry-error-policy'
 
 const MAX_DIAGNOSTIC_MESSAGE_LENGTH = 300
 const MAX_REPORTED_DIAGNOSTICS = 500
@@ -63,8 +63,7 @@ export const logError = (event: ErrorEventType) => {
         cause,
     })
 
-    // Keep a useful local fallback when Faro is intentionally unconfigured or
-    // failed to initialize. Avoid console logging after a successful capture,
-    // because Faro's console instrumentation would create a duplicate error.
+    // Keep a useful local fallback when browser telemetry is unavailable. Successful captures
+    // skip the console fallback to avoid sending the same error twice.
     if (!captured) console.error('[layerswap/widget]', event)
 }

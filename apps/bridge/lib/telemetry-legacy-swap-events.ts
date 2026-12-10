@@ -15,7 +15,7 @@ import { SWAP_LIFECYCLE_TRACKING_STEPS, SwapStatus, type SwapLifecycleEvent, typ
 // swap; phase observations and onSwapComplete are recorded only for swaps this
 // page watched (see SWAP_LIFECYCLE_TRACKING_STEPS). Reloading a finished swap
 // therefore sends nothing.
-// Pure module (no React/Next imports) so it runs under `test:faro`.
+// Pure module (no React/Next imports) so it runs under `pnpm test`.
 
 const TRACKING_STEPS = new Set<string>(SWAP_LIFECYCLE_TRACKING_STEPS)
 

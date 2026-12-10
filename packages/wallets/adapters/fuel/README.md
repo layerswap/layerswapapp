@@ -1,70 +1,33 @@
 # @layerswap/wallet-fuel
 
-Fuel wallet provider for the Layerswap Widget. Enables Fuel blockchain wallet connections and transactions.
+Connect Fuel Wallet, Fuelet and Bako Safe to the Layerswap widget. The provider sets up the Fuel SDK, syncs wallet state, reads balances, estimates fees and handles Fuel transfers.
 
-## Installation
+## Add Fuel to the widget
 
-```bash
-npm install @layerswap/wallet-fuel wagmi viem @wagmi/core @tanstack/react-query
-# or
-yarn add @layerswap/wallet-fuel wagmi viem @wagmi/core @tanstack/react-query
-# or
-pnpm add @layerswap/wallet-fuel wagmi viem @wagmi/core @tanstack/react-query
+In an app using [@layerswap/widget](../../../widget/core/README.md), install the adapter and its chain-specific peers.
+
+```sh
+pnpm add @layerswap/wallet-fuel wagmi@2.14.11 @wagmi/core@2.16.4 viem@^2.31.0
 ```
 
-## Quick Start
-
 ```tsx
-import { LayerswapProvider, Swap } from "@layerswap/widget";
-import { createFuelProvider } from "@layerswap/wallet-fuel";
+'use client';
 
-export default function Page() {
-  const fuelProvider = createFuelProvider();
-  
+import { LayerswapProvider, Swap } from '@layerswap/widget';
+import { createFuelProvider } from '@layerswap/wallet-fuel';
+import '@layerswap/widget/index.css';
+
+const walletProviders = [createFuelProvider()];
+
+export function SwapPage() {
   return (
-    <LayerswapProvider walletProviders={[fuelProvider]}>
+    <LayerswapProvider walletProviders={walletProviders}>
       <Swap />
     </LayerswapProvider>
   );
 }
 ```
 
-## Usage
+The widget initializes the Fuel SDK in the browser. To integrate with its existing instance, check `hasFuelInstance()` before calling `getFuelInstance()`. The factory accepts a `FuelProviderConfig` if you need to replace the default connection, balance, gas or transfer implementation.
 
-Use `createFuelProvider()` to create a Fuel wallet provider:
-
-```tsx
-import { createFuelProvider } from "@layerswap/wallet-fuel";
-
-const fuelProvider = createFuelProvider({
-  // Custom configuration options
-});
-```
-
-## Documentation
-
-For detailed setup instructions, configuration options, and usage examples, see the [Fuel Wallet Provider documentation](https://docs.layerswap.io/integration/UI/Widget/WalletManagement/FuelProvider).
-
-## Features
-
-- Fuel wallet connection via Fuel SDK
-- Balance checking
-- Gas estimation
-- Address validation and utilities
-- Fuel transaction support
-- Integration with `@fuels/react` for React hooks
-
-## TypeScript
-
-Network checks use the shared `NetworkType` returned by the app adapter. See [host network types](../../core/README.md#host-network-types).
-
-This package includes TypeScript definitions. All types are exported from the main entry point.
-
-## License
-
-MIT
-
-## Repository
-
-[GitHub](https://github.com/layerswap/layerswapapp/tree/main/packages/wallets/fuel)
-
+For a host that loads multiple chains on demand, use `createFuelDescriptor` from [@layerswap/wallets](../../all/README.md).
