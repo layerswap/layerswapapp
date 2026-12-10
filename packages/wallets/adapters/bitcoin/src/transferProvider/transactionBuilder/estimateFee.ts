@@ -1,14 +1,5 @@
-import axios from 'axios'
 import type { SignedInputTemplate } from './inputScripts.js'
 import { compactSizeLength } from './outputPolicy.js'
-
-export async function fetchFeeRate(version: 'testnet' | 'mainnet'): Promise<number> {
-  const base = `https://mempool.space${version === 'testnet' ? '/testnet' : ''}`
-  const { data } = await axios.get<{ economyFee: number; minimumFee: number }>(`${base}/api/v1/fees/recommended`)
-  const rate = Math.max(data.economyFee, data.minimumFee)
-  if (!Number.isFinite(rate) || rate <= 0) throw new Error('Invalid Bitcoin fee rate')
-  return rate
-}
 
 export function estimateHomogeneousFee(inputCount: number, input: SignedInputTemplate, outputScripts: readonly Uint8Array[], feeRate: number): bigint {
   const scriptSigLength = input.scriptSig?.length ?? 0

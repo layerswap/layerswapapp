@@ -1,7 +1,8 @@
-import axios from 'axios'
+import { bitcoinExplorer } from '../../bitcoinExplorer.js'
+import type { BitcoinNetwork, Utxo } from '../../explorers/BitcoinDataProvider.js'
 import { Psbt, Transaction, address, networks, opcodes, script, initEccLib } from 'bitcoinjs-lib'
-import type { TransactionBuilderParams, Utxo } from './types'
-import { estimateHomogeneousFee, fetchFeeRate } from './estimateFee.js'
+import type { TransactionBuilderParams } from './types'
+import { estimateHomogeneousFee } from './estimateFee.js'
 import { dustThreshold } from './outputPolicy.js'
 import { requireBitcoinInputType, signedInputTemplate, signingFields } from './inputScripts.js'
 import { hexToBytes, sameBytes } from '@layerswap/utils/common'
@@ -9,31 +10,16 @@ import ecc from '@bitcoinerlab/secp256k1';
 
 initEccLib(ecc);
 
-
-async function fetchUtxos(
-  address: string,
-  version: 'mainnet' | 'testnet',
-): Promise<Utxo[]> {
-  const base = `https://mempool.space${version === 'testnet' ? '/testnet' : ''}`
-  const { data } = await axios.get<Utxo[]>(`${base}/api/address/${address}/utxo`)
-  return data
-}
-
 async function fetchAllRawTxs(
   utxos: Utxo[],
-  version: 'mainnet' | 'testnet',
+  version: BitcoinNetwork,
 ): Promise<Record<string, Transaction>> {
-  const base = `https://mempool.space${version === 'testnet' ? '/testnet' : ''}/api/tx/`
   const pairs = await Promise.all(
-    [...new Set(utxos.map(u => u.txid))].map(txid =>
-      axios
-        .get<string>(`${base}${txid}/hex`)
-        .then(res => {
-          const transaction = Transaction.fromHex(res.data)
-          if (transaction.getId() !== txid) throw new Error('Bitcoin previous transaction does not match its id')
-          return [txid, transaction] as const
-        }),
-    ),
+    [...new Set(utxos.map(u => u.txid))].map(async txid => {
+      const transaction = Transaction.fromHex(await bitcoinExplorer.fetchTransactionHex(txid, version))
+      if (transaction.getId() !== txid) throw new Error('Bitcoin previous transaction does not match its id')
+      return [txid, transaction] as const
+    }),
   )
   return Object.fromEntries(pairs)
 }
@@ -73,9 +59,9 @@ async function planTransaction({
   const data = new TextEncoder().encode(memo || '')
   if (data.length > 80) throw new Error('Memo too long; max 80 bytes')
 
-  const rate = feeRate ?? await fetchFeeRate(version)
+  const rate = feeRate ?? await bitcoinExplorer.fetchFeeRate(version)
   if (!Number.isFinite(rate) || rate <= 0) throw new Error('Invalid Bitcoin fee rate')
-  const utxos = await fetchUtxos(userAddress, version)
+  const utxos = await bitcoinExplorer.fetchUtxos(userAddress, version)
   const rawTxMap = await fetchAllRawTxs(utxos, version)
   const sorted = utxos.slice().sort((a, b) => a.value - b.value)
   const outputs = [
