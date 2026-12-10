@@ -158,6 +158,7 @@ export type SendTransactionViewProps = SubmitButtonProps & {
     gaslessErrorMessage?: string;
     gaslessFailureStage?: 'create' | 'deposit' | null;
     canSwitchToStandard?: boolean;
+    reconnectAction?: ReactNode;
     handleClick?: () => void;
     handleCriticalContinue?: () => void;
     retryGasless?: () => void;
@@ -196,6 +197,7 @@ export function getSendTransactionPresentation({
     gaslessErrorMessage,
     gaslessFailureStage,
     canSwitchToStandard = true,
+    reconnectAction,
     handleClick,
     handleCriticalContinue,
     retryGasless,
@@ -344,7 +346,7 @@ export function getSendTransactionPresentation({
                     {needsGaslessRecovery ? (
                         <TransferBlock reasonCode="gasless_unavailable" path="TransferTokenButton" reason={gaslessErrorMessage}>
                             <div className="flex flex-col gap-2">
-                                {gaslessFailureStage === 'deposit' && (
+                                {reconnectAction ?? (gaslessFailureStage === 'deposit' && (
                                     <ButtonWrapper
                                         icon={icon}
                                         {...props}
@@ -358,7 +360,7 @@ export function getSendTransactionPresentation({
                                     >
                                         Try again
                                     </ButtonWrapper>
-                                )}
+                                ))}
                                 {canSwitchToStandard && (
                                     <ButtonWrapper
                                         icon={icon}
@@ -383,10 +385,10 @@ export function getSendTransactionPresentation({
                         </TransferBlock>
                     ) : quoteBlocksTransfer ? (
                         <TransferBlock reasonCode="quote_unavailable" path="SendTransactionButton">
-                            {sendButton}
+                            {reconnectAction ?? sendButton}
                         </TransferBlock>
                     ) : (
-                        sendButton
+                        reconnectAction ?? sendButton
                     )}
                 </>
             ) };

@@ -126,14 +126,13 @@ export function useWalletWithdrawalController({
     const send = useSendTransactionController(transfer.sendProps, active && !!wallet && !sameAccountMismatch && !hasMultiStepHandler);
     const needsReconnect = send.error && normalizeWalletErrorCode(transfer.sendProps.walletError) === 'unauthorized';
     const connection = useConnectWalletController({}, needsReconnect ? wallet : undefined);
-    const presentation = getSendTransactionPresentation(send);
-    let controls: ReactNode = presentation.controls;
     const hasSubmittedTransfer = useHasSubmittedWalletTransaction();
     const observingSubmission = send.pendingSubmission || send.submissionAccepted || hasSubmittedTransfer;
-    if (!observingSubmission && transfer.rpcMessage) controls = transfer.rpcMessage;
-    if (!observingSubmission && !send.loading && needsReconnect && wallet) {
-        controls = <ConnectWalletView {...connection}>Reconnect wallet</ConnectWalletView>;
-    }
+    const reconnectAction = !observingSubmission && !send.loading && needsReconnect && wallet
+        ? <ConnectWalletView {...connection}>Reconnect wallet</ConnectWalletView> : undefined;
+    const presentation = getSendTransactionPresentation({ ...send, reconnectAction });
+    let controls: ReactNode = presentation.controls;
+    if (!observingSubmission && !reconnectAction && transfer.rpcMessage) controls = transfer.rpcMessage;
     if (!observingSubmission && !wallet) {
         const connect = <ConnectWalletView {...connection} />;
         const walletName = selectedSourceAccount?.displayName || selectedSourceAccount?.providerName || 'The selected wallet';

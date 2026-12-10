@@ -73,6 +73,7 @@ function createWorkflow({
     walletController = false,
     page2Host = false,
     realBalance = false,
+    realAccounts = false,
 } = {}) {
     let view
     const calls = { executionHolds: 0, batchStatus: [], statusChecks: [], statusSignals: [], blocked: [], refresh: [], confirmations: [], sign: [], authorize: [], transfer: [], batches: [], executionStarts: [], quoteLoading: [], storedTransactions: [], authorizations: [], signatures: [], errors: [], lifecycle: [], success: 0 }
@@ -349,7 +350,7 @@ function createWorkflow({
         react: mounted ? React : { useState, useRef: initial => useState({ current: initial })[0], useMemo: fn => fn(), useCallback: fn => fn, useEffect: noop },
         '@layerswap/ui-kit/internal': { WalletIcon: noop },
         '@/components/Buttons/submitButton': { default: noop },
-        '@/hooks/useWallet': { default: () => ({ wallets: state.disconnected ? [] : [wallet], provider: state.provider }) },
+        '@/hooks/useWallet': { default: () => ({ wallets: state.provider?.connectedWallets ?? (state.disconnected ? [] : [wallet]), provider: state.provider, providers: [state.provider] }) },
         '@/hooks/useWithdrawalProvider': { useWithdrawalProvider: () => undefined },
         '@/context/swap': {
             useSwapDataState: () => renderResolvedScreen ? { ...state, ...swapContext.useSwapDataState() }
@@ -391,7 +392,8 @@ function createWorkflow({
         '@/lib/apiClients/layerSwapApiClient': apiModule,
         '@/components/utils/numbers': { isDiffByPercent: () => state.quoteChanged ?? false },
         '@/context/withdrawalContext': { useWalletWithdrawalState: () => ({ onWalletWithdrawalSuccess: () => calls.success++ }) },
-        '@/context/swapAccounts': { useSelectedAccount: () => ({ id: wallet.id, address: wallet.address, provider: { switchChain: state.switchChain, ensureChain: state.ensureChain } }) },
+        '@/context/swapAccounts': { useSelectedAccount: () => ({ id: wallet.id, address: wallet.address, provider: { switchChain: state.switchChain, ensureChain: state.ensureChain } }), useSelectSwapAccount: () => noop },
+        '@/lib/address/Address': { Address: { equals: (left, right) => left.toLowerCase() === right.toLowerCase() } },
         '@/lib/ErrorHandler': { ErrorHandler: error => calls.errors.push(error) },
         '@/lib/fees': loadSource('../src/lib/fees.ts'),
         '@/components/Icons/InfoIcon': { default: noop },
@@ -440,6 +442,21 @@ function createWorkflow({
                 return data
             } }),
         },
+    }
+    let AccountsProvider = Fragment
+    if (realAccounts) {
+        const accounts = loadSource('../src/context/swapAccounts.tsx', {
+            ...buttonImports,
+            '@/stores/balanceStore': {},
+            '@/stores/manualDestAddressesStore': { useManualDestAddressesStore: selector => selector({ manualDestAddresses: [] }) },
+        })
+        buttonImports['@/context/swapAccounts'] = accounts
+        function SelectionProbe() {
+            state.selectedAccount = accounts.useSelectedAccount('from', network.name)
+            return null
+        }
+        AccountsProvider = ({ children }) => createElement(accounts.SwapAccountsProvider, null,
+            createElement(SelectionProbe), children)
     }
     const withdrawalHelpers = loadSource('../src/components/Pages/Swap/Withdraw/withdrawalHelpers.ts', buttonImports)
     const withdrawalExecution = loadSource('../src/components/Pages/Swap/Withdraw/useWithdrawalExecution.ts', buttonImports)
@@ -507,7 +524,7 @@ function createWorkflow({
             './Common/actionMessage': actionMessage,
             '../messages/TransactionMessages': messages,
             '@/hooks/useTransfer': { useTransfer: () => ({ executeTransfer: (...args) => state.executeTransfer ? state.executeTransfer(...args) : assert.fail('Atomic rejection must not fall back to a transfer') }) },
-            '@/hooks/useGasless': { useGasless: () => ({ isGaslessSupported: () => false }) },
+            '@/hooks/useGasless': { useGasless: () => ({ isGaslessSupported: () => !!state.signGaslessDeposit, signGaslessDeposit: (...args) => state.signGaslessDeposit(...args) }) },
             '@/context/rpcHealthContext': { useRpcHealth: (_, enabled) => { calls.rpcEnabled = enabled; return { health: { status: state.rpcUnhealthy ? 'unhealthy' : 'healthy' } }; } },
             './RPCUnhealthyMessage': { default: () => createElement('div', null, 'RPC unhealthy') },
             '@/lib/extendedRoutes/registry': { isExtendedSourceNetwork: () => false },
@@ -619,13 +636,13 @@ function createWorkflow({
     }
     return {
         state, calls, render, wallet, network, preferences, stores, execution, walletViews, blockBoundary,
-        Component: () => page2Host
+        Component: () => createElement(AccountsProvider, null, page2Host
             ? createElement(Page2Controller, { swapBasicData: props().swapData, type: 'contained' }, model => model.footer)
             : realPolling
             ? createElement(swapContext.SwapDataProvider, null, createElement(SwapView, null, state.hideWalletButton ? null : createElement(SendTransactionButton, props())))
             : walletController
                 ? createElement(WalletWithdrawal, { swapBasicData: props().swapData, swapId: state.swapId, refuel: false })
-                : createElement(SendTransactionButton, props()),
+                : createElement(SendTransactionButton, props())),
         get view() { return view },
         poll: async () => {
             assert.ok(pollingKey, 'Polling remains enabled after rejection')
@@ -2334,51 +2351,126 @@ test('an ordinary wallet retry cannot release the original unmounted request loc
 })
 
 
-test('a 4100 offers reconnect, disconnects before opening the connection flow, and never resends', async () => {
-    const dom = new JSDOM('<div id="root"></div>')
-    globalThis.window = dom.window
-    globalThis.document = dom.window.document
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    const root = createRoot(document.getElementById('root'))
-    const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
-    const events = []
-    const connection = Promise.withResolvers()
-    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
-    flow.state.depositActionsResponse = flow.state.apiActions
-    flow.state.provider = { name: 'EVM' }
-    flow.state.executeTransfer = async () => { events.push('send'); throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
-    flow.wallet.disconnect = async () => { events.push('disconnect'); flow.state.disconnected = true }
-    flow.state.connect = provider => {
-        assert.equal(provider, flow.state.provider)
-        events.push('connect')
-        return connection.promise
-    }
-    const render = () => act(() => root.render(createElement(flow.Component)))
-    try {
+for (const outcome of ['same wallet', 'cancelled', 'different wallet', 'missing account', 'different provider']) {
+    test(`4100 reconnect with two wallets: ${outcome}`, async t => {
+        const dom = new JSDOM('<div id="root"></div>')
+        globalThis.window = dom.window
+        globalThis.document = dom.window.document
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true
+        const root = createRoot(document.getElementById('root'))
+        const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true, realAccounts: true })
+        const events = []
+        const connection = Promise.withResolvers()
+        t.after(async () => {
+            connection.resolve(undefined)
+            await act(() => root.unmount())
+            dom.window.close()
+            delete globalThis.window
+            delete globalThis.document
+            delete globalThis.IS_REACT_ACT_ENVIRONMENT
+        })
+        flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
+        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
+        flow.state.depositActionsResponse = flow.state.apiActions
+        flow.wallet.providerName = 'EVM'
+        const fallback = { ...flow.wallet, id: 'other-wallet', address: '0x456', addresses: ['0x456'], isActive: false }
+        const publishWallets = (activeWallet, connectedWallets) => {
+            flow.state.provider = { name: 'EVM', withdrawalSupportedNetworks: [flow.network.name], activeWallet, connectedWallets }
+        }
+        publishWallets(flow.wallet, [flow.wallet, fallback])
+        flow.state.executeTransfer = async () => { events.push('send'); throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
+        flow.wallet.disconnect = async () => {
+            events.push('disconnect')
+            fallback.isActive = true
+            publishWallets(fallback, [fallback])
+        }
+        flow.state.connect = () => { events.push('connect'); return connection.promise }
+        const render = () => act(() => root.render(createElement(flow.Component)))
         await render()
         await act(async () => flow.view.handleClick())
         const reconnect = document.querySelector('button')
         assert.equal(reconnect.textContent, 'Reconnect wallet')
         await act(() => reconnect.click())
         assert.deepEqual(events, ['send', 'disconnect', 'connect'])
-        assert.equal(document.querySelector('button:not([disabled])'), null)
         await render()
-        flow.state.disconnected = false
-        await act(async () => connection.resolve(flow.wallet))
+        assert.equal(flow.state.selectedAccount.id, fallback.id, 'disconnect selects the remaining wallet')
+
+        const returned = outcome === 'cancelled' ? undefined : outcome === 'different wallet' ? fallback : {
+            ...flow.wallet, address: '0x789', addresses: outcome === 'missing account' ? ['0x789'] : ['0x789', sourceAddress],
+            providerName: outcome === 'different provider' ? 'Other provider' : 'EVM',
+        }
+        if (returned && returned !== fallback && returned.providerName === 'EVM') {
+            fallback.isActive = false
+            publishWallets(returned, [fallback, returned])
+        }
+        await act(async () => connection.resolve(returned))
         await render()
-        assert.doesNotMatch(document.body.textContent, /Reconnect wallet/)
-        assert.equal(document.querySelector('button').disabled, false)
-        assert.deepEqual(events, ['send', 'disconnect', 'connect'])
+        assert.deepEqual(events, ['send', 'disconnect', 'connect'], 'reconnect never resends')
         assert.deepEqual(flow.calls.storedTransactions, [])
-    } finally {
-        connection.resolve(undefined)
+        assert.equal(flow.state.selectedAccount.id, outcome === 'same wallet' ? flow.wallet.id : fallback.id)
+        if (outcome === 'same wallet') {
+            assert.equal(flow.state.selectedAccount.address, sourceAddress, 'restore the selected account, not the new default')
+            flow.state.executeTransfer = async (_request, selectedWallet) => {
+                assert.equal(selectedWallet.id, flow.wallet.id)
+                assert.equal(selectedWallet.isActive, true)
+                events.push('confirmed')
+                return '0xtransaction'
+            }
+            await act(async () => flow.view.handleClick())
+            assert.deepEqual(events, ['send', 'disconnect', 'connect', 'confirmed'])
+            assert.deepEqual(flow.calls.storedTransactions, [[swapId, '0xtransaction']])
+        }
+    })
+}
+
+test('gasless signing 4100 keeps the guarded standard-transfer fallback beside reconnect', async t => {
+    const dom = new JSDOM('<div id="root"></div>')
+    globalThis.window = dom.window
+    globalThis.document = dom.window.document
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    const root = createRoot(document.getElementById('root'))
+    t.after(async () => {
         await act(() => root.unmount())
         dom.window.close()
         delete globalThis.window
         delete globalThis.document
         delete globalThis.IS_REACT_ACT_ENVIRONMENT
-    }
+    })
+    const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
+    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network,
+        source_token: { symbol: 'USDC', contract: '0xtoken', supports_gasless_deposit: true, gasless_standard: 'eip3009' }, destination_token: { symbol: 'ETH' } }
+    flow.preferences.gaslessEnabled = true
+    flow.state.apiActions = [{ type: 'sign', step: 'sign', status: 'action_required', signing_standard: 'eip3009', typed_data: { message: {} } }]
+    flow.state.depositActionsResponse = flow.state.apiActions
+    let signatures = 0, transfers = 0
+    flow.state.signGaslessDeposit = async () => { signatures++; throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
+    flow.state.createSwap = async () => ({ swap: { id: 'standard-swap', metadata: {} }, deposit_actions: [
+        { type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' },
+    ] })
+    flow.state.executeTransfer = async () => { transfers++; return '0xtransaction' }
+    const render = () => act(() => root.render(createElement(flow.Component)))
+    await render()
+    await act(async () => flow.view.handleClick())
+    assert.equal(signatures, 1)
+    assert.equal(flow.preferences.gaslessUnavailable, true)
+    assert.deepEqual([...document.querySelectorAll('button')].map(button => button.textContent), ['Reconnect wallet', 'Switch to standard transfer'])
+    assert.equal(transfers, 0)
+
+    // A receipt arriving between render and click must still block the fallback.
+    const receipts = flow.stores.useDepositSignatureStore.getState().signatures
+    receipts[swapId] = { validBefore: 9999999999 }
+    await act(async () => document.querySelectorAll('button')[1].click())
+    assert.equal(flow.preferences.gaslessEnabled, true)
+    assert.equal(transfers, 0)
+    await render()
+    assert.doesNotMatch(document.body.textContent, /Switch to standard transfer/)
+    delete receipts[swapId]
+    await render()
+    await act(async () => document.querySelectorAll('button')[1].click())
+    assert.equal(flow.preferences.gaslessEnabled, false)
+    assert.equal(signatures, 1)
+    assert.equal(transfers, 1)
+    assert.deepEqual(flow.calls.storedTransactions, [['standard-swap', '0xtransaction']])
 })
 
 test('Page 2 keeps its controller through creation, gasless changes, processing and retry, and gates inactive work', async () => {
