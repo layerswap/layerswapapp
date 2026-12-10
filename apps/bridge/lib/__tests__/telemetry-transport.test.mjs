@@ -16,9 +16,28 @@ function compile(name) {
 }
 const compiled = compile('../telemetry.ts')
 
-function browser({ env, pathname = '/app', storage = new Map() }) {
+function browser({ env, pathname = '/app', storage = new Map(), respond = () => new Response(null, { status: 204 }) }) {
     const listeners = new Map()
     const requests = []
+    const timers = new Map()
+    let now = Date.parse('2026-10-26T12:01:00.000Z')
+    let timerId = 0
+    class TestDate extends Date {
+        static now() { return now }
+    }
+    async function advance(ms) {
+        const end = now + ms
+        for (;;) {
+            const next = [...timers].sort((a, b) => a[1].time - b[1].time)[0]
+            if (!next || next[1].time > end) break
+            const [id, { callback, time }] = next
+            now = time
+            timers.delete(id)
+            callback()
+            await new Promise(setImmediate)
+        }
+        now = end
+    }
     const window = {
         location: { pathname },
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
@@ -27,12 +46,18 @@ function browser({ env, pathname = '/app', storage = new Map() }) {
     }
     const module = { exports: {} }
     vm.runInNewContext(compiled, {
-        module, require, Error, TextEncoder, clearTimeout() {}, setTimeout: () => 1, window,
+        module, require, Error, TextEncoder, window, Date: TestDate,
+        Math: Object.assign(Object.create(Math), { random: () => 0 }),
+        clearTimeout: id => timers.delete(id),
+        setTimeout: (callback, delay) => { timers.set(++timerId, { callback, time: now + delay }); return timerId },
         document: { addEventListener: window.addEventListener },
         process: { env },
-        fetch: async (url, { body, keepalive }) => requests.push({ url, body: JSON.parse(body), keepalive }),
+        fetch: async (url, { body, keepalive }) => {
+            requests.push({ url, body: JSON.parse(body), keepalive })
+            return respond(requests.length, now)
+        },
     })
-    return { telemetry: module.exports, window, listeners, requests }
+    return { telemetry: module.exports, window, listeners, requests, advance }
 }
 
 test('Axiom batches keep event-time context, preserve session identity and redact credentials', () => {
@@ -87,6 +112,78 @@ test('local telemetry uses the local collector and timeline previews install no 
     assert.equal(timeline.telemetry.captureEvent('synthetic_swap'), false)
     assert.equal(timeline.listeners.size, 0)
     assert.equal(timeline.requests.length, 0)
+})
+
+test('throttled batches keep their original payload and new batches wait for Retry-After', async () => {
+    const { telemetry, listeners, requests, advance } = browser({
+        env: { NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED: 'true' },
+        respond: count => count === 1
+            ? new Response(null, { status: 429, headers: { 'Retry-After': '3' } })
+            : new Response(null, { status: 204 }),
+    })
+    telemetry.captureEvent('first')
+    await advance(1_000)
+    assert.equal(requests.length, 1)
+
+    telemetry.captureEvent('second')
+    listeners.get('pagehide')()
+    await advance(2_999)
+    assert.equal(requests.length, 1)
+
+    await advance(1)
+    assert.equal(requests.length, 3)
+    assert.deepEqual(requests[1].body, requests[0].body)
+    assert.equal(requests[2].body.events[0].name, 'second')
+})
+
+test('honors an HTTP-date Retry-After and stops after two retries', async () => {
+    const { telemetry, requests, advance } = browser({
+        env: { NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED: 'true' },
+        respond: (count, now) => new Response(null, {
+            status: 429,
+            headers: count === 1 ? { 'Retry-After': new Date(now + 5000).toUTCString() } : {},
+        }),
+    })
+    telemetry.captureEvent('persistent_throttle')
+    await advance(5_999)
+    assert.equal(requests.length, 1)
+    await advance(1)
+    assert.equal(requests.length, 2)
+    await advance(30_000)
+    assert.equal(requests.length, 3)
+    assert(requests.every(request => request.body.events[0].name === 'persistent_throttle'))
+})
+
+test('bounds the bytes retained during backoff', async () => {
+    const { telemetry, requests, advance } = browser({
+        env: { NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED: 'true' },
+        respond: count => count === 1
+            ? new Response(null, { status: 429, headers: { 'Retry-After': '10' } })
+            : new Response(null, { status: 204 }),
+    })
+    telemetry.captureEvent('throttled')
+    await advance(1_000)
+    for (let i = 0; i < 12; i++) {
+        telemetry.captureEvent('queued', { padding: 'é'.repeat(3500) })
+        await advance(500)
+    }
+    assert.equal(requests.length, 1)
+    await advance(4_000)
+    const forwarded = requests.slice(1).map(request => JSON.stringify(request.body))
+    assert(forwarded.length > 1)
+    assert(forwarded.reduce((bytes, body) => bytes + Buffer.byteLength(body), 0) <= 48 * 1024)
+})
+
+test('deferred delivery remains silent on the timeline preview', async () => {
+    const { telemetry, window, requests, advance } = browser({
+        env: { NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED: 'true' },
+        respond: () => new Response(null, { status: 429, headers: { 'Retry-After': '2' } }),
+    })
+    telemetry.captureEvent('live_route')
+    await advance(1_000)
+    window.location.pathname = '/app/timeline'
+    await advance(10_000)
+    assert.equal(requests.length, 1)
 })
 
 test('the bridge resolves mainnet by default and selects testnet by key on the production host', () => {

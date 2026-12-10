@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { isIP } from 'node:net'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { isAxiomIngestionEnabled, resolveAxiomIngestionTarget } from '../../lib/axiom-config.cjs'
 
@@ -7,28 +8,66 @@ export const config = { api: { bodyParser: { sizeLimit: '5mb' } } }
 const MAX_BATCH_RECORDS = 1000
 const MAX_BATCH_BYTES = 5 * 1024 * 1024
 const BUDGET_WINDOW_MS = 60_000
-const MAX_BATCHES_PER_WINDOW = 1200
-const MAX_RECORDS_PER_WINDOW = 12_000
-const MAX_BYTES_PER_WINDOW = 24 * 1024 * 1024
+const INSTANCE_LIMIT = { batches: 1200, records: 12_000, bytes: 24 * 1024 * 1024 }
+const SOURCE_LIMIT = { batches: 120, records: 2000, bytes: 6 * 1024 * 1024 }
 const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000
 const MAX_EVENT_CLOCK_SKEW_MS = 5 * 60 * 1000
 
-// Per-instance limits cover all callers, including traffic through the public reverse proxy.
-let budget = { resetsAt: 0, batches: 0, records: 0, bytes: 0 }
+type Budget = { batches: number; records: number; bytes: number }
+const emptyBudget = (): Budget => ({ batches: 0, records: 0, bytes: 0 })
+const sources = new Map<string, Budget>()
+let instanceBudget = emptyBudget()
+let resetsAt = 0
 
-function reserveIngestion(records: number, bytes: number): number {
+function sourceNetwork(req: NextApiRequest): string {
+    // The Vercel edge supplies this header. Self-hosted instances use the socket peer.
+    const edgeAddress = process.env.VERCEL === '1' ? req.headers['x-vercel-forwarded-for'] : undefined
+    const address = typeof edgeAddress === 'string' && isIP(edgeAddress)
+        ? edgeAddress
+        : req.socket?.remoteAddress || ''
+    const family = isIP(address)
+    if (family === 4) return address
+    if (family !== 6) return 'unknown'
+
+    // Normalize IPv6 spellings and group addresses on the same /64.
+    const normalized = new URL(`http://[${address.split('%')[0]}]`).hostname.slice(1, -1)
+    const [left, right] = normalized.split('::')
+    const head = left ? left.split(':') : []
+    const tail = right ? right.split(':') : []
+    const groups = right === undefined ? head : [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail]
+    if (groups.slice(0, 5).every(group => parseInt(group, 16) === 0) && parseInt(groups[5], 16) === 0xffff) {
+        const high = parseInt(groups[6], 16)
+        const low = parseInt(groups[7], 16)
+        return [high >> 8, high & 255, low >> 8, low & 255].join('.')
+    }
+    return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(':') + '::/64'
+}
+
+function canReserve(budget: Budget, limit: Budget, records: number, bytes: number): boolean {
+    return budget.batches < limit.batches
+        && budget.records + records <= limit.records
+        && budget.bytes + bytes <= limit.bytes
+}
+
+function reserveIngestion(source: string, records: number, bytes: number): number {
     const now = Date.now()
-    if (now >= budget.resetsAt) {
-        budget = { resetsAt: now + BUDGET_WINDOW_MS, batches: 0, records: 0, bytes: 0 }
+    if (now >= resetsAt) {
+        resetsAt = now + BUDGET_WINDOW_MS
+        instanceBudget = emptyBudget()
+        sources.clear()
     }
-    if (budget.batches >= MAX_BATCHES_PER_WINDOW
-        || budget.records + records > MAX_RECORDS_PER_WINDOW
-        || budget.bytes + bytes > MAX_BYTES_PER_WINDOW) {
-        return Math.ceil((budget.resetsAt - now) / 1000)
+    const sourceBudget = sources.get(source) ?? emptyBudget()
+    if (!canReserve(sourceBudget, SOURCE_LIMIT, records, bytes)
+        || !canReserve(instanceBudget, INSTANCE_LIMIT, records, bytes)) {
+        return Math.ceil((resetsAt - now) / 1000)
     }
-    budget.batches += 1
-    budget.records += records
-    budget.bytes += bytes
+    for (const budget of [sourceBudget, instanceBudget]) {
+        budget.batches += 1
+        budget.records += records
+        budget.bytes += bytes
+    }
+    // Only accepted requests allocate a bucket, so the instance cap also bounds this map.
+    sources.set(source, sourceBudget)
     return 0
 }
 
@@ -187,7 +226,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Reserve capacity before the network call so concurrent requests and failed deliveries count.
-    const retryAfter = reserveIngestion(records.length, outputBytes)
+    const retryAfter = reserveIngestion(sourceNetwork(req), records.length, outputBytes)
     if (retryAfter) {
         res.setHeader('Retry-After', String(retryAfter))
         res.status(429).end()
@@ -206,7 +245,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             const rejection = await upstream.json().catch(() => ({}))
             const columnLimit = typeof rejection.message === 'string' && rejection.message.includes('column limit')
             console.error('[Axiom] Upstream rejected telemetry', { status: upstream.status, records: records.length, columnLimit })
-            res.status(upstream.status === 429 || upstream.status === 430 ? 429 : 502).json({
+            const throttled = upstream.status === 429 || upstream.status === 430
+            const upstreamRetryAfter = upstream.headers.get('Retry-After')
+            if (throttled && upstreamRetryAfter) res.setHeader('Retry-After', upstreamRetryAfter)
+            res.status(throttled ? 429 : 502).json({
                 error: 'Axiom rejected telemetry', upstream_status: upstream.status,
                 reason: columnLimit ? 'dataset_column_limit' : 'upstream_rejection',
             })

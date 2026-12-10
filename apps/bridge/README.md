@@ -39,8 +39,15 @@ set `NEXT_PUBLIC_TELEMETRY_PROVIDER=axiom` retain their opt-in. Set
 
 The route accepts public browser diagnostics. Treat its event fields as
 untrusted in dashboards and alerts. Each server instance limits forwarding to
-1,200 batches, 12,000 records, and 24 MiB per minute. A throttled request
-receives HTTP 429 with `Retry-After`.
+1,200 batches, 12,000 records, and 24 MiB per minute. Each source IPv4 address
+or IPv6 /64 can use up to 120 batches, 2,000 records, and 6 MiB of that budget.
+Vercel supplies the source address on hosted deployments. Self-hosted deployments
+use the socket peer. A proxy that hides client addresses makes its traffic
+share one source budget. [Vercel reverse proxy guidance](https://vercel.com/docs/security/reverse-proxy)
+
+On HTTP 429, the browser honors `Retry-After` and retries a batch up to twice.
+It buffers up to 48 KiB during backoff and retains batches for waits of up to
+two minutes.
 
 ### Local browser logs
 

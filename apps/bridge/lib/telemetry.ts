@@ -10,6 +10,7 @@ type Batch = {
     meta: string
     signals: Partial<Record<Signal, string[]>>
 }
+type Delivery = { body: string; retries: number }
 
 const APP = {
     name: 'layerswap-frontend',
@@ -25,6 +26,8 @@ const endpoint = AXIOM_ENABLED
 
 // Leave room under the browser's 64 KiB keepalive budget for batch framing.
 const MAX_QUEUED_BYTES = 48 * 1024
+const MAX_RETRIES = 2
+const MAX_RETRY_WAIT_MS = 120_000
 const encoder = new TextEncoder()
 const sessionStorageKey = 'layerswap:telemetry-session'
 let session: Session | undefined
@@ -32,6 +35,10 @@ let view: string | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let queuedBytes = 0
 let batches: Batch[] = []
+let throttledUntil = 0
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+let retryBytes = 0
+let deferredDeliveries: Delivery[] = []
 
 function onTimelinePreview(): boolean {
     return /(?:^|\/)timeline\/?$/.test(window.location.pathname)
@@ -80,6 +87,56 @@ export function initTelemetry(): boolean {
     return true
 }
 
+function retryAfterMs(header: string | null, retries: number, now: number): number {
+    const value = header?.trim() ?? ''
+    const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now
+    return Number.isFinite(delay) && delay >= 0 ? Math.max(1000, delay) : 2000 * 2 ** retries
+}
+
+function drainDeferredDeliveries() {
+    retryTimer = undefined
+    const remaining = throttledUntil - Date.now()
+    const preview = onTimelinePreview()
+    if (!preview && remaining > 0 && remaining <= MAX_RETRY_WAIT_MS) {
+        retryTimer = setTimeout(drainDeferredDeliveries, remaining)
+        return
+    }
+    const pending = deferredDeliveries
+    deferredDeliveries = []
+    retryBytes = 0
+    if (preview || remaining > 0) return
+    for (const delivery of pending) sendDelivery(delivery, false)
+}
+
+function deferDelivery(delivery: Delivery) {
+    const wait = throttledUntil - Date.now()
+    const bytes = encoder.encode(delivery.body).length
+    if (wait > MAX_RETRY_WAIT_MS || retryBytes + bytes > MAX_QUEUED_BYTES) return
+    deferredDeliveries.push(delivery)
+    retryBytes += bytes
+    retryTimer ??= setTimeout(drainDeferredDeliveries, Math.max(0, wait))
+}
+
+function sendDelivery(delivery: Delivery, keepalive: boolean) {
+    if (!endpoint || onTimelinePreview()) return
+    if (Date.now() < throttledUntil) {
+        deferDelivery(delivery)
+        return
+    }
+    // Logging delivery errors would feed the console capture back into the same route.
+    void fetch(endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: delivery.body, keepalive,
+    }).then(response => {
+        if (!AXIOM_ENABLED || response.status !== 429 || onTimelinePreview()) return
+        const now = Date.now()
+        const wait = retryAfterMs(response.headers.get('Retry-After'), delivery.retries, now)
+        throttledUntil = Math.max(throttledUntil, now + wait + Math.floor(Math.random() * 250))
+        if (delivery.retries < MAX_RETRIES) {
+            deferDelivery({ body: delivery.body, retries: delivery.retries + 1 })
+        }
+    }).catch(() => {})
+}
+
 function flush(keepalive = false) {
     clearTimeout(timer)
     timer = undefined
@@ -91,11 +148,7 @@ function flush(keepalive = false) {
     for (const batch of pending) {
         const signals = Object.entries(batch.signals).map(([key, items]) => `"${key}":[${items.join(',')}]`)
         const body = `{"meta":${batch.meta},${signals.join(',')}}`
-        // Reporting network failures here would feed the console capture back
-        // into the same endpoint. Ingestion failures are logged on the server.
-        void fetch(endpoint, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive,
-        }).catch(() => {})
+        sendDelivery({ body, retries: 0 }, keepalive)
     }
 }
 

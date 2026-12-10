@@ -20,7 +20,14 @@ function harness(fetch, env = {}, clock = () => NOW) {
         process: { env: { AXIOM_INGESTION_ENABLED: 'true', AXIOM_TOKEN: 'secret', AXIOM_DATASET: 'frontend', ...env } }, fetch })
     return async (body, overrides = {}) => {
         const res = { headers: {}, setHeader(name, value) { this.headers[name] = value }, status(code) { this.statusCode = code; return this }, end() {}, json(body) { this.body = body } }
-        await exports.default({ method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body, ...overrides }, res)
+        const { headers, ...request } = overrides
+        await exports.default({
+            method: 'POST',
+            socket: { remoteAddress: '192.0.2.1' },
+            headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json', ...headers },
+            body,
+            ...request,
+        }, res)
         return res
     }
 }
@@ -64,35 +71,52 @@ test('rejects unconfigured, cross-site, malformed and oversized batches before f
     assert.equal((await post({ meta: {}, events: Array(1001).fill({}) })).statusCode, 413)
 })
 
-test('rate limits forwarding before the upstream request and resets after the window', async () => {
+test('one source can exhaust only its own forwarding budget', async () => {
     let forwarded = 0
     let now = NOW
     const post = harness(async () => {
         forwarded += 1
         return Response.json({ ingested: 1, failed: 0 })
     }, {}, () => now)
-    for (let i = 0; i < 1200; i++) assert.equal((await post(batch)).statusCode, 204)
+    for (let i = 0; i < 120; i++) assert.equal((await post(batch)).statusCode, 204)
 
     now += 10_000
-    const limited = await post(batch)
+    const limited = await post(batch, {
+        headers: { 'x-forwarded-for': '192.0.2.2', 'x-vercel-forwarded-for': '192.0.2.2' },
+    })
     assert.equal(limited.statusCode, 429)
     assert.equal(limited.headers['Retry-After'], '50')
-    assert.equal(forwarded, 1200)
+    assert.equal(forwarded, 120)
+    assert.equal((await post(batch, { socket: { remoteAddress: '0:0:0:0:0:ffff:192.0.2.1' } })).statusCode, 429)
+    assert.equal((await post(batch, { socket: { remoteAddress: '192.0.2.2' } })).statusCode, 204)
 
     now += 50_000
     assert.equal((await post(batch)).statusCode, 204)
-    assert.equal(forwarded, 1201)
+    assert.equal(forwarded, 122)
 })
 
-test('caps the total number of records forwarded per window', async () => {
+test('groups Vercel-provided IPv6 addresses by network and isolates other networks', async () => {
+    const post = harness(async () => Response.json({ ingested: 1, failed: 0 }), { VERCEL: '1' })
+    const from = address => post(batch, { headers: { 'x-vercel-forwarded-for': address } })
+    for (let i = 0; i < 120; i++) assert.equal((await from('2001:db8:0:1::1')).statusCode, 204)
+    assert.equal((await from('2001:db8:0000:0001:abcd::2')).statusCode, 429)
+    assert.equal((await from('2001:db8:0:2::1')).statusCode, 204)
+})
+
+test('caps records per source and retains the total per-instance budget', async () => {
     let forwarded = 0
     const post = harness(async () => {
         forwarded += 1
         return Response.json({ ingested: 1000, failed: 0 })
     })
     const largeBatch = { meta: {}, events: Array(1000).fill({ name: 'burst' }) }
-    for (let i = 0; i < 12; i++) assert.equal((await post(largeBatch)).statusCode, 204)
-    assert.equal((await post(batch)).statusCode, 429)
+    assert.equal((await post(largeBatch)).statusCode, 204)
+    assert.equal((await post(largeBatch)).statusCode, 204)
+    assert.equal((await post(largeBatch)).statusCode, 429)
+    for (let i = 2; i <= 11; i++) {
+        assert.equal((await post(largeBatch, { socket: { remoteAddress: `192.0.2.${i}` } })).statusCode, 204)
+    }
+    assert.equal((await post(largeBatch, { socket: { remoteAddress: '192.0.2.12' } })).statusCode, 429)
     assert.equal(forwarded, 12)
 })
 
@@ -105,8 +129,12 @@ test('charges UTF-8 bytes of the forwarded envelope including repeated metadata'
     const meta = { padding: 'é'.repeat(512 * 1024) }
     assert.equal((await post({ meta, events: Array(5).fill({}) })).statusCode, 413)
     const largeBatch = { meta, events: Array(4).fill({}) }
-    for (let i = 0; i < 5; i++) assert.equal((await post(largeBatch)).statusCode, 204)
+    assert.equal((await post(largeBatch)).statusCode, 204)
     assert.equal((await post(largeBatch)).statusCode, 429)
+    for (let i = 2; i <= 5; i++) {
+        assert.equal((await post(largeBatch, { socket: { remoteAddress: `192.0.2.${i}` } })).statusCode, 204)
+    }
+    assert.equal((await post(largeBatch, { socket: { remoteAddress: '192.0.2.6' } })).statusCode, 429)
     assert.equal(forwarded, 5)
 })
 
@@ -138,6 +166,12 @@ test('reports upstream errors and partial ingestion without exposing upstream re
     assert.equal((await harness(async () => { throw new Error('network') })(batch)).statusCode, 502)
 })
 
+test('relays the upstream Retry-After when Axiom throttles ingestion', async () => {
+    const post = harness(async () => new Response(null, { status: 429, headers: { 'Retry-After': '10' } }))
+    const response = await post(batch)
+    assert.equal(response.statusCode, 429)
+    assert.equal(response.headers['Retry-After'], '10')
+})
 
 test('ambient blocked state cannot label unrelated operations as blocked', async () => {
     const post = harness(async (_url, options) => {
