@@ -17,6 +17,7 @@ const moduleUrl = source => 'data:text/javascript,' + encodeURIComponent(source)
 const widgetModule = path => new URL(`../dist/esm/${path}.js`, import.meta.url).href
 const fixtureUrl = moduleUrl(`
   export const state = { wallet: { id:'wallet', address:'source', isActive:true, providerName:'test-wallet', provider:{}, asSourceSupportedNetworks:['A'] } }
+  export const useSelectSwapAccount = () => () => {}
   export const useSelectedAccount = () => state.wallet
   export const useSwapDataState = () => state.swap
   export const useSwapDataUpdate = () => ({

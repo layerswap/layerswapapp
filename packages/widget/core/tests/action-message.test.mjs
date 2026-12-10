@@ -42,6 +42,12 @@ const renderError = (error, overrides = {}) => renderToStaticMarkup(createElemen
   selectedSourceAddress: 'source', swapError: true, ...overrides,
 }))
 
+test('an unauthorized action asks the user to reconnect', () => {
+  const html = renderError({ cause: { code: 4100 } })
+  assert.match(html, /Wallet permission needed/)
+  assert.match(html, /Reconnect your wallet with the selected account on Optimism, then try again/)
+})
+
 test('a nested wallet RPC failure shows network recovery instead of the generic swap error', () => {
   const error = Object.assign(new Error('An unknown RPC error occurred.', {
     cause: { name: 'UnknownRpcError', code: -1, cause: {

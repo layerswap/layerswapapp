@@ -31,6 +31,7 @@ function loadSource(path, imports = {}) {
                 return req(name);
             if (name in imports) return imports[name];
             if (name === '@/lib/gases/depositTransfer') return depositTransfer;
+            if (name === '@layerswap/wallet-core/errors') return { normalizeWalletErrorCode: () => 'unknown' };
             if (name.endsWith('/TransferBlock')) return { TransferBlock: ({ children }) => React.createElement(React.Fragment, null, children) };
             if (name === '@/hooks/useHasSubmittedTransfer') return { useHasSubmittedTransfer: () => false };
             throw new Error(`Unexpected dependency: ${name} at ${path}`);
