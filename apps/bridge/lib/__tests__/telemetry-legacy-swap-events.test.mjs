@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
     createLegacySwapEventRecorder, legacyAttributesFromLifecycle, legacyAttributesFromStatus,
     legacyEventFromLifecycle, legacyEventFromStatus,
-} from '../faro-legacy-swap-events.ts'
+} from '../telemetry-legacy-swap-events.ts'
 
 test('legacy names are derived from the API status alone', () => {
     const table = {
@@ -80,7 +80,7 @@ test('the dedupe is per name and swap', () => {
     ])
 })
 
-test('a capture the Faro client rejects is not marked emitted', () => {
+test('a capture the transport rejects is not marked emitted', () => {
     let accept = false
     const r = recorder({ accept: () => accept })
     r.record('swap_pending', { swap_id: 's1' })

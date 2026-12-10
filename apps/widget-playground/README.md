@@ -4,12 +4,10 @@ Preview the swap form, fixed-destination deposit form and standalone wallet pick
 
 ## Run locally
 
-Create `apps/widget-playground/.env.local` with a Layerswap API key for the network set you want to preview.
-
-```dotenv
-NEXT_PUBLIC_LAYERSWAP_API_KEY=YOUR_LAYERSWAP_API_KEY
-NEXT_PUBLIC_API_VERSION=testnet
-```
+The playground uses the production API at `https://api.layerswap.io` and
+defaults to mainnet. For testnets, set `NEXT_PUBLIC_API_KEY` in
+`apps/widget-playground/.env.local` and restart the dev server.
+[Testnet setup](../../README.md#run-against-testnets)
 
 Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` for WalletConnect and `NEXT_PUBLIC_TON_API_KEY` for TON. From the repository root, build the local workspace packages before starting Next.js.
 

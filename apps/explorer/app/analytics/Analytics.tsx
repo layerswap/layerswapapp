@@ -11,7 +11,7 @@ import FlowSection from "./components/FlowSection";
 import AssetsTable from "./components/AssetsTable";
 import { fillTimelineGaps, fmtUsd, generatedAtLabel } from "./components/format";
 import { ApiResponse } from "@layerswap/widget-types";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, explorerVersion } from "@/lib/apiClient";
 
 const PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
     "24h": "Last 24 hours",
@@ -21,10 +21,10 @@ const PERIOD_LABELS: Record<AnalyticsPeriod, string> = {
 };
 
 const selectedNetwork: AnalyticsNetwork = {
-    name: process.env.NEXT_PUBLIC_API_VERSION === "sandbox"
+    name: explorerVersion === "sandbox"
         ? "IMMUTABLEZK_TESTNET"
         : "IMMUTABLEZK_MAINNET",
-    display_name: process.env.NEXT_PUBLIC_API_VERSION === "sandbox"
+    display_name: explorerVersion === "sandbox"
         ? "Immutable zkEVM Testnet"
         : "Immutable zkEVM",
     logo: "",
@@ -32,8 +32,7 @@ const selectedNetwork: AnalyticsNetwork = {
 
 function buildKey(period: AnalyticsPeriod) {
     const params = new URLSearchParams();
-    if (process.env.NEXT_PUBLIC_API_VERSION)
-        params.set("version", process.env.NEXT_PUBLIC_API_VERSION);
+    params.set("version", explorerVersion);
     params.set("period", period);
     return `/explorer/analytics?${params.toString()}`;
 }

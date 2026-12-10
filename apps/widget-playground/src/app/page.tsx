@@ -4,6 +4,7 @@ import { ConfigProvider } from "@/context/ConfigContext";
 import "@/styles/globals.css";
 import { SettingsProvider } from '@/context/settings';
 import { getSettings } from '@layerswap/widget';
+import { playgroundApiKey } from '@/lib/apiConfig';
 
 type Settings = Awaited<ReturnType<typeof getSettings>>
 
@@ -11,16 +12,15 @@ type Settings = Awaited<ReturnType<typeof getSettings>>
 const SETTINGS_TTL_MS = 5 * 60 * 1000
 let cachedSettings: { at: number, value: Settings } | undefined
 
-async function getCachedSettings(apiKey: string | undefined): Promise<Settings> {
+async function getCachedSettings(): Promise<Settings> {
     if (cachedSettings && Date.now() - cachedSettings.at < SETTINGS_TTL_MS) return cachedSettings.value
-    const value = await getSettings(apiKey as string)
+    const value = await getSettings(playgroundApiKey)
     if (value) cachedSettings = { at: Date.now(), value }
     return value
 }
 
 export default async function Home() {
-    const apiKey = process.env.NEXT_PUBLIC_LAYERSWAP_API_KEY
-    const settings = await getCachedSettings(apiKey)
+    const settings = await getCachedSettings()
     return (
         <ConfigProvider>
             <SettingsProvider data={settings}>

@@ -19,15 +19,10 @@ Layerswap's web interface and packages for cross-chain token transfers.
 
 ## Local development
 
-Use Node.js 24 and pnpm 10.20.0. To run the bridge against testnets, create `apps/bridge/.env.local` with the following settings.
-
-```dotenv
-NEXT_PUBLIC_LS_API=https://api-dev.layerswap.cloud/
-NEXT_PUBLIC_API_VERSION=testnet
-NEXT_PUBLIC_API_KEY=testnet
-```
-
-Use `mainnet` for both the version and key when targeting mainnets. From the repository root, install dependencies, build the libraries and start the bridge.
+Use Node.js 24 and pnpm 10.20.0. The bridge, explorer, and widget playground
+default to mainnet on the production API at `https://api.layerswap.io`. From
+the repository root, install dependencies, build the libraries, and start the
+bridge.
 
 ```sh
 pnpm install
@@ -35,12 +30,27 @@ pnpm build:packages
 pnpm dev
 ```
 
+Use `pnpm dev:explorer` to run the explorer.
+
 To work on one package, pnpm's trailing `...` filter includes its workspace dependencies. For example, these commands build the JavaScript loader and run its tests.
 
 ```sh
 pnpm --filter @layerswap/widget-js... build
 pnpm --filter @layerswap/widget-js test
 ```
+
+## Run against testnets
+
+Add the testnet key to the `.env.local` file for the app you want to run
+(`apps/bridge`, `apps/explorer`, or `apps/widget-playground`), then restart
+its dev server.
+
+```dotenv
+NEXT_PUBLIC_API_KEY=Dz1jVir9WUD0gBWoGbOmS1oe5K4985SGptaZXjF4z9VVrvO5nC9q55h8TE/3CIESRxWdYVpPnz/H2BogL2eG+A
+```
+
+Mainnet and testnet share `https://api.layerswap.io`. The key selects the network.
+Remove the override to use the built-in mainnet key.
 
 ## Apps and examples
 

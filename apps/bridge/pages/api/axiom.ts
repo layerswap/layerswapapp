@@ -34,10 +34,6 @@ function queryString(value: unknown): string | undefined {
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
-    if (process.env.NEXT_PUBLIC_TELEMETRY_PROVIDER !== 'axiom') {
-        res.status(404).end()
-        return
-    }
     res.setHeader('Cache-Control', 'no-store')
     if (req.method !== 'POST') {
         res.setHeader('Allow', 'POST')
