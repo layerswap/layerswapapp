@@ -27,3 +27,18 @@ test('route headers do not depend on the Next phase', async () => {
     )
     for (const routes of perPhase) assert.deepEqual(routes, perPhase[0])
 })
+
+test('the browser flag follows the server opt-in and valid Axiom credentials', () => {
+    const credentials = { AXIOM_TOKEN: 'token', AXIOM_DATASET: 'frontend' }
+    const browserEnv = env => buildConfig(env).env
+    assert.equal(browserEnv(credentials).NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED, 'false')
+    assert.equal(browserEnv({ AXIOM_INGESTION_ENABLED: 'true' }).NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED, 'false')
+    assert.equal(browserEnv({ ...credentials, AXIOM_INGESTION_ENABLED: 'true', AXIOM_EDGE: 'invalid' }).NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED, 'false')
+    assert.equal(browserEnv({ ...credentials, NEXT_PUBLIC_TELEMETRY_PROVIDER: 'axiom' }).NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED, 'true')
+    assert.equal(browserEnv({ ...credentials, NEXT_PUBLIC_TELEMETRY_PROVIDER: 'axiom', AXIOM_INGESTION_ENABLED: 'false' }).NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED, 'false')
+
+    const enabled = browserEnv({ ...credentials, AXIOM_INGESTION_ENABLED: 'true' })
+    assert.equal(enabled.NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED, 'true')
+    assert.equal(Object.hasOwn(enabled, 'AXIOM_TOKEN'), false)
+    assert.equal(Object.hasOwn(enabled, 'AXIOM_DATASET'), false)
+})

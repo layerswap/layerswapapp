@@ -1,10 +1,36 @@
 import { Buffer } from 'node:buffer'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { isAxiomIngestionEnabled, resolveAxiomIngestionTarget } from '../../lib/axiom-config.cjs'
 
 export const config = { api: { bodyParser: { sizeLimit: '5mb' } } }
 
 const MAX_BATCH_RECORDS = 1000
 const MAX_BATCH_BYTES = 5 * 1024 * 1024
+const BUDGET_WINDOW_MS = 60_000
+const MAX_BATCHES_PER_WINDOW = 1200
+const MAX_RECORDS_PER_WINDOW = 12_000
+const MAX_BYTES_PER_WINDOW = 24 * 1024 * 1024
+const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000
+const MAX_EVENT_CLOCK_SKEW_MS = 5 * 60 * 1000
+
+// Per-instance limits cover all callers, including traffic through the public reverse proxy.
+let budget = { resetsAt: 0, batches: 0, records: 0, bytes: 0 }
+
+function reserveIngestion(records: number, bytes: number): number {
+    const now = Date.now()
+    if (now >= budget.resetsAt) {
+        budget = { resetsAt: now + BUDGET_WINDOW_MS, batches: 0, records: 0, bytes: 0 }
+    }
+    if (budget.batches >= MAX_BATCHES_PER_WINDOW
+        || budget.records + records > MAX_RECORDS_PER_WINDOW
+        || budget.bytes + bytes > MAX_BYTES_PER_WINDOW) {
+        return Math.ceil((budget.resetsAt - now) / 1000)
+    }
+    budget.batches += 1
+    budget.records += records
+    budget.bytes += bytes
+    return 0
+}
 
 const signalTypes = {
     logs: 'log',
@@ -33,8 +59,19 @@ function queryString(value: unknown): string | undefined {
     return typeof value === 'string' && value.length <= 256 ? value : undefined
 }
 
+function eventTime(value: unknown, receivedAt: number): string {
+    const timestamp = typeof value === 'string' && value.length <= 64 ? Date.parse(value) : NaN
+    const withinWindow = timestamp >= receivedAt - MAX_EVENT_AGE_MS
+        && timestamp <= receivedAt + MAX_EVENT_CLOCK_SKEW_MS
+    return new Date(withinWindow ? timestamp : receivedAt).toISOString()
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
     res.setHeader('Cache-Control', 'no-store')
+    if (!isAxiomIngestionEnabled(process.env)) {
+        res.status(404).end()
+        return
+    }
     if (req.method !== 'POST') {
         res.setHeader('Allow', 'POST')
         res.status(405).end()
@@ -66,44 +103,46 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return
     }
 
-    const token = process.env.AXIOM_TOKEN
-    const dataset = process.env.AXIOM_DATASET
-    const edge = process.env.AXIOM_EDGE || 'https://us-east-1.aws.edge.axiom.co'
-    if (!token || !dataset || !['https://us-east-1.aws.edge.axiom.co', 'https://eu-central-1.aws.edge.axiom.co'].includes(edge)) {
+    const target = resolveAxiomIngestionTarget(process.env)
+    if (!target) {
         res.status(503).json({ error: 'Axiom is not configured' })
         return
     }
+    const { token, dataset, edge } = target
 
     const body: unknown = req.body
     if (!isRecord(body) || !isRecord(body.meta)) {
         res.status(400).end()
         return
     }
-    const receivedAt = new Date().toISOString()
+    const receivedAtMs = Date.now()
+    const receivedAt = new Date(receivedAtMs).toISOString()
+    const session = isRecord(body.meta.session) ? body.meta.session : {}
+    const context = isRecord(session.attributes) ? session.attributes : {}
+    const metaJson = JSON.stringify(body.meta)
     const records: string[] = []
-    let outputBytes = 0
+    let outputBytes = 1 // Array brackets and delimiters are included in the upstream byte budget.
     // Metadata is repeated per record, so the request size does not bound output.
     const addRecord = (type: string, payload: Record<string, unknown>): boolean => {
         if (records.length >= MAX_BATCH_RECORDS) return false
-        const session = isRecord(body.meta) && isRecord(body.meta.session) ? body.meta.session : {}
         const attributes = isRecord(payload.attributes) ? payload.attributes : {}
-        const context = isRecord(session.attributes) ? session.attributes : {}
         const dimensions: Record<string, string | number | boolean> = {}
         for (const key of QUERY_ATTRIBUTES) {
             const value = attributes[key]
-            if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+            if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) {
                 dimensions[key] = value
+            } else {
+                const bounded = queryString(value)
+                if (bounded !== undefined) dimensions[key] = bounded
             }
         }
-        const timestamp = typeof payload.timestamp === 'string' && Number.isFinite(Date.parse(payload.timestamp))
-            ? payload.timestamp : receivedAt
         const record = JSON.stringify({
             ...dimensions,
             journey_id: queryString(attributes.journey_id ?? context.journey_id),
             swap_id: queryString(attributes.swap_id ?? context.swap_id),
-            _time: timestamp, received_at: receivedAt, type,
+            _time: eventTime(payload.timestamp, receivedAtMs), received_at: receivedAt, type,
             name: queryString(payload.name), session_id: queryString(session.id),
-            payload_json: JSON.stringify(payload), meta_json: JSON.stringify(body.meta),
+            payload_json: JSON.stringify(payload), meta_json: metaJson,
         })
         outputBytes += Buffer.byteLength(record, 'utf8') + 1
         if (outputBytes > MAX_BATCH_BYTES) return false
@@ -144,6 +183,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     if (!records.length) {
         res.status(400).end()
+        return
+    }
+
+    // Reserve capacity before the network call so concurrent requests and failed deliveries count.
+    const retryAfter = reserveIngestion(records.length, outputBytes)
+    if (retryAfter) {
+        res.setHeader('Retry-After', String(retryAfter))
+        res.status(429).end()
         return
     }
 
