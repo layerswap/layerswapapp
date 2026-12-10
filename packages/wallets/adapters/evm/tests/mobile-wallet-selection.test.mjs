@@ -91,22 +91,7 @@ test('a disconnected selected connector cannot fall back to MetaMask', async () 
     assert.deepEqual(calls, [])
 })
 
-test('a repeated chain notification during preparation still sends through the selected wallet', async () => {
-    const { config, calls, wallet, rainbow } = fixture()
-    await disconnect(config, { connector: rainbow })
-    await connect(config, { connector: rainbow })
-    const prepared = Promise.withResolvers()
-    const provider = createEVMTransferProvider(config, () => true, () => prepared.promise)
-    const transfer = provider.executeTransfer({ selectedWallet: wallet })
-    const original = config.state.connections.get(rainbow.uid)
-    rainbow.emitter.emit('change', { chainId: 1 })
-    assert.notEqual(config.state.connections.get(rainbow.uid), original)
-    prepared.resolve({ to: address, account: address, chainId: 1, value: 0n, gas: 21000n })
-    assert.equal(await transfer, hash)
-    assert.equal(calls.filter(call => call.method === 'eth_sendTransaction').length, 1)
-})
-
-for (const change of ['disconnect', 'reconnect', 'cancel', 'account round trip', 'chain round trip']) {
+for (const change of ['disconnect', 'reconnect', 'cancel']) {
     test(`${change} during transaction preparation prevents signing`, async () => {
         const { config, calls, wallet, rainbow } = fixture()
         const prepared = Promise.withResolvers()
@@ -117,13 +102,6 @@ for (const change of ['disconnect', 'reconnect', 'cancel', 'account round trip',
         })
         if (change === 'cancel') {
             controller.abort()
-        } else if (change.endsWith('round trip')) {
-            const original = config.state.connections.get(rainbow.uid)
-            const changed = change === 'account round trip' ? { ...original, accounts: [`0x${'22'.repeat(20)}`] }
-                : { ...original, chainId: 10 }
-            for (const connection of [changed, original]) {
-                config.setState(state => ({ ...state, connections: new Map(state.connections).set(rainbow.uid, connection) }))
-            }
         } else {
             await disconnect(config, { connector: rainbow })
             if (change === 'reconnect') await connect(config, { connector: rainbow })

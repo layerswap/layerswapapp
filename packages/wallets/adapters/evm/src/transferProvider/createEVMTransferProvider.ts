@@ -2,7 +2,6 @@ import { TransferProvider, TransferProps, LayerswapNetwork } from "@layerswap/wi
 import { sendTransaction, Config } from '@wagmi/core'
 import { toTransferError } from "./toTransferError"
 import { resolveWalletConnector } from '../service/resolveWalletConnector'
-import { getWalletCapabilityService } from './walletCapabilities'
 
 type TransactionBuilder = (params: TransferProps) => Promise<any>
 
@@ -19,11 +18,10 @@ export function createEVMTransferProvider(
 
             try {
                 const connector = resolveWalletConnector(config, selectedWallet)
-                const connections = getWalletCapabilityService(config)
-                const connectionVersion = connections.getConnectionVersion(connector.uid)
+                const connection = config.state.connections.get(connector.uid)
                 const tx = await buildTransaction(params)
                 const liveConnector = resolveWalletConnector(config, selectedWallet)
-                if (liveConnector !== connector || connections.getConnectionVersion(liveConnector.uid) !== connectionVersion) {
+                if (config.state.connections.get(liveConnector.uid) !== connection) {
                     throw Object.assign(new Error('The selected wallet connection changed. Please try again.'), { code: 4900 })
                 }
                 params.onWalletPrompt?.()

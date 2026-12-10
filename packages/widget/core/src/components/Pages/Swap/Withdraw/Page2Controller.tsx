@@ -7,6 +7,7 @@ import { useWithdrawalProvider } from '@/hooks/useWithdrawalProvider';
 import { WithdrawalProvider } from '@/context/withdrawalContext';
 import { useSwapDataState } from '@/context/swap';
 import { useResolvedSwapStatus } from '@/hooks/useResolvedSwapStatus';
+import { useEffect } from 'react';
 import { useWithdrawBalance } from './Withdraw';
 import { useSourceWalletSupport, useWalletWithdrawalController } from './Wallet';
 import { useManualWithdrawController } from './ManualWithdraw';
@@ -53,11 +54,23 @@ function WalletController(props: Props) {
     const { swapDetails, refuel } = useSwapDataState();
     const active = useResolvedSwapStatus().showWithdrawScreen;
     const balance = useWithdrawBalance(active, props.onAdjustAmount);
-    const { unsupported } = useSourceWalletSupport(
+    const { provider, wallets, selectedSourceAccount: account, unsupported } = useSourceWalletSupport(
         props.swapBasicData.source_network,
     );
     // An incompatible wallet's balance is irrelevant; keep its recovery reachable.
     const balanceBlocked = balance.blocked && !unsupported;
+    useEffect(() => {
+        if (!active || !account) return;
+        const wallet = wallets.find(
+            (wallet) =>
+                wallet.id === account.id &&
+                wallet.addresses.some(
+                    (address) =>
+                        address.toLowerCase() === account.address.toLowerCase(),
+                ),
+        );
+        if (wallet) provider?.switchAccount?.(wallet, account.address);
+    }, [active, account?.address, props.swapBasicData.source_network.name]);
     const model = useWalletWithdrawalController(
         {
             swapBasicData: props.swapBasicData,

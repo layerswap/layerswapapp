@@ -3,7 +3,7 @@ import { useSwapDataUpdate } from '@/context/swap';
 import { ProgressPanelView } from '../Presentation/ProgressPanelView';
 import { getWalletProgress } from '../Presentation/walletProgress';
 import { useWalletWithdrawalState } from '@/context/withdrawalContext';
-import { ButtonWrapper, ConnectWalletView, getSendTransactionPresentation } from '../Presentation/WalletActionsView';
+import { ConnectWalletView, getSendTransactionPresentation } from '../Presentation/WalletActionsView';
 import { FC, Suspense, useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { SwapBasicData } from "@/lib/apiClients/layerSwapApiClient";
 import { WithdrawalProvider } from "@/context/withdrawalContext";
@@ -15,8 +15,7 @@ import { useConnectWalletController, useSendTransactionController } from "./Comm
 import { GaslessSigner } from "./Common/depositExecution";
 import { useInitialSettings, useSettingsState } from "@/context/settings";
 import { useBalance } from "@/lib/balances/useBalance";
-import { TransferProps, type Wallet } from "@layerswap/widget-types";
-import type { AccountIdentity } from "@layerswap/wallet-core/types";
+import { TransferProps } from "@layerswap/widget-types";
 import { useActionMessage } from "./Common/actionMessage";
 import { ActionMessages } from "../messages/TransactionMessages";
 import { useTransfer } from "@/hooks/useTransfer";
@@ -34,7 +33,7 @@ import { normalizeWalletErrorCode } from '@layerswap/wallet-core/errors';
 import { isUserRejection } from "./Common/isUserRejection";
 import { useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { useWithdrawalScope } from '../useWithdrawalExecution';
-import { assertSourceWalletReady, isSourceWalletReady, withdrawalSelectionKey } from '../withdrawalHelpers';
+import { withdrawalSelectionKey } from '../withdrawalHelpers';
 import { UnsupportedSourceWallet } from './UnsupportedSourceWallet';
 
 type Props = {
@@ -46,10 +45,18 @@ type Props = {
     showProgress?: boolean
 };
 export const WalletTransferAction: FC<Props> = ({ swapData, swapId, refuel, onWalletWithdrawalSuccess, onCancelWithdrawal, showProgress }) => {
-    const definition = useWithdrawalProvider(swapData.source_network);
-    const { selectedSourceAccount, wallet } = useSourceWalletSupport(swapData.source_network);
-    // Specialized withdrawals bypass the shared wallet controller.
-    useSourceAccountSynchronization(wallet, selectedSourceAccount, swapData.source_network, !!definition);
+    const { source_network } = swapData
+
+    const { provider, wallets } = useWallet(source_network, "withdrawal")
+    const selectedSourceAccount = useSelectedAccount("from", source_network?.name);
+
+    useEffect(() => {
+        const selectedWallet = wallets.find(w => w.id === selectedSourceAccount?.id && w.addresses.some(a => a.toLowerCase() === selectedSourceAccount.address.toLowerCase()))
+        if (selectedSourceAccount && selectedWallet && provider?.switchAccount) {
+            provider?.switchAccount(selectedWallet, selectedSourceAccount.address)
+        }
+    }, [selectedSourceAccount?.address, source_network?.name])
+
     return <>
         {
             swapData &&
@@ -67,8 +74,7 @@ export const WalletTransferAction: FC<Props> = ({ swapData, swapId, refuel, onWa
 export function useSourceWalletSupport(source_network: SwapBasicData['source_network']) {
     const selectedSourceAccount = useSelectedAccount("from", source_network.name);
     const { wallets, provider } = useWallet(source_network, "withdrawal")
-    const wallet = (selectedSourceAccount?.provider?.connectedWallets ?? wallets)
-        .find(w => w.id === selectedSourceAccount?.id && w.withdrawalSupportedNetworks?.includes(source_network?.name))
+    const wallet = wallets.find(w => w.id === selectedSourceAccount?.id && w.withdrawalSupportedNetworks?.includes(source_network?.name))
     // The account can restore before its provider publishes the connected wallet.
     // useWallet's network provider may belong to another account, so check the
     // selected account's own snapshot before treating a missing wallet as unsupported.
@@ -76,33 +82,7 @@ export function useSourceWalletSupport(source_network: SwapBasicData['source_net
     const selectedProviderReady = isProviderHydrated(selectedProvider)
         && selectedProvider.pendingSessionRestore !== true
     const unsupported = !wallet && !!selectedSourceAccount && selectedProviderReady
-    return { selectedSourceAccount, wallets, provider: wallet ? selectedProvider ?? provider : provider, wallet, unsupported }
-}
-
-function useSourceAccountSynchronization(wallet: Wallet | undefined, account: AccountIdentity | undefined,
-    network: SwapBasicData['source_network'], active: boolean) {
-    const accountMismatch = !!wallet && !!account && !isSourceWalletReady(wallet, account, network);
-    const [accountSwitchError, setAccountSwitchError] = useState<Error>();
-    const provider = account?.provider;
-    const canSwitchAccount = !!provider?.switchAccount;
-    // Provider snapshots rebind methods even when the selected account is unchanged.
-    useEffect(() => {
-        setAccountSwitchError(undefined);
-        const switchAccount = provider?.switchAccount;
-        if (!active || !accountMismatch || !switchAccount) return;
-        let cancelled = false;
-        const synchronizeAccount = async () => {
-            try {
-                await switchAccount.call(provider, wallet, account.address);
-            } catch (error) {
-                if (!cancelled) setAccountSwitchError(error instanceof Error ? error : new Error('Could not switch wallet account'));
-            }
-        };
-        void synchronizeAccount();
-        return () => { cancelled = true; };
-    }, [active, accountMismatch, canSwitchAccount, account?.id,
-        account?.address, account?.providerName, wallet?.address, wallet?.isActive]);
-    return { accountMismatch, accountSwitchError };
+    return { selectedSourceAccount, wallets, provider, wallet, unsupported }
 }
 
 export function useWalletWithdrawalController({
@@ -144,26 +124,15 @@ export function useWalletWithdrawalController({
     const hasMultiStepHandler = !!provider?.multiStepHandlers?.some(handler => handler.supportedNetworks.includes(source_network?.name))
     const transfer = useTransferTokenController({ swapData: swapBasicData, refuel, chainId: Number(networkChainId), savedTransactionHash }, active && !!wallet && !sameAccountMismatch && !hasMultiStepHandler);
     const send = useSendTransactionController(transfer.sendProps, active && !!wallet && !sameAccountMismatch && !hasMultiStepHandler);
+    const needsReconnect = send.error && normalizeWalletErrorCode(transfer.sendProps.walletError) === 'unauthorized';
+    const connection = useConnectWalletController({}, needsReconnect ? wallet : undefined);
     const hasSubmittedTransfer = useHasSubmittedWalletTransaction();
     const observingSubmission = send.pendingSubmission || send.submissionAccepted || hasSubmittedTransfer;
-    const { accountMismatch, accountSwitchError } = useSourceAccountSynchronization(
-        wallet, selectedSourceAccount, source_network, active && !observingSubmission,
-    );
-    const needsReconnect = (send.error && normalizeWalletErrorCode(transfer.sendProps.walletError) === 'unauthorized')
-        || (accountMismatch && (!!accountSwitchError || !provider?.switchAccount));
-    const connection = useConnectWalletController({}, needsReconnect ? wallet : undefined);
     const reconnectAction = !observingSubmission && !send.loading && needsReconnect && wallet
         ? <ConnectWalletView {...connection}>Reconnect wallet</ConnectWalletView> : undefined;
     const presentation = getSendTransactionPresentation({ ...send, reconnectAction });
     let controls: ReactNode = presentation.controls;
-    if (!observingSubmission && accountMismatch && selectedSourceAccount) {
-        controls = <>
-            <ActionMessages.WalletMismatchMessage address={selectedSourceAccount.address} network={source_network}
-                details={accountSwitchError?.message ?? 'Select the source account in your wallet before confirming.'} />
-            {reconnectAction ?? <ButtonWrapper isDisabled>Switching account…</ButtonWrapper>}
-        </>;
-    }
-    if (!observingSubmission && transfer.rpcMessage) controls = <>{transfer.rpcMessage}{reconnectAction}</>;
+    if (!observingSubmission && !reconnectAction && transfer.rpcMessage) controls = transfer.rpcMessage;
     if (!observingSubmission && !wallet) {
         const connect = <ConnectWalletView {...connection} />;
         const walletName = selectedSourceAccount?.displayName || selectedSourceAccount?.providerName || 'The selected wallet';
@@ -274,17 +243,14 @@ export function useTransferTokenController({
     const { networks } = useSettingsState()
     const networkWithTokens = networks.find(n => n.name === swapData.source_network.name)
 
-    const { provider: networkProvider, wallets } = useWallet(swapData.source_network, "withdrawal")
-    const provider = selectedSourceAccount?.provider ?? networkProvider
+    const { provider, wallets } = useWallet(swapData.source_network, "withdrawal")
     const { balances } = useBalance(active ? selectedSourceAccount?.address : undefined, networkWithTokens)
-    const wallet = (selectedSourceAccount?.provider?.connectedWallets ?? wallets).find(w => w.id === selectedSourceAccount?.id)
+    const wallet = wallets.find(w => w.id === selectedSourceAccount?.id)
     const { executeTransfer } = useTransfer()
     const { signGaslessDeposit, isGaslessSupported } = useGasless()
     // Backend observation must continue when the wallet's RPC is unavailable.
     const rpcHealth = useRpcHealth(swapData.source_network, active && !hasSubmittedTransfer)
     const rpcUnhealthy = !hasSubmittedTransfer && rpcHealth?.health.status === 'unhealthy'
-    const readiness = useRef({ wallet, rpcUnhealthy });
-    useClientLayoutEffect(() => { readiness.current = { wallet, rpcUnhealthy } }, [wallet, rpcUnhealthy]);
     const selectionKey = withdrawalSelectionKey(swapData.source_network.name, selectedSourceAccount, wallet);
     const selectionScope = useWithdrawalScope(selectionKey);
     useClientLayoutEffect(() => {
@@ -300,33 +266,24 @@ export function useTransferTokenController({
         setButtonClicked(true)
         setError(undefined)
         try {
-            const assertReady = () => {
-                signal?.throwIfAborted();
-                const signingWallet = readiness.current.wallet;
-                assertSourceWalletReady(signingWallet, selectedSourceAccount, swapData.source_network);
-                if (readiness.current.rpcUnhealthy) throw new Error('Your wallet RPC is unavailable. Check its settings before trying again.');
-                return signingWallet;
-            };
-            const signingWallet = assertReady();
             if (!depositAddress)
                 throw new Error('Missing deposit address')
             if (amount == undefined)
                 throw new Error('Missing amount')
+            if (!wallet)
+                throw new Error('No selected account')
+
             const resolvedTransferProps: TransferProps = {
                 ...transferProps,
                 token: transferProps.token ?? swapData.source_token,
-                selectedWallet: signingWallet,
-                onWalletPrompt: () => {
-                    assertReady();
-                    transferProps.onWalletPrompt?.();
-                },
+                selectedWallet: wallet,
                 network: transferProps.network ?? swapData.source_network,
                 balances,
                 userDestinationAddress: swapData.destination_address,
             }
 
             try {
-                const tx = await executeTransfer(resolvedTransferProps, signingWallet)
+                const tx = await executeTransfer(resolvedTransferProps, wallet)
 
                 if (!tx)
                     throw new Error('No transaction')
@@ -339,7 +296,7 @@ export function useTransferTokenController({
                     signal?.throwIfAborted();
                     if (!provider?.transfer) throw new Error('No provider transfer')
 
-                    const tx = await provider.transfer(resolvedTransferProps, signingWallet)
+                    const tx = await provider.transfer(resolvedTransferProps, wallet)
 
                     if (!tx)
                         throw new Error('No transaction')
@@ -369,9 +326,6 @@ export function useTransferTokenController({
         setButtonClicked(true)
         setError(undefined)
         try {
-            signal?.throwIfAborted();
-            const signingWallet = readiness.current.wallet;
-            assertSourceWalletReady(signingWallet, selectedSourceAccount, swapData.source_network);
             if (!signAction.typed_data)
                 throw new Error('Missing typed data for gasless deposit')
             if (!selectedSourceAccount?.address)
@@ -380,7 +334,7 @@ export function useTransferTokenController({
                 network: swapData.source_network,
                 address: selectedSourceAccount.address,
                 typedData: signAction.typed_data,
-                wallet: signingWallet,
+                wallet,
             })
         } catch (e) {
             if (!signal?.aborted) {
@@ -410,7 +364,6 @@ export function useTransferTokenController({
             </TransferBlock>
         ) : null,
         sendProps: {
-            isDisabled: rpcUnhealthy || (!!wallet && !isSourceWalletReady(wallet, selectedSourceAccount, swapData.source_network)),
             errorMessage,
             onClick: clickHandler,
             onSign: isGaslessSupported(swapData.source_network) ? signHandler : undefined,

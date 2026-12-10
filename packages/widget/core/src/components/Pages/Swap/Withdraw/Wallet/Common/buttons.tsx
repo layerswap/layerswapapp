@@ -38,12 +38,11 @@ import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
 import { useDepositSignatureStore, useGaslessAuthorizationStore, useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { walletRequestStore } from '@layerswap/wallet-core';
-import { normalizeWalletErrorCode } from '@layerswap/wallet-core/errors';
 import type { Wallet } from '@layerswap/widget-types';
 import { useWalletRequestRecovery } from '../../Presentation/WalletRequestRecovery';
 import { ComponentProps, FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWithdrawalExecution } from '../../useWithdrawalExecution';
-import { assertSourceWalletReady, walletWithdrawalValues, withdrawalSelectionKey } from '../../withdrawalHelpers';
+import { walletWithdrawalValues, withdrawalSelectionKey } from '../../withdrawalHelpers';
 import { reportWithdrawalError } from '../../reportWithdrawalError';
 import {
     ButtonWrapper,
@@ -77,9 +76,8 @@ export function useConnectWalletController(props: SubmitButtonProps = {}, reconn
     const { source_network } = swapBasicData || {}
     const [loading, setLoading] = useState(false)
     const [connectError, setConnectError] = useState<string>("")
-    const { provider: networkProvider } = useWallet(source_network, 'withdrawal')
+    const { provider } = useWallet(source_network, 'withdrawal')
     const selectedSourceAccount = useSelectedAccount('from', source_network?.name)
-    const provider = reconnectWallet ? selectedSourceAccount?.provider : networkProvider
     const selectSourceAccount = useSelectSwapAccount('from')
     const { connect } = useConnectModal()
     const { onSwapLifecycle } = useCallbacks()
@@ -102,14 +100,11 @@ export function useConnectWalletController(props: SubmitButtonProps = {}, reconn
 
             if (reconnectWallet?.disconnect) await reconnectWallet.disconnect()
             const wallet = await connect(provider)
-            if (reconnectWallet && wallet) {
-                const canRestoreAccount = selectedSourceAccount?.id === wallet.id
-                    && selectedSourceAccount.providerName === wallet.providerName
-                    && wallet.addresses.some(address => Address.equals(address, selectedSourceAccount.address, source_network, wallet.providerName))
-                    && (provider.switchAccount || Address.equals(wallet.address, selectedSourceAccount.address, source_network, wallet.providerName))
-                // The shared wallet controller activates the restored account before enabling confirmation.
-                selectSourceAccount({ id: wallet.id, providerName: wallet.providerName,
-                    address: canRestoreAccount ? selectedSourceAccount.address : wallet.address })
+            // Disconnect can select another wallet from the same provider.
+            if (reconnectWallet && selectedSourceAccount?.id === reconnectWallet.id
+                && wallet?.id === reconnectWallet.id && wallet.providerName === selectedSourceAccount.providerName
+                && wallet.addresses.some(address => Address.equals(address, selectedSourceAccount.address, source_network, wallet.providerName))) {
+                selectSourceAccount({ id: wallet.id, providerName: wallet.providerName, address: selectedSourceAccount.address })
             }
             onSwapLifecycle({
                 step: wallet ? 'wallet_connected' : 'wallet_connection_failed',
@@ -216,8 +211,6 @@ export function useSendTransactionController({
     const { begin: beginExecution, loading, inFlight: executionInFlight, scope: executionScope } = useWithdrawalExecution(selectionKey, acquireWalletExecution)
     const selectedWalletRef = useRef(selectedWallet)
     useClientLayoutEffect(() => { selectedWalletRef.current = selectedWallet }, [selectedWallet])
-    const executionDisabled = useRef(props.isDisabled)
-    useClientLayoutEffect(() => { executionDisabled.current = props.isDisabled }, [props.isDisabled])
     const depositTransfer = resolveDepositTransfer(getActionableDepositAction(depositActionsResponse), networkWithTokens, swapBasicData.source_token, selectedSourceAccount?.address)
     const { gasData } = useSWRGas(selectedSourceAccount?.address, networkWithTokens, swapBasicData.source_token,
         depositTransfer?.amount ?? swapBasicData.requested_amount, undefined, { enabled: active, transaction: depositTransfer?.transaction })
@@ -340,7 +333,6 @@ export function useSendTransactionController({
         })
         const requestWallet = async <T,>(request: () => Promise<T>): Promise<T> => {
             signal.throwIfAborted()
-            assertSourceWalletReady(selectedWalletRef.current, selectedSourceAccount, swapBasicData.source_network)
             setWalletRequestSequence(walletRequestStore.getSnapshot()?.sequence ?? 0)
             setWalletRequestPending(true)
             try {
@@ -375,8 +367,9 @@ export function useSendTransactionController({
             if (!selectedSourceAccount) {
                 throw new Error('Selected source account is undefined')
             }
-            if (executionDisabled.current) return
-            assertSourceWalletReady(selectedWallet, selectedSourceAccount, swapBasicData.source_network)
+            if (!selectedWallet?.isActive) {
+                throw new Error('Wallet is not active')
+            }
 
             setWalletRequestPending(false)
             setActionStateText(undefined)
@@ -648,10 +641,6 @@ export function useSendTransactionController({
                 return
             }
             if (e instanceof NetworkSwitchError) {
-                if (onWalletActionError && normalizeWalletErrorCode(e.cause) === 'unauthorized') {
-                    onWalletActionError(e.cause)
-                    return
-                }
                 // Keep the prepared swap intact; retry refreshes it before asking the wallet again.
                 setNetworkSwitch({ isPending: false, isError: true, error: e })
                 return
@@ -716,7 +705,6 @@ export function useSendTransactionController({
     }
 
     const retryGasless = () => {
-        if (executionDisabled.current) return
         onSwapLifecycle({
             step: 'retry_requested',
             stage: 'wallet_action',
@@ -733,7 +721,7 @@ export function useSendTransactionController({
     const switchToStandard = () => {
         // A signature or submission can arrive after render but before this click.
         // Keep the preference and existing swap intact while either can move funds.
-        if (executionDisabled.current || executionInFlight.current || hasRecordedWalletAction() || hasSwapExecutionProgress({
+        if (executionInFlight.current || hasRecordedWalletAction() || hasSwapExecutionProgress({
             swapDetails,
             depositActions,
             gaslessAuthorization,
@@ -777,7 +765,7 @@ export function useSendTransactionController({
             submissionTimedOut,
             submissionAccepted: !!storedWalletTransaction?.hash || acceptedBatch,
             walletExecutionStarted: walletExecutionStarted,
-            isDisabled: props.isDisabled || !!storedWalletTransaction?.hash,
+            isDisabled: !!storedWalletTransaction?.hash,
             networkSwitch: networkSwitch,
             walletRequestRecovery,
             sourceNetworkName: swapBasicData.source_network.display_name,
