@@ -20,6 +20,7 @@ export type WalletSnapshot = {
 }
 
 export type WalletCapabilityService = {
+    getConnectionVersion(uid: string): number
     getCapabilities(context: WalletCapabilityContext, options?: { fresh?: boolean }): Promise<WalletCapabilities>
     readWalletSnapshot(context: WalletCapabilityContext): WalletSnapshot
     assertLiveWalletUnchanged(context: WalletCapabilityContext, original: WalletSnapshot): Promise<void>
@@ -278,6 +279,7 @@ export function getWalletCapabilityService(config: Config): WalletCapabilityServ
     }
 
     const service: WalletCapabilityService = {
+        getConnectionVersion: uid => connectionVersions.get(uid) ?? 0,
         getCapabilities: getWalletCapabilities,
         readWalletSnapshot,
         assertLiveWalletUnchanged,

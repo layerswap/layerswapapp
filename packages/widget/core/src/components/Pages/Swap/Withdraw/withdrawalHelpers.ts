@@ -2,6 +2,18 @@ import type { NetworkRoute, Wallet } from '@layerswap/widget-types';
 import type { AccountIdentity } from '@layerswap/wallet-core/types';
 import type { SwapBasicData } from '@/lib/apiClients/layerSwapApiClient';
 import type { SwapFormValues } from '../Form/SwapFormValues';
+import { Address } from '@/lib/address/Address';
+
+export function isSourceWalletReady(wallet: Wallet | undefined, account: AccountIdentity | undefined, network: SwapBasicData['source_network']): boolean {
+    return !!wallet?.isActive && !!account && wallet.id === account.id
+        && Address.equals(wallet.address, account.address, network, wallet.providerName);
+}
+
+export function assertSourceWalletReady(wallet: Wallet | undefined, account: AccountIdentity | undefined, network: SwapBasicData['source_network']): asserts wallet is Wallet {
+    if (!isSourceWalletReady(wallet, account, network)) {
+        throw new Error('Select the source account in your wallet, then try again.');
+    }
+}
 
 export function withdrawalSelectionKey(networkName: string, account: AccountIdentity | undefined, wallet: Wallet | undefined): string {
     return JSON.stringify([

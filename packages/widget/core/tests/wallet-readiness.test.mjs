@@ -188,7 +188,7 @@ test('delayed restoration keeps connect available and never reports an unsupport
 
   state.account = { ...state.account, provider: { id: 'selected-provider', ready: true } }
   state.walletState = { ...state.walletState, wallets: [{
-    id: 'selected-wallet', providerName: 'selected-provider',
+    id: 'selected-wallet', address: 'source', isActive: true, providerName: 'selected-provider',
     withdrawalSupportedNetworks: [sourceNetwork.name], chainId: '1',
   }] }
   await render()
@@ -226,7 +226,7 @@ for (const reason of ['rpc_unhealthy', 'wallet_unsupported_for_network', 'same_a
   for (const receipt of ['hash', 'accepted-without-hash', 'pending']) {
     test(`${reason} cannot replace execution controls while ${receipt} exists`, async () => {
       state.account = { ...state.account, provider: { id: 'selected-provider', ready: true } }
-      state.walletState.wallets = [{ id: 'selected-wallet', withdrawalSupportedNetworks: [sourceNetwork.name] }]
+      state.walletState.wallets = [{ id: 'selected-wallet', address: 'source', isActive: true, withdrawalSupportedNetworks: [sourceNetwork.name] }]
       if (reason === 'rpc_unhealthy') state.rpcUnhealthy = true
       if (reason === 'wallet_unsupported_for_network') state.walletState.wallets = []
       if (reason === 'same_account_required') state.initialSettings.sameAccountNetwork = sourceNetwork.name
@@ -291,7 +291,7 @@ test('changing a mounted boundary reason reports the new visible block once', as
 for (const newlyConnected of [false, true]) {
   test(`unsupported Passport recovers through explicit ${newlyConnected ? 'new connection' : 'connected wallet'} selection`, async () => {
     const compatibleWallet = {
-      id: 'MetaMask', address: 'compatible-source', providerName: 'EVM',
+      id: 'MetaMask', address: 'compatible-source', isActive: true, providerName: 'EVM',
       withdrawalSupportedNetworks: [sourceNetwork.name],
     }
     const passport = { id: 'Passport', address: 'passport-source', isNotAvailable: true }
