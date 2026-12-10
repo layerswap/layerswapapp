@@ -1,22 +1,12 @@
+# Layerswap bridge
 
-<br />
-<div align="left">
-  <h1 align="left">UI for Layerswap web application</h1>
-</div>
- 
-This repository contains implementation of Layerswap UI
+The Next.js Pages Router app that serves the Layerswap transfer interface. It fetches settings on the server and configures the bundled widget for the selected partner and network environment.
 
+## Run locally
 
+Follow the [repository setup](../../README.md#local-development) to create `apps/bridge/.env.local`, install dependencies, build the workspace libraries and start the app with `pnpm dev`. Open the URL printed by Next.js.
 
-### Run locally
-
-
-  ```sh
-  pnpm install
-  pnpm dev
-  ```
-
-### Routes
+## Routes
 
 Pages and API routes use the normal `.tsx`, `.ts`, `.jsx`, or `.js` extensions.
 
@@ -24,15 +14,7 @@ Use a `.dev.mjs` entry for non-production tools, re-exporting the TypeScript com
 
 Pages can choose their wrapper with Next.js's `getLayout` convention. The default layout supplies the app's providers and analytics; the timeline returns its page directly so those providers never mount.
 
- 
-### Required environment variables
-
-  ```yaml
-  NEXT_PUBLIC_LS_API = https://api-dev.layerswap.cloud/
-  NEXT_PUBLIC_API_KEY = mainnet #sandbox for testnets
-  ```
-
-### Local browser logs
+## Local browser logs
 
 Unless Axiom is selected below, `pnpm dev` automatically writes browser telemetry to `apps/bridge/.next/local-logs/browser.jsonl`
 (relative to the repository root). No Faro configuration or access is needed;
@@ -56,7 +38,7 @@ Next.js server/terminal output still goes to the terminal.
 The local collector only accepts writes during `next dev`. Restart the dev server
 and reload the browser after changing this setup.
 
-### Axiom browser telemetry
+## Axiom browser telemetry
 
 Create an Axiom dataset and an API token with ingest-only access to it. Add the
 following to `apps/bridge/.env` or `.env.local`, then restart `pnpm dev` and reload
@@ -75,7 +57,7 @@ Axiom mode sends browser telemetry to Axiom instead of the local log file or Far
 collector. Verify that POST requests to `/api/axiom` return **204** and events
 appear in the dataset.
 
-### Faro browser observability (production builds)
+## Faro browser observability (production builds)
 
 Set the collector URL and restart/rebuild the app to enable browser telemetry.
 
