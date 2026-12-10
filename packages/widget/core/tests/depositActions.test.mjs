@@ -384,6 +384,7 @@ function createWorkflow({
         '@/components/Icons/FailIcon': { default: noop },
         '../../messages/Message': { default: noop },
         '@/components/Wallet/WalletModal': { useConnectModal: () => ({}) },
+        '@layerswap/wallet-core/errors': walletErrors,
         '@/context/settings': { useInitialSettings: () => ({}), useSettingsState: () => ({ networks: [network] }) },
         '@/stores/swapTransactionStore': stores,
         '@/stores/gaslessPreferenceStore': preferenceStore,
@@ -2066,6 +2067,34 @@ test('readiness failure between signature and publication prevents the transacti
     const message = flow.walletViews.ChangeNetworkMessage({ data: networkSwitch, network: 'Optimism' })
     assert.equal(message.props.header, 'Wallet disconnected')
     assert.ok(flow.calls.lifecycle.some(event => event.step === 'network_switch_failed' && event.reasonCode === 'wallet_disconnected'))
+})
+
+test('a 4100 from the source-chain check reports the wallet permission error', async t => {
+    const dom = new JSDOM('<div id="root"></div>')
+    globalThis.window = dom.window
+    globalThis.document = dom.window.document
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    const root = createRoot(document.getElementById('root'))
+    t.after(async () => {
+        await act(() => root.unmount())
+        dom.window.close()
+        delete globalThis.window
+        delete globalThis.document
+        delete globalThis.IS_REACT_ACT_ENVIRONMENT
+    })
+    const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
+    flow.network.chain_id = '10'
+    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
+    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
+    flow.state.depositActionsResponse = flow.state.apiActions
+    flow.state.ensureChain = async () => { throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
+    let transfers = 0
+    flow.state.executeTransfer = async () => { transfers++; return '0xtransaction' }
+    await act(() => root.render(createElement(flow.Component)))
+    await act(async () => flow.view.handleClick())
+    assert.equal(transfers, 0)
+    assert.equal(flow.view.networkSwitch.isError, false, 'not reported as a network switch failure')
+    assert.equal(flow.view.walletActionFeedback.error?.code, 4100)
 })
 
 test('readiness follows the prepared transaction network', async () => {

@@ -14,6 +14,12 @@ export function walletErrorMessage(
 ): WalletMessageProps | undefined {
     const networkName = network.display_name || 'the selected network';
     switch (reason) {
+        case 'unauthorized':
+            return {
+                status: 'error',
+                header: 'Wallet permission needed',
+                details: `Reconnect your wallet with the selected account on ${networkName}, then try again.`,
+            };
         case 'network_error':
             return {
                 status: 'error',

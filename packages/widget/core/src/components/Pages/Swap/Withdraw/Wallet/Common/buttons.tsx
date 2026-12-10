@@ -37,6 +37,7 @@ import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
 import { useDepositSignatureStore, useGaslessAuthorizationStore, useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { walletRequestStore } from '@layerswap/wallet-core';
+import { normalizeWalletErrorCode } from '@layerswap/wallet-core/errors';
 import { useWalletRequestRecovery } from '../../Presentation/WalletRequestRecovery';
 import { ComponentProps, FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWithdrawalExecution } from '../../useWithdrawalExecution';
@@ -630,6 +631,10 @@ export function useSendTransactionController({
                 return
             }
             if (e instanceof NetworkSwitchError) {
+                if (onWalletActionError && normalizeWalletErrorCode(e.cause) === 'unauthorized') {
+                    onWalletActionError(e.cause)
+                    return
+                }
                 // Keep the prepared swap intact; retry refreshes it before asking the wallet again.
                 setNetworkSwitch({ isPending: false, isError: true, error: e })
                 return
