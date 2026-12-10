@@ -605,7 +605,6 @@ const { default: MinMax } = loadSource('components/Input/Amount/MinMax.tsx', {
   '@/stores/usdModeStore': { useUsdModeStore: usdStore }, '@/hooks/useUsdTokenSync': { skipNextUsdSync() {} },
   '@/components/utils/formatUsdAmount': require('@layerswap/utils/common'),
   '@layerswap/utils': rounding,
-  '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
   '@/lib/amountPresets': amountPresets,
 })
 function PresetButtons() {
