@@ -36,6 +36,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
 after(() => hooks.deregister())
 const { ActionMessage } = await import('../dist/esm/components/Pages/Swap/Withdraw/Wallet/Common/actionMessage.js')
 const { ActionMessageView } = await import('../dist/esm/components/Pages/Swap/Withdraw/Presentation/ActionMessageView.js')
+const { AmountPresetChangedError } = await import('../dist/esm/lib/amountPresets.js')
 
 const renderError = (error, overrides = {}) => renderToStaticMarkup(createElement(ActionMessageView, {
   error, sourceNetwork: { display_name: 'Optimism', type: 'evm' },
@@ -86,6 +87,10 @@ test('recognized wallet failures give specific recovery guidance', () => {
 })
 
 test('wallet recovery preserves rejection, loading, gasless and unknown-error precedence', () => {
+  const updated = renderError(undefined, { swapError: new AmountPresetChangedError().message })
+  assert.match(updated, /Amount updated/)
+  assert.match(updated, /Review the updated amount and quote/)
+  assert.doesNotMatch(renderError(undefined, { swapError: 'raw RPC detail' }), /raw RPC detail/)
   assert.match(renderError({ code: 4001 }), /Transaction rejected/)
   assert.match(renderError({ code: 4001 }, { isSignatureError: true }), /Signing rejected/)
   assert.match(renderError({ code: 'NETWORK_ERROR' }, { isLoading: true }), /Confirm in wallet/)

@@ -29,7 +29,9 @@ const { preparePresetAmount } = loadSource('lib/preparePresetAmount.ts', {
   '@/hooks/useFee': { buildLimitsUrl: () => '/limits' },
   './apiClients/layerSwapApiClient': { default: class { async fetcher() { return { data: state.limits } } } },
   './extendedRoutes/registry': { resolveExtendedRoutePlan: () => undefined },
-  './extendedRoutes/transforms': {}, '@/stores/balanceStore': {}, './resolvers/resolverService': {},
+  './extendedRoutes/transforms': {},
+  '@/stores/balanceStore': { useBalanceStore: { getState: () => ({ fetchBalance: async () => ({ balances: [state.balance] }) }) } },
+  './resolvers/resolverService': { resolverService: { getGasResolver: () => ({ getGas: async () => state.fee }) } },
   './amountPresets': amountPresets,
 })
 const context = createSwapContext({
@@ -305,4 +307,26 @@ test('a one-wei reduction to Max requires review before creating the swap', asyn
   await act(async () => { state.preparation.resolve(revised); await rejected })
   assert.equal(state.created.length, 0)
   assert.equal(data.swapBasicData.requested_amount, revised)
+})
+
+
+test('Ready X Max reaches swap creation across a block change only while the reviewed STRK amount fits', async () => {
+  const strk = { symbol: 'STRK', decimals: 18 }
+  const from = { name: 'STARKNET_MAINNET', type: 'starknet', token: strk }
+  const reviewed = { ...values, from, fromAsset: strk, amount: '7815.623852064492277268',
+    amountPresetSource: amountPresets.amountPresetSource(from.name, strk.symbol, 'wallet', 'source') }
+  state.limits = { min_amount: 1, max_amount: 8295 }
+  state.balance = { network: from.name, token: strk.symbol, amount: 7815.757172831247, amountInBaseUnits: '7815757172831246569568' }
+  await act(() => updates.setSubmitedFormValues(reviewed))
+
+  // Block 19289864 raised the signing cap from 0.1307066340728356 at block 19289861.
+  state.fee = { token: strk, gas: 0.13070666672406836 / 4, maxFee: 0.13070666672406836 }
+  await act(async () => { await updates.createSwap(reviewed, {}) })
+  assert.deepEqual(state.created.map(request => request.amount), [reviewed.amount])
+
+  await act(() => updates.setSubmitedFormValues(reviewed))
+  state.fee = { token: strk, gas: 0.035, maxFee: 0.14 }
+  await act(async () => { await assert.rejects(updates.createSwap(reviewed, {}), amountPresets.AmountPresetChangedError) })
+  assert.deepEqual(state.created.map(request => request.amount), [reviewed.amount])
+  assert.ok(Number(data.swapBasicData.requested_amount) < Number(reviewed.amount))
 })

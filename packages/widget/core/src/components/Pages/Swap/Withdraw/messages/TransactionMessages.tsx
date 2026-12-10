@@ -1,6 +1,7 @@
 import { FC } from "react"
 import WalletMessage, { WalletUnknownError } from "./Message"
 import { Address } from "@/lib/address/Address"
+import { AmountPresetChangedError } from "@/lib/amountPresets"
 import type { AddressNetwork } from "@layerswap/utils"
 
 const ConfirmActionMessage: FC = () => {
@@ -62,10 +63,13 @@ const WalletMismatchMessage: FC<{ address: string; network: AddressNetwork; deta
 }
 
 const SwapErrorMessage: FC<{ message?: string }> = ({ message }) => {
+    if (message === AmountPresetChangedError.reviewMessage) {
+        return <WalletMessage status="error" header="Amount updated" details={message} />
+    }
     return <WalletMessage
         status="error"
         header='Something went wrong'
-        details={message || `Our team is informed and is now investigating the issue. Please try again later.`} />
+        details="Our team is informed and is now investigating the issue. Please try again later." />
 }
 
 const GaslessUnavailableMessage: FC<{ message?: string }> = ({ message }) => {

@@ -470,6 +470,7 @@ function createWorkflow({
     let Page2Controller
     if (walletController) {
         const messages = loadSource('../src/components/Pages/Swap/Withdraw/messages/TransactionMessages.tsx', {
+            '@/lib/amountPresets': amountPresets,
             './Message': { default: ({ header, details }) => createElement('div', null, header, details), WalletUnknownError: noop },
             '@/lib/address/Address': {},
         })

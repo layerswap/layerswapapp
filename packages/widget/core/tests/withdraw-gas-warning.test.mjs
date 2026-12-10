@@ -216,6 +216,21 @@ test('a balance covering the fee but missing its safety buffer offers Adjust amo
   assert.deepEqual(blocks(), [])
 })
 
+test('Starknet withdrawal checks the current signing cap and account reserve', async () => {
+  const strk = { ...token, symbol: 'STRK' }
+  state.swap.source_network = { name: 'STARKNET_MAINNET', type: 'starknet', token: strk }
+  state.swap.source_token = strk
+  state.swap.requested_amount = '0.855'
+  state.balances = [{ network: 'STARKNET_MAINNET', token: 'STRK', amount: 1, isNativeCurrency: true }]
+  state.gasData = { gas: 0.03125, maxFee: 0.125, reserve: 0.02, token: strk }
+  await render()
+  assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)
+
+  state.gasData.maxFee = 0.126
+  await render()
+  assert.match(container.textContent, /Insufficient balance for gas/)
+})
+
 test('the warning and adjustment request the current deposit action payload', async () => {
   state.actions = [{ type: 'transfer', to_address: 'recipient', amount: 0.95, amount_in_base_units: '950000000000000001', call_data: '0x1234', network, token }]
   await render()

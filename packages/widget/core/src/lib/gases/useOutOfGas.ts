@@ -70,7 +70,7 @@ const useOutOfGas = ({
     const numAmount = Number(amount)
     const gasAndReserve = transaction && gasData.requiredFee !== undefined
         ? gasData.gas + (gasData.reserve ?? 0)
-        : resolveGasBalanceBudget(gasData)
+        : resolveGasBalanceBudget(gasData, network?.type === NetworkType.Starknet ? 'confirmation' : 'preset')
     const totalNeeded = numAmount + gasAndReserve
     const balanceCoversAmount = numAmount <= balance
     const balanceExceedsMaxWithGas = balance > (maxAllowedAmount + gasAndReserve)

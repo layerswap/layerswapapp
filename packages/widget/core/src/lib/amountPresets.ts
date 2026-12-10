@@ -28,8 +28,10 @@ export function amountPresetSource(network?: string, token?: string, accountId?:
 }
 
 export class AmountPresetChangedError extends Error {
+    static readonly reviewMessage = 'Your balance, network fee, or route limits changed. Review the updated amount and quote, then continue.'
+
     constructor() {
-        super('Your balance, network fee, or route limits changed. Review the updated amount and quote, then continue.')
+        super(AmountPresetChangedError.reviewMessage)
         this.name = 'AmountPresetChangedError'
     }
 }
@@ -116,6 +118,11 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         }, exactBalance)
         if (payable == null || (sourceGas && (!Number.isFinite(sourceGas.gas) || sourceGas.gas < 0)))
             throw new Error('Could not estimate the network fee. Try again.')
+        const confirmingMax = preserveAmount && mode === 'max' && candidate === probe
+        if (confirmingMax && network.type === NetworkType.Starknet && sourceGas?.maxFee != null) {
+            const required = resolveGasBalanceBudget(sourceGas, 'confirmation')
+            if (candidate + parseUnits(ceilToDecimals(required, decimals), decimals) <= balanceUnits) return text
+        }
         const ceiling = presetUnits(mode === 'half' ? 'half' : 'max', payable, decimals)
         if (insufficientForMin)
             throw new AmountPresetUnavailableError(`Insufficient ${token.symbol} balance`, minAmount)

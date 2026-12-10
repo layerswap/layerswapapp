@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { amountPresets } from './helpers/source.mjs'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
@@ -40,6 +41,7 @@ test('keeps real failures distinct and handles cyclic provider errors', () => {
 })
 
 const { ActionMessages } = loadSource('../src/components/Pages/Swap/Withdraw/messages/TransactionMessages.tsx', {
+    '@/lib/amountPresets': amountPresets,
     './Message': { default: () => null, WalletUnknownError: () => null },
     '@/lib/address/Address': {},
 })

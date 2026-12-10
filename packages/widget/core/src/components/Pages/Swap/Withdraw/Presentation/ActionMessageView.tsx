@@ -12,7 +12,7 @@ export type ActionMessageViewProps = {
     sourceNetwork: Network;
     gaslessUnavailable?: boolean;
     gaslessErrorMessage?: string;
-    swapError?: boolean;
+    swapError?: string | boolean;
     depositActionsError?: string;
     expanded?: boolean;
 };
@@ -76,7 +76,7 @@ export function getActionMessage({
             details="Couldn't load the transaction instructions. Please try again."
         />;
     } else if (swapError) {
-        return <ActionMessages.SwapErrorMessage />;
+        return <ActionMessages.SwapErrorMessage message={typeof swapError === 'string' ? swapError : undefined} />;
     } else if (error) {
         return <WalletUnknownError expanded={expanded} />;
     } else return null;
