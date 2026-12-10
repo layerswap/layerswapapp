@@ -27,7 +27,7 @@ for (const [version, failure] of [
         const responses = new Map([
             [`${apiPath}/address/${account.address}/utxo`, [{ txid: previous.getId(), vout: 0, value: 30_000 }]],
             [`${apiPath}/tx/${previous.getId()}/hex`, previous.toHex()],
-            [`${apiPath}/fee-estimates`, { 6: 2.5 }],
+            [`${apiPath}/fee-estimates`, { 1: 2.5 }],
         ])
         const calls = t.mock.method(axios, 'get', async url => {
             const { hostname, pathname } = new URL(url)
@@ -128,17 +128,17 @@ test('provider cancellation ends a read without starting another request', async
     assert.equal(calls.mock.callCount(), 1)
 })
 
-test('Blockstream accepts only the six-block target and its immediate neighbors', async t => {
+test('Blockstream prefers the next-block target, then the two after it', async t => {
     let estimates
     t.mock.method(axios, 'get', async () => ({ data: estimates }))
     const explorer = new BitcoinExplorer([new BlockstreamProvider()])
     for (const [fees, expected] of [
-        [{ 5: 4, 6: 3, 7: 2 }, 3], [{ 5: 4, 7: 2 }, 4], [{ 7: 2.5 }, 2.5], [{ 6: -1, 7: 0.5 }, 1],
+        [{ 1: 4, 2: 3, 3: 2 }, 4], [{ 2: 3, 3: 2 }, 3], [{ 3: 2.5 }, 2.5], [{ 1: -1, 2: 0.5 }, 1],
     ]) {
         estimates = fees
         assert.equal(await explorer.fetchFeeRate('mainnet'), expected)
     }
-    estimates = { 1: 9, 144: 1 }
+    estimates = { 6: 9, 144: 1 }
     await assert.rejects(explorer.fetchFeeRate('mainnet'), /Invalid Bitcoin fee rate/)
 })
 
@@ -152,7 +152,7 @@ test('registration order determines which provider supplies the fee', async t =>
     t.mock.method(axios, 'get', async url => {
         const { hostname } = new URL(url)
         requests.push(hostname)
-        return { data: hostname === 'mempool.space' ? { economyFee: 2, minimumFee: 3 } : { 6: 0.5 } }
+        return { data: hostname === 'mempool.space' ? { fastestFee: 2, minimumFee: 3 } : { 1: 0.5 } }
     })
 
     assert.equal(await bitcoinExplorer.fetchFeeRate('mainnet'), 3)
