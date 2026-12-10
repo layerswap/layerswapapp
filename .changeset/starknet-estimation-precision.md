@@ -4,4 +4,4 @@
 "@layerswap/widget-types": patch
 ---
 
-Keep the selected Starknet account in sync with the wallet. Use exact token balances for amount presets, route minimum checks and fee estimates.
+Keep the selected Starknet account in sync with the wallet. Use exact token balances for amount presets, route minimum checks and fee estimates. Reserve Ready X's maximum signing fee when filling STRK Max.

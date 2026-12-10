@@ -1013,6 +1013,21 @@ test('Starknet Max probes and confirms the exact affordable amount across a one-
   assert.equal(prepared, '0.040628320751147057')
 })
 
+test('STRK Max leaves the Ready X signing cap available at preview and confirmation', async () => {
+  const strk = { symbol: 'STRK', decimals: 18 }
+  const balanceUnits = 7815757172831246569568n
+  const walletCap = 129947879125469952n
+  const options = {
+    token: strk, network: { token: strk }, limit: 10000,
+    balance: { amount: Number(rounding.formatUnits(balanceUnits, 18)), amountInBaseUnits: String(balanceUnits) },
+    estimateGas: async () => ({ gas: 0.032486969781367488, maxFee: 0.129947879125469952, token: strk }),
+  }
+  const max = await amountPresets.calculatePresetAmount(options)
+  assert.ok(Number(max) > 7815)
+  assert.ok(rounding.parseUnits(max, 18) + walletCap <= balanceUnits)
+  assert.equal(await amountPresets.calculatePresetAmount({ ...options, preserveAmount: true, probeAmount: max }), max)
+})
+
 for (const [mode, scale] of [['max', 1n], ['half', 2n]]) {
   test(`${mode} blocks submission one wei below the minimum and accepts the exact minimum`, async () => {
     initialValues.fromAsset = { ...token, decimals: 18 }

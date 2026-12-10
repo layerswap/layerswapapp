@@ -3,7 +3,7 @@ import type { WalletConnectionProvider, WalletConnectionService } from "@layersw
 import { createNetworkNamesGate, networkNamesOfType, walletIconResolver } from "@layerswap/wallet-core";
 import type { WalletAccount as StarknetWalletAccount } from 'starknet-rpc'
 import type { Connector } from '@starknet-react/core'
-import { name as PROVIDER_NAME, id as PROVIDER_ID } from '../constants'
+import { name as PROVIDER_NAME, id as PROVIDER_ID, READY_X_CONNECTOR_ID } from '../constants'
 import { resolveStarknetWalletIcon } from '../utils'
 import { starknetConnectorManager, type StarknetConnection } from './starknetConnectorManager'
 import { useStarknetStore } from './starknetStore'
@@ -15,7 +15,7 @@ const connectorsConfigs = [
         installLink: 'https://chromewebstore.google.com/detail/braavos-starknet-wallet/jnlgamecbpmbajjfhmmmlhejkemejdma',
     },
     {
-        id: 'argentX',
+        id: READY_X_CONNECTOR_ID,
         name: 'Ready X',
         installLink: 'https://chromewebstore.google.com/detail/argent-x-starknet-wallet/dlcobpjiigpikoobohmabehhmhfoodbb',
     },
@@ -92,7 +92,11 @@ export async function resolveStarknetWallet(props: ResolveStarknetWalletProps): 
         const walletChain = network?.chainId
         assertSecureRpcUrl(network?.rpcUrl)
         const { RpcProvider, WalletAccount } = await import('starknet-rpc')
-        const rpcProvider = await RpcProvider.create({ nodeUrl: network!.rpcUrl })
+        const rpcProvider = await RpcProvider.create({
+            nodeUrl: network!.rpcUrl,
+            // Ready X applies its own signing cap to the unbuffered estimate.
+            resourceBoundsOverhead: connector.id === READY_X_CONNECTOR_ID ? false : undefined,
+        })
 
         const walletProvider = (connector as any).wallet
         const configuredName = connectorsConfigs.find(c => c.id === connector.id)?.name
@@ -137,6 +141,7 @@ export async function resolveStarknetWallet(props: ResolveStarknetWalletProps): 
                 icon: walletIconResolver(address, resolveStarknetWalletIcon({ icon: connector.icon })),
                 providerName: name,
                 metadata: {
+                    connectorId: connector.id,
                     starknetAccount: account,
                 },
                 isActive: true,

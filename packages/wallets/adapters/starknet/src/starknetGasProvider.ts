@@ -3,7 +3,7 @@ import { CallData, cairo, type Call } from "starknet";
 import type { EstimateFeeResponseOverhead } from "starknet-rpc";
 import { GasProvider, GasProps } from "@layerswap/widget-types";
 import { utils } from "ethers";
-import { isStarknetNetwork } from "./constants";
+import { isStarknetNetwork, READY_X_CONNECTOR_ID } from "./constants";
 
 export class StarknetGasProvider implements GasProvider {
     supportsNetwork = isStarknetNetwork
@@ -68,6 +68,11 @@ export class StarknetGasProvider implements GasProvider {
         if (!resp?.overall_fee) throw new Error('Missing Starknet fee estimate')
         const gas = baseUnitsToNumber(BigInt(resp.overall_fee), network.token.decimals)
 
+        if (wallet?.metadata?.connectorId === READY_X_CONNECTOR_ID) {
+            // Ready X's native STRK review doubles both resource usage and unit price.
+            // Max must reserve their product while the fee display shows the estimate.
+            return { gas, maxFee: gas * 4, token: network.token }
+        }
         return { gas, token: network.token }
 
     }

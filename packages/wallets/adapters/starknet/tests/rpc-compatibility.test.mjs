@@ -23,7 +23,7 @@ const network = {
     tokens: [token],
 }
 
-function mockRpc(t, specVersion, balanceInWei = 1250000n) {
+function mockRpc(t, specVersion, balanceInWei = 1250000n, feeEstimate) {
     const requests = []
     const originalFetch = config.get('fetch')
     t.after(() => config.set('fetch', originalFetch))
@@ -51,7 +51,7 @@ function mockRpc(t, specVersion, balanceInWei = 1250000n) {
                 }
                 break
             case 'starknet_estimateFee':
-                result = [{
+                result = [feeEstimate ?? {
                     l1_gas_consumed: '0x64', l1_gas_price: '0x64',
                     l1_data_gas_consumed: '0x64', l1_data_gas_price: '0x64',
                     l2_gas_consumed: '0x64', l2_gas_price: '0x64',
@@ -65,7 +65,7 @@ function mockRpc(t, specVersion, balanceInWei = 1250000n) {
     return requests
 }
 
-async function connectWallet(version = '5.1.0') {
+async function connectWallet(version = '5.1.0', connectorId = 'argentX') {
     const walletRequests = []
     const walletProvider = {
         on: () => {},
@@ -84,7 +84,7 @@ async function connectWallet(version = '5.1.0') {
         withdrawalSupportedNetworks: [network.name],
         disconnectWallets: async () => {},
         connector: {
-            id: 'argentX', name: 'Ready', icon: '',
+            id: connectorId, name: connectorId, icon: '',
             wallet: walletProvider,
         },
     })
@@ -112,7 +112,8 @@ for (const specVersion of ['0.10.0', '0.10.1', '0.10.2', '0.10.3', '0.10.4', '0.
         assert.equal(wallet.metadata.starknetAccount.provider.readSpecVersion(), specVersion)
 
         const fee = await new StarknetGasProvider().getGas({ network, token, wallet, amount: 1.25 })
-        assert.equal(fee.gas, 0.0675)
+        assert.equal(fee.gas, 0.03)
+        assert.equal(fee.maxFee, 0.12)
         assert.equal(fee.token, token)
         const estimate = requests.find(r => r.method === 'starknet_estimateFee')
         assert.deepEqual(estimate.params.simulation_flags, ['SKIP_VALIDATE'])
@@ -134,6 +135,35 @@ for (const specVersion of ['0.10.0', '0.10.1', '0.10.2', '0.10.3', '0.10.4', '0.
         assert.deepEqual(walletRequests.at(-1), { type: 'wallet_signTypedData', params: typedData })
     })
 }
+
+test('STRK Max reserves the native fee cap from the Ready X review', async t => {
+    const strk = { ...token, decimals: 18 }
+    const strkNetwork = { ...network, token: strk }
+    const balance = 7815757172831246569568n
+    const previousMax = 7815681654632551692890n
+    // For this transfer the review returned 3,107,200 L2 gas at 41,812,227,462
+    // and 384 L1 data gas at 75,328,009,228. L1 execution gas was zero.
+    const walletCap = 3107200n * 41812227462n + 384n * 75328009228n
+    const hex = value => '0x' + value.toString(16)
+    mockRpc(t, '0.10.3', balance, {
+        l2_gas_consumed: hex(1553600n), l2_gas_price: hex(20906113731n),
+        l1_data_gas_consumed: hex(192n), l1_data_gas_price: hex(37664004614n),
+        l1_gas_consumed: '0x0', l1_gas_price: '0x1', unit: 'FRI', overall_fee: hex(32486969781367488n),
+    })
+    const { wallet } = await connectWallet()
+    const fee = await new StarknetGasProvider().getGas({ wallet, network: strkNetwork, token: strk, amountInBaseUnits: String(previousMax) })
+    assert.ok(balance - previousMax < walletCap)
+    assert.equal(fee.gas, 0.032486969781367488)
+    assert.equal(fee.maxFee, Number(walletCap) / 1e18)
+})
+
+test('other Starknet wallets retain the SDK fee overhead', async t => {
+    mockRpc(t, '0.10.3')
+    const { wallet } = await connectWallet('5.1.0', 'braavos')
+    const fee = await new StarknetGasProvider().getGas({ network, token, wallet, amount: 1 })
+    assert.equal(fee.gas, 0.0675)
+    assert.equal(fee.maxFee, undefined)
+})
 
 test('gas estimation converts fractional and scientific-notation amounts to base units', async () => {
     for (const [amount, decimals, baseUnits] of [
