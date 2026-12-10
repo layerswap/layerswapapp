@@ -38,7 +38,6 @@ export default class AppSettings extends WalletsConfigs {
     }
     static ExplorerURl: string = `https://www.layerswap.io/explorer/`
     static LayerswapApiUri?: string = LAYERSWAP_API_URL
-    static ResourseStorageUrl: string = 'https://prodlslayerswapbridgesa.blob.core.windows.net/'
     static TelegramLogConfigs = {
         feedback_token: '',
         feedback_chat_id: '',
