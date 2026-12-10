@@ -20,7 +20,7 @@ import { useConnectModal } from '@/components/Wallet/WalletModal';
 import { useDepositSettings } from '@/context/depositSettings';
 import { useInitialSettings, useSettingsState } from '@/context/settings';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
-import { useSelectedAccount } from '@/context/swapAccounts';
+import { useSelectedAccount, useSelectSwapAccount } from '@/context/swapAccounts';
 import { useWalletWithdrawalState } from '@/context/withdrawalContext';
 import useWallet from '@/hooks/useWallet';
 import LayerSwapApiClient, {
@@ -37,6 +37,7 @@ import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
 import { useDepositSignatureStore, useGaslessAuthorizationStore, useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { walletRequestStore } from '@layerswap/wallet-core';
+import type { Wallet } from '@layerswap/widget-types';
 import { normalizeWalletErrorCode } from '@layerswap/wallet-core/errors';
 import { useWalletRequestRecovery } from '../../Presentation/WalletRequestRecovery';
 import { ComponentProps, FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -105,6 +106,7 @@ export function useConnectWalletController(props: SubmitButtonProps = {}) {
                 reasonCode: wallet ? undefined : 'connection_modal_cancelled',
                 ...lifecycleContext,
             })
+            return wallet
         }
         catch (e) {
             setConnectError(e.message)
@@ -127,6 +129,30 @@ export function useConnectWalletController(props: SubmitButtonProps = {}) {
     }, [connect, onSwapLifecycle, provider, source_network?.name, swapBasicData, swapDetails])
 
     return { ...props, loading, connectError, onConnect: clickHandler, onDismiss: () => setConnectError('') };
+}
+
+/** Disconnects the wallet, then reconnects it through the normal connect flow. */
+export function useReconnectWalletController(wallet: Wallet | undefined) {
+    const connection = useConnectWalletController()
+    const selectSourceAccount = useSelectSwapAccount('from')
+    const [disconnecting, setDisconnecting] = useState(false)
+    const { onConnect: connect } = connection
+
+    const onConnect = useCallback(async () => {
+        setDisconnecting(true)
+        try {
+            await wallet?.disconnect?.()
+        } finally {
+            setDisconnecting(false)
+        }
+        const reconnected = await connect()
+        // Disconnecting can select another connected wallet; use the one just reconnected.
+        if (reconnected) {
+            selectSourceAccount({ id: reconnected.id, providerName: reconnected.providerName, address: reconnected.address })
+        }
+    }, [wallet, connect, selectSourceAccount])
+
+    return { ...connection, loading: connection.loading || disconnecting, onConnect }
 }
 
 export const ConnectWalletButton: FC<SubmitButtonProps> = props => <ConnectWalletView {...useConnectWalletController(props)} />;

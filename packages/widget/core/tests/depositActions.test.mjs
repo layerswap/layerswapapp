@@ -75,7 +75,7 @@ function createWorkflow({
     realBalance = false,
 } = {}) {
     let view
-    const calls = { executionHolds: 0, batchStatus: [], statusChecks: [], statusSignals: [], blocked: [], refresh: [], confirmations: [], sign: [], authorize: [], transfer: [], batches: [], executionStarts: [], quoteLoading: [], storedTransactions: [], authorizations: [], signatures: [], errors: [], lifecycle: [], success: 0 }
+    const calls = { selectedAccounts: [], executionHolds: 0, batchStatus: [], statusChecks: [], statusSignals: [], blocked: [], refresh: [], confirmations: [], sign: [], authorize: [], transfer: [], batches: [], executionStarts: [], quoteLoading: [], storedTransactions: [], authorizations: [], signatures: [], errors: [], lifecycle: [], success: 0 }
     const state = {
         apiActions: actionsFor('fresh'),
         refreshError: undefined,
@@ -383,7 +383,7 @@ function createWorkflow({
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/ErrorDismissButton': { default: noop },
         '@/components/Icons/FailIcon': { default: noop },
         '../../messages/Message': { default: noop },
-        '@/components/Wallet/WalletModal': { useConnectModal: () => ({}) },
+        '@/components/Wallet/WalletModal': { useConnectModal: () => ({ connect: provider => state.connect?.(provider) }) },
         '@layerswap/wallet-core/errors': walletErrors,
         '@/context/settings': { useInitialSettings: () => ({}), useSettingsState: () => ({ networks: [network] }) },
         '@/stores/swapTransactionStore': stores,
@@ -391,7 +391,7 @@ function createWorkflow({
         '@/lib/apiClients/layerSwapApiClient': apiModule,
         '@/components/utils/numbers': { isDiffByPercent: () => state.quoteChanged ?? false },
         '@/context/withdrawalContext': { useWalletWithdrawalState: () => ({ onWalletWithdrawalSuccess: () => calls.success++ }) },
-        '@/context/swapAccounts': { useSelectedAccount: () => ({ id: wallet.id, address: wallet.address, provider: { switchChain: state.switchChain, ensureChain: state.ensureChain } }) },
+        '@/context/swapAccounts': { useSelectedAccount: () => ({ id: wallet.id, address: wallet.address, provider: { switchChain: state.switchChain, ensureChain: state.ensureChain } }), useSelectSwapAccount: () => account => calls.selectedAccounts.push(account) },
         '@/lib/ErrorHandler': { ErrorHandler: error => calls.errors.push(error) },
         '@/lib/fees': loadSource('../src/lib/fees.ts'),
         '@/components/Icons/InfoIcon': { default: noop },
@@ -446,7 +446,7 @@ function createWorkflow({
     buttonImports['../../withdrawalHelpers'] = withdrawalHelpers
     buttonImports['../../useWithdrawalExecution'] = withdrawalExecution
     buttonImports['../../reportWithdrawalError'] = loadSource('../src/components/Pages/Swap/Withdraw/reportWithdrawalError.ts', buttonImports)
-    const { SendTransactionButton, ButtonWrapper, useSendTransactionController, useConnectWalletController } = loadSource(`${walletPath}buttons.tsx`, buttonImports)
+    const { SendTransactionButton, ButtonWrapper, useSendTransactionController, useConnectWalletController, useReconnectWalletController } = loadSource(`${walletPath}buttons.tsx`, buttonImports)
     buttonImports['@/hooks/useHasSubmittedTransfer'] = loadSource('../src/hooks/useHasSubmittedTransfer.ts', {
         '@/context/swap': buttonImports['@/context/swap'],
         '@/helpers/swapProgress': swapProgress,
@@ -499,7 +499,7 @@ function createWorkflow({
             '../useWithdrawalExecution': withdrawalExecution,
             '@layerswap/widget-types': { ...walletTypes, NetworkType: { Polymarket: 'polymarket' } },
             '@/context/withdrawalContext': { WithdrawalProvider: ({ children }) => children, useWalletWithdrawalState: () => ({}) },
-            './Common/buttons': { SendTransactionButton, ConnectWalletButton: noop, useSendTransactionController: (...args) => { view = useSendTransactionController(...args); return view; }, useConnectWalletController },
+            './Common/buttons': { SendTransactionButton, ConnectWalletButton: noop, useSendTransactionController: (...args) => { view = useSendTransactionController(...args); return view; }, useConnectWalletController, useReconnectWalletController },
             '../Presentation/WalletActionsView': walletViews,
             '../Presentation/ProgressPanelView': progressPanel,
             '../Presentation/walletProgress': walletProgress,
@@ -2096,6 +2096,52 @@ test('a 4100 from the source-chain check reports the wallet permission error', a
     assert.equal(flow.view.networkSwitch.isError, false, 'not reported as a network switch failure')
     assert.equal(flow.view.walletActionFeedback.error?.code, 4100)
 })
+
+for (const canDisconnect of [true, false]) {
+    test(`a 4100 ${canDisconnect ? 'offers reconnect without resending' : 'keeps Try again for a wallet that cannot disconnect'}`, async t => {
+        const dom = new JSDOM('<div id="root"></div>')
+        globalThis.window = dom.window
+        globalThis.document = dom.window.document
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true
+        const root = createRoot(document.getElementById('root'))
+        const connection = Promise.withResolvers()
+        t.after(async () => {
+            connection.resolve(undefined)
+            await act(() => root.unmount())
+            dom.window.close()
+            delete globalThis.window
+            delete globalThis.document
+            delete globalThis.IS_REACT_ACT_ENVIRONMENT
+        })
+        const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
+        const events = []
+        flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
+        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
+        flow.state.depositActionsResponse = flow.state.apiActions
+        flow.state.provider = { name: 'EVM' }
+        flow.state.executeTransfer = async () => { events.push('send'); throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
+        if (canDisconnect) flow.wallet.disconnect = async () => { events.push('disconnect'); flow.state.disconnected = true }
+        flow.state.connect = () => { events.push('connect'); return connection.promise }
+        const render = () => act(() => root.render(createElement(flow.Component)))
+        await render()
+        await act(async () => flow.view.handleClick())
+        const button = document.querySelector('button')
+        if (!canDisconnect) {
+            assert.notEqual(button.textContent, 'Reconnect wallet')
+            return
+        }
+        assert.equal(button.textContent, 'Reconnect wallet')
+        await act(() => button.click())
+        assert.deepEqual(events, ['send', 'disconnect', 'connect'])
+        flow.state.disconnected = false
+        await act(async () => connection.resolve(flow.wallet))
+        await render()
+        assert.deepEqual(flow.calls.selectedAccounts, [{ id: flow.wallet.id, providerName: flow.wallet.providerName, address: flow.wallet.address }])
+        assert.doesNotMatch(document.body.textContent, /Reconnect wallet/)
+        assert.deepEqual(events, ['send', 'disconnect', 'connect'], 'reconnect never resends')
+        assert.deepEqual(flow.calls.storedTransactions, [])
+    })
+}
 
 test('readiness follows the prepared transaction network', async () => {
     const flow = createWorkflow()
