@@ -8,8 +8,8 @@ import { useEffect, useState } from 'react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
 import { IntercomProvider } from 'react-use-intercom';
-import { setFaroView } from '../lib/faro';
-import FaroExperience from '../components/FaroExperience';
+import { captureMeasurement, setTelemetryView } from '../lib/telemetry';
+import TelemetryExperience from '../components/TelemetryExperience';
 
 const INTERCOM_APP_ID = 'h5zisg78'
 
@@ -28,10 +28,8 @@ function AppLayout({ children }) {
   const router = useRouter()
 
   // Use the route template (for example `/swap/[swapId]`) as the view name.
-  // This keeps the view dimension low-cardinality; Faro's separate page and
-  // navigation metadata still retain the complete URL and query string.
   useEffect(() => {
-    setFaroView(router.pathname)
+    setTelemetryView(router.pathname)
   }, [router.pathname])
 
   // Intercom needs a provider in scope for pages that render outside the
@@ -62,7 +60,7 @@ function AppLayout({ children }) {
         </IntercomProvider>
       </SWRConfig>
       <SpeedInsights />
-      <FaroExperience />
+      <TelemetryExperience />
       <Analytics />
     </>)
 }
@@ -74,4 +72,8 @@ function getDefaultLayout(page) {
 export default function App({ Component, pageProps, router }) {
   const getLayout = Component.getLayout ?? getDefaultLayout
   return getLayout(<Component key={router.asPath} {...pageProps} />)
+}
+
+export function reportWebVitals({ name, value, label }) {
+  captureMeasurement(name, value, label)
 }

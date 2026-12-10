@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { widgetErrorImpact } from '../faro-error-policy.ts'
+import { widgetErrorImpact } from '../telemetry-error-policy.ts'
 import { getErrorOccurrenceId } from '@layerswap/widget-types'
-import { resolveFaroRelease } from '../faro-release.cjs'
+import { resolveTelemetryRelease } from '../telemetry-release.cjs'
 import { userRejectedError } from '@layerswap/wallet-core/errors'
 
 test('balance, gas and interceptor diagnostics are not user operation failures', () => {
@@ -41,9 +41,9 @@ test('error reporting classifies the same occurrence without a lifecycle event o
 })
 
 test('release uses CI identity, never labels an unidentified production build local', () => {
-    assert.equal(resolveFaroRelease({ VERCEL_GIT_COMMIT_SHA: 'vercel-sha' }, true), 'vercel-sha')
-    assert.equal(resolveFaroRelease({ GITHUB_SHA: 'github-sha' }, true), 'github-sha')
-    assert.equal(resolveFaroRelease({ NEXT_PUBLIC_FARO_RELEASE: 'release-1', GITHUB_SHA: 'sha' }, true), 'release-1')
-    assert.equal(resolveFaroRelease({}, true), 'unknown-release')
-    assert.equal(resolveFaroRelease({}, false), 'local')
+    assert.equal(resolveTelemetryRelease({ VERCEL_GIT_COMMIT_SHA: 'vercel-sha' }, true), 'vercel-sha')
+    assert.equal(resolveTelemetryRelease({ GITHUB_SHA: 'github-sha' }, true), 'github-sha')
+    assert.equal(resolveTelemetryRelease({ NEXT_PUBLIC_TELEMETRY_RELEASE: 'release-1', GITHUB_SHA: 'sha' }, true), 'release-1')
+    assert.equal(resolveTelemetryRelease({}, true), 'unknown-release')
+    assert.equal(resolveTelemetryRelease({}, false), 'local')
 })

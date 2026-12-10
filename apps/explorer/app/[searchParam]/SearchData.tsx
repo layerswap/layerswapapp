@@ -6,7 +6,7 @@ import { SwapData, TransactionType } from "@/models/Swap";
 import LoadingBlocks from "@/components/LoadingBlocks";
 import NotFound from "@/components/notFound";
 import { SwapListView, SwapDetailView } from "@/components/SwapDetails";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, explorerVersion } from "@/lib/apiClient";
 
 interface SearchDataProps {
     searchParam: string;
@@ -15,7 +15,7 @@ interface SearchDataProps {
 export default function SearchData({ searchParam }: SearchDataProps) {
     const getKey = (pageIndex: number, previousPageData: ApiResponse<SwapData[]> | null) => {
         if (previousPageData && (!previousPageData.data || previousPageData.data.length === 0)) return null;
-        return `/explorer/${searchParam}?version=${process.env.NEXT_PUBLIC_API_VERSION}&page=${pageIndex + 1}&statuses=Completed&statuses=PendingWithdrawal&statuses=PendingRefund&statuses=Refunded`;
+        return `/explorer/${searchParam}?version=${explorerVersion}&page=${pageIndex + 1}&statuses=Completed&statuses=PendingWithdrawal&statuses=PendingRefund&statuses=Refunded`;
     };
 
     const { data, error, isLoading, size, setSize, isValidating } = useSWRInfinite<ApiResponse<SwapData[]>, Error>(

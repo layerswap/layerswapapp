@@ -25,10 +25,12 @@ This example is intentionally isolated from the parent pnpm workspace, so the
 Create a `.env.local` file in the root directory and add your API keys:
 
 ```env
-NEXT_PUBLIC_API_KEY = YOUR_API_KEY
+NEXT_PUBLIC_API_KEY=YOUR_API_KEY
 ```
 
-YOUR_API_KEY is used for accessing the widget. You can generate and input the API key from the [Partner Dashboard](https://docs.layerswap.io/api-reference/api-keys)
+The widget uses the production API at `https://api.layerswap.io`. Set
+`NEXT_PUBLIC_API_KEY` to your mainnet app key from the Partner Dashboard.
+[API keys and environments](https://docs.layerswap.io/get-started/api-keys)
 
 You'll also need to configure your Dynamic environment ID in [components/PageComponent.tsx:24](components/PageComponent.tsx#L24). Get your environment ID from the [Dynamic Dashboard](https://app.dynamic.xyz/dashboard/developer).
 

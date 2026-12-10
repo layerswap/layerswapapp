@@ -1,11 +1,3 @@
-import {
-    TransportItemType,
-    type APIEvent,
-    type Meta,
-    type TraceEvent,
-    type TransportItem,
-} from '@grafana/faro-web-sdk'
-
 const REDACTED = '[REDACTED]'
 const MAX_DEPTH = 8
 const DEPTH_LIMIT = '[Maximum depth reached]'
@@ -13,8 +5,7 @@ const CIRCULAR = '[Circular]'
 const SIZE_LIMIT = '[Maximum size reached]'
 const TRUNCATED_KEY = '[truncated]'
 export const MAX_CONTEXT_VALUE_LENGTH = 8_192
-// Values emitted per sanitization root (one beforeSend payload/meta, one OTLP
-// attribute container, one console argument, one flattenContext attribute).
+// Values emitted per sanitization root (one payload, one console argument or one context attribute).
 // Releasing ancestors lets shared (DAG) references serialize as copies, so a
 // node budget bounds width the way MAX_DEPTH bounds height.
 export const MAX_NODES = 5_000
@@ -44,7 +35,7 @@ function withAncestor<T>(traversal: Traversal, node: object, onCycle: () => T, v
 // Matched as substrings of the lower-cased, alphanumeric-only key, so `Set-Cookie`,
 // `api_key` and `x-api-key` all match. A new telemetry field whose name contains
 // none of these (e.g. `pin`, `otp`) is not covered: add its fragment here and a
-// case to `lib/__tests__/faro-sanitizer.test.mjs` before emitting it.
+// case to `lib/__tests__/telemetry-sanitizer.test.mjs` before emitting it.
 const normalizedSensitiveKeys = [
     'authorization',
     'cookie',
@@ -69,7 +60,7 @@ const normalizedSensitiveKeys = [
 ]
 
 // Short words that are only credentials as a whole key segment: `auth` but not
-// `author`/`isAuthenticated`. `session` alone is Faro's own session metadata
+// `author`/`isAuthenticated`. `session` alone is telemetry session metadata
 // (`session.id`, `sessionId`), so only its token/key forms are listed above.
 const sensitiveKeySegments = ['auth']
 // A signature is the value only when it is the key's head noun (`txSignature`),
@@ -125,8 +116,7 @@ function redactSensitiveText(value: string): string {
 }
 
 /**
- * Console arguments are redacted as structured values before Faro flattens
- * them into one error message; key-based redaction is lost once serialized.
+ * Console arguments are redacted as structured values before they are flattened into a single message.
  */
 export function serializeConsoleArgs(args: unknown[]): string {
     return args.map(arg => {
@@ -195,144 +185,8 @@ function sanitizeNode(value: unknown, key: string, traversal: Traversal, depth: 
     })
 }
 
-type ResourceSpan = NonNullable<TraceEvent['resourceSpans']>[number]
-type Span = NonNullable<ResourceSpan['scopeSpans'][number]['spans']>[number]
-type Attribute = Span['attributes'][number]
-type AnyValue = Attribute['value']
-
-// Count application-value nesting, not the resource/scope/span/KeyValue wrappers.
-// Redaction/limits replace an AnyValue with another AnyValue, never a raw string.
-function sanitizeAnyValue(value: AnyValue, key: string, traversal: Traversal, depth: number): AnyValue {
-    traversal.budget -= 1
-    if (isSensitiveKey(key)) return { stringValue: REDACTED }
-    if (depth >= MAX_DEPTH) return { stringValue: DEPTH_LIMIT }
-    if (!value || typeof value !== 'object') throw new Error('Invalid OTLP AnyValue')
-    // Validation stays inside `visit` so a throw still releases the ancestor.
-    return withAncestor<AnyValue>(traversal, value, () => ({ stringValue: CIRCULAR }), () => {
-        const variants = Object.keys(value)
-        if (variants.length > 1 || variants.some(variant => ![
-            'stringValue', 'boolValue', 'intValue', 'doubleValue', 'bytesValue', 'arrayValue', 'kvlistValue',
-        ].includes(variant))) throw new Error('Invalid OTLP AnyValue variant')
-        const variant = variants[0]
-        const scalar = value[variant as keyof AnyValue]
-        if (scalar == null) return {}
-        if (
-            (variant === 'stringValue' && typeof scalar !== 'string')
-            || (variant === 'boolValue' && typeof scalar !== 'boolean')
-            || (variant === 'intValue' && !(
-                (typeof scalar === 'number' && Number.isInteger(scalar))
-                || (typeof scalar === 'string' && /^-?\d+$/.test(scalar))
-            ))
-            || (variant === 'doubleValue' && !(typeof scalar === 'number' && Number.isFinite(scalar)))
-            || (variant === 'bytesValue' && !(typeof scalar === 'string' || scalar instanceof Uint8Array))
-        ) throw new Error('Invalid OTLP scalar')
-
-        if (value.arrayValue) {
-            const values: AnyValue[] = []
-            for (const item of value.arrayValue.values) {
-                if (traversal.budget <= 0) {
-                    values.push({ stringValue: SIZE_LIMIT })
-                    break
-                }
-                values.push(sanitizeAnyValue(item, key, traversal, depth + 1))
-            }
-            return { arrayValue: { values } }
-        }
-        if (value.kvlistValue) {
-            return { kvlistValue: { values: sanitizeAttributes(value.kvlistValue.values, traversal, depth + 1) } }
-        }
-        if (typeof value.stringValue === 'string') {
-            return { stringValue: sanitizeString(value.stringValue) }
-        }
-        // OTLP bytes are opaque; keep their encoding intact. A sensitive semantic
-        // key was already redacted above. Oversize values get a typed marker.
-        if (value.bytesValue != null) {
-            if (value.bytesValue.length > MAX_CONTEXT_VALUE_LENGTH) return { stringValue: '[truncated]' }
-            return { bytesValue: typeof value.bytesValue === 'string' ? value.bytesValue : value.bytesValue.slice() }
-        }
-        return { ...value }
-    })
-}
-
-function sanitizeAttributes(attributes: Attribute[], traversal: Traversal, depth: number): Attribute[] {
-    const result: Attribute[] = []
-    for (const attribute of attributes) {
-        if (!attribute || typeof attribute.key !== 'string') throw new Error('Invalid OTLP attribute')
-        if (traversal.budget <= 0) {
-            result.push({ key: TRUNCATED_KEY, value: { stringValue: SIZE_LIMIT } })
-            break
-        }
-        result.push({
-            key: attribute.key,
-            value: sanitizeAnyValue(attribute.value, attribute.key, traversal, depth),
-        })
-    }
-    return result
-}
-
-function sanitizeAttributeContainer<T extends { attributes?: Attribute[] }>(container: T): T {
-    const { attributes, ...fields } = container
-    return {
-        ...sanitizeValue(fields) as T,
-        ...(attributes === undefined ? {} : { attributes: sanitizeAttributes(attributes, createTraversal(), 0) }),
-    }
-}
-
-function sanitizeTraces(payload: TraceEvent): TraceEvent {
-    const { resourceSpans, ...fields } = payload
-    return {
-        ...sanitizeValue(fields) as TraceEvent,
-        ...(resourceSpans === undefined ? {} : {
-            resourceSpans: resourceSpans.map(({ resource, scopeSpans, ...resourceFields }) => ({
-                ...sanitizeValue(resourceFields) as typeof resourceFields,
-                ...(resource === undefined ? {} : { resource: sanitizeAttributeContainer(resource) }),
-                scopeSpans: scopeSpans.map(({ scope, spans, ...scopeFields }) => ({
-                    ...sanitizeValue(scopeFields) as typeof scopeFields,
-                    ...(scope === undefined ? {} : { scope: sanitizeAttributeContainer(scope) }),
-                    ...(spans === undefined ? {} : {
-                        spans: spans.map(({ events, links, ...span }) => ({
-                            ...sanitizeAttributeContainer(span),
-                            events: events.map(event => sanitizeAttributeContainer(event)),
-                            links: links.map(link => sanitizeAttributeContainer(link)),
-                        })),
-                    }),
-                })),
-            })),
-        }),
-    }
-}
-
-export function beforeSend(item: TransportItem): TransportItem | null {
-    if (
-        item.type === TransportItemType.EXCEPTION
-        && 'value' in item.payload
-        && typeof item.payload.value === 'string'
-        && item.payload.value.includes('ResizeObserver loop')
-    ) {
-        return null
-    }
-
-    let payload: APIEvent
-    if (item.type === TransportItemType.TRACE) {
-        try {
-            payload = sanitizeTraces(item.payload as TraceEvent)
-        }
-        catch {
-            // Fail closed for malformed trace envelopes, without recursively
-            // reporting their potentially sensitive contents through Faro.
-            return null
-        }
-    }
-    else {
-        payload = sanitizeValue(item.payload) as APIEvent
-    }
-
-    return { ...item, payload, meta: sanitizeValue(item.meta) as Meta }
-}
-
 /**
- * Flattens nested context into dotted string attributes for Faro event and
- * session APIs. Each top-level attribute is sanitized with its own traversal;
+ * Flattens nested context into dotted string attributes for event and session metadata. Each top-level attribute is sanitized with its own traversal;
  * recursion only ever receives the fresh object sanitizeValue built, so cycle
  * policy has one owner: `withAncestor`.
  */

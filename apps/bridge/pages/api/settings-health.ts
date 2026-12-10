@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getSettings } from '@layerswap/widget';
-import { AppSettings, LayerswapApiClient } from '@layerswap/widget/internal';
+import { LayerswapApiClient } from '@layerswap/widget/internal';
+import { bridgeApiUrl, getBridgeApiKey } from '../../lib/apiConfig';
 
 // Finish server work before the browser's ten-second probe timeout.
 const UPSTREAM_TIMEOUT = 8_000;
@@ -20,10 +21,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     try {
         const app = req.query.appName || req.query.addressSource;
-        const apiKeys = JSON.parse(process.env.API_KEYS || '{}');
-        const apiKey = (typeof app === 'string' ? apiKeys[app] : undefined) || process.env.NEXT_PUBLIC_API_KEY;
+        const apiKey = getBridgeApiKey(app);
         LayerswapApiClient.apiKey = apiKey;
-        LayerswapApiClient.apiBaseEndpoint = process.env.NEXT_PUBLIC_LS_API || AppSettings.LayerswapApiUri;
+        LayerswapApiClient.apiBaseEndpoint = bridgeApiUrl;
 
         // The swap detail page only depends on networks; a route-list outage
         // must not prevent that page from recovering.

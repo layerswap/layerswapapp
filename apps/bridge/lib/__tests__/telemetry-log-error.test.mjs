@@ -4,7 +4,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
 import { ErrorHandler, setErrorLogger, defaultErrorLogger } from '@layerswap/widget-types'
-import { flattenContext } from '../faro-sanitizer.ts'
+import { flattenContext } from '../telemetry-sanitizer.ts'
 
 const compiled = ts.transpileModule(readFileSync(new URL('../../components/utils/logError.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -16,11 +16,11 @@ function loadLogError(impact, nodeEnv = 'production') {
     vm.runInNewContext(compiled, {
         exports, console, Error, process: { env: { NODE_ENV: nodeEnv } },
         require: name => ({
-            '../../lib/faro': {
+            '../../lib/telemetry': {
                 captureEvent: (name, attributes) => records.push({ kind: 'event', name, attributes }),
                 captureException: (error, context) => records.push({ kind: 'exception', error, context }),
             },
-            '../../lib/faro-error-policy': { widgetErrorImpact: () => impact },
+            '../../lib/telemetry-error-policy': { widgetErrorImpact: () => impact },
         })[name],
     })
     return { logError: exports.logError, records }
@@ -86,7 +86,7 @@ test('user-impact exceptions are never deduplicated by the diagnostic policy', (
     assert.equal(records.length, 2)
 })
 
-test('wallet RPC diagnostics survive the public report, bridge logger and Faro flattening', t => {
+test('wallet RPC diagnostics survive the public report, bridge logger and telemetry flattening', t => {
     const { logError, records } = loadLogError('user')
     t.after(() => setErrorLogger(defaultErrorLogger))
     setErrorLogger(logError)

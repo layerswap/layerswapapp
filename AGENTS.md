@@ -15,10 +15,9 @@ pnpm dev
 
 ### Environment Variables
 
-```yaml
-NEXT_PUBLIC_LS_API = https://api-dev.layerswap.cloud/
-NEXT_PUBLIC_API_KEY = mainnet  # sandbox for testnets
-```
+The bridge defaults to mainnet on `https://api.layerswap.io`. Set
+`NEXT_PUBLIC_API_KEY` in `apps/bridge/.env.local` for a
+[testnet run](README.md#run-against-testnets).
 
 ---
 

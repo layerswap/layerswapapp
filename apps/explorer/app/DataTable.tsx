@@ -10,11 +10,11 @@ import { useRouter } from "next/navigation";
 import Error500 from "@/components/Error500";
 import { SwapData, Swap, TransactionType } from "@/models/Swap";
 import { formatAmount } from "@/helpers/formatAmount";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, explorerVersion } from "@/lib/apiClient";
 import { getExplorerUrl } from "@layerswap/utils";
 
 export default function DataTable() {
-    const { data, error, isLoading } = useSWR<ApiResponse<SwapData[]>>(`/explorer?version=${process.env.NEXT_PUBLIC_API_VERSION}&statuses=1&statuses=4&compact=true`, apiClient.fetcher, { dedupingInterval: 60000 });
+    const { data, error, isLoading } = useSWR<ApiResponse<SwapData[]>>(`/explorer?version=${explorerVersion}&statuses=1&statuses=4&compact=true`, apiClient.fetcher, { dedupingInterval: 60000 });
     const swapsData = data?.data?.map(d => d.swap);
     const router = useRouter();
 

@@ -2,6 +2,11 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+The playground uses the production API at `https://api.layerswap.io` and
+defaults to mainnet. For testnets, set `NEXT_PUBLIC_API_KEY` in
+`apps/widget-playground/.env.local` using the
+[testnet setup](../../README.md#run-against-testnets).
+
 First, run the development server:
 
 ```bash
