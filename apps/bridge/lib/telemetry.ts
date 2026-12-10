@@ -25,6 +25,8 @@ const endpoint = AXIOM_ENABLED
 
 // Leave room under the browser's 64 KiB keepalive budget for batch framing.
 const MAX_QUEUED_BYTES = 48 * 1024
+const DEDUPE_WINDOW_MS = 5_000
+const DEDUPE_EXCEPTIONS = process.env.NODE_ENV !== 'development'
 const encoder = new TextEncoder()
 const sessionStorageKey = 'layerswap:telemetry-session'
 let session: Session | undefined
@@ -32,6 +34,8 @@ let view: string | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let queuedBytes = 0
 let batches: Batch[] = []
+let unloading = false
+let lastException: { key: string; at: number } | undefined
 
 function onTimelinePreview(): boolean {
     return /(?:^|\/)timeline\/?$/.test(window.location.pathname)
@@ -59,6 +63,9 @@ export function initTelemetry(): boolean {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') flush(true)
     })
+    // Registered before other capture listeners, so events they queue on hide flush with keepalive.
+    window.addEventListener('pagehide', () => { unloading = true }, { capture: true })
+    window.addEventListener('pageshow', () => { unloading = false })
     window.addEventListener('pagehide', () => flush(true))
 
     const levels = LOCAL_LOGGING ? ['debug', 'log', 'info', 'warn', 'error'] as const : ['error'] as const
@@ -116,7 +123,7 @@ function enqueue(signal: Signal, fields: Record<string, unknown>): boolean {
         let batch = batches.at(-1)
         const bytes = payloadBytes + (batch?.meta === meta ? 0 : metaBytes)
         if (queuedBytes + bytes > MAX_QUEUED_BYTES) {
-            flush()
+            flush(unloading || document.visibilityState === 'hidden')
             batch = undefined
         }
         if (batch?.meta !== meta) {
@@ -144,6 +151,11 @@ export function captureException(error: unknown, context?: Record<string, unknow
     try {
         const { name, message, stack } = error instanceof Error ? error : new Error(serializeConsoleArgs([error]))
         if (message.includes('ResizeObserver loop')) return false
+        // React logs an uncaught render error and rethrows it, and error loops repeat one message.
+        const key = `${name}:${message}`
+        const now = Date.now()
+        if (DEDUPE_EXCEPTIONS && lastException?.key === key && now - lastException.at < DEDUPE_WINDOW_MS) return true
+        lastException = { key, at: now }
         return enqueue('exceptions', { type: name, value: message, stack, context: context && flattenContext(context) })
     }
     catch { return false }

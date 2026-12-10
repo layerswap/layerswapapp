@@ -75,5 +75,5 @@ export default function App({ Component, pageProps, router }) {
 }
 
 export function reportWebVitals({ name, value, label }) {
-  captureMeasurement(name, value, label)
+  if (label === 'web-vital') captureMeasurement(name, value, label)
 }

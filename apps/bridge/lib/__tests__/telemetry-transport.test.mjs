@@ -19,20 +19,29 @@ const compiled = compile('../telemetry.ts')
 function browser({ env, pathname = '/app', storage = new Map() }) {
     const listeners = new Map()
     const requests = []
+    const addEventListener = (name, handler, options) => {
+        const capture = options === true || !!options?.capture
+        listeners.set(name, [...listeners.get(name) ?? [], { handler, capture }])
+    }
+    // At the target, capture listeners run before bubble listeners.
+    const dispatch = (name, event = {}) => {
+        const registered = listeners.get(name) ?? []
+        for (const { handler } of [...registered.filter(l => l.capture), ...registered.filter(l => !l.capture)]) handler(event)
+    }
     const window = {
         location: { pathname },
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
         console: { error() {}, debug() {}, log() {}, info() {}, warn() {} },
-        addEventListener: (name, handler) => listeners.set(name, handler),
+        addEventListener,
     }
     const module = { exports: {} }
     vm.runInNewContext(compiled, {
         module, require, Error, TextEncoder, clearTimeout() {}, setTimeout: () => 1, window,
-        document: { addEventListener: window.addEventListener },
+        document: { addEventListener },
         process: { env },
         fetch: async (url, { body, keepalive }) => requests.push({ url, body: JSON.parse(body), keepalive }),
     })
-    return { telemetry: module.exports, window, listeners, requests }
+    return { telemetry: module.exports, window, listeners, dispatch, requests }
 }
 
 test('Axiom batches keep event-time context, preserve session identity and redact credentials', () => {
@@ -42,15 +51,15 @@ test('Axiom batches keep event-time context, preserve session identity and redac
         NEXT_PUBLIC_API_KEY: LAYERSWAP_API_KEYS.testnet,
     }
     const storage = new Map()
-    const { telemetry, listeners, requests } = browser({ env, storage })
+    const { telemetry, dispatch, requests } = browser({ env, storage })
     telemetry.initTelemetry()
     telemetry.setSwapContext({ swap_id: 'swap-a', journey_id: 'journey-a' })
     telemetry.setTelemetryView('/swap/[swapId]')
     telemetry.captureEvent('swap_lifecycle', { step: 'swap_created', api_key: 'sample-secret' })
     telemetry.setSwapContext({ swap_id: 'swap-b' })
-    listeners.get('error')({ error: new Error('Bearer sample-secret') })
+    dispatch('error', { error: new Error('Bearer sample-secret') })
     telemetry.captureMeasurement('LCP', 300, 'web-vital')
-    listeners.get('pagehide')()
+    dispatch('pagehide')
 
     assert.equal(requests.length, 2)
     assert(requests.every(request => request.url === '/app/api/axiom' && request.keepalive))
@@ -68,10 +77,35 @@ test('Axiom batches keep event-time context, preserve session identity and redac
 
     const reloaded = browser({ env, storage })
     reloaded.telemetry.captureEvent('after_reload')
-    reloaded.listeners.get('pagehide')()
+    reloaded.dispatch('pagehide')
     const reloadedSession = reloaded.requests[0].body.meta.session
     assert.equal(reloadedSession.id, first.meta.session.id)
     assert.deepEqual(reloadedSession.attributes, {})
+})
+
+const axiomEnv = { NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED: 'true', NODE_ENV: 'production' }
+
+test('a repeated exception is reported once, as when React logs and rethrows a render error', () => {
+    const { telemetry, window, dispatch, requests } = browser({ env: axiomEnv })
+    telemetry.initTelemetry()
+    const error = new Error('render failed')
+    window.console.error(error)
+    dispatch('error', { error })
+    assert.equal(telemetry.captureException(new Error('render failed')), true)
+    telemetry.captureException(new Error('other failure'))
+    dispatch('pagehide')
+    assert.deepEqual(requests[0].body.exceptions.map(e => e.value), ['render failed', 'other failure'])
+})
+
+test('a queue that overflows while the page unloads still sends with keepalive', () => {
+    const { telemetry, window, dispatch, requests } = browser({ env: axiomEnv })
+    telemetry.initTelemetry()
+    window.addEventListener('pagehide', () => {
+        for (let i = 0; i < 8; i++) telemetry.captureEvent('engagement', { note: 'x'.repeat(8_000) })
+    }, { capture: true })
+    dispatch('pagehide')
+    assert(requests.length >= 2)
+    assert(requests.every(request => request.keepalive))
 })
 
 test('local telemetry uses the local collector and timeline previews install no handlers', () => {
@@ -79,7 +113,7 @@ test('local telemetry uses the local collector and timeline previews install no 
     const local = browser({ env })
     local.telemetry.initTelemetry()
     local.window.console.info('local diagnostic')
-    local.listeners.get('pagehide')()
+    local.dispatch('pagehide')
     assert.equal(local.requests[0].url, '/api/local-telemetry')
     assert.equal(local.requests[0].body.logs[0].message, 'local diagnostic')
 

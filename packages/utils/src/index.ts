@@ -57,4 +57,4 @@ export { retry, retryWithExponentialBackoff } from "@/retry";
 export { fetchWithTimeout } from "@/fetchWithTimeout";
 export { JsonRpcClient } from "@/jsonRpcClient";
 export type { JsonRpcRequest, JsonRpcError, JsonRpcResponse } from "@/jsonRpcClient";
-export { setApiVersion, getApiVersion, isTestnetApi, LAYERSWAP_API_URL, LAYERSWAP_API_KEYS } from "@/environment";
+export { setApiVersion, getApiVersion, isTestnetApi, resolveApiVersion, LAYERSWAP_API_URL, LAYERSWAP_API_KEYS } from "@/environment";

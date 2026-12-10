@@ -1,11 +1,9 @@
 import type { ApiResponse } from "@layerswap/widget-types";
-import { LAYERSWAP_API_KEYS, LAYERSWAP_API_URL } from "@layerswap/utils";
+import { LAYERSWAP_API_KEYS, LAYERSWAP_API_URL, resolveApiVersion } from "@layerswap/utils";
 
 const apiKey = process.env.NEXT_PUBLIC_API_KEY?.trim() || LAYERSWAP_API_KEYS.mainnet;
-const useTestnet = apiKey === LAYERSWAP_API_KEYS.testnet
-    || (apiKey !== LAYERSWAP_API_KEYS.mainnet && process.env.NEXT_PUBLIC_API_VERSION === "sandbox");
 // The explorer endpoint uses version=sandbox to return testnet records.
-export const explorerVersion = useTestnet ? "sandbox" : "prod";
+export const explorerVersion = resolveApiVersion(apiKey, process.env.NEXT_PUBLIC_API_VERSION) === "testnet" ? "sandbox" : "prod";
 
 export class ApiClientError extends Error {
     public readonly response: { status: number; data: unknown };

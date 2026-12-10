@@ -1,11 +1,7 @@
-import { AppSettings } from '@layerswap/widget/internal'
+import { LAYERSWAP_API_KEYS, resolveApiVersion } from '@layerswap/utils'
 
-const { mainnet, testnet } = AppSettings.LayerswapApiKeys
 export const playgroundApiKey = process.env.NEXT_PUBLIC_API_KEY?.trim()
     || process.env.NEXT_PUBLIC_LAYERSWAP_API_KEY?.trim()
-    || mainnet
+    || LAYERSWAP_API_KEYS.mainnet
 
-export const playgroundApiVersion = playgroundApiKey === testnet
-    || (playgroundApiKey !== mainnet && process.env.NEXT_PUBLIC_API_VERSION === 'testnet')
-    ? 'testnet'
-    : 'mainnet'
+export const playgroundApiVersion = resolveApiVersion(playgroundApiKey, process.env.NEXT_PUBLIC_API_VERSION)
