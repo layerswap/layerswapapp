@@ -4,7 +4,7 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 });
 
-const { resolveFaroRelease, resolveFaroDeployment } = require('./lib/faro-release.cjs');
+const { resolveTelemetryRelease, resolveTelemetryDeployment } = require('./lib/telemetry-release.cjs');
 
 // Framing policy (Content-Security-Policy: frame-ancestors / X-Frame-Options) is
 // intentionally absent. The 2022 values were never served (the phase gate was dead
@@ -22,26 +22,14 @@ const REMOTE_PATTERNS = [
   },
   {
     protocol: 'https',
-    hostname: 'cdn.layerswap.cloud',
-  },
-  {
-    protocol: 'https',
-    hostname: 'devlslayerswapbridgesa.blob.core.windows.net',
-  },
-  {
-    protocol: 'https',
-    hostname: 'prodlslayerswapbridgesa.blob.core.windows.net',
-  },
-  {
-    protocol: 'https',
     hostname: 'layerswap.io',
   },
 ];
 
 const buildNextConfig = (phase, { defaultConfig = {} } = {}) => {
   const productionBuild = phase === PHASE_PRODUCTION_BUILD || phase === PHASE_PRODUCTION_SERVER;
-  const faroRelease = resolveFaroRelease(process.env, productionBuild);
-  const faroDeployment = resolveFaroDeployment(process.env, productionBuild);
+  const telemetryRelease = resolveTelemetryRelease(process.env, productionBuild);
+  const telemetryDeployment = resolveTelemetryDeployment(process.env, productionBuild);
   /**
    * @type {import('next').NextConfig}
    */
@@ -56,8 +44,9 @@ const buildNextConfig = (phase, { defaultConfig = {} } = {}) => {
     // Preview deployments also use next build; VERCEL_ENV distinguishes them from production.
     pageExtensions: includeDevPages ? ['dev.mjs', ...pageExtensions] : pageExtensions,
     env: {
-      NEXT_PUBLIC_FARO_RELEASE: faroRelease,
-      NEXT_PUBLIC_FARO_DEPLOYMENT: faroDeployment,
+      NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED: String(Boolean(process.env.AXIOM_TOKEN && process.env.AXIOM_DATASET)),
+      NEXT_PUBLIC_TELEMETRY_RELEASE: telemetryRelease,
+      NEXT_PUBLIC_TELEMETRY_DEPLOYMENT: telemetryDeployment,
       NEXT_PUBLIC_AXIOM_TELEMETRY_PATH: `${process.env.APP_BASE_PATH || ''}/api/axiom`,
       NEXT_PUBLIC_LOCAL_TELEMETRY_PATH: `${process.env.APP_BASE_PATH || ''}/api/local-telemetry`,
     },

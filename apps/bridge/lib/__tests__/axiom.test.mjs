@@ -11,7 +11,7 @@ const compiled = ts.transpileModule(readFileSync(new URL('../../pages/api/axiom.
 function harness(fetch, env = {}) {
     const exports = {}
     vm.runInNewContext(compiled, { exports, require: createRequire(import.meta.url), URL, AbortSignal, console: { error() {} },
-        process: { env: { NEXT_PUBLIC_TELEMETRY_PROVIDER: 'axiom', AXIOM_TOKEN: 'secret', AXIOM_DATASET: 'frontend', ...env } }, fetch })
+        process: { env: { AXIOM_TOKEN: 'secret', AXIOM_DATASET: 'frontend', ...env } }, fetch })
     return async (body, overrides = {}) => {
         const res = { setHeader() {}, status(code) { this.statusCode = code; return this }, end() {}, json(body) { this.body = body } }
         await exports.default({ method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body, ...overrides }, res)
@@ -36,9 +36,8 @@ test('forwards correlated events to Axiom using server credentials and original 
     })
     assert.equal((await post(batch)).statusCode, 204)
 })
-test('rejects disabled, unconfigured, cross-site, malformed and oversized batches before forwarding', async () => {
+test('rejects unconfigured, cross-site, malformed and oversized batches before forwarding', async () => {
     const unexpected = () => assert.fail('must not forward')
-    assert.equal((await harness(unexpected, { NEXT_PUBLIC_TELEMETRY_PROVIDER: '' })(batch)).statusCode, 404)
     assert.equal((await harness(unexpected, { AXIOM_TOKEN: '' })(batch)).statusCode, 503)
     const post = harness(unexpected)
     assert.equal((await post(batch, { headers: { 'sec-fetch-site': 'cross-site' } })).statusCode, 403)
@@ -66,7 +65,7 @@ test('ambient blocked state cannot label unrelated operations as blocked', async
     })
     assert.equal((await post({
         meta: { session: { attributes: { journey_id: 'journey-1', outcome: 'blocked', step: 'transfer_blocked' } } },
-        events: [{ name: 'faro.performance.resource', attributes: { duration: 12 } }],
+        events: [{ name: 'browser_request', attributes: { duration: 12 } }],
     })).statusCode, 204)
 })
 

@@ -13,10 +13,10 @@ In `modal` and `drawer` modes the button turns into an account button once a wal
 ## Install
 
 ```bash
-npm install @layerswap/ui-kit @layerswap/wallets wagmi @wagmi/core @wagmi/connectors @tanstack/react-query viem
+pnpm add @layerswap/ui-kit @layerswap/wallets @layerswap/wallet-core zustand@4 wagmi@2.14.11 @wagmi/core@2.16.4 @wagmi/connectors@5.7.7 @tanstack/react-query@5.90.11 viem@^2.31.0 @bigmi/client@^0.10.1 @bigmi/core@^0.9.0
 ```
 
-Add `@bigmi/client` and `@bigmi/core` too if you keep the Bitcoin provider.
+This setup assumes a React 18 or 19 app with React DOM. It includes the peers for the default wallet providers used below.
 
 Import the stylesheet once:
 
@@ -61,7 +61,7 @@ export function Wallet() {
 | Prop | Description |
 |---|---|
 | `mode` | `"modal"`, `"drawer"` or `"inline"`. |
-| `chains` | The chains to connect wallets on. Without an EVM chain, the EVM provider is left out unless it was created with your own wagmi config. |
+| `chains` | The chains to connect wallets on. EVM wallets are listed only for the EVM chains here, even when the EVM provider was created with your own wagmi config, so list your wagmi chains too. |
 | `walletProviders` | Wallet providers, usually `getDefaultProviders()` from `@layerswap/wallets`. Lazy providers with declared chain types are loaded only when one of those types is in `chains`. |
 | `version` | `"mainnet"` (default) or `"testnet"`, as in the Layerswap widget. |
 | `theme` | Theme overrides, the same `ThemeData` the widget accepts. `THEME_COLORS` has the presets. |
@@ -75,7 +75,10 @@ export function Wallet() {
 ```tsx
 import { useLayerswapConnect } from "@layerswap/ui-kit"
 
-const { wallets, isOpen, connect, close, disconnect } = useLayerswapConnect()
+export function WalletCount() {
+    const { wallets } = useLayerswapConnect()
+    return <span>{wallets.length} connected</span>
+}
 ```
 
 The hook works anywhere on the page. A `ref` on `<LayerswapConnect>` exposes the same `connect`, `close`, and `disconnect` methods.
@@ -92,3 +95,5 @@ The hook works anywhere on the page. A `ref` on `<LayerswapConnect>` exposes the
 ## Internal entry
 
 `@layerswap/ui-kit/internal` exports the building blocks the Layerswap widget is built from (connectors list, drawer, modal, panel views, theme helpers). It is meant for Layerswap's own packages and may change without a major version.
+
+See the [Next.js example](../../examples/connect-nextjs/README.md) to try all three modes.

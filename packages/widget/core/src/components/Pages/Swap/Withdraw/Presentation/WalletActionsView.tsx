@@ -122,7 +122,7 @@ export function ConnectWalletView({
                 isSubmitting={loading || props.isSubmitting}
                 {...props}
             >
-                Send from wallet
+                {props.children ?? 'Send from wallet'}
             </ButtonWrapper>
         </div>
     );

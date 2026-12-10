@@ -4,11 +4,11 @@ import LayerswapExplorerLogo from './icons/layerswapExplorer'
 import Search from './Search'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
+import { explorerVersion } from '../lib/apiClient'
 
 export default function Header() {
     const pathname = usePathname();
     const basePath = process.env.NEXT_PUBLIC_APP_BASE_PATH
-    const version = process.env.NEXT_PUBLIC_API_VERSION
     const isHome = pathname === '/' || pathname === basePath || pathname === `${basePath}/`
     const isAnalytics = pathname === '/analytics' || pathname === `${basePath}/analytics`
     const isSearchPage = !isHome && !isAnalytics
@@ -21,7 +21,7 @@ export default function Header() {
     return (
         <header className="max-w-6xl w-full mx-auto relative z-20">
             {
-                version === 'sandbox' &&
+                explorerVersion === 'sandbox' &&
                 <div className='px-6 lg:px-8'>
                     <div className="h-0.5 rounded-full bg-warning-foreground" />
                     <div className="absolute -top-0.5 right-[calc(50%-68px)] rounded-b-md bg-warning-foreground px-10 py-0.5 text-xs text-secondary-900 scale-75">

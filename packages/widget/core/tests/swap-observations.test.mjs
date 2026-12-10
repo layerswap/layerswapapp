@@ -7,7 +7,7 @@ import { act, createElement, StrictMode, useMemo } from 'react'
 import {
   createLegacySwapEventRecorder, legacyAttributesFromLifecycle, legacyAttributesFromStatus,
   legacyEventFromLifecycle, legacyEventFromStatus,
-} from '../../../../apps/bridge/lib/faro-legacy-swap-events.ts'
+} from '../../../../apps/bridge/lib/telemetry-legacy-swap-events.ts'
 
 // Two host streams from one Processing render: onSwapStatusChange is the API
 // status stream (identity: swapId + type), onSwapLifecycle carries the UI phase.
@@ -115,7 +115,7 @@ function ProcessingObservations({ swapDetails, refuel, storedWalletTransaction }
 let captured
 function Capture() { captured = useCallbacks(); return null }
 
-/** A host that records both streams, plus the bridge's legacy Faro derivation fed by both of them. */
+/** A host that records both streams, plus the bridge's legacy swap event recorder fed by both of them. */
 function host() {
   const state = { statuses: [], lifecycle: [], captures: [], order: [] }
   const recorder = createLegacySwapEventRecorder({

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getWalletSessionAttributes, MAX_WALLET_CONTEXT_BYTES } from '../faro-wallet-context.ts'
-import { createWalletContextWriter, updateSessionContext, observeWalletContext } from '../faro-session-context.ts'
-import { beforeSend } from '../faro-sanitizer.ts'
+import { getWalletSessionAttributes, MAX_WALLET_CONTEXT_BYTES } from '../telemetry-wallet-context.ts'
+import { updateSessionContext, observeWalletContext } from '../telemetry-session-context.ts'
+import { sanitizeValue } from '../telemetry-sanitizer.ts'
 
 // All addresses and provider objects here are synthetic unit-test inputs.
 const wallet = (address = 'test-account-a', extras = {}) => ({
@@ -22,7 +22,7 @@ test('a log carrying wallet session context passes the sanitizer unchanged', () 
         payload: { message: 'test message', level: 'log', timestamp: '2026-01-01T00:00:00.000Z' },
         meta: { app: { name: 'test-app', environment: 'testnet' }, session: { id: 'test-session', attributes } },
     }
-    assert.deepEqual(beforeSend(structuredClone(item)), item)
+    assert.deepEqual(sanitizeValue(structuredClone(item)), item)
 })
 
 function sessionAPI(attributes = {}) {
@@ -58,7 +58,7 @@ test('wallet versions are optional bounded identifiers and survive the telemetry
         metadata: { wallet: { privateKey: 'never-export' } },
     })], { id: 'starknet' })])
     assert.equal(entries(attrs)[0].wallet_version, '5.2.0-beta.1')
-    const sanitized = beforeSend({ type: 'event', payload: { name: 'test' }, meta: { session: { id: 'test', attributes: attrs } } })
+    const sanitized = sanitizeValue({ type: 'event', payload: { name: 'test' }, meta: { session: { id: 'test', attributes: attrs } } })
     assert.equal(JSON.parse(sanitized.meta.session.attributes.connected_wallets)[0].wallet_version, '5.2.0-beta.1')
     assert(!JSON.stringify(attrs).includes('never-export'))
     for (const version of [undefined, '', 'x'.repeat(129), {}, 'https://rpc.test/key', 'password=secret']) {
@@ -93,7 +93,7 @@ test('stable order and duplicate records do not cause repeated session writes', 
     assert.equal(api.getSession().attributes.connected_wallet_count, '2')
 })
 
-test('swap replacement clears stale swap keys but retains wallet and SDK/unrelated metadata', () => {
+test('swap replacement clears stale swap keys but retains wallet and unrelated metadata', () => {
     const walletAttrs = getWalletSessionAttributes([provider()])
     const api = sessionAPI({ ...walletAttrs, isSampled: 'false', previousSession: 'previous-test',
         reason: 'old-reason', transaction_hash: 'old-test-hash', journey_id: 'old-journey', custom_host: 'keep' })
@@ -134,7 +134,7 @@ test('payload bounds omit whole records without truncating addresses or making i
     assert.equal(Number(attrs.connected_wallet_count) + Number(attrs.connected_wallets_omitted), 100)
     assert(Number(attrs.connected_wallets_omitted) > 0)
     for (const entry of entries(attrs)) assert.match(entry.wallet_address, /^test-address-\d+$/)
-    const sanitized = beforeSend({ type: 'event', payload: { name: 'unit-test' }, meta: { session: { id: 'test', attributes: attrs } } })
+    const sanitized = sanitizeValue({ type: 'event', payload: { name: 'unit-test' }, meta: { session: { id: 'test', attributes: attrs } } })
     assert.deepEqual(JSON.parse(sanitized.meta.session.attributes.connected_wallets), entries(attrs))
     const invalid = getWalletSessionAttributes([provider([wallet('x'.repeat(257)), wallet('', {}), wallet('valid', { chainId: NaN })], { id: 'unrecognized-provider' })])
     assert.equal(invalid.connected_wallets_omitted, '2')
@@ -169,24 +169,4 @@ test('observer publishes restored/live state, unsubscribes and clears without to
     const stopFailure = observeWalletContext(registry, () => { throw Error('synthetic') }, () => { throw Error('synthetic') })
     assert.doesNotThrow(() => listeners.forEach(cb => cb()))
     assert.doesNotThrow(stopFailure)
-})
-
-test('wallet writer restores current-tab context after session rotation/adoption without recursive writes', () => {
-    const listeners = new Set()
-    const api = sessionAPI()
-    const set = api.setSession
-    api.setSession = next => { set(next); listeners.forEach(cb => cb()) }
-    const write = createWalletContextWriter(api, cb => listeners.add(cb))
-    const attrs = getWalletSessionAttributes([provider()])
-    assert.equal(write(attrs), true)
-    assert.equal(api.writes(), 1)
-    api.setSession({ id: 'rotated-session', attributes: { connected_wallets: 'stale-other-tab', isSampled: 'false' } })
-    assert.equal(api.writes(), 3)
-    assert.equal(api.getSession().id, 'rotated-session')
-    assert.equal(api.getSession().attributes.isSampled, 'false')
-    assert.equal(api.getSession().attributes.connected_wallets, attrs.connected_wallets)
-    write(getWalletSessionAttributes([]))
-    api.setSession({ id: 'another-session', attributes: { connected_wallets: 'old-connected-data' } })
-    assert.equal(api.getSession().attributes.connected_wallets, '[]')
-    assert.equal(api.getSession().attributes.connected_wallets_state, 'unavailable')
 })

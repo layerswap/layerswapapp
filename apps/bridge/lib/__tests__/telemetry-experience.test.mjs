@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
-import { createJourneyId } from '../faro-swap-lifecycle.ts'
-import { createEngagementClock } from '../faro-engagement.ts'
+import { createJourneyId } from '../telemetry-swap-lifecycle.ts'
+import { createEngagementClock } from '../telemetry-engagement.ts'
 
-const compiled = ts.transpileModule(readFileSync(new URL('../../components/FaroExperience.tsx', import.meta.url), 'utf8'), {
+const compiled = ts.transpileModule(readFileSync(new URL('../../components/TelemetryExperience.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 
@@ -26,9 +26,9 @@ for (const crypto of [undefined, {}, { randomUUID: () => 'secure-page-view-id' }
                 require: name => ({
                     react: { useEffect: effect => effects.push(effect) },
                     'next/router': { useRouter: () => ({ pathname: '/swap' }) },
-                    '../lib/faro': { captureEvent: (name, attributes) => records.push({ name, attributes }) },
-                    '../lib/faro-engagement': { createEngagementClock },
-                    '../lib/faro-swap-lifecycle': { createJourneyId },
+                    '../lib/telemetry': { captureEvent: (name, attributes) => records.push({ name, attributes }) },
+                    '../lib/telemetry-engagement': { createEngagementClock },
+                    '../lib/telemetry-swap-lifecycle': { createJourneyId },
                 })[name],
             })
             exports.default()
@@ -63,7 +63,7 @@ function eventTarget() {
     }
 }
 
-test('final engagement is queued before the Faro batch flush registered ahead of hydration', () => {
+test('final engagement is queued before the browser telemetry flush registered ahead of hydration', () => {
     let time = 0
     const buffer = []
     const sent = []
@@ -71,7 +71,7 @@ test('final engagement is queued before the Faro batch flush registered ahead of
     const exports = {}
     const documentTarget = eventTarget()
     const document = Object.assign(documentTarget, { visibilityState: 'visible', hasFocus: () => true })
-    // Faro's BatchExecutor registers this non-capture listener before the component mounts.
+    // The browser transport registers this non-capture listener before the component mounts.
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sent.push(...buffer.splice(0)) })
     vm.runInNewContext(compiled, {
         exports, performance: { now: () => time }, queueMicrotask: fn => fn(), clearInterval() {},
@@ -80,9 +80,9 @@ test('final engagement is queued before the Faro batch flush registered ahead of
         require: name => ({
             react: { useEffect: effect => effects.push(effect) },
             'next/router': { useRouter: () => ({ pathname: '/swap' }) },
-            '../lib/faro': { captureEvent: (name, attributes) => buffer.push(attributes) },
-            '../lib/faro-engagement': { createEngagementClock },
-            '../lib/faro-swap-lifecycle': { createJourneyId },
+            '../lib/telemetry': { captureEvent: (name, attributes) => buffer.push(attributes) },
+            '../lib/telemetry-engagement': { createEngagementClock },
+            '../lib/telemetry-swap-lifecycle': { createJourneyId },
         })[name],
     })
     exports.default()

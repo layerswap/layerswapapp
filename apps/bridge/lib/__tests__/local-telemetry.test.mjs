@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
-import { FetchTransport, TransportItemType } from '@grafana/faro-web-sdk'
 
 const require = createRequire(import.meta.url)
 const compiled = ts.transpileModule(readFileSync(new URL('../../pages/api/local-telemetry.ts', import.meta.url), 'utf8'), {
@@ -29,27 +28,18 @@ async function harness(t, nodeEnv = 'development') {
     return { directory, post, read: async () => (await readFile(join(directory, '.next/local-logs/browser.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse) }
 }
 
-test('installed Faro transport writes every signal with its metadata and appends concurrent batches', async t => {
+test('local collector writes every signal with its metadata and appends concurrent batches', async t => {
     const h = await harness(t)
     const meta = { session: { id: 'local-session', attributes: { swap_id: 'swap-1' } } }
-    const transport = new FetchTransport({ url: 'http://localhost:3000/api/local-telemetry' })
-    transport.metas = { value: meta }
-    transport.config = {}
-    transport.internalLogger = { error: assert.fail, warn: assert.fail, debug() {} }
-    t.mock.method(globalThis, 'fetch', async (url, options) => {
-        assert.equal(url, 'http://localhost:3000/api/local-telemetry')
-        const res = await h.post(JSON.parse(options.body))
-        assert.equal(res.statusCode, 204)
-        return new Response(null, { status: res.statusCode })
+    const result = await h.post({
+        meta,
+        logs: [{ message: 'hello\nworld', level: 'info' }],
+        events: [{ name: 'widget_operation' }],
+        exceptions: [{ value: 'failed' }],
+        measurements: [{ type: 'web-vitals', values: { lcp: 100 } }],
+        traces: { resourceSpans: [{ resource: {}, scopeSpans: [] }] },
     })
-    assert(transport.getIgnoreUrls().includes('http://localhost:3000/api/local-telemetry'), 'collector requests must not produce recursive telemetry')
-    await transport.send([
-        { type: TransportItemType.LOG, payload: { message: 'hello\nworld', level: 'info' }, meta },
-        { type: TransportItemType.EVENT, payload: { name: 'widget_operation' }, meta },
-        { type: TransportItemType.EXCEPTION, payload: { value: 'failed' }, meta },
-        { type: TransportItemType.MEASUREMENT, payload: { type: 'web-vitals', values: { lcp: 100 } }, meta },
-        { type: TransportItemType.TRACE, payload: { resourceSpans: [{ resource: {}, scopeSpans: [] }] }, meta },
-    ])
+    assert.equal(result.statusCode, 204)
     await Promise.all(Array.from({ length: 5 }, (_, i) => h.post({ meta, events: [{ name: `extra-${i}` }] })))
     const records = await h.read()
     assert.equal(records.length, 10)
