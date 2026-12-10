@@ -1,47 +1,46 @@
-import type { GasWithToken, TokenBalance, Token } from "@layerswap/widget-types";
-import { ceilToDecimals, formatUnits, parseUnits, truncateToDecimals } from "@layerswap/utils";
+import type { Token, TokenBalance } from "@layerswap/widget-types";
+import { ceilToDecimals, parseUnits, truncateToDecimals } from "@layerswap/utils";
 import { resolveGasBalanceBudget } from "@/lib/gases/resolveGasBalanceBudget";
 
 
-type SpendableAmountProps = {
+type ResolveMaxAllowedAmountProps = {
     limitsMaxAmount: number | undefined
     walletBalance: TokenBalance | undefined
-    gas?: Pick<GasWithToken, 'gas' | 'maxFee' | 'requiredFee' | 'reserve'>
+    gasAmount: number | undefined
+    gasReserve?: number
     fromCurrency: Token
     native_currency: Pick<Token, 'symbol'> | undefined
     depositMethod: 'wallet' | 'deposit_address' | undefined
 }
 
-/** Token amount after the route cap and fee reserve. A decimal string preserves an exact on-chain balance. */
-export function resolveSpendableAmount({
-    limitsMaxAmount, walletBalance, gas, fromCurrency, native_currency, depositMethod,
-}: SpendableAmountProps): number | string | undefined {
-    if (!walletBalance || depositMethod !== 'wallet') return limitsMaxAmount
-    const { amount, amountInBaseUnits, error } = walletBalance
-    if (error || amount == null || !Number.isFinite(amount) || amount < 0) return undefined
-    if (amount === 0) return 0
+/** Preset callers pass the raw balance to keep the result in integer token units. */
+export const resolveMaxAllowedAmount = (props: ResolveMaxAllowedAmountProps, balanceInBaseUnits?: bigint) => {
+    const { limitsMaxAmount, walletBalance, gasAmount, gasReserve = 0, fromCurrency, native_currency, depositMethod } = props
+
+    if (!walletBalance || depositMethod !== 'wallet')
+        return limitsMaxAmount
+
+    if (walletBalance.error || walletBalance.amount == null || !Number.isFinite(walletBalance.amount) || walletBalance.amount < 0) return undefined
+    const balance = balanceInBaseUnits ?? walletBalance.amount
+    if (balance === 0 || balance === 0n) return balance
 
     const paysFee = !native_currency || native_currency.symbol === fromCurrency.symbol
     let fee = 0
     if (paysFee) {
-        if (!gas) return undefined
-        const quotedFee = gas.maxFee ?? gas.requiredFee ?? gas.gas
-        const reserve = gas.reserve ?? 0
-        if (![gas.gas, quotedFee, reserve].every(value => Number.isFinite(value) && value >= 0)) {
+        if (gasAmount == null || !Number.isFinite(gasAmount) || gasAmount < 0 || !Number.isFinite(gasReserve) || gasReserve < 0)
             return undefined
-        }
-        fee = resolveGasBalanceBudget({ gas: quotedFee, reserve })
+        fee = resolveGasBalanceBudget({ gas: gasAmount, reserve: gasReserve })
     }
 
     const decimals = fromCurrency.decimals
-    if (amountInBaseUnits != null) {
-        let units = BigInt(amountInBaseUnits) - parseUnits(ceilToDecimals(fee, decimals), decimals)
-        if (limitsMaxAmount != null && Number.isFinite(limitsMaxAmount)) {
-            const cap = parseUnits(Math.max(0, limitsMaxAmount), decimals)
-            if (cap < units) units = cap
-        }
-        return formatUnits(units > 0n ? units : 0n, decimals)
+    if (typeof balance === 'bigint') {
+        const spendable = balance - parseUnits(ceilToDecimals(fee, decimals), decimals)
+        if (spendable <= 0n) return 0n
+        if (limitsMaxAmount == null || !Number.isFinite(limitsMaxAmount)) return spendable
+        const cap = parseUnits(Math.max(0, limitsMaxAmount), decimals)
+        return spendable < cap ? spendable : cap
     }
-    const payable = paysFee ? Number(truncateToDecimals(String(amount - fee), decimals)) : amount
-    return Math.max(0, Math.min(payable, limitsMaxAmount ?? Infinity))
+
+    const spendable = paysFee ? Number(truncateToDecimals(String(balance - fee), decimals)) : balance
+    return Math.max(0, Math.min(spendable, limitsMaxAmount ?? Infinity))
 }

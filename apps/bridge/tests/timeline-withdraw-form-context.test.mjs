@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { parseUnits } from '@layerswap/utils/common';
 import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
@@ -22,7 +21,7 @@ let canAdjust = true;
 let adjust;
 const imports = {
     '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
-    '@layerswap/utils': { truncateDecimals: String, parseUnits },
+    '@layerswap/utils': { truncateDecimals: String, truncateToDecimals: String },
     '@/components/Widget/Index': { Widget: { Footer: ({ children }) => children } },
     '@/context/settings': { useSettingsState: () => ({ networks: [network], sourceRoutes: [network], destinationRoutes: [network] }) },
     '@/context/swap': {
@@ -35,8 +34,8 @@ const imports = {
     '@/lib/balances/useBalance': { useBalance: () => ({ balances: [{ network: network.name, token: 'ETH', amount: 1 }] }) },
     '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: true }) },
     '@/lib/gases/useSWRGas': { default: () => ({}) },
-    '@/components/Input/Amount/helpers': { resolveSpendableAmount: () => '0.9' },
-    '@/lib/amountPresets': { amountPresetSource: noop, isAmountPreset: () => false, parsePresetInputUnits: parseUnits, isPresetBelowMinimum: () => false },
+    '@/components/Input/Amount/helpers': { resolveMaxAllowedAmount: () => 0.9 },
+    '@/lib/amountPresets': { amountPresetSource: noop, isAmountPreset: () => false },
     '@/lib/gases/depositTransfer': { resolveDepositTransfer: () => undefined },
     '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
         AdjustAmountButton: ({ onEditAmount }) => { adjust = onEditAmount; return React.createElement('button', null, 'Adjust amount'); },

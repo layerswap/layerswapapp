@@ -340,15 +340,10 @@ test('exact gas loading preserves the pending wallet request and its execution l
             '@layerswap/ui-kit/internal': hydrated,
         },
     );
-    const decimals = {
-        ...loadSource('../../../utils/src/truncateDecimals.ts'),
-        ...loadSource('../../../utils/src/parseUnits.ts'),
-        ...loadSource('../../../utils/src/formatUnits.ts'),
-    };
+    const decimals = loadSource('../../../utils/src/truncateDecimals.ts');
     const { default: Withdraw } = loadSource(base + 'Withdraw.tsx', {
         ...imports,
         '@layerswap/utils': decimals,
-        '@/lib/amountPresets': { ...imports['@/lib/amountPresets'], parsePresetInputUnits: decimals.parseUnits, isPresetBelowMinimum: () => false },
         '@/components/Widget/Index': { Widget: { Footer: childrenOnly } },
         '@/helpers/swapFlow': { isDepositAddressSwap: () => false },
         '@/hooks/useFee': {

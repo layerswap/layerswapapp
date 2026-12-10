@@ -1207,11 +1207,7 @@ for (const failure of ['rejected', 'failed']) {
             '@/stores/swapTransactionStore': stores,
             '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
             '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
-            '@layerswap/utils': {
-                ...loadSource('../../../utils/src/truncateDecimals.ts'),
-                ...loadSource('../../../utils/src/parseUnits.ts'),
-                ...loadSource('../../../utils/src/formatUnits.ts'),
-            },
+            '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
             '@/helpers/gasless': gasless,
             '@/hooks/useIsGaslessActive': { useIsGaslessActive: () => false },
             '@/hooks/useSelectedSourceWallet': { useSelectedSourceWallet: () => undefined },

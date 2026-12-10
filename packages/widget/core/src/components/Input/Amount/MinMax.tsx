@@ -3,7 +3,7 @@ import useSWRGas from "@/lib/gases/useSWRGas";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import React, { useEffect, useId, useMemo, useRef } from "react";
 import { LayoutGroup, motion } from "framer-motion";
-import { resolveSpendableAmount } from "./helpers";
+import { resolveMaxAllowedAmount } from "./helpers";
 import { Tooltip, TooltipContent, TooltipTrigger, useHydratedReducedMotion } from "@layerswap/ui-kit/internal";
 import { useSelectedAccount } from "@/context/swapAccounts";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
@@ -50,10 +50,11 @@ const MinMax = (props: MinMaxProps) => {
     const draft = String(values.amount ?? '').trim()
     const enteredAmount = Number(draft)
     const balanceAmount = walletBalance?.amount
+    const balanceUnits = walletBalance?.amountInBaseUnits == null ? undefined : BigInt(walletBalance.amountInBaseUnits)
     let maxEstimationAmount: string | undefined
     if (Number.isFinite(enteredAmount) && enteredAmount > 0) {
-        const reachesBalance = walletBalance?.amountInBaseUnits != null
-            ? parsePresetInputUnits(draft, fromCurrency.decimals) >= BigInt(walletBalance.amountInBaseUnits)
+        const reachesBalance = balanceUnits != null
+            ? parsePresetInputUnits(draft, fromCurrency.decimals) >= balanceUnits
             : balanceAmount != null && balanceAmount >= 0 && enteredAmount >= balanceAmount
         // With no draft, the estimator uses the wallet balance.
         if (!reachesBalance) maxEstimationAmount = draft
@@ -81,20 +82,21 @@ const MinMax = (props: MinMaxProps) => {
         isGasLoading && previousGas.current?.source === gasSource ? previousGas.current.data : undefined
     );
 
+    const gasAmount = previewGas?.maxFee ?? previewGas?.gas;
+    const gasReserve = previewGas?.reserve;
+
     const native_currency = previewGas?.token || from?.token
 
     const shouldPayGasWithTheToken = (native_currency?.symbol === fromCurrency?.symbol) || !native_currency
 
     const maxAllowedAmount = useMemo(() => {
-        // Preview the quoted fee, including any change absorbed by a Bitcoin transaction.
-        const gas = previewGas && { gas: previewGas.maxFee ?? previewGas.gas, reserve: previewGas.reserve };
-        return resolveSpendableAmount({ fromCurrency, limitsMaxAmount, walletBalance, gas, native_currency, depositMethod: walletFlow ? 'wallet' : 'deposit_address' });
-    }, [fromCurrency, limitsMaxAmount, walletBalance, previewGas, native_currency, walletFlow])
+        return resolveMaxAllowedAmount({ fromCurrency, limitsMaxAmount, walletBalance, gasAmount, gasReserve, native_currency, depositMethod: walletFlow ? 'wallet' : 'deposit_address' }, balanceUnits);
+    }, [fromCurrency, limitsMaxAmount, walletBalance, balanceUnits, gasAmount, gasReserve, native_currency, walletFlow])
 
     const minValue = resolvePresetAmount('min', limitsMinAmount, fromCurrency.decimals);
     const maxValue = resolvePresetAmount('max', maxAllowedAmount, fromCurrency.decimals);
     const halfUsesRouteLimit = !walletFlow || !isWalletConnected;
-    let halfBase: number | string | undefined;
+    let halfBase: number | bigint | undefined;
     if (halfUsesRouteLimit) {
         // Manual transfers cannot rely on a connected wallet's balance.
         halfBase = limitsMaxAmount;
@@ -131,7 +133,8 @@ const MinMax = (props: MinMaxProps) => {
         onActionHover(undefined)
     }
 
-    const maxIsFromLimits = limitsMaxAmount !== undefined && maxAllowedAmount !== undefined && Math.abs(Number(maxAllowedAmount) - limitsMaxAmount) < 1e-10;
+    const maxInTokens = typeof maxAllowedAmount === 'bigint' ? Number(maxValue) : maxAllowedAmount;
+    const maxIsFromLimits = limitsMaxAmount !== undefined && maxInTokens !== undefined && Math.abs(maxInTokens - limitsMaxAmount) < 1e-10;
     const minUsdFormatted = limitsMinAmountInUsd != undefined ? ceilUsd(limitsMinAmountInUsd) : undefined;
     const maxUsdFormatted = maxIsFromLimits && limitsMaxAmountInUsd != undefined ? floorUsd(limitsMaxAmountInUsd) : undefined;
 

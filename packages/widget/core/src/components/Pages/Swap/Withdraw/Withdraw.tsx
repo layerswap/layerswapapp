@@ -1,5 +1,5 @@
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
-import { ceilToDecimals, formatUnits, parseUnits, truncateDecimals } from '@layerswap/utils';
+import { ceilToDecimals, truncateDecimals, truncateToDecimals } from '@layerswap/utils';
 import { Widget } from '@/components/Widget/Index';
 import { useSettingsState } from '@/context/settings';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
@@ -9,8 +9,8 @@ import { transformSwapDataToQuoteArgs, useQuoteData } from '@/hooks/useFee';
 import { useBalance } from '@/lib/balances/useBalance';
 import useOutOfGas from '@/lib/gases/useOutOfGas';
 import useSWRGas from '@/lib/gases/useSWRGas';
-import { resolveSpendableAmount } from '@/components/Input/Amount/helpers';
-import { amountPresetSource, isAmountPreset, isPresetBelowMinimum, parsePresetInputUnits } from '@/lib/amountPresets';
+import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers';
+import { amountPresetSource, isAmountPreset } from '@/lib/amountPresets';
 import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import type { JSX } from 'react';
@@ -73,10 +73,6 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                 b?.token === swapBasicData?.source_token?.symbol,
         );
     const walletBalanceAmount = walletBalance?.amount;
-    const requestedAmount = Number(swapBasicData?.requested_amount);
-    const requestedUnits = swapBasicData && walletBalance && Number.isFinite(requestedAmount) && requestedAmount > 0
-        ? parsePresetInputUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals)
-        : undefined;
     const action = getActionableDepositAction(depositActionsResponse);
     const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
     const gasTransaction = depositTransfer?.transaction;
@@ -121,20 +117,20 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         skipLimits: isDepositAddressSwap(swapBasicData),
     });
     const adjustedAmount = (() => {
-        if (!swapBasicData || requestedUnits == null || walletBalanceAmount == null || !selectedSourceAccount?.address
+        if (!swapBasicData || walletBalanceAmount == null || !selectedSourceAccount?.address
             || minAllowedAmount == null || !Number.isFinite(minAllowedAmount)
             || maxAllowedAmount == null || !Number.isFinite(maxAllowedAmount)) return undefined;
-        const maxAmount = resolveSpendableAmount({
-            walletBalance, gas: gasData,
+        const maxAmount = resolveMaxAllowedAmount({
+            walletBalance, gasAmount: gasData?.maxFee ?? gasData?.requiredFee ?? gasData?.gas, gasReserve: gasData?.reserve,
             fromCurrency: swapBasicData.source_token, native_currency: gasData?.token ?? source_network?.token,
             limitsMaxAmount: maxAllowedAmount, depositMethod: 'wallet',
         });
-        if (maxAmount == null) return undefined;
-        const decimals = swapBasicData.source_token.decimals;
-        const units = parseUnits(maxAmount, decimals);
-        if (units <= 0n || units >= requestedUnits) return undefined;
-        const amount = typeof maxAmount === 'string' ? maxAmount : formatUnits(units, decimals);
-        return isPresetBelowMinimum(amount, minAllowedAmount, decimals) ? undefined : amount;
+        if (maxAmount == null || !Number.isFinite(maxAmount)) return undefined;
+        const newAmount = truncateToDecimals(String(maxAmount), swapBasicData.source_token.decimals);
+        const amount = Number(newAmount);
+        // Only offer a reduction that can satisfy the route after token rounding.
+        return amount > 0 && amount >= minAllowedAmount && amount < Number(swapBasicData.requested_amount)
+            ? newAmount : undefined;
     })();
     // API swap networks are display metadata, not complete form routes. Restart
     // with configured routes so balance readers retain token lists and RPC data.
@@ -192,10 +188,9 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // may already be spent, so funding warnings must not replace recovery controls.
     const showInsufficientBalanceWarning = !hasSubmittedTransfer && !presetIsSyncing &&
         swapBasicData?.use_deposit_address === false &&
-        requestedUnits != null &&
-        (walletBalance?.amountInBaseUnits != null
-            ? BigInt(walletBalance.amountInBaseUnits) < requestedUnits
-            : walletBalanceAmount != null && walletBalanceAmount < requestedAmount);
+        swapBasicData?.requested_amount &&
+        Number(swapBasicData?.requested_amount) &&
+        Number(walletBalanceAmount) < Number(swapBasicData?.requested_amount);
 
     const { outOfGas, nativeGasShortage } = useOutOfGas({
         address: active ? selectedSourceAccount?.address : undefined,

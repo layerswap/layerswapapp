@@ -50,7 +50,7 @@ const { state } = await import(mockUrl)
 const { createRoot } = await import('react-dom/client')
 const { SWRConfig, useSWRConfig } = await import('swr')
 const { default: MinMax } = await import('../dist/esm/components/Input/Amount/MinMax.js')
-const { resolveSpendableAmount } = await import('../dist/esm/components/Input/Amount/helpers.js')
+const { resolveMaxAllowedAmount } = await import('../dist/esm/components/Input/Amount/helpers.js')
 const { getKey, useBalanceStore } = await import('../dist/esm/stores/balanceStore.js')
 const token = { symbol: 'ETH', decimals: 18, price_in_usd: 2000 }
 const network = { name: 'ETHEREUM_MAINNET', token }
@@ -225,19 +225,19 @@ test('disconnecting the source wallet makes Max use route limits despite a cache
 })
 
 test('Max distinguishes a known zero fee from missing or invalid gas data', () => {
-  const input = { walletBalance: { amount: 1 }, fromCurrency: token, native_currency: token, depositMethod: 'wallet' }
-  for (const gas of [undefined, { gas: NaN }, { gas: Infinity }, { gas: -0.01 }]) {
-    assert.equal(resolveSpendableAmount({ ...input, gas }), undefined)
+  const input = { walletBalance: { amount: 1 }, fromCurrency: token, native_currency: token, depositMethod: 'wallet', fallbackAmount: 0.001 }
+  for (const gasAmount of [undefined, NaN, Infinity, -0.01]) {
+    assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount }), undefined)
   }
-  assert.equal(resolveSpendableAmount({ ...input, gas: { gas: 0 } }), 1)
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: 0 }), 1)
 })
 
 test('Max keeps the native reserve (Solana rent-exempt minimum) on top of the fee', () => {
   const sol = { symbol: 'SOL', decimals: 9, price_in_usd: 100 }
-  const input = { walletBalance: { amount: 0.00468252 }, fromCurrency: sol, native_currency: sol, depositMethod: 'wallet', gas: { gas: 0.000005, reserve: 0.00089088 } }
+  const input = { walletBalance: { amount: 0.00468252 }, fromCurrency: sol, native_currency: sol, depositMethod: 'wallet', fallbackAmount: 0.0001, gasAmount: 0.000005 }
   // Without the reserve this left 100 lamports behind and failed simulation.
-  assert.equal(resolveSpendableAmount(input), 0.003786539)
-  assert.equal(resolveSpendableAmount({ ...input, walletBalance: { amount: 0.0008 } }), 0)
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasReserve: 0.00089088 }), 0.003786539)
+  assert.equal(resolveMaxAllowedAmount({ ...input, walletBalance: { amount: 0.0008 }, gasReserve: 0.00089088 }), 0)
 })
 
 test('selecting a new preset replaces the active selection', async () => {

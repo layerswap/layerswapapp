@@ -287,31 +287,6 @@ test('deposit-address swaps do not report wallet balance or gas blocks', async (
 })
 
 const adjustButton = () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Adjust amount')
-test('Adjust amount keeps the exact Starknet ETH balance when the request exceeds it by one wei', async () => {
-  const strk = { symbol: 'STRK', decimals: 18 }
-  state.swap.source_network = { name: 'STARKNET_MAINNET', type: 'starknet', token: strk }
-  state.swap.requested_amount = '0.123456789012345679'
-  const balance = '0.123456789012345678'
-  state.balances = [{ network: 'STARKNET_MAINNET', token: 'ETH', amount: Number(balance),
-    amountInBaseUnits: '123456789012345678', isNativeCurrency: false }]
-  state.gasData = { gas: 0.05, token: strk }
-
-  await render()
-  assert.ok(adjustButton(), 'a one-wei shortfall must offer a reduction')
-  await act(() => adjustButton().click())
-  assert.equal(state.submitted.amount, balance)
-
-  state.swap.requested_amount = balance
-  await render()
-  assert.equal(adjustButton(), undefined, 'the full balance already covers this request')
-
-  state.swap.requested_amount = '0.2'
-  state.minAllowedAmount = 0.12345678901234568
-  await render()
-  assert.match(container.textContent, /Insufficient balance/)
-  assert.equal(adjustButton(), undefined, 'the exact balance is below the route minimum')
-})
-
 test('Adjust amount explicitly starts a fresh draft with Max enabled', async () => {
   await render()
   await act(() => adjustButton().click())

@@ -1,5 +1,5 @@
 import { NetworkType, type GasWithToken, type NetworkRoute, type Token, type TokenBalance } from '@layerswap/widget-types'
-import { resolveSpendableAmount } from '@/components/Input/Amount/helpers'
+import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers'
 import { isTestnetApi, ceilToDecimals, formatUnits, parseUnits } from '@layerswap/utils'
 import { resolveGasBalanceBudget } from '@/lib/gases/resolveGasBalanceBudget'
 
@@ -41,17 +41,14 @@ export class AmountPresetUnavailableError extends Error {
     }
 }
 
-function presetUnits(mode: AmountPreset, value: number | string, decimals: number): bigint {
-    if (mode === 'min') return parseUnits(ceilToDecimals(Number(value), decimals), decimals)
-    if (typeof value === 'number') {
-        return parseUnits(mode === 'half' ? value / 2 : value, decimals)
-    }
-    const units = parseUnits(value, decimals)
-    return mode === 'half' ? units / 2n : units
+function presetUnits(mode: AmountPreset, value: number | bigint, decimals: number): bigint {
+    if (typeof value === 'bigint') return mode === 'half' ? value / 2n : value
+    if (mode === 'min') return parseUnits(ceilToDecimals(value, decimals), decimals)
+    return parseUnits(mode === 'half' ? value / 2 : value, decimals)
 }
 
-export function resolvePresetAmount(mode: AmountPreset, value: number | string | undefined, decimals: number): string | undefined {
-    if (value == null || !Number.isFinite(Number(value)) || Number(value) < 0) return undefined
+export function resolvePresetAmount(mode: AmountPreset, value: number | bigint | undefined, decimals: number): string | undefined {
+    if (value == null || value < 0 || (typeof value === 'number' && !Number.isFinite(value))) return undefined
     return formatUnits(presetUnits(mode, value, decimals), decimals)
 }
 
@@ -84,8 +81,8 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
     if (limit == null || !Number.isFinite(limit) || limit < 0 || (mode === 'min' && (minimum == null || !Number.isFinite(minimum) || minimum <= 0)))
         throw new AmountPresetUnavailableError('Route limits unavailable')
     const decimals = token.decimals
-    const exactBalance = balance.amountInBaseUnits
-    const balanceUnits = exactBalance == null ? parseUnits(balance.amount, decimals) : BigInt(exactBalance)
+    const exactBalance = balance.amountInBaseUnits == null ? undefined : BigInt(balance.amountInBaseUnits)
+    const balanceUnits = exactBalance ?? parseUnits(balance.amount, decimals)
     const limitUnits = parseUnits(limit, decimals)
     const upperBound = balanceUnits < limitUnits ? balanceUnits : limitUnits
     const minUnits = presetUnits('min', Math.max(0, minimum ?? 0), decimals)
@@ -112,29 +109,29 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const amount = Number(text)
         const gas = await estimateGas(amount, exactBalance == null ? undefined : candidate.toString())
         const feeToken = gas?.token ?? network.token
-        const payable = resolveSpendableAmount({
+        const sourceGas = !feeToken || feeToken.symbol === token.symbol ? gas : undefined
+        const payable = resolveMaxAllowedAmount({
             fromCurrency: token, native_currency: feeToken, walletBalance: balance, limitsMaxAmount: limit,
-            gas, depositMethod: 'wallet',
-        })
-        if (payable == null) throw new Error('Could not estimate the network fee. Try again.')
-        const ceiling = parseUnits(payable, decimals)
+            gasAmount: gas?.maxFee ?? gas?.requiredFee ?? gas?.gas, gasReserve: gas?.reserve, depositMethod: 'wallet',
+        }, exactBalance)
+        if (payable == null || (sourceGas && (!Number.isFinite(sourceGas.gas) || sourceGas.gas < 0)))
+            throw new Error('Could not estimate the network fee. Try again.')
+        const ceiling = presetUnits(mode === 'half' ? 'half' : 'max', payable, decimals)
         if (insufficientForMin)
             throw new AmountPresetUnavailableError(`Insufficient ${token.symbol} balance`, minAmount)
         if (mode === 'min' && minUnits > ceiling)
             throw new AmountPresetUnavailableError(`Not enough ${feeToken?.symbol ?? token.symbol} for network fees`, minAmount)
-        const target = mode === 'min' ? minUnits : presetUnits(mode, payable, decimals)
+        const target = mode === 'min' ? minUnits : ceiling
         if (target === 0n) return '0'
 
         // A Bitcoin transaction can absorb change into its actual fee.
-        const sourceGas = !feeToken || feeToken.symbol === token.symbol ? gas : undefined
         const feeBudget = resolveGasBalanceBudget(sourceGas)
         const total = amount + feeBudget
         const coversActualFee = exactBalance == null
             ? total <= balance.amount + Number.EPSILON * Math.max(balance.amount, total)
             : candidate + parseUnits(ceilToDecimals(feeBudget, decimals), decimals) <= balanceUnits
-        const withinPreset = candidate <= (mode === 'min' ? ceiling : target)
         const matchesProbe = exactBalance == null ? amount === probeNumber : candidate === probe
-        const keepReviewedAmount = preserveAmount && matchesProbe && withinPreset
+        const keepReviewedAmount = preserveAmount && matchesProbe && candidate <= ceiling
         // Bitcoin's required fee can fall when the transaction stops creating a change output.
         const canIncrease = mode === 'max' && gas?.requiredFee != null
         const verifiedLowerAmount = attempt > 0 && mode !== 'min' && candidate < target && !canIncrease
