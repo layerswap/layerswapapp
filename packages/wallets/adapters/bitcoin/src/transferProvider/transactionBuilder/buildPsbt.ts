@@ -1,6 +1,6 @@
 import { bitcoinExplorer } from '../../bitcoinExplorer.js'
 import type { BitcoinNetwork, Utxo } from '../../explorers/BitcoinDataProvider.js'
-import { Psbt, Transaction, address, networks, opcodes, script, initEccLib } from 'bitcoinjs-lib'
+import { Psbt, type Transaction, address, networks, opcodes, script, initEccLib } from 'bitcoinjs-lib'
 import type { TransactionBuilderParams } from './types'
 import { estimateHomogeneousFee } from './estimateFee.js'
 import { dustThreshold } from './outputPolicy.js'
@@ -16,8 +16,7 @@ async function fetchAllRawTxs(
 ): Promise<Record<string, Transaction>> {
   const pairs = await Promise.all(
     [...new Set(utxos.map(u => u.txid))].map(async txid => {
-      const transaction = Transaction.fromHex(await bitcoinExplorer.fetchTransactionHex(txid, version))
-      if (transaction.getId() !== txid) throw new Error('Bitcoin previous transaction does not match its id')
+      const transaction = await bitcoinExplorer.fetchTransaction(txid, version)
       return [txid, transaction] as const
     }),
   )

@@ -1,13 +1,17 @@
 import type { BitcoinNetwork } from './BitcoinDataProvider.js'
-import { EsploraProvider, positiveFeeRate } from './EsploraProvider.js'
+import { EsploraProvider } from './EsploraProvider.js'
 
 export class MempoolProvider extends EsploraProvider {
     protected readonly origin = 'https://mempool.space'
 
-    async fetchFeeRate(network: BitcoinNetwork, timeoutMs: number): Promise<number> {
+    async fetchFeeRate(network: BitcoinNetwork, signal: AbortSignal): Promise<number> {
         const { economyFee, minimumFee } = await this.get<{ economyFee: number; minimumFee: number }>(
-            network, 'v1/fees/recommended', timeoutMs,
+            network, 'v1/fees/recommended', signal,
         )
-        return positiveFeeRate(Math.max(economyFee, minimumFee))
+        const rate = Math.max(economyFee, minimumFee)
+        if (!Number.isFinite(rate) || rate <= 0) {
+            throw new Error('Invalid Bitcoin fee rate')
+        }
+        return rate
     }
 }
