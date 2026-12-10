@@ -424,6 +424,31 @@ test('Starknet Max fills the exact ERC20 balance and estimates it in base units'
   assert.equal(formik.values.amount, '0.040628320751147058')
 })
 
+for (const [preset, expectedAmount] of [['max', '0.9999949'], ['half', '0.49999745']]) {
+  test(`SOL ${preset} can replace an 18-decimal ETH draft immediately after switching sources`, async () => {
+    const draft = '0.040628320751147058'
+    props.from = { ...network, name: 'STARKNET_MAINNET', token: { symbol: 'STRK', decimals: 18 } }
+    state.prefill = draft
+    await render()
+
+    const sol = { symbol: 'SOL', decimals: 9 }
+    props = { ...props, from: { name: 'SOLANA_MAINNET', token: sol }, fromCurrency: sol }
+    state.balances = [{ network: props.from.name, token: 'SOL', amount: 1, amountInBaseUnits: '1000000000' }]
+    await render()
+    assert.equal(formik.values.amount, draft)
+    const request = state.requests.find(r => r.args.token === sol)
+    assert.ok(request, 'Request a new fee preview for SOL')
+    assert.equal(request.args.amountInBaseUnits, '40628320')
+    await settle(request, 0.000005)
+    assert.equal(formik.values.amount, draft)
+    const button = container.querySelector(`[data-attr="${preset}-amount"]`)
+    assert.equal(button.disabled, false)
+    await act(() => button.click())
+    assert.equal(formik.values.amount, expectedAmount)
+    assert.equal(formik.values.amountMode, preset)
+  })
+}
+
 for (const [draft, expectedUnits] of [
   ['1', '500000000000000000'],
   [' +0.499999999999999999 ', '499999999999999999'],

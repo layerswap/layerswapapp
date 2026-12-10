@@ -12,6 +12,7 @@ import { starknetConnectorManager } from '../dist/esm/service/starknetConnectorM
 import { useStarknetStore } from '../dist/esm/service/starknetStore.js'
 
 const address = '0x123'
+const cairo0Address = '0xc0'
 const token = { symbol: 'STRK', contract: '0x456', decimals: 6 }
 const nftContract = '0x789'
 const chainId = '0x534e5f5345504f4c4941'
@@ -42,7 +43,9 @@ function mockRpc(t, specVersion, balanceInWei = 1250000n, feeEstimate) {
             case 'starknet_chainId': result = chainId; break
             case 'starknet_getNonce': result = '0x1'; break
             case 'starknet_getClassAt':
-                result = { sierra_program: ['0x1'], contract_class_version: '0.1.0', abi: '[]', entry_points_by_type: { CONSTRUCTOR: [], EXTERNAL: [], L1_HANDLER: [] } }
+                result = request.params.contract_address === cairo0Address
+                    ? { program: '0x1', abi: [], entry_points_by_type: { CONSTRUCTOR: [], EXTERNAL: [], L1_HANDLER: [] } }
+                    : { sierra_program: ['0x1'], contract_class_version: '0.1.0', abi: '[]', entry_points_by_type: { CONSTRUCTOR: [], EXTERNAL: [], L1_HANDLER: [] } }
                 break
             case 'starknet_getBlockWithTxs':
                 result = {
@@ -252,12 +255,12 @@ test('the exact Max balance reaches transfer calldata even when Number rounds it
     assert.deepEqual(calldata.slice(1).map(BigInt), [wei, 0n])
 })
 
-test('an extension account switch rejects the pending estimate and the next requests use the new sender', async t => {
+test('switching from Cairo 0 to Cairo 1 rejects the pending estimate and encodes the next one for the new sender', async t => {
     const requests = mockRpc(t, '0.10.3')
     const originalState = useStarknetStore.getState()
     const service = new StarknetConnectionService()
     t.after(() => { service.dispose(); starknetConnectorManager.dispose(); useStarknetStore.setState(originalState, true) })
-    let selected = address
+    let selected = cairo0Address
     const extension = new EventEmitter()
     extension.request = async request => {
         assert.equal(request.type, 'wallet_requestAccounts')
@@ -291,8 +294,15 @@ test('an extension account switch rejects the pending estimate and the next requ
     assert.equal(useStarknetStore.getState().starknetAccounts.braavos, selected)
     await estimate(updated)
     await estimate(updated)
-    assert.deepEqual(requests.filter(r => r.method === 'starknet_estimateFee').map(r => r.params.request[0].sender_address),
-        [address, selected, selected])
+    const invokes = requests.filter(r => r.method === 'starknet_estimateFee').map(r => r.params.request[0])
+    assert.deepEqual(invokes.map(tx => tx.sender_address), [cairo0Address, selected, selected])
+    // Cairo 0 puts the first call's offset here. Cairo 1 puts its calldata length here.
+    assert.deepEqual(invokes.map(tx => BigInt(tx.calldata[3])), [0n, 3n, 3n])
+    assert.notEqual(updated.metadata.starknetAccount, account)
+    extension.emit('accountsChanged', ['0x00ABC'])
+    assert.equal(service.buildProvider().activeWallet, updated)
+    assert.equal(extension.listenerCount('accountsChanged'), 1)
+    assert.equal(extension.listenerCount('networkChanged'), 1)
 
     await service.hydrateStoredWallets()
     assert.equal(extension.listenerCount('accountsChanged'), 1)

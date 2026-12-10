@@ -1,6 +1,7 @@
 import { useFormikContext } from "formik";
 import useSWRGas from "@/lib/gases/useSWRGas";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
+import { formatUnits } from "@layerswap/utils";
 import React, { useEffect, useId, useMemo, useRef } from "react";
 import { LayoutGroup, motion } from "framer-motion";
 import { resolveMaxAllowedAmount } from "./helpers";
@@ -53,11 +54,13 @@ const MinMax = (props: MinMaxProps) => {
     const balanceUnits = walletBalance?.amountInBaseUnits == null ? undefined : BigInt(walletBalance.amountInBaseUnits)
     let maxEstimationAmount: string | undefined
     if (Number.isFinite(enteredAmount) && enteredAmount > 0) {
+        const draftUnits = parsePresetInputUnits(draft, fromCurrency.decimals)
         const reachesBalance = balanceUnits != null
-            ? parsePresetInputUnits(draft, fromCurrency.decimals) >= balanceUnits
+            ? draftUnits >= balanceUnits
             : balanceAmount != null && balanceAmount >= 0 && enteredAmount >= balanceAmount
-        // With no draft, the estimator uses the wallet balance.
-        if (!reachesBalance) maxEstimationAmount = draft
+        // A source switch can carry extra decimals. Probe whole base units and
+        // fall back to the wallet balance if the draft is below one base unit.
+        if (!reachesBalance && draftUnits > 0n) maxEstimationAmount = formatUnits(draftUnits, fromCurrency.decimals)
     }
     const hasLivePreset = live && isAmountPreset(selectedPreset)
         && values.amountPresetSource === amountPresetSource(from?.name, fromCurrency?.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address)
