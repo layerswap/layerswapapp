@@ -135,6 +135,10 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
         }
     }
 
+    private isConnectorAttached(id: string): boolean {
+        return useStarknetStore.getState().connectedWallets.some(wallet => wallet.metadata?.connectorId === id)
+    }
+
     private hasPendingStoredWallets(): boolean {
         const state = useStarknetStore.getState()
         const connectedAddresses = new Set(state.connectedWallets.map(wallet => wallet.address.toLowerCase()))
@@ -280,7 +284,8 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
                 if (mode === 'connect') store.addAccount(connector.id, previousAddress)
                 return
             }
-            if (mode === 'restore' && store.starknetAccounts?.[connector.id] !== previousAddress) return
+            // Another widget can finish restoring this connector during the silent account request.
+            if (mode === 'restore' && (this.isConnectorAttached(connector.id) || store.starknetAccounts?.[connector.id] !== previousAddress)) return
 
             // The connection owns both subscriptions. SDK accounts cache their Cairo
             // version and must stay bound to the sender they were created for.
@@ -401,7 +406,7 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
 
         for (const connector of connectors) {
             const address = starknetAccounts[connector.id]
-            if (!address || !this.connectorIsAvailable(connector)) continue
+            if (!address || this.isConnectorAttached(connector.id) || !this.connectorIsAvailable(connector)) continue
             await this.attachWallet(connector, starknetNetwork, address, 'restore')
         }
     }

@@ -130,9 +130,14 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
             && network.type === NetworkType.Starknet && sourceGas?.maxFee != null
         const feeBudget = resolveGasBalanceBudget(sourceGas, useSigningCap ? 'confirmation' : 'preset')
         const total = amount + feeBudget
-        const coversActualFee = exactBalance != null || useSigningCap
-            ? candidate + parseUnits(ceilToDecimals(feeBudget, decimals), decimals) <= balanceUnits
-            : total <= balance.amount + Number.EPSILON * Math.max(balance.amount, total)
+        let coversActualFee = total <= balance.amount + Number.EPSILON * Math.max(balance.amount, total)
+        if (exactBalance != null || useSigningCap) {
+            const cap = useSigningCap ? sourceGas?.maxFeeInBaseUnits : undefined
+            const requiredUnits = cap == null
+                ? parseUnits(ceilToDecimals(feeBudget, decimals), decimals)
+                : BigInt(cap) + parseUnits(ceilToDecimals(sourceGas?.reserve ?? 0, decimals), decimals)
+            coversActualFee = candidate + requiredUnits <= balanceUnits
+        }
         if (useSigningCap && coversActualFee) return text
         if (target === 0n) return '0'
 

@@ -38,7 +38,7 @@ export class StarknetBalanceProvider extends BalanceProvider {
                     amountInBaseUnits: balanceInBaseUnits.toString(),
                     request_time: new Date().toJSON(),
                     decimals: token.decimals,
-                    isNativeCurrency: false,
+                    isNativeCurrency: token.symbol === network.token?.symbol,
                 }
                 balances.push(balance)
 

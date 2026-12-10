@@ -217,11 +217,23 @@ test('a balance covering the fee but missing its safety buffer offers Adjust amo
 })
 
 test('Starknet withdrawal checks the current signing cap and account reserve', async () => {
-  const strk = { ...token, symbol: 'STRK' }
-  state.swap.source_network = { name: 'STARKNET_MAINNET', type: 'starknet', token: strk }
+  const { loadSource } = await import('./helpers/source.mjs')
+  const { StarknetBalanceProvider } = loadSource('../../../wallets/adapters/starknet/src/starknetBalanceProvider.ts', {
+    './constants': {}, './jsons/ERC20.json': {},
+    '@layerswap/widget-types': await import('@layerswap/widget-types'),
+    '@layerswap/utils': await import('@layerswap/utils/common'),
+    'starknet-rpc': {
+      RpcProvider: { create: async () => ({}) },
+      Contract: class { async balanceOf() { return { balance: 10n ** 18n } } },
+      uint256: { uint256ToBN: BigInt },
+    },
+  })
+  const strk = { ...token, symbol: 'STRK', contract: '0x456' }
+  state.swap.source_network = { name: 'STARKNET_MAINNET', type: 'starknet', token: strk, tokens: [strk, { ...token, contract: '0x789' }] }
   state.swap.source_token = strk
   state.swap.requested_amount = '0.855'
-  state.balances = [{ network: 'STARKNET_MAINNET', token: 'STRK', amount: 1, isNativeCurrency: true }]
+  state.balances = await new StarknetBalanceProvider().fetchBalance('0x123', state.swap.source_network)
+  assert.equal(state.balances.find(balance => balance.token === 'ETH').isNativeCurrency, false)
   state.gasData = { gas: 0.03125, maxFee: 0.125, reserve: 0.02, token: strk }
   await render()
   assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)

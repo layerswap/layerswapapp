@@ -164,6 +164,7 @@ test('STRK Max reserves the native fee cap from the Ready X review', async t => 
     assert.ok(balance - previousMax < walletCap)
     assert.equal(fee.gas, 0.032486969781367488)
     assert.equal(fee.maxFee, Number(walletCap) / 1e18)
+    assert.equal(fee.maxFeeInBaseUnits, walletCap.toString())
 })
 
 test('other Starknet wallets retain the SDK fee overhead', async t => {
@@ -239,6 +240,44 @@ test('restoring a changed account uses and persists the wallet-reported sender',
     })
     const estimates = requests.filter(request => request.method === 'starknet_estimateFee')
     assert.deepEqual(estimates.map(e => e.params.request[0].sender_address), [address])
+})
+
+test('overlapping restores and retries for an unavailable connector preserve a pending estimate', async t => {
+    mockRpc(t, '0.10.3')
+    const started = Promise.withResolvers()
+    const firstRead = Promise.withResolvers()
+    let accountReads = 0
+    const connector = { id: 'braavos', name: 'Braavos', icon: '', wallet: {
+        on() {},
+        async request() {
+            if (++accountReads === 1) {
+                started.resolve()
+                await firstRead.promise
+            }
+            return [address]
+        },
+    } }
+    const service = walletService(t, connector)
+    starknetConnectorManager.register([connector, { id: 'locked', icon: '', available: () => false }])
+    const store = useStarknetStore.getState()
+    store.addAccount('locked', '0x999')
+    store.addAccount(connector.id, address)
+    store.setActiveWallet(address)
+    const slowRestore = service.hydrateStoredWallets()
+    await started.promise
+    await service.hydrateStoredWallets()
+    const wallet = service.buildProvider().activeWallet
+    const fee = Promise.withResolvers()
+    wallet.metadata.starknetAccount.estimateInvokeFee = () => fee.promise
+    const estimate = new StarknetGasProvider().getGas({ address, wallet, network, token, amount: 1 })
+
+    firstRead.resolve()
+    await slowRestore
+    await service.hydrateStoredWallets()
+    fee.resolve({ overall_fee: 30000n })
+    assert.equal((await estimate).gas, 0.03)
+    assert.equal(service.buildProvider().activeWallet, wallet)
+    assert.equal(accountReads, 2)
 })
 
 test('the exact Max balance reaches transfer calldata even when Number rounds it up by two wei', async t => {

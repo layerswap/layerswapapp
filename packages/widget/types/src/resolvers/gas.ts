@@ -11,6 +11,8 @@ export type GasWithToken = {
     gas: number,
     /** Maximum fee reserved for affordability checks, when it differs from the expected fee. */
     maxFee?: number,
+    /** Exact signing cap in the fee token's base units, when supplied by the wallet adapter. */
+    maxFeeInBaseUnits?: string,
     /** Fee required by the planned transaction, excluding any change absorbed into the fee. */
     requiredFee?: number,
     token: LayerswapToken
