@@ -1,17 +1,9 @@
 import { FC, useMemo } from "react";
 import { useSettingsState } from "@/context/settings";
-import { NetworkRoute, Token } from "@layerswap/widget-types";
+import { NetworkRoute, Token, type SupportedDestination } from "@layerswap/widget-types";
 import { useDepositSelection } from "./depositSelectionContext";
 
 import { DestinationTokenPickerView } from "./DestinationTokenPickerView";
-
-export type SupportedDestination = {
-    /** Network `name` (canonical identifier like `BASE_MAINNET`). */
-    network: string;
-    /** Token symbols (case-insensitive, e.g. `["USDC", "USDT"]`). The user picks
-     * one of these via the token dropdown; the network is fixed. */
-    tokens: string[];
-};
 
 export type ResolvedDestination = {
     network: NetworkRoute;

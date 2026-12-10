@@ -1,40 +1,39 @@
 # @layerswap/wallet-imtbl-passport
 
-Immutable Passport wallet provider for the Layerswap Widget. Enables Immutable Passport wallet connections for Immutable X ecosystem.
+Add Immutable Passport sign-in to a Layerswap widget on Immutable zkEVM. Passport announces the wallet via EIP-6963. The EVM adapter discovers it and handles the wallet connection.
 
-## Installation
+## Configure Passport
 
-```bash
-npm install @layerswap/wallet-imtbl-passport @layerswap/wallet-evm wagmi viem @tanstack/react-query
-# or
-yarn add @layerswap/wallet-imtbl-passport @layerswap/wallet-evm wagmi viem @tanstack/react-query
-# or
-pnpm add @layerswap/wallet-imtbl-passport @layerswap/wallet-evm wagmi viem @tanstack/react-query
+Start with the [EVM adapter setup](../evm/README.md) and install `@layerswap/wallet-imtbl-passport` with `pnpm add @layerswap/wallet-imtbl-passport`. Use the client ID, publishable key and registered redirect URLs for your Immutable application.
+
+```ts
+import { createEVMProvider } from '@layerswap/wallet-evm';
+import { createImmutablePassportProvider } from '@layerswap/wallet-imtbl-passport';
+
+export const passportConfig = {
+  clientId: 'YOUR_IMMUTABLE_CLIENT_ID',
+  publishableKey: 'YOUR_IMMUTABLE_PUBLISHABLE_KEY',
+  redirectUri: 'https://example.com/passport/callback',
+  logoutRedirectUri: 'https://example.com',
+};
+
+export const walletProviders = [
+  createEVMProvider(),
+  createImmutablePassportProvider({ imtblPassportConfig: passportConfig }),
+];
 ```
 
-## Documentation
+Pass `walletProviders` to `LayerswapProvider`. Use the publishable key for your chosen environment. The adapter uses it to select the sandbox or production Passport domain and zkEVM chain.
 
-For setup instructions, configuration details, and usage examples, see the [official Immutable Passport documentation](https://docs.layerswap.io/integration/UI/Widget/WalletManagement/ImmutablePassportProvider).
+## Handle the redirect
 
-**Note:** Immutable Passport requires the EVM provider as a dependency and must be used alongside it.
+On the client page served at `redirectUri`, import the same config and call the login callback once the page has loaded.
 
-## Features
+```ts
+import { imtblPassportLoginCallback } from '@layerswap/wallet-imtbl-passport';
+import { passportConfig } from './wallets';
 
-- Immutable Passport wallet connection
-- Integration with Immutable SDK
-- Support for Immutable X transactions
-- Seamless onboarding for gaming-focused wallet solution
-- Requires EVM provider as a dependency
+await imtblPassportLoginCallback(passportConfig);
+```
 
-## TypeScript
-
-This package includes TypeScript definitions. All types are exported from the main entry point.
-
-## License
-
-MIT
-
-## Repository
-
-[GitHub](https://github.com/layerswap/layerswapapp/tree/main/packages/wallets/imtblPassport)
-
+If the host uses [@layerswap/wallets](../../all/README.md), pass `immutablePassport: passportConfig` to `getDefaultProviders` and import the callback from `@layerswap/wallets/eager/imtbl-passport` on the redirect page.

@@ -1,6 +1,5 @@
-import type { WalletProviderDescriptor } from "@layerswap/wallet-core/types"
 import type { ImtblPassportConfig } from "@layerswap/wallet-imtbl-passport"
-import { defineWalletDescriptor } from "./defineWalletDescriptor"
+import { defineWalletDescriptor, type DefaultWalletDescriptor } from "./defineWalletDescriptor"
 
 /**
  * Tree-shake-safe stand-in for `createImmutablePassportProvider`. The factory
@@ -10,7 +9,7 @@ import { defineWalletDescriptor } from "./defineWalletDescriptor"
  * directly). Empty network arrays are intentional: Passport authenticates and
  * delegates to the EVM provider, so it's a connector, never a route source.
  */
-export function createImmutablePassportDescriptor(imtblPassportConfig: ImtblPassportConfig): WalletProviderDescriptor {
+export function createImmutablePassportDescriptor(imtblPassportConfig: ImtblPassportConfig): DefaultWalletDescriptor {
     return defineWalletDescriptor({
         id: 'imtblPassport',
         name: 'Immutable Passport',

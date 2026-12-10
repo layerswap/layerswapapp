@@ -1,10 +1,10 @@
 import type { AccountInterface, ProviderInterface } from 'starknet';
 import type { StarknetWalletAccount } from '@layerswap/wallet-starknet';
 import * as Paradex from "@paradex/sdk";
-import { AppSettings } from "@layerswap/utils";
+import { isTestnetApi } from "@layerswap/utils";
 
 export async function AuthorizeStarknet(starknetAccount: StarknetWalletAccount | AccountInterface) {
-    const config = await Paradex.Config.fetch(AppSettings.ApiVersion === "testnet" ? 'testnet' : 'prod'); ///TODO: check environment may be mainnet
+    const config = await Paradex.Config.fetch(isTestnetApi() ? 'testnet' : 'prod'); ///TODO: check environment may be mainnet
 
     const paradexAccount = await Paradex.Client.fromStarknetAccount({
         config,

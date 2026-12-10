@@ -1,6 +1,4 @@
-import { NetworkType } from '@layerswap/widget-types';
-import { Network, Token } from "@layerswap/widget-types";
-import { GasProvider, GasProps } from "@layerswap/widget-types";
+import { GasProvider, GasProps, LayerswapNetwork, LayerswapToken, getNetworkRpcUrls } from "@layerswap/widget-types";
 import { PublicClient, createPublicClient, encodeFunctionData, formatUnits, erc20Abi } from "viem";
 import { resolveOpStackFees, resolveOpStackL1Fee, resolveOpStackOperatorFee, type OpStackFees } from './resolveOpStackAdditionalFees'
 import { parseNativeAmount } from '../evmUtils/parseNativeAmount'
@@ -13,6 +11,7 @@ import { resolveEVMGasPolicy } from "./evmGasPolicies";
 import { resolveEVMFeeData } from "./resolveEVMFeeData";
 import { resolveEVMTransactionRequest } from "../transferProvider/resolveEVMTransactionRequest";
 import { resolveTokenPaidGas } from "./resolveTokenPaidGas";
+import { isEvmTokenNetwork } from "../constants";
 
 type GasTransaction = ReturnType<typeof resolveEVMTransactionRequest>
 
@@ -23,9 +22,7 @@ type ResolvedGas = {
 }
 
 export class EVMGasProvider implements GasProvider {
-    supportsNetwork(network: Network): boolean {
-        return network.type === NetworkType.EVM && !!network.token
-    }
+    supportsNetwork = isEvmTokenNetwork
 
     getGas = async ({ address, network, token, recipientAddress, callData, amount, amountInBaseUnits, wallet }: GasProps) => {
 
@@ -42,7 +39,7 @@ export class EVMGasProvider implements GasProvider {
 
             const publicClient = createPublicClient({
                 chain: resolveChain(network),
-                transport: resolveFallbackTransport(network.nodes?.length > 0 ? network.nodes : [network.node_url]),
+                transport: resolveFallbackTransport(getNetworkRpcUrls(network)),
             })
 
             const opStackFees = resolveOpStackFees(network, resolveEVMGasPolicy(chainId))
@@ -106,10 +103,10 @@ abstract class getEVMGas {
     protected chainId: number
     protected contract_address: `0x${string}`
     protected account: `0x${string}`
-    protected from: Network
-    protected currency: Token
+    protected from: LayerswapNetwork
+    protected currency: LayerswapToken
     protected destination: `0x${string}`
-    protected nativeToken: Token
+    protected nativeToken: LayerswapToken
     protected nativeValue: bigint
     protected opStackFees?: OpStackFees
     protected transaction?: GasTransaction
@@ -131,10 +128,10 @@ abstract class getEVMGas {
             chainId: number,
             contract_address: `0x${string}`,
             account: `0x${string}`,
-            from: Network,
-            currency: Token,
+            from: LayerswapNetwork,
+            currency: LayerswapToken,
             destination: `0x${string}`,
-            nativeToken: Token,
+            nativeToken: LayerswapToken,
             nativeValue: bigint,
             opStackFees?: OpStackFees,
             transaction?: GasTransaction,
@@ -227,7 +224,7 @@ class getEthereumGas extends getEVMGas {
         if (!feeAmounts)
             return undefined
 
-        const decimals = NetworkSettings.KnownSettings[this.from.name]?.FeeParsingDecimalPlaces || this.nativeToken?.decimals
+        const decimals = NetworkSettings.KnownSettings[Number(this.from.chain_id)]?.FeeParsingDecimalPlaces || this.nativeToken?.decimals
         const gas = Number(formatUnits(feeAmounts.estimatedFee, decimals))
         const maxFee = Number(formatUnits(feeAmounts.maximumFee, decimals))
         const reserve = Number(formatUnits(accountBalanceReserve, decimals))

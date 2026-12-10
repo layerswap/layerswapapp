@@ -1,44 +1,33 @@
 # @layerswap/wallets
 
-Unified entry point for all Layerswap wallet providers. Import providers for multiple chains from a single package.
+Configure wallet connections for multiple chains with one provider list. Pass that list to the [swap widget](../../widget/core/README.md) or the [standalone wallet picker](../../ui-kit/README.md). EVM loads eagerly. The other chains use lazy descriptors so their SDKs can load after page load, when restoring a session, or when the user interacts with a wallet.
 
-## Installation
+## Add wallets to a React widget
 
-Install the aggregator and common peer dependencies used by EVM wallets:
+In a React app using `@layerswap/widget`, install the aggregator and the peer versions used by this checkout.
 
-```bash
-npm install @layerswap/wallets wagmi viem @tanstack/react-query @bigmi/client @bigmi/core @bigmi/react
-# or
-yarn add @layerswap/wallets wagmi viem @tanstack/react-query @bigmi/client @bigmi/core @bigmi/react
-# or
-pnpm add @layerswap/wallets wagmi viem @tanstack/react-query @bigmi/client @bigmi/core @bigmi/react
+```sh
+pnpm add @layerswap/wallets @layerswap/wallet-core zustand@4 wagmi@2.14.11 @wagmi/core@2.16.4 @wagmi/connectors@5.7.7 viem@^2.31.0 @tanstack/react-query@5.90.11 @bigmi/client@^0.10.1 @bigmi/core@^0.9.0
 ```
 
-## Quick start
-
-## Convenience function
-
-For a quick setup with all providers, use `getDefaultProviders()`:
-
 ```tsx
-import { getDefaultProviders } from "@layerswap/wallets";
-import { LayerswapProvider, Swap } from "@layerswap/widget";
+'use client';
 
-export default function Page() {
-  const walletProviders = getDefaultProviders({
-    walletConnect: {
-      projectId: "your-project-id",
-      name: "Your App",
-      description: "Your app description",
-      url: "https://your-app.com",
-      icons: ["https://your-app.com/icon.png"]
-    },
-    ton: {
-      tonApiKey: "your-ton-api-key",
-      manifestUrl: "https://your-app.com/tonconnect-manifest.json"
-    }
-  });
-  
+import { LayerswapProvider, Swap } from '@layerswap/widget';
+import { getDefaultProviders } from '@layerswap/wallets';
+import '@layerswap/widget/index.css';
+
+const walletProviders = getDefaultProviders({
+  walletConnect: {
+    projectId: 'YOUR_WALLETCONNECT_PROJECT_ID',
+    name: 'My app',
+    description: 'Connect a wallet to My app',
+    url: 'https://example.com',
+    icons: ['https://example.com/icon.png'],
+  },
+});
+
+export function SwapPage() {
   return (
     <LayerswapProvider walletProviders={walletProviders}>
       <Swap />
@@ -47,94 +36,23 @@ export default function Page() {
 }
 ```
 
-Render the Layerswap Widget with the wallet providers you want to enable. Only EVM is wired eagerly; every other chain is a lazy descriptor whose SDK is dynamic-imported when the user first opens the connect modal, so it stays out of your entry chunk.
+`getDefaultProviders()` includes EVM, Starknet, Fuel, Paradex, Bitcoin, Solana, Tron and Stellar. Add `ton` with a TON API key and manifest URL to enable TON. Add `immutablePassport` with your Passport application settings to enable Immutable Passport.
 
-```tsx
-import { LayerswapProvider, Swap } from "@layerswap/widget";
-import {
-  createEVMProvider,
-  createStarknetDescriptor,
-  createSVMDescriptor,
-  createTONDescriptor,
-  createTronDescriptor,
-} from "@layerswap/wallets";
+## Choose individual providers
 
-export default function Page() {
+Build your own `walletProviders` array when the host only supports a few chains. The corresponding adapter guides cover wallet support, options and direct imports. When assembling your own descriptors, call `registerDefaultWalletConnectChains()` to populate the WalletConnect registry up front, as the default factory does.
 
-  const walletConnectConfigs = {
-    projectId: "your-project-id",
-    name: "Your App",
-    description: "Your app description",
-    url: "https://your-app.com",
-    icons: ["https://your-app.com/icon.png"]
-  }
+| Network | Factory exported by this package |
+| --- | --- |
+| [EVM](../adapters/evm/README.md) | `createEVMProvider()` |
+| [Bitcoin](../adapters/bitcoin/README.md) | `createBitcoinDescriptor()` |
+| [Fuel](../adapters/fuel/README.md) | `createFuelDescriptor()` |
+| [Immutable Passport](../adapters/imtblPassport/README.md) | `createImmutablePassportDescriptor(passportConfig)` |
+| [Paradex](../adapters/paradex/README.md) | `createParadexDescriptor()` |
+| [Solana](../adapters/svm/README.md) | `createSVMDescriptor(walletConnect)` |
+| [Starknet](../adapters/starknet/README.md) | `createStarknetDescriptor()` |
+| [Stellar](../adapters/stellar/README.md) | `createStellarDescriptor(walletConnect)` |
+| [TON](../adapters/ton/README.md) | `createTONDescriptor(tonConfig)` |
+| [Tron](../adapters/tron/README.md) | `createTronDescriptor()` |
 
-  const walletProviders = [
-    createEVMProvider({
-      walletConnectConfigs
-    }),
-    createStarknetDescriptor(),
-    createSVMDescriptor(walletConnectConfigs),
-    createTONDescriptor({
-      tonApiKey: "your-ton-api-key",
-      manifestUrl: "https://your-app.com/tonconnect-manifest.json"
-    }),
-    createTronDescriptor(),
-  ];
-
-  return (
-    <LayerswapProvider walletProviders={walletProviders}>
-      <Swap />
-    </LayerswapProvider>
-  );
-}
-```
-
-## Usage by network
-
-Exported from the `@layerswap/wallets` root:
-
-- EVM (Ethereum, L2s): `createEVMProvider()` — eager
-- Starknet: `createStarknetDescriptor()`
-- Solana: `createSVMDescriptor()`
-- TON: `createTONDescriptor()`
-- Tron: `createTronDescriptor()`
-- Fuel: `createFuelDescriptor()`
-- Bitcoin: `createBitcoinDescriptor()`
-- Paradex: `createParadexDescriptor()`
-- Immutable Passport: `createImmutablePassportDescriptor()`
-
-You can mix and match any subset depending on your app needs. If you need the eager (non-descriptor) factory for a chain, import it directly from that chain's package, e.g. `import { createStarknetProvider } from "@layerswap/wallet-starknet"`.
-
-### Eager Immutable Passport subpath
-
-`createImmutablePassportProvider` and `imtblPassportLoginCallback` are intentionally not exported from the package root — a static root import would pull `@imtbl/sdk` (~993 KB Brotli) into every consumer's bundle. Import them from the dedicated subpath, and only from chunks that genuinely need them eagerly (e.g. an OAuth callback page):
-
-```tsx
-import {
-  createImmutablePassportProvider,
-  imtblPassportLoginCallback,
-} from "@layerswap/wallets/eager/imtbl-passport";
-```
-
-For the common case, use the lazy descriptor via `getDefaultProviders({ immutablePassport })` or `createImmutablePassportDescriptor()` instead.
-
-## Included packages
-
-- `@layerswap/wallet-evm`
-- `@layerswap/wallet-starknet`
-- `@layerswap/wallet-svm` (Solana)
-- `@layerswap/wallet-ton`
-- `@layerswap/wallet-tron`
-- `@layerswap/wallet-fuel`
-- `@layerswap/wallet-bitcoin`
-- `@layerswap/wallet-paradex`
-- `@layerswap/wallet-imtbl-passport`
-
-## TypeScript
-
-All providers ship type definitions. You can import types either from specific packages or via this aggregator if they are re-exported by the providers.
-
-## Versioning and updates
-
-This package auto-bumps when any of the individual wallet packages receives a release, so you always get the latest providers with a single upgrade.
+For the Passport OAuth redirect page, import `imtblPassportLoginCallback` from `@layerswap/wallets/eager/imtbl-passport`. That subpath also exports `createImmutablePassportProvider` for hosts that need the eager factory.

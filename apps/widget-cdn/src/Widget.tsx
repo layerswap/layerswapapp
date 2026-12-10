@@ -12,7 +12,7 @@ import { useWalletProviders } from './useWalletProviders';
 import '@layerswap/widget/index.css';
 
 /** Wallet provider ids matching what `getDefaultProviders()` emits. */
-export type { WalletProviderId } from '@layerswap/widget-types';
+export type { DefaultWalletProviderId, WalletProviderId } from '@layerswap/widget-types';
 
 /**
  * Props this remote accepts: the shared public contract from
@@ -29,7 +29,7 @@ export type WidgetProps = SharedWidgetProps<
   CallbacksContextType
 >;
 
-export type WalletProvidersConfig = NonNullable<WidgetProps['walletProvidersConfig']>;
+export type { WalletProvidersConfig } from './useWalletProviders';
 
 const Widget: FC<WidgetProps> = ({ config, walletDefaults, walletProvidersConfig, callbacks, wagmiConfig }) => {
   const walletProviders = useWalletProviders(walletDefaults, walletProvidersConfig, wagmiConfig);

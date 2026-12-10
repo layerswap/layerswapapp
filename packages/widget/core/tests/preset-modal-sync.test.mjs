@@ -25,8 +25,8 @@ const settings = { sourceRoutes: [source], destinationRoutes: [destination] }
 const state = {}
 const { BalanceResolver } = loadSource('lib/balances/balanceResolver.ts', {
   '@/lib/ErrorHandler': { ErrorHandler() {} },
-  '@layerswap/widget-types': { classifyNodeError: () => 'rpc', extractErrorDetails: error => ({ message: error.message }) },
-  '../knownIds': { default: { Networks: {} } },
+  '@layerswap/widget-types': { NetworkType: require('@layerswap/widget-types').NetworkType,
+    classifyNodeError: () => 'rpc', extractErrorDetails: error => ({ message: error.message }) },
   '../widgetTelemetry': { widgetTelemetry: { beginOperation: () => () => {} } },
 })
 const context = createSwapContext({
@@ -85,6 +85,9 @@ const availabilityView = loadSource('components/Pages/Swap/Withdraw/Presentation
   '../../Form/SecondaryComponents/validationError/constants': { ICON_CLASSES_WARNING: '' },
 })
 const { SwapQuoteDetails } = loadSource('components/Pages/Swap/Withdraw/SwapQuoteDetails.tsx', {
+  '@/context/swap': { useSwapDataState: () => data ?? {} },
+  '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
+  '@/lib/gases/depositTransfer': loadSource('lib/gases/depositTransfer.ts', { '@/helpers/depositActions': loadSource('helpers/depositActions.ts') }),
   './Presentation/QuoteAvailabilityView': availabilityView,
   '../Form/FeeDetails/SwapQuote': { default: () => createElement('div', null, 'Quote details') },
 })
@@ -108,7 +111,7 @@ const { SendTransactionView } = loadSource('components/Pages/Swap/Withdraw/Prese
   './ProgressPanelView': { ProgressPanelView: noop },
   './walletProgress': { getWalletProgress: noop, getWalletWorkflowState: () => ({}) },
   './WalletExecutionTransition': { WalletExecutionTransition: ({ controls }) => controls },
-  '@layerswap/ui-kit/components': { WalletIcon: noop }, 'lucide-react': { Loader2: noop },
+  '@layerswap/ui-kit/internal': { WalletIcon: noop }, 'lucide-react': { Loader2: noop },
   '../../Form/SecondaryComponents/validationError/constants': {},
   '../../Form/SecondaryComponents/validationError/ErrorDismissButton': { default: noop },
   '../../Form/SecondaryComponents/validationError/ErrorDisplay': errorDisplay,
@@ -119,7 +122,7 @@ const { SendTransactionView } = loadSource('components/Pages/Swap/Withdraw/Prese
 })
 const callbackImports = {
   react: React,
-  '@/hooks/useClientLayoutEffect': loadSource('hooks/useClientLayoutEffect.ts', { react: React }),
+  '@/hooks/useClientLayoutEffect': { useClientLayoutEffect: React.useLayoutEffect },
   '@/context/callbackProvider': { useCallbacks: () => ({
     onSwapLifecycle: event => state.events.push(event),
     getLatestLifecycleEvent: () => state.events.at(-1),
@@ -152,7 +155,7 @@ const { default: Withdraw } = loadSource('components/Pages/Swap/Withdraw/Withdra
   '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
   '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput() {} } },
   react: React, formik: require('formik'), '@/context/swap': context,
-  '@/components/utils/RoundDecimals': rounding, '@/components/Input/Amount/helpers': maxHelpers,
+  '@layerswap/utils': rounding, '@/components/Input/Amount/helpers': maxHelpers,
   '@/lib/amountPresets': amountPresets,
   '@/stores/swapTransactionStore': { useSwapTransactionStore: selector => selector({ swapTransactions: {}, pendingSubmissions: {} }) },
   '@/components/Widget/Index': { Widget: { Footer: passthrough } },
@@ -161,6 +164,7 @@ const { default: Withdraw } = loadSource('components/Pages/Swap/Withdraw/Withdra
   '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
   '@/hooks/useFee': { transformSwapDataToQuoteArgs: values => values, useQuoteData: () => ({ maxAllowedAmount: state.maximum, minAllowedAmount: state.minimum }) },
   '@/lib/balances/useBalance': { useBalance: () => ({ balances: state.balances }) },
+  '@/lib/gases/depositTransfer': loadSource('lib/gases/depositTransfer.ts', { '@/helpers/depositActions': loadSource('helpers/depositActions.ts') }),
   '@/lib/gases/useSWRGas': gasHook, '@/lib/gases/useOutOfGas': { default: useOutOfGas },
   '../Form/SecondaryComponents/validationError/AdjustAmountButton': { AdjustAmountButton: ({ onEditAmount }) => createElement('button', { onClick: onEditAmount }, 'Adjust amount') },
   '../Form/SecondaryComponents/validationError/RefreshBalanceButton': { RefreshBalanceButton: () => createElement('button', null, 'Refresh') },

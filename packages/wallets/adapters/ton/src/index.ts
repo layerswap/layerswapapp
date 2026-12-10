@@ -1,26 +1,21 @@
 import type { WalletConnectionStore, WalletConnectionProviderProps } from "@layerswap/wallet-core/types"
 import type { WalletProvider, WalletInitContext, BaseWalletProviderConfig } from "@layerswap/wallet-core/types"
-import { LazyBalanceProvider } from "@layerswap/widget-types";
-import { KnownInternalNames } from "@layerswap/utils";
-import { type NetworkWithTokens } from "@layerswap/widget-types";
+import { LazyBalanceProvider, type LayerswapNetwork, type TonClientConfig } from "@layerswap/widget-types";
 import { TonGasProvider } from "./tonGasProvider"
 import { createTonTransfer } from "./transferProvider/createTonTransfer"
 import { createTonConnection } from "./service/createTonConnection"
 import { initTonProvider } from "./init"
-import { id } from "./constants"
+import { id, supportsTonBalance } from "./constants"
 
-export type TonClientConfig = {
-    tonApiKey: string
-    manifestUrl: string
-}
+export type { TonClientConfig }
 
-export type TONProviderConfig<Network = NetworkWithTokens> = BaseWalletProviderConfig<Network> & {
+export type TONProviderConfig<Network extends LayerswapNetwork = LayerswapNetwork> = BaseWalletProviderConfig<Network> & {
     tonConfigs?: TonClientConfig
 }
 
 // The literal id in the return type lets `defineWalletDescriptor` in
 // `@layerswap/wallets` verify it matches the descriptor id at compile time.
-export function createTONProvider<Network = NetworkWithTokens>(
+export function createTONProvider<Network extends LayerswapNetwork = LayerswapNetwork>(
     config: TONProviderConfig<Network> = {},
 ): WalletProvider<Network> & { id: typeof id } {
     const {
@@ -46,7 +41,7 @@ export function createTONProvider<Network = NetworkWithTokens>(
 
     const defaultBalanceProviders = [
         new LazyBalanceProvider(
-            (n) => KnownInternalNames.Networks.TONMainnet.includes(n.name),
+            supportsTonBalance,
             () => import("./tonBalanceProvider").then(m => new m.TonBalanceProvider(tonConfigs?.tonApiKey))
         ),
     ]

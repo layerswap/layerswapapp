@@ -1,11 +1,15 @@
 "use client";
-import { FC, useMemo } from 'react';
+import { FC, useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { LayerswapConnect } from '@layerswap/ui-kit';
+import { WidgetFrame } from '@layerswap/ui-kit/internal';
 import { LayerswapProvider, Swap, WidgetLoading } from '@layerswap/widget';
 import { DepositComponent, DepositLoading } from '@layerswap/widget/deposit';
 
 import { useWidgetContext } from '@/context/ConfigContext';
 import { useSettingsState } from '@/context/settings';
 import { getDefaultProviders } from '@layerswap/wallets';
+
+import { playgroundApiKey, playgroundApiVersion } from '@/lib/apiConfig';
 
 const walletConnectConfigs = {
     projectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '',
@@ -16,7 +20,7 @@ const walletConnectConfigs = {
 }
 
 const LayerswapWidget: FC = () => {
-    const { widgetRenderKey, showLoading, config, initialValues, widgetType, depositProps } = useWidgetContext();
+    const { widgetRenderKey, showLoading, config, initialValues, widgetType, depositProps, connectMode } = useWidgetContext();
     const settings = useSettingsState();
 
     const defaultWalletProviders = useMemo(() => getDefaultProviders({
@@ -27,6 +31,19 @@ const LayerswapWidget: FC = () => {
         }
     }), [])
 
+    if (widgetType === 'connect') {
+        if (!settings?.networks?.length) return null;
+        return (
+            <ConnectArea
+                key={widgetRenderKey}
+                mode={connectMode}
+                chains={settings.networks}
+                walletProviders={defaultWalletProviders}
+                theme={config.theme}
+            />
+        );
+    }
+
     return (
         <div
             key={widgetRenderKey}
@@ -35,8 +52,8 @@ const LayerswapWidget: FC = () => {
                 <LayerswapProvider
                     walletProviders={defaultWalletProviders}
                     config={{
-                        apiKey: process.env.NEXT_PUBLIC_LAYERSWAP_API_KEY as string,
-                        version: process.env.NEXT_PUBLIC_API_VERSION as 'mainnet' | 'testnet',
+                        apiKey: playgroundApiKey,
+                        version: playgroundApiVersion,
                         settings,
                         theme: config.theme,
                         initialValues
@@ -56,4 +73,37 @@ const LayerswapWidget: FC = () => {
         </div>
     );
 };
+
+const CONNECT_FRAME_ID = 'connect-playground-widget';
+
+// In drawer mode the drawer slides up inside the widget card, as in Layerswap.
+const ConnectArea: FC<Omit<ComponentProps<typeof LayerswapConnect>, 'container' | 'version'>> = (props) => {
+    const [container, setContainer] = useState<HTMLElement | null>(null);
+    useEffect(() => {
+        setContainer(props.mode === 'drawer' ? document.getElementById(CONNECT_FRAME_ID) : null);
+    }, [props.mode]);
+
+    const connect = (
+        <LayerswapConnect
+            {...props}
+            version={playgroundApiVersion}
+            container={props.mode === 'drawer' ? container : undefined}
+        />
+    );
+
+    return (
+        <div className="flex items-center justify-center min-h-screen w-full">
+            <div className="w-full max-w-md">
+                {props.mode === 'drawer' ? (
+                    <div className="layerswap-styles h-160" style={{ backgroundColor: 'transparent', overflow: 'visible' }}>
+                        <WidgetFrame id={CONNECT_FRAME_ID}>
+                            <div className="w-full pt-4">{connect}</div>
+                        </WidgetFrame>
+                    </div>
+                ) : connect}
+            </div>
+        </div>
+    );
+};
+
 export default LayerswapWidget

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Network, Token } from '@layerswap/widget-types';
 import type { SelectAccountProps } from '@layerswap/wallet-core/types';
 import useWallet from '@/hooks/useWallet';
-import VaulDrawer from '@/components/Modal/vaulModal';
+import { VaulDrawer } from '@layerswap/ui-kit/internal';
 import WalletsList from '@/components/Wallet/WalletComponents/WalletsList';
 
 type Props = {

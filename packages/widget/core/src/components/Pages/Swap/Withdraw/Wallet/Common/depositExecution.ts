@@ -8,7 +8,7 @@ import LayerSwapApiClient, {
     GaslessAuthorizationResult,
 } from "@/lib/apiClients/layerSwapApiClient";
 import { useDepositSignatureStore, useGaslessAuthorizationStore, useSwapTransactionStore, type SwapExecutionKind } from "@/stores/swapTransactionStore";
-import { getExplorerUrl } from '@/lib/address/explorerUrl';
+import { getExplorerUrl } from '@layerswap/utils';
 import { useGaslessPreferenceStore } from "@/stores/gaslessPreferenceStore";
 import { isUserRejection } from "./isUserRejection";
 import { TransferProps } from "@layerswap/widget-types";
@@ -75,7 +75,10 @@ export const executeWalletTransfer = async (ctx: DepositExecutionContext, onClic
             onSettled: finishTelemetry,
             reportsSubmission: !approval,
             shouldReportError: error => !(retriesExpiry && isExpiredTransaction(error)),
-        }, () => onClick(props))
+        }, () => onClick({
+            ...props,
+            onWalletPrompt: () => signal?.throwIfAborted(),
+        }))
     }
 
     try {

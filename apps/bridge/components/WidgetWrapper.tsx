@@ -1,3 +1,4 @@
+import { bridgeApiKey, bridgeApiUrl, getBridgeApiVersion } from '../lib/apiConfig'
 import { LayerswapProvider, LayerSwapSettings, ThemeData } from "@layerswap/widget"
 import {
     type ErrorEventType,
@@ -12,10 +13,10 @@ import { removeSwapPath, setMenuPath, setSwapPath } from "./utils/updatePath"
 import { getDefaultProviders } from "@layerswap/wallets";
 import { QueryParams } from "../helpers/querryHelper"
 import { logError } from "./utils/logError"
-import { captureEvent } from "../lib/faro"
-import { shouldCaptureWidgetTelemetry } from "../lib/faro-policy"
+import { captureEvent } from "../lib/telemetry"
+import { shouldCaptureWidgetTelemetry } from "../lib/telemetry-policy"
 import { useSwapLifecycleTelemetry } from "../hooks/useSwapLifecycleTelemetry"
-import FaroWalletContext from './FaroWalletContext'
+import TelemetryWalletContext from './TelemetryWalletContext'
 import {
     createLegacySwapEventRecorder,
     legacyAttributesFromLifecycle,
@@ -23,7 +24,7 @@ import {
     legacyEventFromLifecycle,
     legacyEventFromStatus,
     type LegacySwapEventName,
-} from "../lib/faro-legacy-swap-events"
+} from "../lib/telemetry-legacy-swap-events"
 
 type LayerswapProviderComponentProps = ComponentProps<typeof LayerswapProvider>;
 type WidgetCallbacks = NonNullable<LayerswapProviderComponentProps['callbacks']>;
@@ -130,15 +131,15 @@ const WidgetWrapper = <T extends Record<string, unknown>>({
         ...(!router.query.theme ? themeOverrides : {}),
     } as ThemeData
 
-    const apiVersion = process.env.NEXT_PUBLIC_API_VERSION as ('mainnet' | 'testnet') | undefined
+    const resolvedApiKey = apiKey || bridgeApiKey
 
     const baseConfig: LayerswapProviderComponentProps['config'] = {
         theme: baseTheme,
-        apiUri: process.env.NEXT_PUBLIC_LS_API,
-        ...(apiKey ? { apiKey } : {}),
+        apiUri: bridgeApiUrl,
+        apiKey: resolvedApiKey,
+        version: getBridgeApiVersion(resolvedApiKey),
         ...(settings ? { settings } : {}),
         ...(initialValues ? { initialValues } : {}),
-        ...(apiVersion ? { version: apiVersion } : {}),
     }
 
     const mergedConfig = {
@@ -242,7 +243,7 @@ const WidgetWrapper = <T extends Record<string, unknown>>({
         callbacks={resolvedCallbacks}
         walletProviders={resolvedWalletProviders}
     >
-        <FaroWalletContext />
+        <TelemetryWalletContext />
         {children}
     </LayerswapProvider>
 }

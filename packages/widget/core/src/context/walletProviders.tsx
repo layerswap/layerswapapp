@@ -1,23 +1,16 @@
 "use client";
-import React, { lazy, Suspense, useEffect } from "react";
-import { ChevronLeft } from "lucide-react";
+import React, { lazy, Suspense, useMemo, type PropsWithChildren } from "react";
 import clsx from "clsx";
-import { ensureRegistryBrowseLoaded, WalletProvidersRegistryProvider, useWalletProvidersRegistry, useWalletDescriptorLoader } from "@layerswap/wallet-core";
-import { isMobile } from "@layerswap/utils";
 import { useSettingsState } from "./settings";
-import VaulDrawer from "@/components/Modal/vaulModal";
-import IconButton from "@/components/Buttons/iconButton";
+import { VaulDrawer, ConnectDrawerHeaderView, connectHeader } from "@layerswap/ui-kit/internal";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
 import AppSettings from "@/lib/AppSettings";
-import { walletNetworkAdapter } from "@/lib/walletNetworkAdapter";
 import { filterSourceNetworks } from "@/helpers/filterSourceNetworks";
 import useWallet from "@/hooks/useWallet";
-import LayerSwapLogoSmall from "@/components/Icons/layerSwapLogoSmall";
-import type { WalletProvider, WalletProviderDescriptor, WalletWrapper } from "@layerswap/wallet-core/types"
 
 export { useWalletProvidersReady } from "@layerswap/wallet-core"
 
-const ConnectorsList = lazy(() => import("@layerswap/ui-kit/components").then(module => ({ default: module.ConnectorsList })));
+const ConnectorsList = lazy(() => import("@layerswap/ui-kit/internal").then(module => ({ default: module.ConnectorsList })));
 
 const ConnectorsListFallback: React.FC = () => (
     <div className="flex h-full w-full items-center justify-center py-10">
@@ -25,55 +18,26 @@ const ConnectorsListFallback: React.FC = () => (
     </div>
 );
 
-type ProviderEntry = WalletProvider | WalletWrapper | WalletProviderDescriptor
-export const WalletProvidersProvider: React.FC<React.PropsWithChildren & { walletProviders: ProviderEntry[] }> = ({ children, walletProviders }) => {
+/**
+ * `helpers/routes.ts` reads `AvailableSourceNetworkTypes` while building route
+ * URLs, so it is published during render, before the subtree reads it.
+ */
+export const AvailableSourceNetworkTypesPublisher: React.FC<PropsWithChildren> = ({ children }) => {
     const settings = useSettingsState();
-    const { networks } = settings;
-    return (
-        <WalletProvidersRegistryProvider networks={networks} networkAdapter={walletNetworkAdapter} walletProviders={walletProviders}>
-            {children}
-            <ConnectModalHost settings={settings} />
-        </WalletProvidersRegistryProvider>
-    );
+    const { providers } = useWallet();
+    AppSettings.AvailableSourceNetworkTypes = useMemo(() => filterSourceNetworks(settings, providers), [settings, providers]);
+    return <>{children}</>;
 };
 
-const ConnectModalHost: React.FC<{ settings: ReturnType<typeof useSettingsState> }> = ({ settings }) => {
-    const { networks } = settings;
-    const isMobilePlatform = isMobile();
-    const walletProvidersRegistry = useWalletProvidersRegistry();
+export const ConnectModalHost: React.FC = () => {
     const { providers } = useWallet()
     const { goBack, onFinish, open, setOpen, presentation, selectedConnector, selectedMultiChainConnector, placement, dismissible, topContent, fullHeight, hideHeader } = useConnectModal()
-    const { loadAll } = useWalletDescriptorLoader()
-
-    // `AvailableSourceNetworkTypes` is read by `helpers/routes.ts` to decide
-    // which source-network types are reachable. It depends on each provider's
-    // current `withdrawalSupportedNetworks` plus the connected wallets, so it
-    // must be refreshed whenever any provider's state moves.
-    useEffect(() => {
-        const recompute = () => {
-            const snapshots = walletProvidersRegistry.getEntries().map(e => e.store.getState())
-            const filtered = snapshots.filter(provider =>
-                (isMobilePlatform ? !provider.unsupportedPlatforms?.includes('mobile') : !provider.unsupportedPlatforms?.includes('desktop')) &&
-                networks.some(net =>
-                    provider.autofillSupportedNetworks?.includes(net.name) ||
-                    provider.withdrawalSupportedNetworks?.includes(net.name) ||
-                    provider.asSourceSupportedNetworks?.includes(net.name)
-                )
-            )
-            AppSettings.AvailableSourceNetworkTypes = filterSourceNetworks(settings, filtered)
-        }
-        recompute()
-        return walletProvidersRegistry.subscribe(recompute)
-    }, [settings, networks, isMobilePlatform, walletProvidersRegistry])
-
-    // Opening the modal can beat background preloading, so hydrate any pending
-    // descriptors now. Warm registry browsing again after hydration because
-    // it creates namespace stores that did not exist when the modal opened.
-    useEffect(() => {
-        if (!open) return
-        ensureRegistryBrowseLoaded()
-        void loadAll().then(() => ensureRegistryBrowseLoaded())
-    }, [open, loadAll])
+    const header = connectHeader({
+        view: "connect",
+        ecosystem: !!selectedMultiChainConnector && !selectedConnector,
+        subView: !!(selectedConnector || selectedMultiChainConnector),
+        canReturnToAccount: false,
+    })
 
     return (
         <VaulDrawer
@@ -84,21 +48,7 @@ const ConnectModalHost: React.FC<{ settings: ReturnType<typeof useSettingsState>
             placement={placement}
             dismissible={dismissible}
             nonModal
-            header={
-                <div className="flex items-center gap-1">
-                    {
-                        (selectedConnector || selectedMultiChainConnector) ?
-                            <div className="sm:-ml-2 ml-0">
-                                <IconButton onClick={goBack} icon={
-                                    <ChevronLeft className="h-6 w-6" />
-                                }>
-                                </IconButton>
-                            </div>
-                            : null
-                    }
-                    {hideHeader ? undefined : <p>{(selectedMultiChainConnector && !selectedConnector) ? "Select ecosystem" : "Connect wallet"}</p>}
-                </div>
-            }>
+            header={<ConnectDrawerHeaderView header={hideHeader ? { ...header, title: "" } : header} onBack={goBack} />}>
             <VaulDrawer.Snap openFullHeight id='item-1' className={clsx("h-full max-h-[83svh] sm:max-h-full", fullHeight && "openpicker")}>
                 {open ? (
                     <div className="flex flex-col gap-3 h-full">
@@ -109,7 +59,6 @@ const ConnectModalHost: React.FC<{ settings: ReturnType<typeof useSettingsState>
                                     providers={providers}
                                     onFinish={onFinish}
                                     enablePortal={AppSettings.ThemeData?.enablePortal}
-                                    brandMark={<LayerSwapLogoSmall className="w-11 h-auto" />}
                                 />
                             </Suspense>
                         </div>

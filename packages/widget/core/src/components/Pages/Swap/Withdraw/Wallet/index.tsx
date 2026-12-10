@@ -11,7 +11,7 @@ import useWallet from "@/hooks/useWallet";
 import { useSelectedAccount } from "@/context/swapAccounts";
 import { useSwapDataState } from "@/context/swap";
 import { WithdrawPageProps } from "./Common/sharedTypes";
-import { useConnectWalletController, useSendTransactionController } from "./Common/buttons";
+import { useConnectWalletController, useReconnectWalletController, useSendTransactionController } from "./Common/buttons";
 import { GaslessSigner } from "./Common/depositExecution";
 import { useInitialSettings, useSettingsState } from "@/context/settings";
 import { useBalance } from "@/lib/balances/useBalance";
@@ -29,6 +29,7 @@ import { lifecycleContextFromSwap, lifecycleErrorDetails } from "@/lib/swapLifec
 import { TransferBlock } from '../TransferBlock';
 import { useHasSubmittedWalletTransaction } from '@/hooks/useHasSubmittedTransfer';
 import { isProviderHydrated } from "@layerswap/wallet-core";
+import { normalizeWalletErrorCode } from '@layerswap/wallet-core/errors';
 import { isUserRejection } from "./Common/isUserRejection";
 import { useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { useWithdrawalScope } from '../useWithdrawalExecution';
@@ -124,10 +125,16 @@ export function useWalletWithdrawalController({
     const connection = useConnectWalletController();
     const transfer = useTransferTokenController({ swapData: swapBasicData, refuel, chainId: Number(networkChainId), savedTransactionHash }, active && !!wallet && !sameAccountMismatch && !hasMultiStepHandler);
     const send = useSendTransactionController(transfer.sendProps, active && !!wallet && !sameAccountMismatch && !hasMultiStepHandler);
+    const reconnection = useReconnectWalletController(wallet);
+    // Wallets that cannot disconnect keep Try again, which re-requests permission in place.
+    const needsReconnect = !!wallet?.disconnect && send.error && normalizeWalletErrorCode(transfer.sendProps.walletError) === 'unauthorized';
     const presentation = getSendTransactionPresentation(send);
     let controls: ReactNode = presentation.controls;
     const hasSubmittedTransfer = useHasSubmittedWalletTransaction();
     const observingSubmission = send.pendingSubmission || send.submissionAccepted || hasSubmittedTransfer;
+    if (!observingSubmission && !send.loading && needsReconnect) {
+        controls = <ConnectWalletView {...reconnection}>Reconnect wallet</ConnectWalletView>;
+    }
     if (!observingSubmission && transfer.rpcMessage) controls = transfer.rpcMessage;
     if (!observingSubmission && !wallet) {
         const connect = <ConnectWalletView {...connection} />;
@@ -190,7 +197,7 @@ export function useWalletWithdrawalController({
         }
     }
 
-    return { controls: active ? controls : null, actionKey: !wallet ? 'connect' : transfer.rpcMessage ? 'rpc' : 'transfer', walletProgress: presentation.walletProgress, feedback: send.walletActionFeedback };
+    return { controls: active ? controls : null, actionKey: !wallet ? 'connect' : transfer.rpcMessage ? 'rpc' : needsReconnect ? 'reconnect' : 'transfer', walletProgress: presentation.walletProgress, feedback: send.walletActionFeedback };
 }
 
 export const WalletWithdrawal: FC<WithdrawPageProps> = props => {

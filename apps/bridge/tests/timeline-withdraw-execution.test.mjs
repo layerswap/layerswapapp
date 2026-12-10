@@ -30,6 +30,8 @@ function loadSource(path, imports = {}) {
             if (name === 'react' || name === 'react/jsx-runtime')
                 return req(name);
             if (name in imports) return imports[name];
+            if (name === '@/lib/gases/depositTransfer') return depositTransfer;
+            if (name === '@layerswap/wallet-core/errors') return { normalizeWalletErrorCode: () => 'unknown' };
             if (name.endsWith('/TransferBlock')) return { TransferBlock: ({ children }) => React.createElement(React.Fragment, null, children) };
             if (name === '@/hooks/useHasSubmittedTransfer') return { useHasSubmittedTransfer: () => false };
             throw new Error(`Unexpected dependency: ${name} at ${path}`);
@@ -39,6 +41,10 @@ function loadSource(path, imports = {}) {
     );
     return module.exports;
 }
+
+const depositTransfer = loadSource('lib/gases/depositTransfer.ts', {
+    '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
+});
 
 test('exact gas loading preserves the pending wallet request and its execution lock', async () => {
     const dom = new JSDOM('<div id="root"></div>', {
@@ -324,20 +330,20 @@ test('exact gas loading preserves the pending wallet request and its execution l
         );
     }
     const motionModule = coreReq('framer-motion');
-    const hydrated = loadSource('hooks/useHydratedReducedMotion.ts', {
+    const hydrated = loadSource('../../../ui-kit/src/lib/useHydratedReducedMotion.ts', {
         'framer-motion': motionModule,
     });
     const transition = loadSource(
         base + 'Presentation/WalletActionTransition.tsx',
         {
             'framer-motion': motionModule,
-            '@/hooks/useHydratedReducedMotion': hydrated,
+            '@layerswap/ui-kit/internal': hydrated,
         },
     );
-    const decimals = loadSource('components/utils/RoundDecimals.ts');
+    const decimals = loadSource('../../../utils/src/truncateDecimals.ts');
     const { default: Withdraw } = loadSource(base + 'Withdraw.tsx', {
         ...imports,
-        '@/components/utils/RoundDecimals': decimals,
+        '@layerswap/utils': decimals,
         '@/components/Widget/Index': { Widget: { Footer: childrenOnly } },
         '@/helpers/swapFlow': { isDepositAddressSwap: () => false },
         '@/hooks/useFee': {
@@ -351,7 +357,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
         '@/components/Input/Amount/helpers': loadSource(
             'components/Input/Amount/helpers.ts',
             {
-                '@/components/utils/RoundDecimals': decimals,
+                '@layerswap/utils': decimals,
                 '@/lib/gases/resolveGasBalanceBudget': budget,
             },
         ),

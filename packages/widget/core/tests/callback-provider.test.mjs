@@ -5,7 +5,7 @@ import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode, useEffect, useMemo, useState } from 'react'
 import { ErrorHandler, getErrorOccurrenceId, setErrorLogger } from '@layerswap/widget-types'
-import { createSwapLifecycleTelemetry } from '../../../../apps/bridge/lib/faro-swap-lifecycle.ts'
+import { createSwapLifecycleTelemetry } from '../../../../apps/bridge/lib/telemetry-swap-lifecycle.ts'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>')
 const globals = {

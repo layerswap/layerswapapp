@@ -1,105 +1,37 @@
 # @layerswap/wallet-starknet
 
-Starknet wallet provider for the Layerswap Widget. Enables Starknet wallet connections and transactions.
+Connect Starknet wallets through StarknetKit. The provider supplies token and NFT balances, fee estimation and transfer execution. Available connectors depend on the browser and include Braavos, Ready, the web wallet and Cartridge Controller.
 
-## Installation
+## Add Starknet to the widget
 
-```bash
-npm install @layerswap/wallet-starknet
-# or
-yarn add @layerswap/wallet-starknet
-# or
+In an app using [@layerswap/widget](../../../widget/core/README.md), install the adapter.
+
+```sh
 pnpm add @layerswap/wallet-starknet
 ```
 
-## Quick Start
-
 ```tsx
-import { LayerswapProvider, Swap } from "@layerswap/widget";
-import { createStarknetProvider } from "@layerswap/wallet-starknet";
+'use client';
 
-export default function Page() {
-  const starknetProvider = createStarknetProvider({
-    walletConnectConfigs: {
-      projectId: "your-project-id",
-      name: "Your App",
-      description: "Your app description",
-      url: "https://your-app.com",
-      icons: ["https://your-app.com/icon.png"]
-    }
-  });
-  
+import { LayerswapProvider, Swap } from '@layerswap/widget';
+import { createStarknetProvider } from '@layerswap/wallet-starknet';
+import '@layerswap/widget/index.css';
+
+const walletProviders = [createStarknetProvider()];
+
+export function SwapPage() {
   return (
-    <LayerswapProvider walletProviders={[starknetProvider]}>
+    <LayerswapProvider walletProviders={walletProviders}>
       <Swap />
     </LayerswapProvider>
   );
 }
 ```
 
-## Usage
-
-Use `createStarknetProvider()` to create a Starknet wallet provider:
-
-```tsx
-import { createStarknetProvider } from "@layerswap/wallet-starknet";
-
-const starknetProvider = createStarknetProvider({
-  walletConnectConfigs: {
-    projectId: "your-project-id",
-    name: "Your App",
-    description: "Your app description",
-    url: "https://your-app.com",
-    icons: ["https://your-app.com/icon.png"]
-  }
-});
-```
-
-## Documentation
-
-For detailed setup instructions, configuration options, and usage examples, see the [Starknet Wallet Provider documentation](https://docs.layerswap.io/integration/UI/Widget/WalletManagement/StarknetProvider).
-
-## Features
-
-- Starknet wallet connection via StarknetKit
-- Balance checking
-- Gas estimation
-- NFT provider support
-- Address validation and utilities
-- Starknet transaction support
-
-## Supported Wallets
-
-- Ready Wallet
-- Ready
-- Web wallet
-- Braavos
-- Keplr
-- Xverse
-- Cartridge Controller
-
 ## RPC compatibility
 
-Balance queries, NFT queries, fee estimation, and connected wallet accounts use
-Starknet.js 10 through the `starknet-rpc` package alias, supporting RPC v0.10 and
-v0.9. The shared `starknet` catalog stays on v8 for Starknet React, StarknetKit,
-and Paradex. Paradex reuses the connected account's v10 RPC provider for
-Starknet authorization reads while retaining v8 for its own chain.
+Balance queries, NFT queries, fee estimation and connected accounts use Starknet.js 10 through the `starknet-rpc` alias. Supply an RPC v0.10 or v0.9 endpoint in the network's `node_url` or `getRpcUrls`. The provider detects the version. Starknet React, StarknetKit and Paradex use the shared Starknet.js 8 dependency.
 
-RPC URLs come from the network configuration (`node_url`, or `getRpcUrls` for a
-custom network adapter). Configure an endpoint that serves RPC v0.10 to use that
-version. URLs are passed through unchanged, and the provider detects the RPC
-version. RPC v0.8 endpoints are no longer supported by this adapter.
+To supply your own NFT implementation, pass `nftProviders` in the factory's `StarknetProviderConfig`.
 
-## TypeScript
-
-This package includes TypeScript definitions. All types are exported from the main entry point.
-
-## License
-
-MIT
-
-## Repository
-
-[GitHub](https://github.com/layerswap/layerswapapp/tree/main/packages/wallets/starknet)
-
+For a host that loads multiple chains on demand, use `createStarknetDescriptor` from [@layerswap/wallets](../../all/README.md).

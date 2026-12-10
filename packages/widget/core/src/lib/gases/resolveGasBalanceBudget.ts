@@ -7,9 +7,9 @@ const GAS_FEE_SAFETY_MULTIPLIER = 1.02
  * Fee volatility and protocol-level account reserves are deliberately modeled
  * separately, so a reserve is never inflated as if it were a gas estimate.
  */
-export const resolveGasBalanceBudget = (gasData?: Pick<GasWithToken, 'gas' | 'maxFee' | 'reserve'>) => {
+export const resolveGasBalanceBudget = (gasData?: Pick<GasWithToken, 'gas' | 'maxFee' | 'requiredFee' | 'reserve'>) => {
     if (!gasData) return 0
 
-    const maximumFee = gasData.maxFee ?? gasData.gas
-    return (maximumFee * GAS_FEE_SAFETY_MULTIPLIER) + (gasData.reserve ?? 0)
+    const feeToBuffer = gasData.maxFee ?? gasData.requiredFee ?? gasData.gas
+    return Math.max(gasData.gas, feeToBuffer * GAS_FEE_SAFETY_MULTIPLIER) + (gasData.reserve ?? 0)
 }

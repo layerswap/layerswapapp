@@ -17,7 +17,7 @@ import { ProgressPanelView } from './ProgressPanelView';
 import { getWalletProgress, getWalletWorkflowState } from './walletProgress';
 import { WalletExecutionTransition } from './WalletExecutionTransition';
 import { resolvePriceImpactValues } from '@/lib/fees';
-import { WalletIcon } from '@layerswap/ui-kit/components';
+import { WalletIcon } from '@layerswap/ui-kit/internal';
 import { Loader2 } from 'lucide-react';
 import { type FC, type ReactNode } from 'react';
 import { ICON_CLASSES_WARNING } from '../../Form/SecondaryComponents/validationError/constants';
@@ -121,7 +121,7 @@ export function ConnectWalletView({
                 isSubmitting={loading || props.isSubmitting}
                 {...props}
             >
-                Send from wallet
+                {props.children ?? 'Send from wallet'}
             </ButtonWrapper>
         </div>
     );

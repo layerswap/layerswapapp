@@ -1,21 +1,18 @@
 "use client";
-import { FC, useCallback, useMemo, useRef, useState } from "react";
+import { FC, useCallback, useState } from "react";
 import clsx from "clsx";
 import { Partner } from "@/Models/Partner";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/shadcn/dialog";
-import { FamilyDrawer, ViewsRegistry } from "@/components/Modal/FamilyDrawer";
+import { PanelLayoutView, ResponsiveModal, connectHeader, connectTransitionKey } from "@layerswap/ui-kit/internal";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
-import useWindowDimensions from "@/hooks/useWindowDimensions";
 import { DepositStep, DepositStepProvider, useDepositStep } from "./depositStepContext";
-import { DepositMethodId } from "./depositMethods";
+import type { DepositMethodId } from "@layerswap/widget-types";
 import { DepositSelectionProvider } from "./depositSelectionContext";
 import { DepositPrefetchProvider } from "./depositPrefetchContext";
 import DepositHeader from "./DepositHeader";
-import { DepositLayoutView } from "./DepositLayoutView";
 import MethodPicker from "./Options/MethodPicker";
 import WalletFlow from "./Wallet";
 import TransferCrypto from "./TransferCrypto";
-import { SupportedDestination } from "./DestinationTokenPicker";
+import type { SupportedDestination } from "@layerswap/widget-types";
 import { Widget } from "@/components/Widget/Index";
 import { PoweredByFooter } from "@/components/Widget/Footer";
 import AppSettings from "@/lib/AppSettings";
@@ -81,21 +78,24 @@ const DepositForm: FC<Pick<DepositProps, "partner" | "title"> & { onClose?: () =
     const { step, back, hasWalletMethods } = useDepositStep();
     const { selectedConnector, selectedMultiChainConnector, goBack } = useConnectModal();
 
-    const inConnectSubView = !!(selectedConnector || selectedMultiChainConnector);
-    const headerTitle = step === "wallet-connect"
-        ? (selectedMultiChainConnector && !selectedConnector ? "Select ecosystem" : "Connect wallet")
-        : title;
-    const headerBack = step === "wallet-connect" && inConnectSubView ? goBack : back;
+    const connect = connectHeader({
+        view: "connect",
+        ecosystem: !!selectedMultiChainConnector && !selectedConnector,
+        subView: !!(selectedConnector || selectedMultiChainConnector),
+        canReturnToAccount: false,
+    });
+    const headerTitle = step === "wallet-connect" ? connect.title : title;
+    const headerBack = step === "wallet-connect" && connect.canGoBack ? goBack : back;
     useAllWithdrawalBalances();
 
     return (
-        <DepositLayoutView
+        <PanelLayoutView
             header={<DepositHeader title={headerTitle} onClose={onClose} onBack={headerBack} />}
             footer={!AppSettings.ThemeData?.hidePoweredBy && <PoweredByFooter />}
-            transitionKey={`${step}:${selectedMultiChainConnector ? "eco" : ""}:${selectedConnector ? "conn" : ""}`}
+            transitionKey={connectTransitionKey(step, !!selectedMultiChainConnector, !!selectedConnector)}
         >
             <StepRouter step={step} partner={partner} hasWalletMethods={hasWalletMethods} />
-        </DepositLayoutView>
+        </PanelLayoutView>
     );
 };
 
@@ -124,7 +124,6 @@ const DepositCard: FC<Pick<DepositProps, "partner" | "destination" | "destinatio
 
 export const DepositComponent: FC<DepositProps> = ({ mode = "inline", buttonLabel = "Deposit", buttonClassName, ...props }) => {
     const [open, setOpen] = useState(false);
-    const { isMobile } = useWindowDimensions();
     const { cancel } = useConnectModal();
 
     // Closing the deposit surface — via Escape, the in-widget close button, or
@@ -143,20 +142,6 @@ export const DepositComponent: FC<DepositProps> = ({ mode = "inline", buttonLabe
         [closeDeposit],
     );
 
-    // Keep the latest props reachable from the (stable) drawer view. Recreating
-    // the view component on every render would remount the whole deposit flow
-    // and lose its state, so the view is memoized once and reads through a ref.
-    const propsRef = useRef(props);
-    propsRef.current = props;
-    const drawerViews = useMemo<ViewsRegistry>(
-        () => ({
-            default: function DepositDrawerView() {
-                return <DepositCard {...propsRef.current} onClose={closeDeposit} />;
-            },
-        }),
-        [],
-    );
-
     if (mode === "button") {
         const triggerButton = (
             <button
@@ -170,33 +155,10 @@ export const DepositComponent: FC<DepositProps> = ({ mode = "inline", buttonLabe
             </button>
         );
 
-        // Mobile: present the deposit flow as a draggable bottom sheet. The
-        // Widget supplies its own surface, so the drawer renders in `bare` mode.
-        if (isMobile) {
-            return (
-                <FamilyDrawer
-                    bare
-                    closeOnOutsideClick={false}
-                    open={open}
-                    onOpenChange={handleOpenChange}
-                    trigger={triggerButton}
-                    views={drawerViews}
-                />
-            );
-        }
-
-        // Desktop: keep the centered dialog.
         return (
-            <Dialog open={open} onOpenChange={handleOpenChange}>
-                <DialogTrigger asChild>{triggerButton}</DialogTrigger>
-                <DialogContent
-                    onInteractOutside={(e) => e.preventDefault()}
-                    showCloseButton={false}
-                    className="!p-0 !bg-transparent !ring-0 !gap-0 sm:!max-w-md *:min-w-0"
-                >
-                    <DepositCard {...props} onClose={closeDeposit} />
-                </DialogContent>
-            </Dialog>
+            <ResponsiveModal open={open} onOpenChange={handleOpenChange} trigger={triggerButton} title={props.title || buttonLabel}>
+                <DepositCard {...props} onClose={closeDeposit} />
+            </ResponsiveModal>
         );
     }
     return <DepositCard {...props} />;
