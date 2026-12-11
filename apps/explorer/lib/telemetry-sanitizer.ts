@@ -35,7 +35,7 @@ function withAncestor<T>(traversal: Traversal, node: object, onCycle: () => T, v
 // Matched as substrings of the lower-cased, alphanumeric-only key, so `Set-Cookie`,
 // `api_key` and `x-api-key` all match. A new telemetry field whose name contains
 // none of these (e.g. `pin`, `otp`) is not covered: add its fragment here and a
-// case to `lib/__tests__/telemetry-sanitizer.test.mjs` before emitting it.
+// case to `apps/bridge/lib/__tests__/telemetry-sanitizer.test.mjs` before emitting it.
 const normalizedSensitiveKeys = [
     'authorization',
     'cookie',
@@ -186,7 +186,7 @@ function sanitizeNode(value: unknown, key: string, traversal: Traversal, depth: 
 }
 
 /**
- * Flattens nested context into dotted string attributes for event and session metadata. Each top-level attribute is sanitized with its own traversal;
+ * Flattens nested exception context into dotted string attributes. Each top-level attribute is sanitized with its own traversal;
  * recursion only ever receives the fresh object sanitizeValue built, so cycle
  * policy has one owner: `withAncestor`.
  */

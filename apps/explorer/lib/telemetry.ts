@@ -2,9 +2,8 @@ import { createRandomId } from '@layerswap/widget-types'
 import { explorerVersion } from './apiClient'
 import { flattenContext, sanitizeValue, serializeConsoleArgs } from './telemetry-sanitizer'
 
-type Signal = 'events' | 'exceptions' | 'logs' | 'measurements'
-type Attributes = Record<string, string>
-type Session = { id: string; attributes: Attributes }
+type Signal = 'exceptions' | 'measurements'
+type Session = { id: string }
 type Batch = {
     meta: string
     signals: Partial<Record<Signal, string[]>>
@@ -43,7 +42,7 @@ export function initTelemetry(): boolean {
         window.sessionStorage.setItem(sessionStorageKey, id)
     }
     catch { /* Storage can be disabled in embeds. */ }
-    session = { id, attributes: {} }
+    session = { id }
 
     window.addEventListener('error', event => {
         captureException(event.error ?? event.message, { source: 'window.error' })
@@ -121,12 +120,6 @@ function enqueue(signal: Signal, fields: Record<string, unknown>): boolean {
         timer ??= setTimeout(flush, 1000)
         return true
     }
-    catch { return false }
-}
-
-export function captureEvent(name: string, attributes?: Record<string, unknown>): boolean {
-    if (!initTelemetry()) return false
-    try { return enqueue('events', { name, attributes: attributes && flattenContext(attributes) }) }
     catch { return false }
 }
 

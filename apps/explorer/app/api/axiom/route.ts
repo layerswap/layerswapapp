@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { withBrowserMetadata } from '../../../lib/telemetry-browser'
 
 export const runtime = 'nodejs'
 
@@ -6,8 +7,6 @@ const MAX_BATCH_RECORDS = 1000
 const MAX_BATCH_BYTES = 5 * 1024 * 1024
 
 const signalTypes = {
-    logs: 'log',
-    events: 'event',
     exceptions: 'exception',
     measurements: 'measurement',
 } as const
@@ -84,6 +83,7 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const receivedAt = new Date().toISOString()
+    const metaJson = JSON.stringify(withBrowserMetadata(body.meta, Object.fromEntries(request.headers)))
     const session = isRecord(body.meta.session) ? body.meta.session : {}
     const records: string[] = []
     let outputBytes = 0
@@ -94,11 +94,11 @@ export async function POST(request: Request): Promise<Response> {
         }
         const timestamp = typeof payload.timestamp === 'string' && Number.isFinite(Date.parse(payload.timestamp))
             ? payload.timestamp : receivedAt
-        // Store complete Faro envelopes as strings to keep Axiom's columns bounded.
+        // Store complete telemetry envelopes as strings to keep Axiom's columns bounded.
         const record = JSON.stringify({
             _time: timestamp, received_at: receivedAt, type,
-            name: queryString(payload.name), session_id: queryString(session.id),
-            payload_json: JSON.stringify(payload), meta_json: JSON.stringify(body.meta),
+            session_id: queryString(session.id),
+            payload_json: JSON.stringify(payload), meta_json: metaJson,
         })
         outputBytes += Buffer.byteLength(record, 'utf8') + 1
         if (outputBytes > MAX_BATCH_BYTES) {
@@ -126,14 +126,6 @@ export async function POST(request: Request): Promise<Response> {
             if (!addRecord(type, payload)) {
                 return respond(413)
             }
-        }
-    }
-    if (body.traces !== undefined) {
-        if (!isRecord(body.traces)) {
-            return respond(400)
-        }
-        if (!addRecord('trace', body.traces)) {
-            return respond(413)
         }
     }
     if (!records.length) {
