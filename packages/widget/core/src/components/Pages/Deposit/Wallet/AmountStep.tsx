@@ -36,6 +36,7 @@ const AmountStep: FC = () => {
                 from: from.name,
                 to: to.name,
                 fromCurrency: fromAsset.symbol,
+                sourceDecimals: fromAsset.decimals,
                 toCurrency: toAsset.symbol,
                 amount: values?.amount,
                 refuel: !!values?.refuel,

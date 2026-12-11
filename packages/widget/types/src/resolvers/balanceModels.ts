@@ -9,9 +9,9 @@ export type GasProps = {
     recipientAddress?: string,
     /** Exact deposit action calldata, including an empty string for a plain transfer. */
     callData?: string,
-    amountInBaseUnits?: string,
     wallet?: Wallet,
-    amount?: number,
+    /** Transfer amount in base units of `token`. */
+    amount?: bigint,
 }
 
 export type TokenBalanceError = {
@@ -28,7 +28,8 @@ export type TokenBalanceError = {
 
 export type TokenBalance = {
     network: string,
-    amount: number | undefined,
+    /** Balance in base units; undefined when it could not be fetched. */
+    amount: bigint | undefined,
     decimals: number,
     isNativeCurrency: boolean,
     token: string,

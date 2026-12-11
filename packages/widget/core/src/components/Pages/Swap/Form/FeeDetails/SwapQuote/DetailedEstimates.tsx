@@ -10,6 +10,7 @@ import { QuoteReward, SwapQuote } from '@/lib/apiClients/layerSwapApiClient';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import useSWRNftBalance from '@/lib/nft/useSWRNftBalance';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
+import { baseUnitsToNumber, formatUnits, tryParseUnits } from '@layerswap/utils';
 import { FC, useMemo } from 'react';
 import { SwapValues } from '..';
 import { Slippage } from '../Slippage';
@@ -103,16 +104,16 @@ export const GasFee = ({
         selectedSourceAccount?.address,
         sourceAccountNetwork,
         values.fromAsset,
-        values.amount,
+        tryParseUnits(values.amount, values.fromAsset?.decimals ?? 18),
         wallet,
         { enabled },
     );
     const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
     const gasFeeInUsd =
         gasData?.gas && gasTokenPriceInUsd
-            ? gasData.gas * gasTokenPriceInUsd
+            ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd
             : null;
-    const gas = gasData?.gas;
+    const gas = gasData?.gas ? formatUnits(gasData.gas, gasData.token.decimals) : undefined;
     const gasCurrencyName = gasData?.token?.asset;
 
     const gaslessEnabled = useGaslessPreferenceStore((s) => s.gaslessEnabled);

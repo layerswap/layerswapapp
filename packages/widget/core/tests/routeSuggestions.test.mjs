@@ -79,9 +79,9 @@ describe('suggestion route sorting', () => {
         const props = {
             routes,
             balances: {
-                BASE: { balances: [{ token: 'USDC', amount: 88.57 }] },
-                ARBITRUM: { balances: [{ token: 'USDC', amount: 14.98 }] },
-                AVALANCHE: { balances: [{ token: 'USDC', amount: 0.12 }] },
+                BASE: { balances: [{ token: 'USDC', decimals: 2, amount: 8857n }] },
+                ARBITRUM: { balances: [{ token: 'USDC', decimals: 2, amount: 1498n }] },
+                AVALANCHE: { balances: [{ token: 'USDC', decimals: 2, amount: 12n }] },
             },
             direction: 'from',
             groupBy: 'network',
@@ -106,8 +106,8 @@ describe('suggestion route sorting', () => {
         const higherBalance = item('BALANCE', 'AAA', 2)
         const moreRecent = item('RECENT', 'BBB', 1)
         const balances = {
-            BALANCE: { balances: [{ token: 'AAA', amount: 10 }] },
-            RECENT: { balances: [{ token: 'BBB', amount: 1 }] },
+            BALANCE: { balances: [{ token: 'AAA', decimals: 2, amount: 1000n }] },
+            RECENT: { balances: [{ token: 'BBB', decimals: 2, amount: 100n }] },
         }
         const recency = buildSwapRouteRecency([persisted(moreRecent, 20), persisted(higherBalance, 10)])
         const sorted = [moreRecent, higherBalance].sort(sortSuggestedTokenElements('from', balances, emptyHistory, recency))
@@ -142,8 +142,8 @@ describe('suggestion route sorting', () => {
         const higherBalance = item('BALANCE', 'AAA', 1)
         const moreRecent = item('RECENT', 'BBB', 2)
         const balances = {
-            BALANCE: { balances: [{ token: 'AAA', amount: 10 }] },
-            RECENT: { balances: [{ token: 'BBB', amount: 1 }] },
+            BALANCE: { balances: [{ token: 'AAA', decimals: 2, amount: 1000n }] },
+            RECENT: { balances: [{ token: 'BBB', decimals: 2, amount: 100n }] },
         }
         const recency = buildSwapRouteRecency([persisted(higherBalance, 10), persisted(moreRecent, 20)])
         const sorted = [higherBalance, moreRecent].sort(sortSuggestedTokenElements('to', balances, emptyHistory, recency))
@@ -165,7 +165,7 @@ describe('route sorting helpers', () => {
 
     it('getTokenBalanceAmount reads the first matching balance like the previous linear lookup', () => {
         const balances = {
-            BASE: { balances: [{ token: 'USDC', amount: 5 }, { token: 'USDC', amount: 9 }, { token: 'ETH', amount: undefined }] },
+            BASE: { balances: [{ token: 'USDC', decimals: 2, amount: 500n }, { token: 'USDC', decimals: 2, amount: 900n }, { token: 'ETH', decimals: 18, amount: undefined }] },
             EMPTY: { balances: undefined },
         }
         assert.equal(getTokenBalanceAmount(balances, 'BASE', 'USDC'), 5)
@@ -177,9 +177,9 @@ describe('route sorting helpers', () => {
     })
 
     it('getTokenBalanceAmount picks up a replaced network balance object', () => {
-        const balances = { BASE: { balances: [{ token: 'USDC', amount: 5 }] } }
+        const balances = { BASE: { balances: [{ token: 'USDC', decimals: 2, amount: 500n }] } }
         assert.equal(getTokenBalanceAmount(balances, 'BASE', 'USDC'), 5)
-        const updated = { BASE: { balances: [{ token: 'USDC', amount: 7 }] } }
+        const updated = { BASE: { balances: [{ token: 'USDC', decimals: 2, amount: 700n }] } }
         assert.equal(getTokenBalanceAmount(updated, 'BASE', 'USDC'), 7)
     })
 })

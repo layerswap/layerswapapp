@@ -3,7 +3,7 @@ import { ActionMessageType, type WalletWithdrawal, type TransferProgress } from 
 import { isUserRejection } from '@layerswap/wallet-core/errors';
 import { AmountPresetChangedError } from '@/lib/amountPresets';
 import type { DepositAction } from '@/lib/apiClients/layerSwapApiClient';
-import { truncateToDecimals } from '@layerswap/utils';
+import { truncateToDecimals, tryParseUnits } from '@layerswap/utils';
 import { isTransferAction } from '@/helpers/depositActions';
 import { isSentByConnectedWallet } from '@/helpers/swapFlow';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
@@ -109,8 +109,8 @@ export function useProviderWithdrawal({ swapBasicData, refuel, swapId }: Withdra
             const reviewedAmount = String(swapBasicData.requested_amount).trim();
             const decimals = definition.amountDecimals?.(source_token);
             const amount = decimals === undefined ? reviewedAmount : truncateToDecimals(reviewedAmount, decimals);
-            const numericAmount = Number(amount);
-            if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+            const units = tryParseUnits(amount, source_token.decimals);
+            if (!units) {
                 throw new Error('Invalid amount');
             }
 
@@ -135,7 +135,7 @@ export function useProviderWithdrawal({ swapBasicData, refuel, swapId }: Withdra
                 prepare: async () => {
                     signal.throwIfAborted();
                     const actions = depositActions?.length ? depositActions : await getProviderDepositActions(id, backendSourceAddress);
-                    return definition.prepareTransfer(actions.find(isTransferAction), numericAmount);
+                    return definition.prepareTransfer(actions.find(isTransferAction), units);
                 },
                 execute: (transfer, onSubmissionStateChange) => {
                     signal.throwIfAborted();

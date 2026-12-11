@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import React, { act, createElement, createContext, StrictMode } from 'react'
 import { Formik, useFormikContext } from 'formik'
 import { JSDOM } from 'jsdom'
-import { loadSource, amountPresets, amountMessages, formValidation, maxHelpers, rounding } from './helpers/source.mjs'
+import { loadSource, amountPresets, amountMessages, formValidation, maxHelpers, balanceUnits, calculatePreset, gasUnits, units } from './helpers/source.mjs'
 
 const require = createRequire(import.meta.url)
 const dom = new JSDOM('<!doctype html><html><body></body></html>')
@@ -15,8 +15,10 @@ for (const [key, value] of Object.entries({ window: dom.window, document: dom.wi
 const { createRoot } = await import('react-dom/client')
 const { default: useSWR, SWRConfig, useSWRConfig, unstable_serialize } = await import('swr')
 // The manual fee cache entry useSWRGas reads for this account and amount.
-const manualGasKey = ['/gases/source/ETHEREUM_MAINNET/ETH/0.9898', null]
+const manualGasKey = ['/gases/source/ETHEREUM_MAINNET/ETH/989800', null]
 const state = {}
+const limits = (decimals = 6, data) => ({ maxAllowedAmount: units(data?.max_amount ?? state.limit, decimals), minAllowedAmount: units(data?.min_amount ?? state.minimum, decimals, 'up') })
+const balances = () => balanceUnits(state.balances, symbol => symbol === 'TON' ? 9 : 6)
 const { default: FormTelemetry } = loadSource('components/Pages/Swap/Form/FormTelemetry.tsx', {
   react: React, formik: require('formik'), '@/lib/widgetTelemetry': { widgetTelemetry },
   '@/hooks/useClientLayoutEffect': { useClientLayoutEffect: React.useLayoutEffect },
@@ -29,21 +31,21 @@ const { default: Controller } = loadSource('components/Pages/Swap/Form/AmountPre
   '@/context/swap': { SwapDataStateContext, SwapDataUpdateContext },
   '@/context/swapAccounts': { useSelectedAccount: () => state.account },
   '@/hooks/useWallet': { default: () => ({ wallets: state.wallets }) },
-  '@/hooks/useFee': { transformFormValuesToQuoteArgs: v => v, useQuoteData: () => {
+  '@/hooks/useFee': { transformFormValuesToQuoteArgs: v => v, useQuoteData: values => {
     const { data } = useSWR('/limits', null)
-    return { maxAllowedAmount: data?.data?.max_amount ?? state.limit, minAllowedAmount: data?.data?.min_amount ?? state.minimum, minAllowedAmountInUsd: state.minimum * state.usdPrice, limitsError: state.limitsError, quoteError: state.quoteError }
+    return { ...limits(values?.fromAsset.decimals, data?.data), minAllowedAmountInUsd: state.minimum * state.usdPrice, limitsError: state.limitsError, quoteError: state.quoteError }
   } },
   '@/hooks/useFormValidation': formValidation,
-  '@/lib/balances/useBalance': { useBalance: () => ({ balances: state.balances, error: state.balanceError }) },
+  '@/lib/balances/useBalance': { useBalance: () => ({ balances: balances(), error: state.balanceError }) },
   '@/lib/amountPresets': amountPresets,
   '@/lib/amountMessages': amountMessages,
   '@/stores/usdModeStore': { useUsdModeStore: selector => usdStore(selector) },
   '@/lib/resolvers/resolverService': { resolverService: { getGasResolver: () => ({ getGas: async ({ amount }) => {
     state.probes.push(amount)
-    if (state.deferred) return state.deferred.promise
+    if (state.deferred) return gasUnits(await state.deferred.promise)
     if (state.error) throw state.error
     if (state.providerGas) return state.providerGas()
-    return { gas: state.gas, maxFee: state.maxFee, reserve: state.reserve, token }
+    return gasUnits({ gas: state.gas, maxFee: state.maxFee, reserve: state.reserve, token })
   } }) } },
 })
 const token = { symbol: 'ETH', decimals: 6, price_in_usd: 2000 }
@@ -68,8 +70,7 @@ const { default: FormButton } = loadSource('components/Pages/Swap/Form/Secondary
 function ValidationButton() {
   const { values } = useFormikContext()
   const isUsdMode = usdStore(s => s.isUsdMode)
-  const { message } = formValidation.resolveFormValidation({ values, minAllowedAmount: state.minimum,
-    maxAllowedAmount: state.limit, minAllowedAmountInUsd: state.minimum * state.usdPrice, isUsdMode, quoteError: state.quoteError })
+  const { message } = formValidation.resolveFormValidation({ values, ...limits(values.fromAsset.decimals), minAllowedAmountInUsd: state.minimum * state.usdPrice, isUsdMode, quoteError: state.quoteError })
   return createElement(FormButton, { values, shouldConnectWallet: false, error: message,
     disabled: !!message || values.amountPresetPending, isSubmitting: false })
 }
@@ -186,7 +187,7 @@ test('failed fees retain the displayed amount and block Max until a successful r
 
 test('the solver bounds oscillating amount-dependent fees and returns only a covered candidate', async () => {
   const probes = []
-  const result = await amountPresets.calculatePresetAmount({ network, token, balance: { amount: 1 }, limit: 10,
+  const result = await calculatePreset({ network, token, balance: { amount: 1 }, limit: 10,
     estimateGas: async amount => { probes.push(amount); return { gas: amount > 0.9 ? 0.2 : 0.01, token } },
   })
   assert.equal(result, '0.796')
@@ -194,9 +195,9 @@ test('the solver bounds oscillating amount-dependent fees and returns only a cov
 })
 
 test('the solver rejects missing balances and gas instead of assuming zero fees', async () => {
-  const base = { network, token, balance: { amount: 1 }, limit: 10, estimateGas: async () => undefined }
+  const base = { network, token, balance: { amount: 1n }, limit: 10n, estimateGas: async () => undefined }
   await assert.rejects(amountPresets.calculatePresetAmount(base), /network fee/)
-  for (const amount of [NaN, Infinity, -1])
+  for (const amount of [undefined, -1n])
     await assert.rejects(amountPresets.calculatePresetAmount({ ...base, balance: { amount } }), /balance/)
 })
 
@@ -225,8 +226,8 @@ for (const [mode, amount] of [['min', '0.001'], ['half', '0.4949'], ['max', '0.9
 }
 
 test('small balances stay plain decimals and cannot be rounded above the available token units', async () => {
-  const result = await amountPresets.calculatePresetAmount({ network, token: { ...token, decimals: 9 },
-    balance: { amount: 0.0000005 }, limit: 10, estimateGas: async () => ({ token, gas: 0.00000001 }) })
+  const result = await calculatePreset({ network, token: { ...token, decimals: 9 },
+    balance: { amount: 0.0000005 }, limit: 10, estimateGas: async () => ({ token: { ...token, decimals: 9 }, gas: 0.00000001 }) })
   assert.equal(result, '0.000000489')
 })
 
@@ -251,13 +252,13 @@ for (const mode of ['min', 'half', 'max']) {
 
 test('provider fees charged in the transferred token are reserved even on a different native asset', async () => {
   const usdc = { symbol: 'USDC', decimals: 6 }
-  const result = await amountPresets.calculatePresetAmount({ network, token: usdc, balance: { amount: 50 }, limit: 100,
+  const result = await calculatePreset({ network, token: usdc, balance: { amount: 50 }, limit: 100,
     estimateGas: async () => ({ token: usdc, gas: 0.01 }) })
   assert.equal(result, '49.9898')
 })
 
 test('a fee paid in another asset does not reduce the transferred token amount', async () => {
-  const result = await amountPresets.calculatePresetAmount({ network, token: { symbol: 'USDC', decimals: 6 },
+  const result = await calculatePreset({ network, token: { symbol: 'USDC', decimals: 6 },
     balance: { amount: 50 }, limit: 20, estimateGas: async () => ({ token, gas: 0.1 }) })
   assert.equal(result, '20')
 })
@@ -281,7 +282,7 @@ test('tiny fee increases on every RPC read do not turn a valid balance into an e
   let latestFee = 0.000001846
   let reads = 0
   const balance = 0.05399312
-  const result = await amountPresets.calculatePresetAmount({ network: { ...network, token: native }, token: native,
+  const result = await calculatePreset({ network: { ...network, token: native }, token: native,
     balance: { amount: balance }, limit: 10, probeAmount: '0.05399123503545234',
     estimateGas: async () => { reads++; latestFee += 0.000000000001; return { token: native, gas: latestFee } },
   })
@@ -292,7 +293,7 @@ test('tiny fee increases on every RPC read do not turn a valid balance into an e
 
 test('large fee increases still reduce the amount before returning an affordable result', async () => {
   let reads = 0
-  const result = await amountPresets.calculatePresetAmount({ network, token, balance: { amount: 1 }, limit: 10,
+  const result = await calculatePreset({ network, token, balance: { amount: 1 }, limit: 10,
     estimateGas: async () => ({ token, gas: ++reads === 1 ? 0.01 : 0.2, reserve: 0.05 }),
   })
   assert.equal(result, '0.746')
@@ -302,7 +303,7 @@ test('large fee increases still reduce the amount before returning an affordable
 
 test('fees that repeatedly exceed the reserve remain blocked with a bounded request count', async () => {
   let reads = 0
-  await assert.rejects(amountPresets.calculatePresetAmount({ network, token, balance: { amount: 1 }, limit: 10,
+  await assert.rejects(calculatePreset({ network, token, balance: { amount: 1 }, limit: 10,
     estimateGas: async () => ({ token, gas: 0.01 * 2 ** reads++ }),
   }), /fees are changing/)
   assert.equal(reads, 4)
@@ -514,12 +515,12 @@ test('editing zero after a preset clears its balance error and asks for an amoun
 
 test('half estimates fees for the half transfer and truncates its smallest token unit', async () => {
   const probes = []
-  const amount = await amountPresets.calculatePresetAmount({ mode: 'half', network, token, balance: { amount: 1 }, limit: 10,
+  const amount = await calculatePreset({ mode: 'half', network, token, balance: { amount: 1 }, limit: 10,
     probeAmount: '0.5', estimateGas: async amount => { probes.push(amount); return { gas: amount > 0.6 ? 0.2 : 0.01, token } },
   })
   assert.equal(amount, '0.4949')
   assert.deepEqual(probes, [0.5, 0.4949])
-  assert.equal(await amountPresets.calculatePresetAmount({ mode: 'half', network, token, balance: { amount: 0.000003 }, limit: 10,
+  assert.equal(await calculatePreset({ mode: 'half', network, token, balance: { amount: 0.000003 }, limit: 10,
     estimateGas: async () => ({ gas: 0, token }),
   }), '0.000001')
 })
@@ -598,17 +599,17 @@ const { default: MinMax } = loadSource('components/Input/Amount/MinMax.tsx', {
   'framer-motion': require('framer-motion'), './helpers': maxHelpers,
   '@layerswap/ui-kit/internal': { Tooltip: ({ children }) => children, TooltipTrigger: ({ children }) => children, TooltipContent: () => null, useHydratedReducedMotion: () => true },
   '@/context/swapAccounts': { useSelectedAccount: () => state.account },
-  '@/lib/balances/useBalance': { useBalance: () => ({ balances: state.balances, mutate() {} }) },
+  '@/lib/balances/useBalance': { useBalance: () => ({ balances: balances(), mutate() {} }) },
   '@/hooks/useWallet': { default: () => ({ wallets: state.wallets }) },
   '@/stores/usdModeStore': { useUsdModeStore: usdStore }, '@/hooks/useUsdTokenSync': { skipNextUsdSync() {} },
   '@/components/utils/formatUsdAmount': require('@layerswap/utils/common'),
-  '@layerswap/utils': rounding,
   '@/lib/amountPresets': amountPresets,
 })
 function PresetButtons() {
   const { values } = useFormikContext()
+  const { minAllowedAmount, maxAllowedAmount } = limits(values.fromAsset.decimals)
   return createElement(MinMax, { from: values.from, fromCurrency: values.fromAsset,
-    limitsMinAmount: state.minimum, limitsMaxAmount: state.limit,
+    limitsMinAmount: minAllowedAmount, limitsMaxAmount: maxAllowedAmount,
     depositMethod: values.depositMethod, onActionHover() {} })
 }
 const { BalanceResolver } = loadSource('lib/balances/balanceResolver.ts', {
@@ -714,13 +715,11 @@ for (const [name, flow, connected] of [
       assert.equal(formik.values.amount, '5', 'Use the route maximum even when a wallet balance is cached')
       assert.equal(formik.values.amountMode, 'fixed')
 
-      for (const unavailableLimit of [undefined, NaN, Infinity, -1]) {
-        state.limit = unavailableLimit
-        await render()
-        assert.equal(button.disabled, true)
-        await act(() => button.click())
-        assert.equal(formik.values.amount, '5', 'Losing the maximum must preserve the chosen amount')
-      }
+      state.limit = undefined
+      await render()
+      assert.equal(button.disabled, true)
+      await act(() => button.click())
+      assert.equal(formik.values.amount, '5', 'Losing the maximum must preserve the chosen amount')
     })
   }
   for (const mode of ['min', 'half', 'max']) {
@@ -863,23 +862,23 @@ for (const preserveAmount of [false, true]) {
     test(`${mode} covers the withdrawal buffer after a small fee increase (preserve=${preserveAmount})`, async () => {
       const native = { ...token, decimals: 18 }
       let reads = 0
-      const result = await amountPresets.calculatePresetAmount({
+      const result = await calculatePreset({
         mode, preserveAmount, network: { ...network, token: native }, token: native,
         balance: { amount: 1 }, limit: 10,
         probeAmount: preserveAmount ? (mode === 'max' ? '0.99898' : '0.49949') : '1',
         estimateGas: async () => ({ token: native, gas: ++reads === 1 && !preserveAmount ? 0.001 : 0.00101 }),
       })
-      const spendable = maxHelpers.resolveMaxAllowedAmount({ walletBalance: { amount: 1 },
-        gasAmount: 0.00101, fromCurrency: native, native_currency: native,
-        limitsMaxAmount: 10, depositMethod: 'wallet' })
-      assert.ok(Number(result) <= spendable * (mode === 'half' ? 0.5 : 1))
+      const spendable = maxHelpers.resolveMaxAllowedAmount({ walletBalance: { amount: units(1) },
+        gasAmount: units(0.00101), fromCurrency: native, native_currency: native,
+        limitsMaxAmount: units(10), depositMethod: 'wallet' })
+      assert.ok(units(result) <= spendable / (mode === 'half' ? 2n : 1n))
       assert.ok(reads <= 4)
     })
   }
 }
 
 test('confirmation reduces an amount covering only the raw fee instead of preserving it', async () => {
-  const result = await amountPresets.calculatePresetAmount({
+  const result = await calculatePreset({
     preserveAmount: true, network, token, balance: { amount: 1 }, limit: 10,
     probeAmount: '0.9899', estimateGas: async () => ({ token, gas: 0.01 }),
   })
@@ -917,8 +916,8 @@ test('Max keeps its verified fee with the draft without writing to the manual fe
         createElement(Formik, { initialValues, onSubmit() {} }, createElement(React.Fragment, null, createElement(Probe), createElement(FeeProbe))))))))
   assert.equal(formik.values.amount, '0.9898')
   assert.equal(currentFee.gas, 0.02)
-  assert.equal(formik.values.amountPresetGas.gas, 0.01)
-  assert.equal(state.draft.amountPresetGas.gas, 0.01)
+  assert.equal(formik.values.amountPresetGas.gas, 10_000n)
+  assert.equal(state.draft.amountPresetGas.gas, 10_000n)
   assert.equal(state.draft.amount, '0.9898')
 })
 
@@ -955,8 +954,8 @@ for (const resume of ['reselect Max', 'release execution']) {
       await act(async () => { state.deferred.resolve({ gas: 0.02, token }); await state.deferred.promise })
     }
     assert.equal(formik.values.amount, '0.9796')
-    assert.equal(formik.values.amountPresetGas.gas, 0.02)
-    assert.equal(state.draft.amountPresetGas.gas, 0.02)
+    assert.equal(formik.values.amountPresetGas.gas, 20_000n)
+    assert.equal(state.draft.amountPresetGas.gas, 20_000n)
   })
 }
 
@@ -985,3 +984,14 @@ for (const exit of ['manual mode', 'widget unmount']) {
     }
   })
 }
+
+test('confirmation keeps a reviewed Starknet Max until the signing cap no longer fits', async () => {
+  const strk = { symbol: 'STRK', decimals: 18 }
+  const confirm = (type, maxFee) => calculatePreset({
+    network: { type, token: strk }, token: strk, balance: { amount: 100 }, limit: 1000,
+    preserveAmount: true, probeAmount: '99.898', estimateGas: async () => ({ token: strk, gas: 0.025, maxFee }),
+  })
+  assert.equal(await confirm('starknet', 0.101), '99.898')
+  assert.ok(Number(await confirm('starknet', 0.103)) < 99.897)
+  assert.ok(Number(await confirm('evm', 0.101)) < 99.898)
+})

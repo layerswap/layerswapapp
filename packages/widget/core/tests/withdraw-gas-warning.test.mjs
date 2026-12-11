@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode } from 'react'
+import { gasUnits, units } from './helpers/source.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>')
 const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true }
@@ -19,15 +20,18 @@ for (const [key, value] of Object.entries(globals)) {
 // effects; replace their contexts, presentation and the wallet execution seam.
 const mockUrl = `data:text/javascript,${encodeURIComponent(`
   import { createElement } from ${JSON.stringify(import.meta.resolve('react'))}
+  import { balanceUnits, units } from ${JSON.stringify(import.meta.resolve('./helpers/source.mjs'))}
   export const state = {}
+  const decimalsOf = token => token === state.swap.source_token.symbol ? state.swap.source_token.decimals : 18
+  const limit = (value, rounding) => units(value, state.swap.source_token.decimals, rounding)
   export const useSwapDataState = () => ({ swapBasicData: state.swap, amountPresetLocked: state.locked, swapId: state.swapId, swapDetails: state.swapDetails, inputTransactionStatus: state.inputTransactionStatus, depositActionsResponse: state.actions, quoteIsLoading: state.quoteLoading })
   export const useSwapDataUpdate = () => ({ setSubmitedFormValues(values) { state.submitted = values }, startFreshSwapAttempt() { state.freshAttempts++ }, canAdjustAmount: () => !state.locked })
   export const useSettingsState = () => ({ networks: [state.swap.source_network], sourceRoutes: [{ ...state.swap.source_network, tokens: [state.swap.source_token] }], destinationRoutes: [{ ...state.swap.destination_network, tokens: [state.swap.destination_token] }] })
   export const useSelectedAccount = () => ({ id: state.walletId, address: state.walletAddress ?? 'source' })
-  export const useBalance = () => ({ balances: state.balances, mutate() {}, isLoading: false })
+  export const useBalance = () => ({ balances: balanceUnits(state.balances, decimalsOf), mutate() {}, isLoading: false })
   export const useOptionalCallbacks = () => ({})
   export const useCallbacks = () => ({ onSwapLifecycle: event => state.events.push(event) })
-  export const useQuoteData = () => ({ minAllowedAmount: state.minAllowedAmount, maxAllowedAmount: state.maxAllowedAmount })
+  export const useQuoteData = () => ({ minAllowedAmount: limit(state.minAllowedAmount, 'up'), maxAllowedAmount: limit(state.maxAllowedAmount) })
   export const transformSwapDataToQuoteArgs = () => ({})
   export const useSelectedSourceWallet = () => state.alternateGasFees === undefined ? undefined : { metadata: { capabilities: {
     [(state.walletAddress ?? 'source').toLowerCase()]: { 0: { atomic: 'unsupported', alternateGasFees: state.alternateGasFees } },
@@ -46,7 +50,8 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
 `)}`
 const gasUrl = `data:text/javascript,${encodeURIComponent(`
   import { state } from ${JSON.stringify(mockUrl)}
-  export default (...args) => { state.gasRequests.push(args); return { gasData: state.gasData } }
+  import { gasUnits } from ${JSON.stringify(import.meta.resolve('./helpers/source.mjs'))}
+  export default (...args) => { state.gasRequests.push(args); return { gasData: gasUnits(state.gasData) } }
 `)}`
 const walletUrl = `data:text/javascript,${encodeURIComponent(`
   import { state } from ${JSON.stringify(mockUrl)}
@@ -221,10 +226,8 @@ test('the warning and adjustment request the current deposit action payload', as
   await render()
   assert.ok(state.gasRequests.length > 0)
   for (const args of state.gasRequests) {
-    assert.equal(args[3], 0.95)
-    assert.deepEqual(args[5].transaction, {
-      recipientAddress: 'recipient', callData: '0x1234', amountInBaseUnits: '950000000000000001',
-    })
+    assert.equal(args[3], 950000000000000001n)
+    assert.deepEqual(args[5].transaction, { recipientAddress: 'recipient', callData: '0x1234' })
   }
 })
 
@@ -232,7 +235,7 @@ test('deposit actions for another source account cannot replace its gas estimate
   state.actions = [{ type: 'transfer', from_address: 'other-source', to_address: 'recipient', amount: 0.5, call_data: '0x1234', network, token }]
   await render()
   for (const args of state.gasRequests) {
-    assert.equal(args[3], state.swap.requested_amount)
+    assert.equal(args[3], units(state.swap.requested_amount))
     assert.equal(args[5].transaction, undefined)
   }
 })
@@ -276,6 +279,18 @@ test('insufficient balance still replaces Send and reports a real block once', a
   assert.equal(sendButton().disabled, false)
   assert.match(container.textContent, /Insufficient balance for gas/)
   assert.equal(blocks().length, 1)
+})
+
+test('sending the exact token balance is funded, and one base unit more is not', async () => {
+  const dai = { symbol: 'DAI', decimals: 18, contract: '0xdai' }
+  state.swap = { ...state.swap, source_token: dai, requested_amount: '40.628320751147058123' }
+  state.balances = [{ network: network.name, token: 'DAI', amount: '40.628320751147058123' }]
+  state.gasData = undefined
+  await render()
+  assert.doesNotMatch(container.textContent, /Insufficient balance/)
+  state.swap = { ...state.swap, requested_amount: '40.628320751147058124' }
+  await render()
+  assert.match(container.textContent, /Insufficient balance/)
 })
 
 test('deposit-address swaps do not report wallet balance or gas blocks', async () => {
@@ -482,9 +497,9 @@ test('a definitively failed hash restores the actual funding block', async () =>
 test('withdrawal consumes the live Max fee without another estimate or adjustment', async () => {
   state.swap.amountMode = 'max'
   state.swap.amountPresetSource = JSON.stringify([network.name, token.symbol, null, 'source'])
-  state.swap.amountPresetBalance = 1
+  state.swap.amountPresetBalance = units(1)
   state.swap.requested_amount = '0.898'
-  state.swap.amountPresetGas = { gas: 0.1, token }
+  state.swap.amountPresetGas = gasUnits({ gas: 0.1, token })
   state.gasData = { gas: 0.2, token }
   await render()
   assert.equal(state.freshAttempts, 0)
@@ -496,7 +511,7 @@ test('withdrawal consumes the live Max fee without another estimate or adjustmen
 for (const frozen of ['manual', 'wallet execution', 'created swap', 'submitted']) {
   test(`${frozen} never changes its amount automatically after a fee increase`, async () => {
     state.swap.amountMode = frozen === 'manual' ? 'manual' : 'max'
-    state.swap.amountPresetBalance = 1
+    state.swap.amountPresetBalance = units(1)
     if (frozen === 'wallet execution') state.locked = true
     if (frozen === 'created swap') state.swapId = 'existing'
     if (frozen === 'submitted') {
@@ -512,7 +527,7 @@ for (const frozen of ['manual', 'wallet execution', 'created swap', 'submitted']
 
 test('Max retains a real gas warning when no valid reduced amount meets the minimum', async () => {
   state.swap.amountMode = 'max'
-  state.swap.amountPresetBalance = 1
+  state.swap.amountPresetBalance = units(1)
   state.minAllowedAmount = 0.94
   await render()
   assert.equal(state.freshAttempts, 0)

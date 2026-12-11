@@ -7,19 +7,17 @@ const depositTransfer = loadSource('lib/gases/depositTransfer.ts', {
 })
 const token = { symbol: 'NATIVE', decimals: 8 }
 const network = { name: 'source', token }
-const unit = 1e8
 
 test('Max converges when a fee includes an unspendable remainder', async () => {
   for (const probeAmount of ['0.00009362', '0.00009363', undefined]) {
     const probes = []
     const result = await amountPresets.calculatePresetAmount({
-      network, token, balance: { amount: 10000 / unit }, limit: 1, probeAmount,
+      network, token, balance: { amount: 10000n }, limit: 100_000_000n, probeAmount,
       estimateGas: async amount => {
-        const sats = Math.round(amount * unit)
-        probes.push(sats)
-        const withChange = 10000 - sats - 344 >= 294
-        return { token, gas: (withChange || sats > 9718 ? 344 : 10000 - sats) / unit,
-          requiredFee: (withChange || sats > 9718 ? 344 : 282) / unit }
+        probes.push(amount)
+        const withChange = 10000n - amount - 344n >= 294n
+        return { token, gas: withChange || amount > 9718n ? 344n : 10000n - amount,
+          requiredFee: withChange || amount > 9718n ? 344n : 282n }
       },
     })
     assert.equal(result, '0.00009712')
@@ -30,45 +28,52 @@ test('Max converges when a fee includes an unspendable remainder', async () => {
 test('Half settles on an affordable amount across a Bitcoin input boundary', async () => {
   const probes = []
   const result = await amountPresets.calculatePresetAmount({
-    network, token, balance: { amount: 17920 / unit }, limit: 1,
-    minimum: 5000 / unit, mode: 'half',
+    network, token, balance: { amount: 17920n }, limit: 100_000_000n,
+    minimum: 5000n, mode: 'half',
     estimateGas: async amount => {
-      const sats = Math.round(amount * unit)
-      probes.push(sats)
+      probes.push(amount)
       // A larger transfer needs a third input, raising its fee at the same fee rate.
-      const usesTwoInputs = sats <= 7867
+      const usesTwoInputs = amount <= 7867n
       return {
         token,
-        gas: (usesTwoInputs ? 1616 : 2142) / unit,
-        requiredFee: (usesTwoInputs ? 1442 : 2142) / unit,
+        gas: usesTwoInputs ? 1616n : 2142n,
+        requiredFee: usesTwoInputs ? 1442n : 2142n,
       }
     },
   })
   assert.equal(result, '0.00007867')
-  assert.deepEqual(probes, [17920, 7867])
+  assert.deepEqual(probes, [17920n, 7867n])
 })
 
 test('affordability covers total fees without buffering an absorbed remainder', () => {
-  assert.equal(resolveGasBalanceBudget({ gas: 637 / unit, requiredFee: 282 / unit }), 637 / unit)
-  assert.equal(resolveGasBalanceBudget({ gas: 282 / unit, requiredFee: 282 / unit }), 282 / unit * 1.02)
-  assert.equal(resolveGasBalanceBudget({ gas: 1, maxFee: 2, reserve: 3 }), 5.04)
-  assert.equal(resolveGasBalanceBudget({ gas: 1, reserve: 3 }), 4.02)
+  assert.equal(resolveGasBalanceBudget({ gas: 637n, requiredFee: 282n }), 637n)
+  assert.equal(resolveGasBalanceBudget({ gas: 282n, requiredFee: 282n }), 288n, 'the buffer rounds up')
+  assert.equal(resolveGasBalanceBudget({ gas: 100n, maxFee: 200n, reserve: 300n }), 504n)
+  assert.equal(resolveGasBalanceBudget({ gas: 100n, reserve: 300n }), 402n)
 })
 
 test('a required fee cannot hide an unaffordable actual fee', async () => {
   await assert.rejects(amountPresets.calculatePresetAmount({
-    network, token, balance: { amount: 1 }, limit: 1,
-    estimateGas: async () => ({ token, gas: 2, requiredFee: 0.01 }),
+    network, token, balance: { amount: 100n }, limit: 100n,
+    estimateGas: async () => ({ token, gas: 200n, requiredFee: 1n }),
   }), /fees are changing/)
+})
+
+test('a deposit action uses its base units, or its decimal amount when only zero units are given', () => {
+  const action = { type: 'transfer', amount: 0.00009363, to_address: 'recipient', amount_in_base_units: '0' }
+  const amountOf = (change, on = network, of = token) => depositTransfer.resolveDepositTransfer({ ...action, ...change }, on, of, 'sender')?.amount
+  assert.equal(amountOf({}), 9363n)
+  assert.equal(amountOf({ amount_in_base_units: '9999' }), 9999n)
+  const evm = { ...network, type: 'evm' }
+  assert.equal(amountOf({}, evm), 0n, 'zero is the exact native value of an EVM call')
+  assert.equal(amountOf({}, evm, { ...token, contract: '0xtoken' }), 9363n)
 })
 
 test('deposit transfer preserves recipient, memo and amount on any network', () => {
   const action = { type: 'transfer', step: 'transfer', amount: 0.00009363, to_address: 'recipient',
     from_address: 'sender', call_data: '22911311;', amount_in_base_units: '0', network, token }
   const result = depositTransfer.resolveDepositTransfer(action, network, token, 'sender')
-  assert.deepEqual(result, { amount: action.amount, transaction: {
-    recipientAddress: 'recipient', callData: '22911311;', amountInBaseUnits: '0',
-  } })
+  assert.deepEqual(result, { amount: 9363n, transaction: { recipientAddress: 'recipient', callData: '22911311;' } })
   assert.equal(depositTransfer.resolveDepositTransfer(action, { name: 'other' }, token, 'sender'), undefined)
   assert.equal(depositTransfer.resolveDepositTransfer(action, network, token, 'other'), undefined)
 })
@@ -78,13 +83,13 @@ test('a planned Bitcoin transfer that spends the whole balance is not out of gas
     './useSWRGas': { default: () => ({}) }, './resolveGasBalanceBudget': { resolveGasBalanceBudget },
     '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
   })
-  const args = { network, token, amount: 6041 / unit,
-    balances: [{ network: network.name, token: token.symbol, amount: 6252 / unit, isNativeCurrency: true }],
-    minAllowedAmount: 0.000001, maxAllowedAmount: 1,
-    gasEstimate: { gasData: { token, gas: 211 / unit, requiredFee: 211 / unit } },
+  const args = { network, token, amount: 6041n,
+    balances: [{ network: network.name, token: token.symbol, amount: 6252n, isNativeCurrency: true }],
+    minAllowedAmount: 100n, maxAllowedAmount: 100_000_000n,
+    gasEstimate: { gasData: { token, gas: 211n, requiredFee: 211n } },
     transaction: { recipientAddress: 'recipient', callData: 'memo' } }
   assert.equal(useOutOfGas(args).outOfGas, false)
-  assert.equal(useOutOfGas({ ...args, amount: 6042 / unit }).outOfGas, true)
+  assert.equal(useOutOfGas({ ...args, amount: 6042n }).outOfGas, true)
   assert.equal(useOutOfGas({ ...args, transaction: undefined }).outOfGas, true)
-  assert.equal(useOutOfGas({ ...args, gasEstimate: { gasData: { token, gas: 211 / unit } } }).outOfGas, true)
+  assert.equal(useOutOfGas({ ...args, gasEstimate: { gasData: { token, gas: 211n } } }).outOfGas, true)
 })

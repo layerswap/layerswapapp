@@ -1,17 +1,18 @@
 import type { ApiResponse, NetworkRoute, Wallet } from '@layerswap/widget-types'
 import { requiredDepositMethod } from '@layerswap/widget-types'
+import { parseUnits } from '@layerswap/utils'
 import type { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues'
 import { buildLimitsUrl } from '@/hooks/useFee'
 import LayerSwapApiClient from './apiClients/layerSwapApiClient'
 import { resolveExtendedRoutePlan } from './extendedRoutes/registry'
-import { transformLimitsForExtendedRoute, type ExtendedLimits } from './extendedRoutes/transforms'
+import { resolveRouteLimits, type ApiLimits } from './extendedRoutes/transforms'
 import { useBalanceStore } from '@/stores/balanceStore'
 import { resolverService } from './resolvers/resolverService'
 import { calculatePresetAmount, isAmountPreset, isWalletAmountFlow, supportsLiveAmountPreset } from './amountPresets'
 import { wantsFrontendSwap } from '@/helpers/swapFlow'
 
 /** Fresh reads before creation. Never changes a created swap or its actions. */
-export async function preparePresetAmount(values: SwapFormValues, address: string | undefined, wallet: Wallet | undefined, sourceRoutes: NetworkRoute[], useGasless: boolean, publishLimits?: (key: string, response: ApiResponse<ExtendedLimits>) => Promise<unknown>) {
+export async function preparePresetAmount(values: SwapFormValues, address: string | undefined, wallet: Wallet | undefined, sourceRoutes: NetworkRoute[], useGasless: boolean, publishLimits?: (key: string, response: ApiResponse<ApiLimits>) => Promise<unknown>) {
     if (!isWalletAmountFlow(values)) return values.amount ?? ''
     const { from, fromAsset, to, toAsset } = values
     if (!from || !fromAsset || !to || !toAsset) throw new Error('Select a route to use an amount preset.')
@@ -42,21 +43,19 @@ export async function preparePresetAmount(values: SwapFormValues, address: strin
         useBalanceStore.getState().fetchBalance(address, from, { ignoreCache: true }),
         api.fetcher(limitsUrl),
     ])
-    const limits: ExtendedLimits | undefined = plan
-        ? transformLimitsForExtendedRoute(limitsResponse?.data, plan.mapping)
-        : limitsResponse?.data
-    if (!limits || !Number.isFinite(limits.min_amount) || !Number.isFinite(limits.max_amount))
-        throw new Error('Could not refresh the route limits. Try again.')
+    const limits = resolveRouteLimits(limitsResponse?.data, fromAsset.decimals, plan?.mapping)
+    if (!limits) throw new Error('Could not refresh the route limits. Try again.')
     // The resumed live controller must use the same limits that revised the draft.
     await publishLimits?.(limitsUrl, limitsResponse)
     const amount = await calculatePresetAmount({
-        mode, minimum: limits.min_amount,
+        mode, minimum: limits.minAmount,
         network: from, token: fromAsset, probeAmount: values.amount, preserveAmount: true,
         balance: balanceData?.balances?.find(b => b.network === from.name && b.token === fromAsset.symbol),
-        limit: limits?.max_amount,
+        limit: limits.maxAmount,
         estimateGas: async amount => resolverService.getGasResolver().getGas({ address: address!, network: from, token: fromAsset, amount, wallet }),
     })
-    if (Number(amount) <= 0 || (limits && Number(amount) < limits.min_amount))
+    const units = parseUnits(amount, fromAsset.decimals)
+    if (units <= 0n || units < limits.minAmount)
         throw new Error('Your available balance is below the minimum swap amount.')
     return amount
 }

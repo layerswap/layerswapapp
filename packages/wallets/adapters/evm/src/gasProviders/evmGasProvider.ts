@@ -1,7 +1,7 @@
+import { mulDivUp } from "@layerswap/utils/common";
 import { GasProvider, GasProps, LayerswapNetwork, LayerswapToken, getNetworkRpcUrls } from "@layerswap/widget-types";
-import { PublicClient, createPublicClient, encodeFunctionData, formatUnits, erc20Abi } from "viem";
+import { PublicClient, createPublicClient, encodeFunctionData, erc20Abi } from "viem";
 import { resolveOpStackFees, resolveOpStackL1Fee, resolveOpStackOperatorFee, type OpStackFees } from './resolveOpStackAdditionalFees'
-import { parseNativeAmount } from '../evmUtils/parseNativeAmount'
 import resolveChain from "../evmUtils/resolveChain";
 import NetworkSettings from "../NetworkSettings";
 import { ErrorHandler } from "@layerswap/widget-types";
@@ -16,15 +16,15 @@ import { isEvmTokenNetwork } from "../constants";
 type GasTransaction = ReturnType<typeof resolveEVMTransactionRequest>
 
 type ResolvedGas = {
-    gas: number
-    maxFee?: number
-    reserve?: number
+    gas: bigint
+    maxFee?: bigint
+    reserve?: bigint
 }
 
 export class EVMGasProvider implements GasProvider {
     supportsNetwork = isEvmTokenNetwork
 
-    getGas = async ({ address, network, token, recipientAddress, callData, amount, amountInBaseUnits, wallet }: GasProps) => {
+    getGas = async ({ address, network, token, recipientAddress, callData, amount, wallet }: GasProps) => {
 
         const chainId = Number(network?.chain_id)
         const destination = recipientAddress ?? '0x2fc617e933a52713247ce25730f6695920b3befe'
@@ -46,10 +46,7 @@ export class EVMGasProvider implements GasProvider {
             const getGas = opStackFees ? getOptimismGas : getEthereumGas
 
             // Only the OP Stack L1 data fee depends on the exact value; other quotes never read it.
-            let nativeValue = 0n
-            if (opStackFees && !token.contract) {
-                nativeValue = parseNativeAmount(amount ?? 0, token.decimals, amountInBaseUnits)
-            }
+            const nativeValue = opStackFees && !token.contract ? amount ?? 0n : 0n
 
             const gasProvider = new getGas(
                 {
@@ -64,7 +61,7 @@ export class EVMGasProvider implements GasProvider {
                     nativeValue,
                     opStackFees,
                     transaction: recipientAddress != null && callData != null && amount != null ? resolveEVMTransactionRequest({
-                        network, token, amount, amountInBaseUnits, callData,
+                        network, token, amount, callData,
                         depositAddress: recipientAddress,
                         account: address as `0x${string}`,
                     }) : undefined,
@@ -224,15 +221,13 @@ class getEthereumGas extends getEVMGas {
         if (!feeAmounts)
             return undefined
 
-        const decimals = NetworkSettings.KnownSettings[Number(this.from.chain_id)]?.FeeParsingDecimalPlaces || this.nativeToken?.decimals
-        const gas = Number(formatUnits(feeAmounts.estimatedFee, decimals))
-        const maxFee = Number(formatUnits(feeAmounts.maximumFee, decimals))
-        const reserve = Number(formatUnits(accountBalanceReserve, decimals))
+        const feeDecimals = NetworkSettings.KnownSettings[Number(this.from.chain_id)]?.FeeParsingDecimalPlaces || this.nativeToken.decimals
+        const toNativeUnits = (fee: bigint) => mulDivUp(fee, 10n ** BigInt(this.nativeToken.decimals), 10n ** BigInt(feeDecimals))
 
         return {
-            gas,
-            ...(policy.reserveMaximumFee ? { maxFee } : {}),
-            ...(reserve > 0 ? { reserve } : {}),
+            gas: toNativeUnits(feeAmounts.estimatedFee),
+            ...(policy.reserveMaximumFee ? { maxFee: toNativeUnits(feeAmounts.maximumFee) } : {}),
+            ...(accountBalanceReserve > 0n ? { reserve: toNativeUnits(accountBalanceReserve) } : {}),
         }
     }
 
@@ -259,8 +254,9 @@ export default class getOptimismGas extends getEVMGas {
             operatorFee = await resolveOpStackOperatorFee({ publicClient: this.publicClient, oracle, gasLimit: feeAmounts.gasLimit })
         }
         const additionalFees = l1Fee + operatorFee
-        const gas = Number(formatUnits(feeAmounts.estimatedFee + additionalFees, this.nativeToken.decimals))
-        const maxFee = Number(formatUnits(feeAmounts.maximumFee + additionalFees, this.nativeToken.decimals))
-        return { gas, ...(policy.reserveMaximumFee ? { maxFee } : {}) }
+        return {
+            gas: feeAmounts.estimatedFee + additionalFees,
+            ...(policy.reserveMaximumFee ? { maxFee: feeAmounts.maximumFee + additionalFees } : {}),
+        }
     }
 }

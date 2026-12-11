@@ -1,5 +1,5 @@
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
-import { ceilToDecimals, truncateDecimals, truncateToDecimals } from '@layerswap/utils';
+import { baseUnitsToNumber, displayUnits, formatUnits, tryParseUnits } from '@layerswap/utils';
 import { Widget } from '@/components/Widget/Index';
 import { useSettingsState } from '@/context/settings';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
@@ -11,7 +11,6 @@ import useOutOfGas from '@/lib/gases/useOutOfGas';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers';
 import { amountPresetSource, isAmountPreset } from '@/lib/amountPresets';
-import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
 import type { JSX } from 'react';
 import { FC, useCallback, useMemo, useRef } from 'react';
@@ -76,7 +75,8 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const action = getActionableDepositAction(depositActionsResponse);
     const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
     const gasTransaction = depositTransfer?.transaction;
-    const gasEstimationAmount = depositTransfer?.amount ?? swapBasicData?.requested_amount;
+    const requestedUnits = swapBasicData && tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals);
+    const gasEstimationAmount = depositTransfer?.amount ?? requestedUnits;
     const currentPresetSource = amountPresetSource(
         swapBasicData?.source_network.name, swapBasicData?.source_token.symbol,
         selectedSourceAccount?.id, selectedSourceAccount?.address,
@@ -117,20 +117,16 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         skipLimits: isDepositAddressSwap(swapBasicData),
     });
     const adjustedAmount = (() => {
-        if (!swapBasicData || walletBalanceAmount == null || !selectedSourceAccount?.address
-            || minAllowedAmount == null || !Number.isFinite(minAllowedAmount)
-            || maxAllowedAmount == null || !Number.isFinite(maxAllowedAmount)) return undefined;
+        if (!swapBasicData || walletBalanceAmount === undefined || !selectedSourceAccount?.address || requestedUnits === undefined
+            || minAllowedAmount === undefined || maxAllowedAmount === undefined) return undefined;
         const maxAmount = resolveMaxAllowedAmount({
             walletBalance, gasAmount: gasData?.maxFee ?? gasData?.requiredFee ?? gasData?.gas, gasReserve: gasData?.reserve,
             fromCurrency: swapBasicData.source_token, native_currency: gasData?.token ?? source_network?.token,
             limitsMaxAmount: maxAllowedAmount, depositMethod: 'wallet',
         });
-        if (maxAmount == null || !Number.isFinite(maxAmount)) return undefined;
-        const newAmount = truncateToDecimals(String(maxAmount), swapBasicData.source_token.decimals);
-        const amount = Number(newAmount);
-        // Only offer a reduction that can satisfy the route after token rounding.
-        return amount > 0 && amount >= minAllowedAmount && amount < Number(swapBasicData.requested_amount)
-            ? newAmount : undefined;
+        // Only offer a reduction that can satisfy the route.
+        return maxAmount && maxAmount >= minAllowedAmount && maxAmount < requestedUnits
+            ? formatUnits(maxAmount, swapBasicData.source_token.decimals) : undefined;
     })();
     // API swap networks are display metadata, not complete form routes. Restart
     // with configured routes so balance readers retain token lists and RPC data.
@@ -188,9 +184,8 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // may already be spent, so funding warnings must not replace recovery controls.
     const showInsufficientBalanceWarning = !hasSubmittedTransfer && !presetIsSyncing &&
         swapBasicData?.use_deposit_address === false &&
-        swapBasicData?.requested_amount &&
-        Number(swapBasicData?.requested_amount) &&
-        Number(walletBalanceAmount) < Number(swapBasicData?.requested_amount);
+        requestedUnits !== undefined && walletBalanceAmount !== undefined &&
+        walletBalanceAmount < requestedUnits;
 
     const { outOfGas, nativeGasShortage } = useOutOfGas({
         address: active ? selectedSourceAccount?.address : undefined,
@@ -214,9 +209,10 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     ) {
         const balanceAmount =
             walletBalanceAmount !== undefined
-                ? truncateDecimals(
+                ? displayUnits(
                       walletBalanceAmount,
-                      swapBasicData?.source_token?.precision,
+                      swapBasicData.source_token.decimals,
+                      swapBasicData.source_token.precision,
                   )
                 : undefined;
         const showSpinner = isLoading;
@@ -226,7 +222,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             <TransferBlock reasonCode="insufficient_balance" path="Withdraw" context={{
                 ...lifecycleContext,
                 sourceWalletAddress: selectedSourceAccount?.address,
-                walletBalance: walletBalance?.amount,
+                walletBalance: walletBalance?.amount === undefined ? undefined : baseUnitsToNumber(walletBalance.amount, walletBalance.decimals),
                 walletBalanceNetwork: walletBalance?.network,
                 walletBalanceToken: walletBalance?.token,
                 walletBalanceTimestamp: walletBalance?.request_time,
@@ -250,9 +246,10 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         // Keep execution mounted: a refreshed estimate or balance must not
         // interrupt an in-flight wallet request. Sending rechecks pending funds.
         const { requiredFee, availableBalance, symbol } = shownGasShortage;
+        const decimals = source_network?.token?.decimals ?? 18;
         const precision = source_network?.token?.precision ?? 6;
         warning = <GasWarningView
-            message={`Required maximum gas fee: ${formatTokenAmount(ceilToDecimals(requiredFee, precision), precision)} ${symbol}. Available native balance: ${truncateDecimals(availableBalance, precision)} ${symbol}. Add ${symbol} to your source account; reducing the token amount will not fund gas.`}
+            message={`Required maximum gas fee: ${displayUnits(requiredFee, decimals, precision, 'up')} ${symbol}. Available native balance: ${displayUnits(availableBalance, decimals, precision)} ${symbol}. Add ${symbol} to your source account; reducing the token amount will not fund gas.`}
             adjustButton={<RefreshBalanceButton onRefresh={mutate} isLoading={isLoading} />}
         />;
     } else if (!hasSubmittedTransfer && swapBasicData?.use_deposit_address === false && outOfGas && !presetIsSyncing) {

@@ -7,6 +7,7 @@ import React, { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SWRConfig } from 'swr'
 import * as widgetTypes from '@layerswap/widget-types'
+import { utils } from './helpers/source.mjs'
 import { createSwapContext } from './helpers/swap-context.mjs'
 
 const dom = new JSDOM('<div id="root"></div>', { url: 'https://widget.example' })
@@ -31,6 +32,8 @@ function pure(path, imports = {}) {
         if (name === '@/lib/extendedRoutes/registry') return { getExtendedProviderForNetwork: () => undefined }
         if (name === '../components/utils/resolveSwapFlow.js') return pure('../src/components/utils/resolveSwapFlow.ts')
         if (name === '../../helpers/depositActions.js') return pure('../src/helpers/depositActions.ts')
+        if (name === '@layerswap/utils' || name === '@layerswap/utils/common') return utils
+        if (name === '@layerswap/widget-types') return widgetTypes
         throw new Error(`Unexpected dependency: ${name}`)
     }, module, module.exports)
     return module.exports

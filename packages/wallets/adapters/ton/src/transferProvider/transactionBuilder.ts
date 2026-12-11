@@ -1,8 +1,9 @@
-import { Address, JettonMaster, beginCell, toNano } from '@ton/ton'
+import { Address, JettonMaster, beginCell } from '@ton/ton'
+import { parseUnits } from '@layerswap/utils/common'
 import { LayerswapToken } from "@layerswap/widget-types";
 import { createTonClient } from '../client';
 
-export const transactionBuilder = async (amount: number, token: LayerswapToken, depositAddress: string, sourceAddress: string, callData: string, apiKey?: string) => {
+export const transactionBuilder = async (amount: bigint, token: LayerswapToken, depositAddress: string, sourceAddress: string, callData: string, apiKey?: string) => {
     const parsedCallData = JSON.parse(callData)
 
     if (token.contract) {
@@ -21,7 +22,7 @@ export const transactionBuilder = async (amount: number, token: LayerswapToken, 
             .storeAddress(destinationAddress) // TON wallet destination address
             .storeAddress(destinationAddress) // response excess destination
             .storeBit(0) // no custom payload
-            .storeCoins(toNano('0.00002')) // forward amount (if >0, will send notification message)
+            .storeCoins(parseUnits('0.00002', 9)) // forward amount (if >0, will send notification message)
             .storeBit(1) // we store forwardPayload as a reference
             .storeRef(forwardPayload)
             .endCell();
@@ -36,7 +37,7 @@ export const transactionBuilder = async (amount: number, token: LayerswapToken, 
             messages: [
                 {
                     address: jettonAddress.toString(), // sender jetton wallet
-                    amount: toNano('0.045').toString(), // for commission fees, excess will be returned
+                    amount: parseUnits('0.045', 9).toString(), // for commission fees, excess will be returned
                     payload: body.toBoc().toString("base64") // payload with jetton transfer and comment body
                 }
             ]
@@ -53,7 +54,7 @@ export const transactionBuilder = async (amount: number, token: LayerswapToken, 
             messages: [
                 {
                     address: depositAddress,
-                    amount: toNano(amount).toString(),
+                    amount: amount.toString(),
                     payload: body.toBoc().toString("base64") // payload with comment in body
                 }
             ]

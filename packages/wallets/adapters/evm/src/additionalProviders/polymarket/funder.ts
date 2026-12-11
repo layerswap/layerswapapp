@@ -31,21 +31,20 @@ export type PolymarketHoldingEntry = {
     tokenAddress: `0x${string}`
     decimals: number
     raw: bigint
-    amount: number
 }
 
 export type PolymarketHolding = {
     candidates: PolymarketCandidate[]
     /** Entries with `'unknown'` funders already classified on-chain where possible. */
     entries: PolymarketHoldingEntry[]
-    /** Informational human total across all candidates/tokens, INCLUDING funders that
+    /** Informational base-unit total across all candidates/tokens, INCLUDING funders that
      * cannot be driven through a withdrawal path (proxy/unknown). */
-    total: number
+    total: bigint
     /** The most a single withdrawal can actually pull: a withdrawal executes against ONE
      * deposit/safe entry, so this is the largest executable entry's amount — not a sum.
      * Spendable balance must be displayed/validated against this, never `total`: balances
      * of 60 + 40 make `total` 100 while an 80 withdrawal is impossible. */
-    maxExecutable: number
+    maxExecutable: bigint
 }
 
 /** Derive all candidate funder addresses for an owner EOA, ordered modern-first. */
@@ -233,7 +232,6 @@ export async function resolvePolymarketHolding(eoa: string, publicClient: Public
             tokenAddress: r.token.address,
             decimals: r.token.decimals,
             raw: r.raw,
-            amount: Number(r.raw) / 10 ** r.token.decimals,
     }))
 
     // Classify at discovery (not only at withdrawal) so `maxExecutable` counts a
@@ -241,10 +239,10 @@ export async function resolvePolymarketHolding(eoa: string, publicClient: Public
     // actually hold a balance are probed, so the extra reads stay minimal.
     const entries = await classifyUnknownEntries(rawEntries, eoa, publicClient)
 
-    const total = entries.reduce((sum, e) => sum + e.amount, 0)
+    const total = entries.reduce((sum, e) => sum + e.raw, 0n)
     const maxExecutable = entries.reduce(
-        (max, e) => (e.type === 'deposit' || e.type === 'safe') && e.amount > max ? e.amount : max,
-        0,
+        (max, e) => (e.type === 'deposit' || e.type === 'safe') && e.raw > max ? e.raw : max,
+        0n,
     )
     return { candidates, entries, total, maxExecutable }
 }

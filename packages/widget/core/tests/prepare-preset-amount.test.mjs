@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-import { loadSource, amountPresets } from './helpers/source.mjs'
+import { loadSource, amountPresets, gasUnits, routeTransforms, units } from './helpers/source.mjs'
 
 const token = { symbol: 'ETH', decimals: 6 }
 const network = { name: 'ETHEREUM_MAINNET', token }
@@ -16,13 +16,13 @@ const setup = ({ balance = 1, gas = 0.1, maxFee, reserve, limits = { min_amount:
     '@/hooks/useFee': { buildLimitsUrl: args => { calls.push(['limits', args]); return 'limits' } },
     './apiClients/layerSwapApiClient': { default: class { async fetcher() { return { data: limits } } } },
     './extendedRoutes/registry': { resolveExtendedRoutePlan: () => undefined },
-    './extendedRoutes/transforms': {},
+    './extendedRoutes/transforms': routeTransforms,
     '@/stores/balanceStore': { useBalanceStore: { getState: () => ({ fetchBalance: async (address, chain, options) => {
       calls.push(['balance', address, chain.name, options])
-      return { balances: [{ network: chain.name, token: token.symbol, amount: balance }] }
+      return { balances: [{ network: chain.name, token: token.symbol, amount: units(balance, 6) }] }
     } }) } },
     './resolvers/resolverService': { resolverService: { getGasResolver: () => ({ getGas: async args => {
-      calls.push(['gas', args]); return { gas, maxFee, reserve, token }
+      calls.push(['gas', args]); return gasUnits({ gas, maxFee, reserve, token })
     } }) } },
     './amountPresets': amountPresets,
   })
@@ -40,7 +40,7 @@ test('creation preparation bypasses cached balances, refreshes matching limits a
   assert.equal(limits.destinationAddress, 'destination')
   assert.equal(limits.useGasless, false)
   const probes = calls.filter(([name]) => name === 'gas').map(([, args]) => args)
-  assert.deepEqual(probes.map(args => args.amount), [0.95, 0.898])
+  assert.deepEqual(probes.map(args => args.amount), [units(0.95, 6), units(0.898, 6)])
   assert.equal(probes[0].wallet, wallet)
 })
 

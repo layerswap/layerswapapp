@@ -1,3 +1,5 @@
+import { NetworkType, type Network, type Token } from "@layerswap/widget-types";
+import { tryParseUnits } from "@layerswap/utils/common";
 import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from "@/lib/apiClients/layerSwapApiClient";
 
 export function resolveDepositAddress(
@@ -18,6 +20,13 @@ export const isBatchTransferAction = (action: DepositAction): action is BatchTra
 
 export const isTransferAction = (action: DepositAction): action is TransferDepositAction =>
     action.type === 'transfer' || action.type === 'manual_transfer'
+
+/** Zero base units can accompany a positive decimal amount, except for EVM native calls where zero is the value to send. */
+export const depositActionUnits = (action: TransferDepositAction, network: Network, token: Token): bigint | undefined => {
+    const units = tryParseUnits(action.amount_in_base_units, 0)
+    if (units || (units === 0n && network.type === NetworkType.EVM && !token.contract)) return units
+    return tryParseUnits(action.amount, token.decimals) ?? units
+}
 
 export const isApprovalAction = (action: DepositAction): action is DepositAction & { step: 'approve' | 'approve_permit2' } =>
     action.step === 'approve' || action.step === 'approve_permit2'

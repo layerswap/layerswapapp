@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import { loadSource } from './helpers/source.mjs'
+import { loadSource, routeTransforms } from './helpers/source.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -13,11 +13,10 @@ function harness() {
     react: require('react'), swr: require('swr'), zustand: require('zustand'),
     '@/components/utils/numbers': {},
     '@/stores/slippageStore': {},
-    '@layerswap/utils': {},
     '@/context/settings': {},
     '@/lib/extendedRoutes/registry': {},
     '@layerswap/widget-types': {},
-    '@/lib/extendedRoutes/transforms': {},
+    '@/lib/extendedRoutes/transforms': routeTransforms,
     '@/lib/extendedRoutes/amounts': {},
     '@/context/swapAccounts': {},
     '@/stores/gaslessPreferenceStore': {},
@@ -48,7 +47,7 @@ function harness() {
 const valuesFor = (amount, depositMethod = 'wallet') => ({
   amount,
   from: { name: 'BASE_MAINNET' },
-  fromAsset: { symbol: 'USDC' },
+  fromAsset: { symbol: 'USDC', decimals: 6 },
   to: { name: 'ARBITRUM_MAINNET' },
   toAsset: { symbol: 'USDC' },
   destination_address: 'destination',
@@ -80,8 +79,7 @@ for (const scenario of [
     assert.equal(swapValues.amount, scenario.expected)
     assert.equal(confirmations.length, Number(scenario.amount !== scenario.expected))
     if (confirmations.length) {
-      assert.equal(confirmations[0].content.props.minAllowedAmount, scenario.useGasless ? 10 : 20)
-      assert.equal(confirmations[0].content.props.maxAllowedAmount, scenario.useGasless ? 100 : 200)
+      assert.equal(confirmations[0].content.props.limit, scenario.expected)
     }
   })
 }

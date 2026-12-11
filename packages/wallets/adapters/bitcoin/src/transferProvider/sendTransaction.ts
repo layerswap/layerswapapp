@@ -5,11 +5,10 @@ import { bitcoinMemo } from "./bitcoinMemo.js";
 import { Psbt } from "bitcoinjs-lib";
 import { Connector } from "@bigmi/client";
 import { JsonRpcClient } from "@layerswap/utils";
-import { parseUnits, sameBytes } from "@layerswap/utils/common";
+import { sameBytes } from "@layerswap/utils/common";
 
 type sendTransactionParams = {
-    amount: number;
-    amountInBaseUnits?: string;
+    amount: bigint;
     onWalletPrompt?: () => void;
     depositAddress: string;
     userAddress: string;
@@ -20,7 +19,7 @@ type sendTransactionParams = {
     rpcClient: JsonRpcClient;
 };
 
-export const sendTransaction = async ({ amount, amountInBaseUnits, onWalletPrompt, callData, depositAddress, isTestnet, rpcClient, userAddress, publicKey, connector }: sendTransactionParams) => {
+export const sendTransaction = async ({ amount, onWalletPrompt, callData, depositAddress, isTestnet, rpcClient, userAddress, publicKey, connector }: sendTransactionParams) => {
 
     const provider = (await connector?.getProvider()) as UTXOWalletProvider;
 
@@ -28,11 +27,10 @@ export const sendTransaction = async ({ amount, amountInBaseUnits, onWalletPromp
         throw new Error('Provider not found');
     }
 
-    const amountInSatoshi = Number(amountInBaseUnits && amountInBaseUnits !== '0' ? parseUnits(amountInBaseUnits, 0) : parseUnits(amount ?? 0, 8));
     const hexMemo = bitcoinMemo(callData);
 
     const { psbt, inputsToSign } = await transactionBuilder({
-        amount: amountInSatoshi,
+        amount,
         depositAddress,
         userAddress,
         publicKey,

@@ -13,7 +13,7 @@ const witness = Buffer.from('0014' + '11'.repeat(20), 'hex')
 const taproot = Buffer.from('5120' + '22'.repeat(32), 'hex')
 const userAddress = address.fromOutputScript(witness, networks.bitcoin)
 const depositAddress = address.fromOutputScript(taproot, networks.bitcoin)
-const params = { userAddress, depositAddress, amount: 5464, memo: '10f2c', version: 'mainnet', feeRate: 1 }
+const params = { userAddress, depositAddress, amount: 5464n, memo: '10f2c', version: 'mainnet', feeRate: 1 }
 
 async function withUtxo(total, run) {
   const previous = new Transaction()
@@ -21,7 +21,7 @@ async function withUtxo(total, run) {
   previous.addOutput(witness, BigInt(total))
   const original = axios.get
   axios.get = async url => {
-    if (url.endsWith('/utxo')) return { data: [{ txid: previous.getId(), vout: 0, value: total }] }
+    if (url.endsWith('/utxo')) return { data: [{ txid: previous.getId(), vout: 0, value: Number(total) }] }
     if (url.endsWith('/hex')) return { data: previous.toHex() }
     throw new Error('Unexpected request: ' + url)
   }
@@ -30,7 +30,7 @@ async function withUtxo(total, run) {
 
 function requiredFee(amount, change) {
   const scripts = [taproot, Buffer.from('6a053130663263', 'hex'), ...(change ? [witness] : [])]
-  return Number(estimateHomogeneousFee(1, signedInputTemplate('p2wpkh'), scripts, 1))
+  return estimateHomogeneousFee(1, signedInputTemplate('p2wpkh'), scripts, 1)
 }
 
 test('dust thresholds follow script types and exempt OP_RETURN', () => {
@@ -45,16 +45,16 @@ test('dust thresholds follow script types and exempt OP_RETURN', () => {
 })
 
 test('reported amounts preserve deposit and never produce dust change', async () => {
-  for (const amount of [5464, 5400]) {
-    for (const remainder of [0, 1, 293, 294, 295]) {
+  for (const amount of [5464n, 5400n]) {
+    for (const remainder of [0n, 1n, 293n, 294n, 295n]) {
       const fee = requiredFee(amount, true)
       const total = amount + fee + remainder
       await withUtxo(total, async () => {
         const result = await buildPsbt({ ...params, amount })
-        assert.equal(result.psbt.txOutputs[0].value, BigInt(amount))
+        assert.equal(result.psbt.txOutputs[0].value, amount)
         assert.equal(result.psbt.txOutputs[1].value, 0n)
-        assert.equal(result.psbt.txOutputs.length, remainder >= 294 ? 3 : 2)
-        assert.equal(result.fee, BigInt(total) - result.psbt.txOutputs.reduce((sum, o) => sum + o.value, 0n))
+        assert.equal(result.psbt.txOutputs.length, remainder >= 294n ? 3 : 2)
+        assert.equal(result.fee, total - result.psbt.txOutputs.reduce((sum, o) => sum + o.value, 0n))
         for (const output of result.psbt.txOutputs) assert.ok(output.value >= dustThreshold(output.script))
       })
     }
@@ -77,7 +77,7 @@ test('fee service failures and invalid amounts cannot produce a signable draft',
   try {
     await assert.rejects(buildPsbt({ ...params, feeRate: undefined }), /Fee service unavailable/)
   } finally { axios.get = original }
-  await assert.rejects(buildPsbt({ ...params, amount: 1 }), /dust limit/)
+  await assert.rejects(buildPsbt({ ...params, amount: 1n }), /dust limit/)
   for (const feeRate of [0, -1, Number.NaN]) {
     await assert.rejects(buildPsbt({ ...params, feeRate }), /Invalid Bitcoin fee rate/)
   }
@@ -130,11 +130,11 @@ test('fee estimate covers finalized SegWit and Taproot sizes including the real 
 test('required fee excludes absorbed change and matches the final output shape', async () => {
   await withUtxo(10000, async () => {
     for (const [amount, change, fee, required] of [
-      [9361, 295n, 344n, 344n], [9362, 294n, 344n, 344n],
-      [9363, undefined, 637n, 282n], [9712, undefined, 288n, 282n],
+      [9361n, 295n, 344n, 344n], [9362n, 294n, 344n, 344n],
+      [9363n, undefined, 637n, 282n], [9712n, undefined, 288n, 282n],
     ]) {
       const result = await buildPsbt({ ...params, amount, memo: '15d994f;', feeRate: 2 })
-      assert.equal(result.psbt.txOutputs[0].value, BigInt(amount))
+      assert.equal(result.psbt.txOutputs[0].value, amount)
       assert.equal(result.psbt.txOutputs[2]?.value, change)
       assert.equal(result.fee, fee)
       assert.equal(result.requiredFee, required)
@@ -147,7 +147,6 @@ test('the gas provider prices the sender memo, including dust absorbed into the 
     './transferProvider/bitcoinMemo.js': await import('../dist/esm/transferProvider/bitcoinMemo.js'),
     './service/connectedPublicKey.js': { connectedPublicKey: () => undefined },
     './transferProvider/transactionBuilder/buildPsbt.js': await import('../dist/esm/transferProvider/transactionBuilder/buildPsbt.js'),
-    '@layerswap/utils/common': await import('@layerswap/utils/common'),
     '@layerswap/utils': {
       isTestnetApi: () => false,
     },
@@ -172,15 +171,15 @@ test('the gas provider prices the sender memo, including dust absorbed into the 
     try {
       const provider = new BitcoinGasProvider()
       const args = { address: userAddress, recipientAddress: depositAddress, token,
-        network: { name: 'CUSTOM_BITCOIN', type: deps['@layerswap/widget-types'].NetworkType.Bitcoin, token, node_url: 'https://example.invalid' }, amount: 9363 / 1e8 }
+        network: { name: 'CUSTOM_BITCOIN', type: deps['@layerswap/widget-types'].NetworkType.Bitcoin, token, node_url: 'https://example.invalid' }, amount: 9363n }
       assert.equal(provider.supportsNetwork(args.network), true)
       const provisional = await provider.getGas(args)
-      const exact = await provider.getGas({ ...args, amount: 9362 / 1e8, callData: '22911311;', amountInBaseUnits: '9363' })
-      assert.equal(Math.round(provisional.gas * 1e8), 338)
-      assert.equal(Math.round(exact.gas * 1e8), 637)
-      assert.equal(Math.round(exact.requiredFee * 1e8), 282)
-      const transaction = await buildPsbt({ ...params, amount: 9363, memo: bitcoinMemo('22911311;'), feeRate: 2 })
-      assert.equal(Math.round(exact.gas * 1e8), Number(transaction.fee))
+      const exact = await provider.getGas({ ...args, callData: '22911311;' })
+      assert.equal(provisional.gas, 338n)
+      assert.equal(exact.gas, 637n)
+      assert.equal(exact.requiredFee, 282n)
+      const transaction = await buildPsbt({ ...params, amount: 9363n, memo: bitcoinMemo('22911311;'), feeRate: 2 })
+      assert.equal(exact.gas, transaction.fee)
     } finally { axios.get = original }
   })
 })
@@ -233,7 +232,7 @@ test('Bitcoin cancellation during preparation stops signing through the transfer
         await assert.rejects(provider.executeTransfer({
           network,
           selectedWallet: { address: userAddress },
-          amount: 0.00008005, depositAddress, callData: '22911311;',
+          amount: 8005n, depositAddress, callData: '22911311;',
           onWalletPrompt: () => controller.signal.throwIfAborted(),
         }), error => error === (cancel ? controller.signal.reason : walletRejected))
         assert.equal(signingRequests, cancel ? 0 : 1)
@@ -268,7 +267,7 @@ test('a wallet that changes the prepared transaction is rejected before broadcas
         ? { data: { fastestFee: 1, minimumFee: 1 } } : original(url)
       try {
         await assert.rejects(sendTransaction({
-          amount: 0.00008005, userAddress, depositAddress, callData: '22911311;', connector, rpcClient,
+          amount: 8005n, userAddress, depositAddress, callData: '22911311;', connector, rpcClient,
         }), /changed the prepared/)
       } finally {
         axios.get = original

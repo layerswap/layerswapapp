@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import ts from 'typescript';
+import { utils } from './helpers/utils.mjs';
 
 const require = createRequire(import.meta.url);
 const core = new URL('../../../packages/widget/core/', import.meta.url);
@@ -21,7 +22,7 @@ let canAdjust = true;
 let adjust;
 const imports = {
     '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
-    '@layerswap/utils': { truncateDecimals: String, truncateToDecimals: String },
+    '@layerswap/utils': utils,
     '@/components/Widget/Index': { Widget: { Footer: ({ children }) => children } },
     '@/context/settings': { useSettingsState: () => ({ networks: [network], sourceRoutes: [network], destinationRoutes: [network] }) },
     '@/context/swap': {
@@ -30,11 +31,11 @@ const imports = {
     },
     '@/context/swapAccounts': { useSelectedAccount: () => ({ id: 'wallet', address: 'source' }) },
     '@/helpers/swapFlow': { isDepositAddressSwap: () => false },
-    '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({ minAllowedAmount: 0.1, maxAllowedAmount: 10 }) },
-    '@/lib/balances/useBalance': { useBalance: () => ({ balances: [{ network: network.name, token: 'ETH', amount: 1 }] }) },
+    '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({ minAllowedAmount: 100_000n, maxAllowedAmount: 10_000_000n }) },
+    '@/lib/balances/useBalance': { useBalance: () => ({ balances: [{ network: network.name, token: 'ETH', decimals: 6, amount: 1_000_000n }] }) },
     '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: true }) },
     '@/lib/gases/useSWRGas': { default: () => ({}) },
-    '@/components/Input/Amount/helpers': { resolveMaxAllowedAmount: () => 0.9 },
+    '@/components/Input/Amount/helpers': { resolveMaxAllowedAmount: () => 900_000n },
     '@/lib/amountPresets': { amountPresetSource: noop, isAmountPreset: () => false },
     '@/lib/gases/depositTransfer': { resolveDepositTransfer: () => undefined },
     '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
@@ -58,7 +59,6 @@ const imports = {
     '@/hooks/useIsGaslessActive': { useIsGaslessActive: () => false },
     '@/hooks/useSelectedSourceWallet': { useSelectedSourceWallet: () => undefined },
     '@/helpers/walletCapabilities': { getWalletCapabilities: () => undefined },
-    '@/components/utils/formatTokenAmount': { formatTokenAmount: value => String(value) },
 };
 const { outputText } = ts.transpileModule(readFileSync(new URL('src/components/Pages/Swap/Withdraw/Withdraw.tsx', core), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },

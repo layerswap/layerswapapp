@@ -71,7 +71,7 @@ beforeEach(() => {
   root = createRoot(container)
   requests.length = 0
   useBalanceStore.setState({ balances: {} })
-  props = { address: 'source', network, token, amount: '', wallet: { id: 'wallet', address: 'source' } }
+  props = { address: 'source', network, token, amount: undefined, wallet: { id: 'wallet', address: 'source' } }
   swrConfig = { provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false }
 })
 afterEach(async () => {
@@ -87,13 +87,13 @@ after(() => {
   }
 })
 
-for (const amount of ['', undefined, null]) {
+for (const amount of [undefined, null]) {
   test(`an empty amount (${String(amount)}) estimates with the selected token balance`, async () => {
     props.amount = amount
-    await setBalance(0.75)
+    await setBalance(75n)
     await render()
     assert.equal(requests.length, 1)
-    assert.equal(requests[0].args.amount, 0.75)
+    assert.equal(requests[0].args.amount, 75n)
     assert.equal(requests[0].args.wallet, props.wallet)
     assert.equal(props.amount, amount)
   })
@@ -102,71 +102,71 @@ for (const amount of ['', undefined, null]) {
 test('an empty amount waits for the balance and re-estimates when it changes', async () => {
   await render()
   assert.equal(requests.length, 0)
-  await setBalance(0.75)
+  await setBalance(75n)
   assert.equal(requests.length, 1)
-  assert.equal(requests[0].args.amount, 0.75)
-  await settle(requests[0], 0.01)
-  assert.equal(gasResult.gasData.gas, 0.01)
+  assert.equal(requests[0].args.amount, 75n)
+  await settle(requests[0], 1n)
+  assert.equal(gasResult.gasData.gas, 1n)
 
-  await setBalance(0.5)
+  await setBalance(50n)
   assert.equal(requests.length, 2)
-  assert.equal(requests[1].args.amount, 0.5)
+  assert.equal(requests[1].args.amount, 50n)
   assert.equal(gasResult.gasData, undefined)
 })
 
 test('the entered amount takes precedence and clearing it restores the balance fallback', async () => {
-  props.amount = '0.25'
+  props.amount = 25n
   await render()
   assert.equal(requests.length, 1)
-  assert.equal(requests[0].args.amount, 0.25)
-  await settle(requests[0], 0.01)
-  await setBalance(0.75)
+  assert.equal(requests[0].args.amount, 25n)
+  await settle(requests[0], 1n)
+  await setBalance(75n)
   assert.equal(requests.length, 1)
 
-  props.amount = ''
+  props.amount = undefined
   await render()
   assert.equal(requests.length, 2)
-  assert.equal(requests[1].args.amount, 0.75)
+  assert.equal(requests[1].args.amount, 75n)
   assert.equal(gasResult.gasData, undefined)
 })
 
 test('the balance fallback stays scoped to the selected account, network and token', async () => {
-  await setBalance(1)
+  await setBalance(1n)
   props.token = { symbol: 'USDC', decimals: 6 }
   await render()
   assert.equal(requests.length, 0)
-  await setBalance(50)
-  assert.equal(requests[0].args.amount, 50)
+  await setBalance(50n)
+  assert.equal(requests[0].args.amount, 50n)
   assert.equal(requests[0].args.token.symbol, 'USDC')
-  await settle(requests[0], 0.01)
+  await settle(requests[0], 1n)
 
   props.address = 'other-source'
   await render()
   assert.equal(requests.length, 1)
   assert.equal(gasResult.gasData, undefined)
-  await setBalance(25)
-  assert.equal(requests[1].args.amount, 25)
+  await setBalance(25n)
+  assert.equal(requests[1].args.amount, 25n)
   assert.equal(requests[1].args.address, 'other-source')
 
   props.network = { ...network, name: 'BASE_MAINNET' }
   await render()
   assert.equal(requests.length, 2)
-  await setBalance(10)
-  assert.equal(requests[2].args.amount, 10)
+  await setBalance(10n)
+  assert.equal(requests[2].args.amount, 10n)
   assert.equal(requests[2].args.network.name, 'BASE_MAINNET')
 })
 
-test('gas estimation does not send a missing, zero or invalid amount', async () => {
+test('gas estimation does not send a missing, zero or negative amount', async () => {
   await render()
-  for (const balance of [undefined, 0, -1, NaN, Infinity]) {
+  for (const balance of [undefined, 0n, -1n]) {
     await setBalance(balance)
     assert.equal(requests.length, 0)
   }
-  await setBalance(1)
+  await setBalance(1n)
   assert.equal(requests.length, 1)
-  await settle(requests[0], 0.01)
+  await settle(requests[0], 1n)
 
-  for (const amount of [0, '0', -1, NaN, Infinity, 'invalid']) {
+  for (const amount of [0n, -1n]) {
     props.amount = amount
     await render()
     assert.equal(requests.length, 1)
@@ -175,53 +175,53 @@ test('gas estimation does not send a missing, zero or invalid amount', async () 
 })
 
 test('disabled gas controls retain the last fee without requesting a new amount', async () => {
-  props.amount = '0.25'
+  props.amount = 25n
   await render()
-  await settle(requests[0], 0.01)
+  await settle(requests[0], 1n)
   props.options = { enabled: false }
-  props.amount = '0.5'
+  props.amount = 50n
   await render()
   assert.equal(requests.length, 1)
-  assert.equal(gasResult.gasData.gas, 0.01)
+  assert.equal(gasResult.gasData.gas, 1n)
   props.options = { enabled: true }
   await render()
   assert.equal(requests.length, 2)
-  assert.equal(requests[1].args.amount, 0.5)
+  assert.equal(requests[1].args.amount, 50n)
   assert.equal(gasResult.gasData, undefined)
 })
 
-test('exact transaction estimates are scoped to recipient, calldata and base-unit value', async () => {
-  props.amount = '0.25'
+test('exact transaction estimates are scoped to recipient, calldata and amount', async () => {
+  props.amount = 25n
   await render()
-  await settle(requests[0], 0.01)
-  props.options = { transaction: { recipientAddress: 'deposit', callData: '', amountInBaseUnits: '250000000000000001' } }
+  await settle(requests[0], 1n)
+  props.options = { transaction: { recipientAddress: 'deposit', callData: '' } }
   await render()
   assert.equal(requests.length, 2)
   assert.equal(gasResult.gasData, undefined, 'A preliminary estimate must not stand in for the deposit action')
   assert.equal(requests[1].args.recipientAddress, 'deposit')
   assert.equal(requests[1].args.callData, '')
-  assert.equal(requests[1].args.amountInBaseUnits, '250000000000000001')
-  await settle(requests[1], 0.02)
+  await settle(requests[1], 2n)
 
-  for (const transaction of [
-    { ...props.options.transaction, recipientAddress: 'other-deposit' },
-    { ...props.options.transaction, callData: '0x1234' },
-    { ...props.options.transaction, amountInBaseUnits: '250000000000000002' },
+  const { transaction } = props.options
+  for (const change of [
+    { options: { transaction: { ...transaction, recipientAddress: 'other-deposit' } } },
+    { options: { transaction: { ...transaction, callData: '0x1234' } } },
+    { amount: 26n },
   ]) {
     const count = requests.length
-    props.options = { transaction }
+    Object.assign(props, change)
     await render()
     assert.equal(requests.length, count + 1)
     assert.equal(gasResult.gasData, undefined)
-    await settle(requests[count], 0.03)
+    await settle(requests[count], 3n)
   }
 })
 
 test('a zero-value deposit action still estimates its actual calldata', async () => {
-  props.amount = 0
+  props.amount = 0n
   props.options = { transaction: { recipientAddress: 'deposit', callData: '0x1234' } }
   await render()
   assert.equal(requests.length, 1)
-  assert.equal(requests[0].args.amount, 0)
+  assert.equal(requests[0].args.amount, 0n)
   assert.equal(requests[0].args.callData, '0x1234')
 })

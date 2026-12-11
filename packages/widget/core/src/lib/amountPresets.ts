@@ -1,6 +1,6 @@
 import { NetworkType, type GasWithToken, type NetworkRoute, type Token, type TokenBalance } from '@layerswap/widget-types'
 import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers'
-import { isTestnetApi, ceilToDecimals, truncateToDecimals } from '@layerswap/utils'
+import { formatUnits, isTestnetApi, maxBigInt, minBigInt, tryParseUnits } from '@layerswap/utils'
 import { resolveGasBalanceBudget } from '@/lib/gases/resolveGasBalanceBudget'
 
 export type AmountPreset = 'min' | 'half' | 'max'
@@ -41,50 +41,44 @@ export class AmountPresetUnavailableError extends Error {
     }
 }
 
-// Keep form/API amounts as plain decimals, including very small token balances.
-function amountText(value: number, decimals: number): string {
-    const truncated = truncateToDecimals(String(value), decimals)
-    return /e/i.test(truncated) ? Number(truncated).toFixed(decimals).replace(/\.?0+$/, '') : truncated
-}
-
-export function resolvePresetAmount(mode: AmountPreset, spendable: number, minimum: number, decimals: number): string {
-    return amountText(mode === 'min' ? ceilToDecimals(minimum, decimals) : spendable * (mode === 'half' ? 0.5 : 1), decimals)
+export function presetUnits(mode: AmountPreset, spendable: bigint, minimum: bigint): bigint {
+    if (mode === 'min') return minimum
+    return mode === 'half' ? spendable / 2n : spendable
 }
 
 /** Estimate the preset at its actual transfer amount, then verify affordability.
  * The gas buffer absorbs small RPC movements; large changes have bounded retries. */
-export async function calculatePresetAmount({ network, token, balance, limit, minimum, mode = 'max', probeAmount, preserveAmount = false, estimateGas }: {
+export async function calculatePresetAmount({ network, token, balance, limit, minimum = 0n, mode = 'max', probeAmount, preserveAmount = false, estimateGas }: {
     network: NetworkRoute
     token: Token
     balance: TokenBalance | undefined
-    limit: number | undefined
-    minimum?: number
+    limit: bigint | undefined
+    minimum?: bigint
     mode?: AmountPreset
     probeAmount?: string
     /** At confirmation, keep the reviewed amount if it still fits this preset's bounds. */
     preserveAmount?: boolean
-    estimateGas: (amount: number) => Promise<GasWithToken | undefined>
+    estimateGas: (amount: bigint) => Promise<GasWithToken | undefined>
 }): Promise<string> {
-    if (balance?.error || balance?.amount == null || !Number.isFinite(balance.amount) || balance.amount < 0)
+    const available = balance?.amount
+    if (balance?.error || available === undefined || available < 0n)
         throw new Error('Could not refresh your balance. Try again.')
-    if (limit == null || !Number.isFinite(limit) || limit < 0 || (mode === 'min' && (minimum == null || !Number.isFinite(minimum) || minimum <= 0)))
+    if (limit === undefined || limit < 0n || (mode === 'min' && minimum <= 0n))
         throw new AmountPresetUnavailableError('Route limits unavailable')
-    const upperBound = Math.min(balance.amount, limit)
+    const toText = (units: bigint) => formatUnits(units, token.decimals)
+    const upperBound = minBigInt(available, limit)
     const insufficientBalanceMessage = `Insufficient ${token.symbol} balance`
-    const minAmount = resolvePresetAmount('min', 0, minimum ?? 0, token.decimals)
-    if (mode === 'min' && Number(minAmount) > limit)
-        throw new AmountPresetUnavailableError('Route limits unavailable', minAmount)
-    if (upperBound === 0) {
-        if (mode === 'min') throw new AmountPresetUnavailableError(insufficientBalanceMessage, minAmount)
+    if (mode === 'min' && minimum > limit)
+        throw new AmountPresetUnavailableError('Route limits unavailable', toText(minimum))
+    if (upperBound === 0n) {
+        if (mode === 'min') throw new AmountPresetUnavailableError(insufficientBalanceMessage, toText(minimum))
         return '0'
     }
 
-    const probe = Number(probeAmount)
-    const initialAmount = mode === 'min'
-        ? (preserveAmount && probe >= Number(minAmount) && probe <= upperBound ? probe : Number(minAmount))
-        : Math.min(Number.isFinite(probe) && probe > 0 ? probe : upperBound, upperBound)
-    let candidate = Number(amountText(initialAmount, token.decimals))
-    if (candidate === 0) return '0'
+    const probe = tryParseUnits(probeAmount, token.decimals) ?? 0n
+    let candidate = mode === 'min'
+        ? (preserveAmount && probe >= minimum && probe <= upperBound ? probe : minimum)
+        : minBigInt(probe > 0n ? probe : upperBound, upperBound)
     for (let attempt = 0; attempt < 4; attempt++) {
         const gas = await estimateGas(candidate)
         const payable = resolveMaxAllowedAmount({
@@ -92,38 +86,39 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
             walletBalance: balance, limitsMaxAmount: limit,
             gasAmount: gas?.maxFee ?? gas?.requiredFee ?? gas?.gas, gasReserve: gas?.reserve, depositMethod: 'wallet',
         })
-        if (payable == null) throw new Error('Could not estimate the network fee. Try again.')
-        const target = Number(resolvePresetAmount(mode, payable, minimum ?? 0, token.decimals))
+        if (payable === undefined) throw new Error('Could not estimate the network fee. Try again.')
+        const target = presetUnits(mode, payable, minimum)
         const feeToken = gas?.token ?? network.token
         const paysFeeInSource = !feeToken || feeToken.symbol === token.symbol
-        const requiredFee = paysFeeInSource ? resolveGasBalanceBudget(gas) : 0
-        const totalNeeded = candidate + requiredFee
-        const affordable = totalNeeded <= balance.amount + Number.EPSILON * Math.max(balance.amount, totalNeeded)
-        const withinPreset = affordable && candidate <= payable * (mode === 'half' ? 0.5 : 1)
-            && (mode !== 'min' || candidate >= Number(minAmount))
-        if (preserveAmount && candidate === probe && withinPreset) return amountText(candidate, token.decimals)
+        const requiredFee = paysFeeInSource ? resolveGasBalanceBudget(gas) : 0n
+        const affordable = candidate + requiredFee <= available
+        const withinPreset = affordable && candidate <= (mode === 'min' ? payable : target)
+            && (mode !== 'min' || candidate >= minimum)
+        const coversSigningCap = mode === 'max' && network.type === NetworkType.Starknet && paysFeeInSource
+            && gas?.maxFee != null && candidate + gas.maxFee + (gas.reserve ?? 0n) <= available
+        if (preserveAmount && candidate === probe && (withinPreset || coversSigningCap)) return toText(candidate)
         if (mode === 'min' && target > payable)
-            throw new AmountPresetUnavailableError(balance.amount >= target && paysFeeInSource
+            throw new AmountPresetUnavailableError(available >= target && paysFeeInSource
                 ? `Not enough ${feeToken?.symbol ?? token.symbol} for network fees`
-                : insufficientBalanceMessage, minAmount)
-        if (target === 0) return '0'
+                : insufficientBalanceMessage, toText(minimum))
+        if (target === 0n) return '0'
         // First establish the preset from the buffered spendable balance. Later
         // reads verify it instead of requiring exactly identical fee estimates.
         const canIncrease = mode === 'max' && gas?.requiredFee !== undefined && target > candidate
         if (affordable && (target === candidate || (mode !== 'min' && withinPreset && attempt > 0 && !canIncrease)))
-            return amountText(candidate, token.decimals)
+            return toText(candidate)
         // Small fee increases can otherwise consume every retry: the previous
         // target sits exactly at the buffered limit. Leave another fee margin
         // when that happens, then verify the reduced amount on the next read.
         // Account reserves stay separate and are never multiplied.
-        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas ?? 0
-        const feeMargin = paysFeeInSource ? resolveGasBalanceBudget({ gas: maximumFee }) - maximumFee : 0
-        const presetScale = mode === 'half' ? 0.5 : 1
+        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas ?? 0n
+        const feeMargin = paysFeeInSource ? resolveGasBalanceBudget({ gas: maximumFee }) - maximumFee : 0n
+        const presetShare = mode === 'half' ? 2n : 1n
         const smallFeeIncrease = attempt > 0 && mode !== 'min'
-            && candidate > target && candidate - target <= feeMargin * presetScale
-        const cushionedTarget = Number(resolvePresetAmount(mode, Math.max(0, payable - feeMargin), minimum ?? 0, token.decimals))
+            && candidate > target && (candidate - target) * presetShare <= feeMargin
+        const cushionedTarget = presetUnits(mode, maxBigInt(0n, payable - feeMargin), minimum)
         // Extra headroom must not push an otherwise valid transfer below minimum.
-        candidate = smallFeeIncrease ? Math.max(Math.min(target, Number(minAmount)), cushionedTarget) : target
+        candidate = smallFeeIncrease ? maxBigInt(minBigInt(target, minimum), cushionedTarget) : target
     }
     throw new Error('Network fees are changing. Wait a moment and try again.')
 }

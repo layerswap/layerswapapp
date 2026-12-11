@@ -1,4 +1,5 @@
 import { HYPERLIQUID_USDC_SYMBOL, HYPERLIQUID_WITHDRAW_HEADROOM } from "./constants";
+import { parseUnits } from "@layerswap/utils/common";
 import { GasProps, GasProvider, GasWithToken, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
 
 /**
@@ -16,6 +17,6 @@ export class HyperliquidGasProvider implements GasProvider {
 
     getGas = async ({ token }: GasProps): Promise<GasWithToken | undefined> => {
         if (token?.symbol !== HYPERLIQUID_USDC_SYMBOL) return undefined
-        return { gas: HYPERLIQUID_WITHDRAW_HEADROOM, token }
+        return { gas: parseUnits(HYPERLIQUID_WITHDRAW_HEADROOM, token.decimals ?? 6), token }
     }
 }
