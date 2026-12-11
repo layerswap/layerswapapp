@@ -25,6 +25,14 @@ export default class LayerSwapApiClient {
         return await this.AuthenticatedRequest<ApiResponse<Organization[]>>("GET", `/organizations`);
     }
 
+    async ClaimAgentAccountAsync(claim_token: string): Promise<EmptyApiResponse> {
+        return await this.AuthenticatedRequest<EmptyApiResponse>("POST", "/organizations/claim", { claim_token });
+    }
+
+    async CreateAgentKeyAsync(): Promise<ApiResponse<{ agent_key: string }>> {
+        return await this.AuthenticatedRequest<ApiResponse<{ agent_key: string }>>("POST", "/auth/agent/keys", {});
+    }
+
     async GetAppsAsync(organization_id: string): Promise<ApiResponse<App[]>> {
         return await this.AuthenticatedRequest<ApiResponse<App[]>>("GET", `/organizations/${organization_id}/apps`);
     }

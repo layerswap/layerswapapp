@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { LogoSymbol } from "./icons/LayerswapSymbol"
-import { useRouter } from "next/router"
 import { siteConfig } from "@/config/site"
 import OrganizationSwitcher from "./organization-switcher"
 import AppSwitcher from "./app-switcher"
@@ -15,12 +14,6 @@ import {
 
 export default function Breadcrumb() {
     const { organization, app } = useSettingsState()
-    const router = useRouter()
-
-    const isRoot =
-        router.pathname === "/" ||
-        router.pathname === "/organizations" ||
-        router.pathname === "/organizations/list"
 
     return (
         <BreadcrumbRoot className="min-w-0">
@@ -33,7 +26,7 @@ export default function Breadcrumb() {
                             className="flex items-center gap-2 text-foreground"
                         >
                             <LogoSymbol className="h-6 w-6 shrink-0" />
-                            {isRoot && (
+                            {!organization && (
                                 <span className="hidden font-bold sm:inline">{siteConfig.name}</span>
                             )}
                         </Link>

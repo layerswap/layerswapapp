@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react"
 import { useAuthState } from "@/context/auth"
 import { createdOrganizationUrl } from "@/lib/createOrganization"
 import { findDefaultOrganization } from "@/lib/defaultOrganization"
-import { type App, type Organization } from "@/lib/layerSwapApiClient"
+import { apiClient, type App, type Organization } from "@/lib/layerSwapApiClient"
+import { useApiCall } from "@/hooks/useApiCall"
 import { OrganizationNameStep } from "../organization-name-step"
 import { LayerswapMark } from "../icons/LayerswapLogo"
 
@@ -16,6 +17,7 @@ const OrganizationsPageWrapper = () => {
     const router = useRouter()
     const { authData, email } = useAuthState()
     const [needsName, setNeedsName] = useState(false)
+    const { execute: claimAccount } = useApiCall((token: string) => apiClient.ClaimAgentAccountAsync(token))
     // The session refresh can update auth state again; run once so a new user gets one organization.
     const started = useRef(false)
 
@@ -28,6 +30,11 @@ const OrganizationsPageWrapper = () => {
 
         void (async () => {
             try {
+                const token = router.query?.claim_token
+                if (typeof token === "string" && token && !(await claimAccount(token))) {
+                    await router.replace('/organizations/list')
+                    return
+                }
                 const organization = await findDefaultOrganization()
                 if (organization) await open(organization)
                 else setNeedsName(true)
