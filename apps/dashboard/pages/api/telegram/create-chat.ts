@@ -62,7 +62,6 @@ type TelegramEnv = {
     apiHash: string
     session: string
     supportTeamIds: bigIntType.BigInteger[]
-    dashboardApiBase: string
 }
 
 function loadTelegramEnv(): TelegramEnv {
@@ -70,8 +69,7 @@ function loadTelegramEnv(): TelegramEnv {
     const apiHash = process.env.TG_USERBOT_API_HASH
     const session = process.env.TG_USERBOT_SESSION
     const teamIdsRaw = process.env.TG_SUPPORT_TEAM_USER_IDS
-    const dashboardApiBase = dashboardApi()
-    if (!apiId || !apiHash || !session || !teamIdsRaw || !dashboardApiBase) {
+    if (!apiId || !apiHash || !session || !teamIdsRaw) {
         throw new HttpError(500, "telegram backend not configured")
     }
     const supportTeamIds = teamIdsRaw
@@ -79,7 +77,7 @@ function loadTelegramEnv(): TelegramEnv {
         .map(s => s.trim())
         .filter(Boolean)
         .map(s => bigInt(s))
-    return { apiId, apiHash, session, supportTeamIds, dashboardApiBase }
+    return { apiId, apiHash, session, supportTeamIds }
 }
 
 function createClient(env: TelegramEnv): TelegramClientType {
@@ -229,7 +227,11 @@ async function persistInviteHash(
         })
         throw new HttpError(502, "failed to persist chat link")
     }
-    return putJson?.data?.telegram_group_invite_hash ?? inviteHash
+    const savedHash = putJson?.data?.telegram_group_invite_hash
+    if (typeof savedHash !== "string" || !savedHash.trim()) {
+        throw new HttpError(502, "failed to persist chat link")
+    }
+    return savedHash
 }
 
 async function leaveChannel(
@@ -271,6 +273,7 @@ async function runTelegramFlow(
     env: TelegramEnv,
     auth: AuthContext,
     org: OrgContext,
+    dashboardApiBase: string,
 ): Promise<string> {
     const client = createClient(env)
     try {
@@ -285,7 +288,7 @@ async function runTelegramFlow(
         await promoteSupportAdmin(client, inputChannel, supportUsers[0], org.organizationId)
         const inviteHash = await exportInviteHash(client, inputPeerChannel)
         const canonicalHash = await persistInviteHash(
-            env.dashboardApiBase,
+            dashboardApiBase,
             auth.token,
             org.organizationId,
             inviteHash,
@@ -309,10 +312,10 @@ export default async function handler(
     try {
         const auth = authenticate(req)
         const org = parseOrgBody(req)
-        const env = loadTelegramEnv()
+        const dashboardApiBase = dashboardApi()
 
         // Verify the session and membership before any Telegram action or rate-limit mutation.
-        const membership = await fetch(`${env.dashboardApiBase}/api/organizations/${org.organizationId}`, {
+        const membership = await fetch(`${dashboardApiBase}/api/organizations/${org.organizationId}`, {
             headers: { Authorization: `Bearer ${auth.token}` },
             redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000),
         })
@@ -323,12 +326,17 @@ export default async function handler(
         if (organization?.id !== org.organizationId || typeof organization.name !== "string")
             throw new HttpError(403, "organization access required")
         org.organizationName = organization.name
+        const existingHash = organization.telegram_group_invite_hash
+        if (typeof existingHash === "string" && existingHash.trim()) {
+            return res.status(200).json({ invite_hash: existingHash })
+        }
 
+        const env = loadTelegramEnv()
         if (await rateLimitHit(`tg:create:org:${org.organizationId}`, RATE_LIMIT_WINDOW_SECONDS)) {
             throw new HttpError(429, "you already have a chat open — check Telegram")
         }
 
-        const canonicalHash = await runTelegramFlow(env, auth, org)
+        const canonicalHash = await runTelegramFlow(env, auth, org, dashboardApiBase)
         return res.status(200).json({ invite_hash: canonicalHash })
     } catch (err) {
         const httpErr = mapError(err)

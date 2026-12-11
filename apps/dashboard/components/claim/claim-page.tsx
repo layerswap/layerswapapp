@@ -47,7 +47,7 @@ function ConfiguredClaims({ settings }: { settings: ClaimSettings }) {
 export default function ClaimPage() {
     if (!claimSettings) return (
         <ClaimShell>
-            <div role="status" className="rounded-3xl border p-6">
+            <div role="status" className="rounded-2xl border p-6">
                 <h2 className="font-medium">Claims are currently unavailable</h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">Please check back later. Your on-chain allocation is unaffected.</p>
             </div>

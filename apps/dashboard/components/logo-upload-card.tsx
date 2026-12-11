@@ -3,9 +3,8 @@ import NextImage from "next/image"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { CloudUploadIcon } from "@hugeicons/core-free-icons"
 import { cn } from "@/lib/utils"
-import { Button } from "./ui/button"
+import { Button, ButtonContent } from "./ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card"
-import { Icons } from "./icons"
 import { useApiCall } from "@/hooks/useApiCall"
 import { ApiResponse } from "@/models/ApiResponse"
 
@@ -105,7 +104,7 @@ export function LogoUploadCard({
                     onDragLeave={onDragLeave}
                     onDrop={onDrop}
                     className={cn(
-                        "rounded-3xl border-2 border-dashed border-border bg-muted/30 px-4 py-8 sm:px-6 sm:py-10 transition-colors",
+                        "rounded-2xl border-2 border-dashed border-border bg-muted/30 px-4 py-8 sm:px-6 sm:py-10 transition-colors",
                         isDragging && "border-primary bg-primary/5",
                         previewUrl && "border-solid bg-transparent"
                     )}
@@ -119,7 +118,7 @@ export function LogoUploadCard({
                     />
                     {previewUrl && file ? (
                         <div className="flex flex-col items-center gap-4 text-center">
-                            <div className="size-24 overflow-hidden rounded-2xl ring-1 ring-border">
+                            <div className="size-24 overflow-hidden rounded-xl ring-1 ring-border">
                                 <NextImage
                                     alt="upload preview"
                                     src={previewUrl}
@@ -133,15 +132,14 @@ export function LogoUploadCard({
                                 <Button variant="secondary" onClick={onRemove} disabled={loading} className="w-full sm:w-auto">
                                     Remove
                                 </Button>
-                                <Button onClick={onUpload} disabled={loading} className="w-full sm:w-auto">
-                                    {loading && <Icons.spinner className="animate-spin" />}
-                                    Upload
+                                <Button onClick={onUpload} disabled={loading} aria-busy={loading} className="w-full sm:w-auto">
+                                    <ButtonContent loading={loading}>Upload</ButtonContent>
                                 </Button>
                             </div>
                         </div>
                     ) : (
                         <div className="flex flex-col items-center gap-4 text-center">
-                            <div className="flex size-14 items-center justify-center rounded-2xl bg-muted">
+                            <div className="flex size-14 items-center justify-center rounded-xl bg-muted">
                                 <HugeiconsIcon
                                     icon={CloudUploadIcon}
                                     className="size-6 text-foreground"

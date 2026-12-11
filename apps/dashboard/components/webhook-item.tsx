@@ -1,9 +1,9 @@
 import { cn } from "@/lib/utils"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { GlobeIcon, Loading03Icon } from "@hugeicons/core-free-icons"
+import { GlobeIcon } from "@hugeicons/core-free-icons"
 import { Icons } from "./icons"
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog"
-import { buttonVariants } from "./ui/button"
+import { ButtonContent, buttonVariants } from "./ui/button"
 import { ListItemSkeleton } from "./ui/list-item-skeleton"
 import { apiClient, Webhook } from "@/lib/layerSwapApiClient"
 import { useState } from "react"
@@ -64,7 +64,7 @@ export function WebhookItem({ webhook, onSubmit, onWebhookSelect }: { webhook: W
                 </div>
 
                 <DropdownMenu>
-                    <DropdownMenuTrigger className="flex h-8 w-8 items-center justify-center rounded-md border transition-colors hover:bg-muted">
+                    <DropdownMenuTrigger className="flex h-8 w-8 items-center justify-center border transition-colors hover:bg-muted">
                         <Icons.ellipsis className="h-4 w-4" />
                         <span className="sr-only">Open</span>
                     </DropdownMenuTrigger>
@@ -95,18 +95,8 @@ export function WebhookItem({ webhook, onSubmit, onWebhookSelect }: { webhook: W
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={deletionLoading}>Cancel</AlertDialogCancel>
-                        <button disabled={deletionLoading} onClick={() => handleDelete()} className={cn(buttonVariants({ variant: 'destructive' }))}>
-                            {deletionLoading ?
-                                <>
-                                    <HugeiconsIcon icon={Loading03Icon} className="mr-2 h-4 w-4 animate-spin" />
-                                    Please wait
-                                </>
-                                :
-                                <>
-                                    <Icons.trash className="mr-2 h-4 w-4" />
-                                    <span>Remove</span>
-                                </>
-                            }
+                        <button disabled={deletionLoading} aria-busy={deletionLoading} onClick={() => handleDelete()} className={cn(buttonVariants({ variant: 'destructive' }))}>
+                            <ButtonContent loading={deletionLoading} icon={<Icons.trash className="mr-2 h-4 w-4" />}>Remove</ButtonContent>
                         </button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -135,11 +125,9 @@ export function WebhookItem({ webhook, onSubmit, onWebhookSelect }: { webhook: W
                             className={cn(buttonVariants())}
                             onClick={() => handleEdit()}
                             disabled={!url || editLoading}
+                            aria-busy={editLoading}
                         >
-                            {editLoading && (
-                                <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
-                            )}
-                            <span>Update Webhook</span>
+                            <ButtonContent loading={editLoading}>Update Webhook</ButtonContent>
                         </button>
                     </DialogFooter>
                 </DialogContent>

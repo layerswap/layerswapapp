@@ -4,7 +4,8 @@ import { useRouter } from "next/router"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
-import { apiClient, Organization } from "@/lib/layerSwapApiClient"
+import { Organization } from "@/lib/layerSwapApiClient"
+import { createOrganization, createdOrganizationUrl } from "@/lib/createOrganization"
 import { ButtonVariants } from "@/types"
 import { useApiCall } from "@/hooks/useApiCall"
 
@@ -18,17 +19,13 @@ export function OrganizationCreateButton({
   const router = useRouter()
 
   const { execute, loading } = useApiCall(
-    () => apiClient.CreateOrganizationAsync({ name: newOrganizationName }),
+    () => createOrganization(newOrganizationName),
     {
-      onSuccess: (response) => {
+      onSuccess: async (response) => {
         if (!response?.data) return
         const organization = response.data
-        router.reload()
         onSubmit(organization)
-        router.push({
-          pathname: "/organizations/[organization]",
-          query: { organization: organization.name },
-        })
+        await router.push(createdOrganizationUrl(organization, response.app))
       },
       errorToast: { description: "Your organization was not created. Please try again." },
     }

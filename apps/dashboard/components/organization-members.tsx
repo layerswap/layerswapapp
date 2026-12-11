@@ -1,9 +1,8 @@
 import { cn } from "@/lib/utils"
-import { buttonVariants } from "./ui/button"
+import { ButtonContent, buttonVariants } from "./ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card"
 import { apiClient, Member } from "@/lib/layerSwapApiClient"
 import { useState } from "react"
-import { Icons } from "./icons"
 import useSWR from "swr"
 import { ApiResponse } from "@/models/ApiResponse"
 import { useAuthState } from "@/context/auth"
@@ -94,11 +93,8 @@ const OrganizationMembers = () => {
                                         }
                                         {
                                             (email === members.find(m => m.is_admin)?.email && email !== m.email) &&
-                                            <button disabled={deleteLoading} onClick={() => handleDeleteUser(m.user_id)} className={cn(buttonVariants({ variant: 'destructive', size: 'sm' }), "shrink-0")}>
-                                                {deleteLoading && (
-                                                    <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
-                                                )}
-                                                Remove
+                                            <button disabled={deleteLoading} aria-busy={deleteLoading} onClick={() => handleDeleteUser(m.user_id)} className={cn(buttonVariants({ variant: 'destructive', size: 'sm' }), "shrink-0")}>
+                                                <ButtonContent loading={deleteLoading}>Remove</ButtonContent>
                                             </button>
                                         }
                                     </div>
@@ -146,11 +142,8 @@ const OrganizationMembers = () => {
                         >
                             Cancel
                         </DialogClose>
-                        <button disabled={inviteLoading} onClick={handleSubmit((data) => handleInviteMember(data))} className={cn(buttonVariants())}>
-                            {inviteLoading && (
-                                <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
-                            )}
-                            Invite
+                        <button disabled={inviteLoading} aria-busy={inviteLoading} onClick={handleSubmit((data) => handleInviteMember(data))} className={cn(buttonVariants())}>
+                            <ButtonContent loading={inviteLoading}>Invite</ButtonContent>
                         </button>
                     </DialogFooter>
                 </DialogContent>

@@ -5,7 +5,7 @@ import ChatPage from "@/components/pages-components/chat"
 
 const mocks = vi.hoisted(() => ({
     auth: { authData: undefined as unknown, email: undefined as string | undefined },
-    api: { GetOrganizationsAsync: vi.fn(), CreateOrganizationAsync: vi.fn(), SetDefaultOrganizationAsync: vi.fn() },
+    api: { GetOrganizationsAsync: vi.fn(), CreateOrganizationAsync: vi.fn(), CreateAppAsync: vi.fn(), SetDefaultOrganizationAsync: vi.fn() },
     open: vi.fn(),
 }))
 vi.mock("@/context/auth", () => ({ useAuthState: () => mocks.auth }))
@@ -33,6 +33,7 @@ beforeEach(() => {
     mocks.open.mockReturnValue({ opener: window })
     vi.spyOn(window, "open").mockImplementation(mocks.open)
     mocks.api.SetDefaultOrganizationAsync.mockResolvedValue({})
+    mocks.api.CreateAppAsync.mockResolvedValue({ data: { id: 10, display_name: "My app" } })
 })
 afterEach(() => {
     vi.unstubAllGlobals()
@@ -76,6 +77,7 @@ it("asks a new user to name their organization once, then names the organization
     expect(mocks.open).toHaveBeenCalledTimes(1)
     expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledTimes(1)
     expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledWith({ name: "Acme Labs" })
+    expect(mocks.api.CreateAppAsync).toHaveBeenCalledTimes(1)
     expect(mocks.api.SetDefaultOrganizationAsync).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith("/dashboard/api/telegram/create-chat", expect.objectContaining({

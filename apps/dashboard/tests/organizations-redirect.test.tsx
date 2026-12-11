@@ -5,7 +5,7 @@ import OrganizationsPageWrapper from "@/components/pages-components/organization
 const mocks = vi.hoisted(() => ({
     auth: { authData: undefined as unknown, email: undefined as string | undefined },
     router: { replace: vi.fn(async () => true) },
-    api: { GetOrganizationsAsync: vi.fn(), CreateOrganizationAsync: vi.fn(), SetDefaultOrganizationAsync: vi.fn() },
+    api: { GetOrganizationsAsync: vi.fn(), CreateOrganizationAsync: vi.fn(), CreateAppAsync: vi.fn(), SetDefaultOrganizationAsync: vi.fn() },
 }))
 vi.mock("next/router", () => ({ useRouter: () => mocks.router }))
 vi.mock("@/context/auth", () => ({ useAuthState: () => mocks.auth }))
@@ -16,6 +16,7 @@ beforeEach(() => {
     vi.clearAllMocks()
     mocks.api.GetOrganizationsAsync.mockResolvedValue({ data: [] })
     mocks.api.CreateOrganizationAsync.mockResolvedValue({ data: { id: 1, name: "personexamplecom" } })
+    mocks.api.CreateAppAsync.mockResolvedValue({ data: { id: 10, display_name: "My app" } })
     mocks.api.SetDefaultOrganizationAsync.mockResolvedValue({})
 })
 afterEach(() => { mocks.auth = { authData: undefined, email: undefined } })
@@ -40,10 +41,12 @@ it("asks a new user to name their first organization once, even when the session
 
     fireEvent.change(await screen.findByRole("textbox", { name: "Organization name" }), { target: { value: "Acme Labs" } })
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/organizations/Acme Labs"))
+    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/organizations/Acme%20Labs/My%20app?welcome=1"))
     expect(mocks.api.GetOrganizationsAsync).toHaveBeenCalledTimes(1)
     expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledTimes(1)
     expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledWith({ name: "Acme Labs" })
+    expect(mocks.api.CreateAppAsync).toHaveBeenCalledTimes(1)
+    expect(mocks.api.CreateAppAsync).toHaveBeenCalledWith({ display_name: "My app", is_wallet: false }, 1)
     expect(mocks.api.SetDefaultOrganizationAsync).toHaveBeenCalledTimes(1)
 })
 
@@ -51,7 +54,7 @@ it("names the first organization after the email when the user skips", async () 
     mocks.auth = { authData: { email: "person@example.com" }, email: "person@example.com" }
     render(<OrganizationsPageWrapper />)
     fireEvent.click(await screen.findByRole("button", { name: "Skip" }))
-    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/organizations/personexamplecom"))
+    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/organizations/personexamplecom/My%20app?welcome=1"))
     expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledWith({ name: "personexamplecom" })
 })
 
@@ -65,7 +68,7 @@ it("still lets a new user name their organization when the session check failed 
 
     fireEvent.change(screen.getByRole("textbox", { name: "Organization name" }), { target: { value: "Acme" } })
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/organizations/Acme"))
+    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/organizations/Acme/My%20app?welcome=1"))
 })
 
 it("falls back to the organization list when organizations can't be loaded", async () => {
