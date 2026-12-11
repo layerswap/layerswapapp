@@ -5,13 +5,14 @@ import { DashboardConfig, SidebarNavItem } from "@/types"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet"
 import { Button } from "./ui/button"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ArrowUpRight01Icon, BookOpen01Icon, BubbleChatIcon, Calendar03Icon, Menu01Icon } from "@hugeicons/core-free-icons"
+import { ArrowUpRight01Icon, BookOpen01Icon, BubbleChatIcon, Calendar03Icon, Key01Icon, Menu01Icon } from "@hugeicons/core-free-icons"
 import { useRouter } from "next/router"
 import Link from "next/link"
 import { UserType, useAuthState } from "@/context/auth"
 import { siteConfig } from "@/config/site"
 import { ScheduleCallTrigger } from "./schedule-call-trigger"
 import { TelegramChatTrigger } from "./telegram-chat-trigger"
+import { cn } from "@/lib/utils"
 
 const organizationListNav: SidebarNavItem[] = [
     { title: "Organizations", href: { pathname: "/organizations/list" }, icon: "app" },
@@ -19,6 +20,7 @@ const organizationListNav: SidebarNavItem[] = [
 
 function SidebarContent({ items }: { items: SidebarNavItem[] }) {
     const { userType } = useAuthState()
+    const agentAccessActive = useRouter().pathname === "/account/agent-access"
     const linkClassName = "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:py-2"
 
     return (
@@ -26,7 +28,12 @@ function SidebarContent({ items }: { items: SidebarNavItem[] }) {
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <DashboardNav items={items} />
             </div>
-            <nav aria-label="Help and resources" className="grid shrink-0 gap-1 border-t pt-3">
+            <nav aria-label="Account and resources" className="grid shrink-0 gap-1 border-t pt-3">
+                <Link href="/account/agent-access" aria-current={agentAccessActive ? "page" : undefined}
+                    className={cn(linkClassName, agentAccessActive && "bg-accent text-foreground")}>
+                    <HugeiconsIcon icon={Key01Icon} className="size-4 shrink-0" />
+                    Agent access
+                </Link>
                 {userType === UserType.AuthenticatedUser && (
                     <ScheduleCallTrigger>
                         {(open) => (

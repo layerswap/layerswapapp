@@ -155,7 +155,9 @@ export default async function socialAuth(req: NextApiRequest, res: NextApiRespon
                 const pending: Pending = { provider: state.provider, ticket: result.data.link_ticket, email: result.data.email,
                     returnUrl: state.returnUrl }
                 setCookie(res, pendingCookie, encode(pending), 300)
-                return res.redirect(303, `${base}/auth?social=pending`)
+                const claimReturn = state.returnUrl.startsWith(`${base}/organizations?claim_token=`)
+                    ? `&returnUrl=${encodeURIComponent(state.returnUrl)}` : ""
+                return res.redirect(303, `${base}/auth?social=pending${claimReturn}`)
             }
             throw new Error("Social sign-in failed")
         }

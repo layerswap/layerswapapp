@@ -8,7 +8,7 @@ import type { AuthSwap } from "@/lib/getAuthPageProps"
 import { LayerswapMark } from "../icons/LayerswapLogo"
 import Link from "next/link"
 import { useRouter } from "next/router"
-import { chatPath, isChatReturn } from "@/lib/authReturnUrl"
+import { authReturnPath, chatPath, isChatReturn } from "@/lib/authReturnUrl"
 import { ScheduleCallTrigger } from "../schedule-call-trigger"
 
 const linkClassName = "font-medium text-foreground underline-offset-4 hover:underline cursor-pointer"
@@ -46,6 +46,8 @@ const AuthPage = ({ swaps }: AuthPageProps) => {
     const { authData } = useAuthState()
     const router = useRouter()
     const chat = isChatReturn(router.query.returnUrl)
+    const returnPage = new URL(authReturnPath(router.query.returnUrl), "https://dashboard.invalid")
+    const claiming = returnPage.pathname === "/organizations" && !!returnPage.searchParams.get("claim_token")
 
     return (
         <div className="relative flex h-svh w-full flex-col overflow-hidden md:grid md:h-auto md:min-h-screen md:grid-cols-2 md:overflow-visible">
@@ -70,12 +72,13 @@ const AuthPage = ({ swaps }: AuthPageProps) => {
                                 <LayerswapMark className="size-8 text-foreground" />
                             </div>
                             <h1 className="mt-5 text-center font-heading text-xl font-semibold tracking-tight sm:text-2xl">
-                                {chat ? "Chat with the Layerswap team" : "Log into Layerswap"}
+                                {claiming ? "Claim your account" : chat ? "Chat with the Layerswap team" : "Log into Layerswap"}
                             </h1>
-                            {chat && (
+                            {(claiming || chat) && (
                                 <p className="mt-2 text-center text-sm text-muted-foreground">
-                                    Sign in or create an account, and we&apos;ll open a private Telegram
-                                    group with our team right after.
+                                    {claiming ? "Use the same email address you gave your agent."
+                                        : <>Sign in or create an account, and we&apos;ll open a private Telegram
+                                            group with our team right after.</>}
                                 </p>
                             )}
                             <SignInForm />

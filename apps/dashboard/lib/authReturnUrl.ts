@@ -3,7 +3,7 @@ const fallback = "/organizations"
 export const chatPath = "/chat"
 
 function allowedPath(pathname: string): boolean {
-    return pathname === fallback || pathname.startsWith(`${fallback}/`) || pathname === chatPath
+    return pathname === fallback || pathname.startsWith(`${fallback}/`) || pathname === chatPath || pathname === "/account/agent-access"
 }
 
 /** The page to open after sign-in, inside the app and without the base path, as Next's router expects. */

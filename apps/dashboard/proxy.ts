@@ -20,6 +20,11 @@ function endSession(request: NextRequest): NextResponse {
 }
 
 export async function proxy(request: NextRequest) {
+    if (request.nextUrl.pathname === '/auth' && request.nextUrl.searchParams.has('claim_token')) {
+        const url = new URL(`${BASE_PATH}/auth`, request.url)
+        url.searchParams.set('returnUrl', `${BASE_PATH}/organizations?claim_token=${encodeURIComponent(request.nextUrl.searchParams.get('claim_token') ?? '')}`)
+        return NextResponse.redirect(url)
+    }
     // NextURL strips next.config's basePath. Keep the public exception exact so
     // similarly named routes still require a dashboard session.
     if (request.nextUrl.pathname === '/claim') return NextResponse.next()
