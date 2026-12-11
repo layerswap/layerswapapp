@@ -21,6 +21,18 @@ export default class LayerSwapApiClient {
 
     fetcher = (url: string) => this.AuthenticatedRequest<ApiResponse<any>>("GET", url)
 
+    async GetTrackedAddressesAsync(): Promise<ApiResponse<TrackedAddress[]>> {
+        return this.AuthenticatedRequest("GET", "/tracked-addresses");
+    }
+
+    async SaveTrackedAddressAsync(input: TrackedAddressInput, id?: string): Promise<ApiResponse<TrackedAddress>> {
+        return this.AuthenticatedRequest(id ? "PUT" : "POST", "/tracked-addresses" + (id ? "/" + id : ""), input);
+    }
+
+    async DeleteTrackedAddressAsync(id: string): Promise<EmptyApiResponse> {
+        return this.AuthenticatedRequest("DELETE", "/tracked-addresses/" + id);
+    }
+
     async GetOrganizationsAsync(): Promise<ApiResponse<Organization[]>> {
         return await this.AuthenticatedRequest<ApiResponse<Organization[]>>("GET", `/organizations`);
     }
@@ -96,6 +108,16 @@ export default class LayerSwapApiClient {
 
 }
 
+
+export const TRACKED_ADDRESS_LIMIT = 20
+
+export type TrackedAddress = {
+    id: string
+    address: string
+    label: string | null
+}
+
+export type TrackedAddressInput = Omit<TrackedAddress, "id">
 
 export type CreateOrganization = {
     name: string

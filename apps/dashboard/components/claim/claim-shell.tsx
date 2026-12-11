@@ -5,11 +5,12 @@ import { LayerswapMark } from "@/components/icons/LayerswapLogo"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { SiteFooter } from "@/components/site-footer"
+import { TooltipProvider } from "@/components/ui/tooltip"
 
 export function ClaimShell({ children, wallet }: { children: ReactNode; wallet?: ReactNode }) {
     const basePath = (process.env.NEXT_PUBLIC_APP_BASE_PATH || "").replace(/\/$/, "")
     return (
-        <ThemeProvider>
+        <TooltipProvider><ThemeProvider>
             <Head>
                 <title>Claim fees · Layerswap</title>
                 <meta name="description" content="Connect your wallet to claim your allocated USDC on Base." />
@@ -33,11 +34,11 @@ export function ClaimShell({ children, wallet }: { children: ReactNode; wallet?:
                     <p className="mt-6 text-sm leading-6 text-muted-foreground">
                         Claims require ETH on Base for gas. Layerswap can adjust unclaimed allocations before you withdraw them.
                     </p>
-                    <Link href="/organizations" prefetch={false} className="mt-6 inline-block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">Open dashboard</Link>
+                    <Link href="/earnings" prefetch={false} className="mt-6 inline-block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">Back to earnings</Link>
                 </main>
                 <SiteFooter />
             </div>
-        </ThemeProvider>
+        </ThemeProvider></TooltipProvider>
     )
 }
 

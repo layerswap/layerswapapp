@@ -8,18 +8,23 @@ import { BASE_CHAIN_ID, USDC_ADDRESS, vaultatoryAbi } from "@/lib/vaultatory/con
 import { loadPending, savePending } from "@/lib/vaultatory/pending"
 import { useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
 import { ClaimWallet } from "@/components/claim/claim-wallet"
+import { TooltipProvider } from "@/components/ui/tooltip"
 
 const mocks = vi.hoisted(() => ({
     connection: { address: "0x2222222222222222222222222222222222222222", chainId: 8453, status: "connected", connector: { uid: "browser" } } as { address?: `0x${string}`; chainId?: number; status: string; connector: { uid: string } },
     verify: vi.fn(), balance: vi.fn(), submit: vi.fn(), wallet: vi.fn(), switchChain: vi.fn(), connect: vi.fn(), disconnect: vi.fn(),
 }))
+function connectedWallets() {
+    const { address, chainId, connector } = mocks.connection
+    return address ? [{ accounts: [address], chainId, connector }] : []
+}
 vi.mock("wagmi", () => ({
-    useConfig: () => ({}), useConnection: () => mocks.connection,
+    useConfig: () => ({}), useConnection: () => mocks.connection, useConnections: connectedWallets,
     useConnect: () => ({ mutateAsync: mocks.connect, isPending: false, error: null, reset: vi.fn() }),
-    useDisconnect: () => ({ mutate: mocks.disconnect, isPending: false }),
+    useDisconnect: () => ({ mutate: mocks.disconnect, isPending: false, error: null, reset: vi.fn() }),
     useConnectors: () => [{ id: "injected", uid: "browser", name: "Browser wallet" }, { id: "walletConnect", uid: "mobile", name: "WalletConnect" }],
 }))
-vi.mock("wagmi/actions", () => ({ getConnection: () => mocks.connection, getWalletClient: (...args: unknown[]) => mocks.wallet(...args), switchChain: (...args: unknown[]) => mocks.switchChain(...args) }))
+vi.mock("wagmi/actions", () => ({ getConnection: () => mocks.connection, getConnections: connectedWallets, getWalletClient: (...args: unknown[]) => mocks.wallet(...args), switchChain: (...args: unknown[]) => mocks.switchChain(...args) }))
 vi.mock("@/lib/vaultatory/client", async importOriginal => ({
     ...await importOriginal<typeof import("@/lib/vaultatory/client")>(),
     verifyVault: (...args: unknown[]) => mocks.verify(...args), readClaimBalance: (...args: unknown[]) => mocks.balance(...args), submitClaim: (...args: unknown[]) => mocks.submit(...args),
@@ -45,7 +50,7 @@ function setup() {
     const wait = vi.fn().mockReturnValue(receipt.promise)
     const client = { waitForTransactionReceipt: wait } as unknown as PublicClient
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
-    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}><TooltipProvider>{children}</TooltipProvider></QueryClientProvider>
     return { client, wrapper, wait, receipt }
 }
 function successfulReceipt(amount = 50_000_001n): TransactionReceipt {
@@ -100,7 +105,7 @@ describe("claim lifecycle", () => {
         await waitFor(() => expect(result.current.trackingError).toContain("longer"))
         expect(result.current.transaction?.status).toBe("pending")
         expect(loadPending(vault, account)).not.toBeNull()
-        act(() => result.current.retryTracking())
+        act(() => { void result.current.retryTracking() })
         await waitFor(() => expect(wait).toHaveBeenCalledTimes(2))
         await act(async () => receipt.resolve(successfulReceipt()))
         await waitFor(() => expect(result.current.transaction?.status).toBe("confirmed"))
@@ -142,7 +147,7 @@ describe("claim lifecycle", () => {
         const { result, rerender } = renderHook(() => useVaultatoryClaim(settings, client), { wrapper })
         await waitFor(() => expect(result.current.balance.data).toBe(125_500_000n))
         act(() => { mocks.connection = { ...mocks.connection, address: other }; rerender() })
-        expect(result.current.transaction).toBeUndefined()
+        expect(result.current.transaction).toBeNull()
         expect(result.current.balance.data).not.toBe(125_500_000n)
         await waitFor(() => expect(result.current.balance.data).toBe(1n))
         act(() => { mocks.connection = { ...mocks.connection, address: undefined, status: "disconnected" }; rerender() })
@@ -160,7 +165,7 @@ describe("claim page states", () => {
         const button = await screen.findByRole("button", { name: "Switch to Base" })
         await waitFor(() => expect(button).toBeEnabled())
         await userEvent.setup().click(button)
-        await waitFor(() => expect(mocks.switchChain).toHaveBeenCalledWith(expect.anything(), { chainId: BASE_CHAIN_ID }))
+        await waitFor(() => expect(mocks.switchChain).toHaveBeenCalledWith(expect.anything(), { connector: mocks.connection.connector, chainId: BASE_CHAIN_ID }))
         expect(mocks.submit).not.toHaveBeenCalled()
     })
     it("shows an empty balance and disables claiming", async () => {

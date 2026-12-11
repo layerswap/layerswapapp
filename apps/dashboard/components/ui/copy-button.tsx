@@ -1,38 +1,23 @@
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Copy01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import useCopyClipboard from '../../hooks/useCopyClipboard'
-import React, { FC } from 'react'
+import type { ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 
-interface CopyButtonProps {
-  className?: string
+interface CopyButtonProps extends ComponentProps<'button'> {
   toCopy: string | number
-  children?: React.ReactNode
   iconHeight?: number
   iconWidth?: number
   iconClassName?: string
 }
 
-const CopyButton: FC<CopyButtonProps> = ({ className, toCopy, children, iconHeight, iconWidth, iconClassName }) => {
+export default function CopyButton({ className, toCopy, children, iconHeight = 16, iconWidth = 16, iconClassName, 'aria-label': ariaLabel = 'Copy', onClick, ...props }: CopyButtonProps) {
   const [isCopied, setCopied] = useCopyClipboard()
 
   return (
-    <div className={cn(className)} onClick={() => setCopied(toCopy)}>
-      {isCopied && (
-        <div className="flex items-center gap-1 cursor-pointer">
-          {children}
-          <HugeiconsIcon icon={Tick02Icon} className={iconClassName} width={iconWidth ? iconWidth : 16} height={iconHeight ? iconHeight : 16} />
-        </div>
-      )}
-
-      {!isCopied && (
-        <div className="flex items-center gap-1 cursor-pointer">
-          {children}
-          <HugeiconsIcon icon={Copy01Icon} className={iconClassName} width={iconWidth ? iconWidth : 16} height={iconHeight ? iconHeight : 16} />
-        </div>
-      )}
-    </div>
+    <button {...props} type="button" className={cn("inline-flex items-center gap-1 cursor-pointer", className)} aria-label={isCopied ? 'Copied' : ariaLabel} onClick={event => { onClick?.(event); if (!event.defaultPrevented) setCopied(toCopy) }}>
+      {children}
+      <HugeiconsIcon icon={isCopied ? Tick02Icon : Copy01Icon} className={iconClassName} width={iconWidth} height={iconHeight} aria-hidden="true" />
+    </button>
   )
 }
-
-export default CopyButton
