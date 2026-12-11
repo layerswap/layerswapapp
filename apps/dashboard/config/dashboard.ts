@@ -17,15 +17,6 @@ export const dashboardConfig = () => {
         },
         icon: "post",
       },
-      // {
-      //   title: "Widget",
-      //   href: {
-      //     pathname: "/organizations/[organization]/[app]/widget",
-      //     query: { organization: router.query.organization?.toString(), app: router.query.app?.toString() }
-
-      //   },
-      //   icon: "app",
-      // },
       {
         title: "Webhooks",
         href: {
