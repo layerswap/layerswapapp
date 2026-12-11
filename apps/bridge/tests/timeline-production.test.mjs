@@ -73,7 +73,7 @@ function loadSource(path, imports = {}) {
             '@/components/Input/Amount/helpers': loadSource('components/Input/Amount/helpers.ts'),
         });
         if (name === '@/lib/gases/resolveGasBalanceBudget') return loadSource('lib/gases/resolveGasBalanceBudget.ts');
-        if (name === '@layerswap/utils') return utils;
+        if (name === '@layerswap/utils' || name === '@layerswap/utils/common') return utils;
         if (name === '@layerswap/widget-types') return widgetTypes;
         // The send button's chain-switch helper is real logic, not presentation: load it
         // with the button's own lifecycle and rejection stubs instead of stubbing it away.

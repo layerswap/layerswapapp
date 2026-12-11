@@ -1,5 +1,5 @@
 import { NetworkType, type Network, type Token } from "@layerswap/widget-types";
-import { tryParseUnits } from "@layerswap/utils";
+import { tryParseUnits } from "@layerswap/utils/common";
 import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from "@/lib/apiClients/layerSwapApiClient";
 
 export function resolveDepositAddress(

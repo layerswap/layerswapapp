@@ -25,7 +25,7 @@ function loadSource(path, imports = {}) {
         if (name === '../../helpers/depositActions.js') return loadSource('../src/helpers/depositActions.ts');
         if (name in imports) return imports[name]
         if (name === '@/lib/swapExecution') return { recordSwapExecution: () => {} }
-        if (name === '@layerswap/utils') return utils
+        if (name === '@layerswap/utils' || name === '@layerswap/utils/common') return utils
         if (name === '@layerswap/widget-types') return widgetTypes
         throw new Error(`Unexpected dependency: ${name}`)
     }, module, module.exports)

@@ -35,7 +35,7 @@ function loadSource(path, imports = {}) {
             if (name === '@layerswap/wallet-core/errors') return { normalizeWalletErrorCode: () => 'unknown' };
             if (name.endsWith('/TransferBlock')) return { TransferBlock: ({ children }) => React.createElement(React.Fragment, null, children) };
             if (name === '@/hooks/useHasSubmittedTransfer') return { useHasSubmittedTransfer: () => false };
-            if (name === '@layerswap/utils') return utils;
+            if (name === '@layerswap/utils' || name === '@layerswap/utils/common') return utils;
             if (name === '@layerswap/widget-types') return widgetTypes;
             throw new Error(`Unexpected dependency: ${name} at ${path}`);
         },

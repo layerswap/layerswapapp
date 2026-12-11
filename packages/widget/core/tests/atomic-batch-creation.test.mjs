@@ -32,7 +32,7 @@ function pure(path, imports = {}) {
         if (name === '@/lib/extendedRoutes/registry') return { getExtendedProviderForNetwork: () => undefined }
         if (name === '../components/utils/resolveSwapFlow.js') return pure('../src/components/utils/resolveSwapFlow.ts')
         if (name === '../../helpers/depositActions.js') return pure('../src/helpers/depositActions.ts')
-        if (name === '@layerswap/utils') return utils
+        if (name === '@layerswap/utils' || name === '@layerswap/utils/common') return utils
         if (name === '@layerswap/widget-types') return widgetTypes
         throw new Error(`Unexpected dependency: ${name}`)
     }, module, module.exports)

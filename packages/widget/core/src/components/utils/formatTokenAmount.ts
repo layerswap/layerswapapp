@@ -1,4 +1,4 @@
-import { formatUnits, parseUnits } from "@layerswap/utils";
+import { formatUnits, parseUnits } from "@layerswap/utils/common";
 
 /** Format token amounts with adaptive decimals by default.
  *  Explicit precision returns ungrouped amounts for form values. */

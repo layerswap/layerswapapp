@@ -14,7 +14,7 @@ export function loadSource(path, imports = {}) {
         if (name.endsWith('/resolveGasBalanceBudget')) return loadSource('lib/gases/resolveGasBalanceBudget.ts')
         if (name.endsWith('/balanceHelper')) return loadSource('helpers/balanceHelper.ts')
         if (name === '@/lib/lifecycleObservationScope') return loadSource('lib/lifecycleObservationScope.ts')
-        if (name === '@layerswap/utils') return utils
+        if (name === '@layerswap/utils' || name === '@layerswap/utils/common') return utils
         if (name === 'react/jsx-runtime' || name === '@layerswap/widget-types') return require(name)
         throw new Error(`Unexpected ${path} dependency: ${name}`)
     }, module, module.exports)
