@@ -1,5 +1,5 @@
 import { type Config, type Connection, type Connector } from '@wagmi/core'
-import { createWalletClient, custom, isAddress, type EIP1193Provider } from 'viem'
+import { createWalletClient, custom, isAddress, type CustomTransport, type EIP1193Provider, type WalletClient } from 'viem'
 import { getCapabilities } from 'viem/actions'
 import { capabilitiesForChain, type AtomicBatchContext, type ChainCapabilities, type Wallet, type WalletCapabilities } from '@layerswap/widget-types'
 import { getDynamicWcMetadata } from '@layerswap/wallet-core'
@@ -322,7 +322,7 @@ export function resolveSelectedConnector(config: Config, wallet: Wallet, account
     return matchingConnections[0].connector
 }
 
-export async function createClientForConnector(connector: Connector) {
+export async function createClientForConnector(connector: Connector): Promise<WalletClient<CustomTransport, undefined, undefined>> {
     const provider = await connector.getProvider() as EIP1193Provider
     if (!provider) {
         throw new Error('Wallet provider unavailable')

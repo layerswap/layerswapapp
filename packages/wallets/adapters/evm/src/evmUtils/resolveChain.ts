@@ -1,8 +1,8 @@
 import { resolveEVMGasPolicy } from "../gasProviders/evmGasPolicies";
 import { ErrorHandler, getNetworkRpcUrls, type LayerswapNetwork } from "@layerswap/widget-types";
-import { defineChain } from "viem"
+import { defineChain, type Chain } from "viem"
 
-export default function resolveChain(network: LayerswapNetwork) {
+export default function resolveChain(network: LayerswapNetwork): Chain | undefined {
     const blockExplorerUrl = network.transaction_explorer_template
         ? new URL(network.transaction_explorer_template).origin
         : null
