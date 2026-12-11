@@ -128,14 +128,18 @@ const OrganizationMembers = () => {
                             autoComplete="email"
                             autoCorrect="off"
                             disabled={inviteLoading}
+                            aria-invalid={!!errors.email}
+                            aria-describedby={errors.email ? "invite-email-error" : undefined}
                             className="h-11 px-4"
                             {...register("email")}
                         />
-                        {errors?.email && (
-                            <p className="px-1 text-xs text-destructive">
-                                {errors.email.message}
-                            </p>
-                        )}
+                        <div className="min-h-4">
+                            {errors?.email && (
+                                <p id="invite-email-error" role="alert" className="px-1 text-xs text-destructive">
+                                    {errors.email.message}
+                                </p>
+                            )}
+                        </div>
                     </div>
                     <DialogFooter className="gap-2 sm:gap-2">
                         <DialogClose

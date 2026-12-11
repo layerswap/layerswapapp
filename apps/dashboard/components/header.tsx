@@ -30,7 +30,7 @@ DashboardHeader.Skeleton = function DashboardHeaderSkeleton() {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="grid min-w-0 gap-1">
-        <Skeleton className="h-9 w-24 sm:h-10 md:h-11" />
+        <Skeleton className="h-8 w-24 sm:h-9 md:h-10" />
         <Skeleton className="h-6 w-48 sm:h-7" />
       </div>
       <Skeleton className="h-9 w-28 shrink-0" />

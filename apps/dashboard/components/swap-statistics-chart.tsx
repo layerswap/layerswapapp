@@ -74,9 +74,9 @@ export default function ChartView({
                 </div>
             </div>
             {isDataLoading ? (
-                <Skeleton className="h-64 mt-6 rounded-lg sm:h-80 sm:mt-8" />
+                <Skeleton className="h-56 mt-6 rounded-lg sm:h-72 sm:mt-8" />
             ) : (
-                statistics && (
+                statistics ? (
                     <ChartContainer
                         config={chartConfig}
                         className="mt-6 aspect-auto h-56 w-full sm:mt-8 sm:h-72"
@@ -140,7 +140,7 @@ export default function ChartView({
                             />
                         </AreaChart>
                     </ChartContainer>
-                )
+                ) : <div className="mt-6 h-56 sm:mt-8 sm:h-72" />
             )}
         </>
     );

@@ -40,7 +40,7 @@ AppItem.Skeleton = function AppItemSkeleton() {
         <Card>
             <CardContent className="flex flex-col items-center gap-3 py-2 sm:gap-4">
                 <Skeleton className="h-16 w-16 rounded-full sm:h-20 sm:w-20 lg:h-24 lg:w-24" />
-                <Skeleton className="h-5 w-20 sm:h-6 sm:w-24" />
+                <Skeleton className="h-6 w-20 max-w-full sm:h-7 sm:w-24" />
             </CardContent>
         </Card>
     )

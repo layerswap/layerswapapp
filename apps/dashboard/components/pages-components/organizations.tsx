@@ -26,20 +26,11 @@ const OrganizationsPage = () => {
         <button
             className={cn(buttonVariants({ variant }), 'cursor-pointer')}
             onClick={() => setOpenDialog(true)}
+            disabled={isOrganizationsLoading}
         >
             <Icons.add className="mr-2 h-4 w-4" />
             New organization
         </button>
-    )
-
-    if (isOrganizationsLoading) return (
-        <div className="divide-border-200 container divide-y overflow-hidden rounded-2xl border">
-            <OrganizationItem.Skeleton />
-            <OrganizationItem.Skeleton />
-            <OrganizationItem.Skeleton />
-            <OrganizationItem.Skeleton />
-            <OrganizationItem.Skeleton />
-        </div>
     )
 
     return (
@@ -49,7 +40,11 @@ const OrganizationsPage = () => {
                     {NewButton('default')}
                 </DashboardHeader>
                 <div>
-                    {organizations?.length ? (
+                    {isOrganizationsLoading ? (
+                        <div className="divide-y divide-border overflow-hidden rounded-2xl border" aria-busy="true">
+                            {Array.from({ length: 5 }, (_, i) => <OrganizationItem.Skeleton key={i} />)}
+                        </div>
+                    ) : organizations?.length ? (
                         <div className="divide-y divide-border overflow-hidden rounded-2xl border">
                             {organizations.map((o) => (
                                 <OrganizationItem key={o.name} organization={o} />
