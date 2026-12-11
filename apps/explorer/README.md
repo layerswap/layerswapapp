@@ -37,7 +37,7 @@ setting is required.
 
 Explorer uses the current bridge's browser error capture, batching, credential
 redaction, session IDs, and release/deployment metadata. It reports console
-errors, uncaught errors, unhandled promise rejections, and Web Vitals. Batches
+errors, uncaught errors, and unhandled promise rejections. Batches
 use `/api/axiom`, prefixed with `NEXT_PUBLIC_APP_BASE_PATH` when configured.
 Successful ingestion returns **204**. Keep `AXIOM_TOKEN` server-side.
 

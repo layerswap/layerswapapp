@@ -2,7 +2,6 @@ import Header from '@/components/Header'
 import './globals.css'
 import Footer from '@/components/Footer'
 import Script from 'next/script'
-import TelemetryVitals from '@/components/TelemetryVitals'
 
 const basePath = (process.env.NEXT_PUBLIC_APP_BASE_PATH || '').replace(/\/$/, '')
 const faviconPath = (name: string) => `${basePath}/favicon/${name}`
@@ -32,7 +31,6 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className='flex min-h-screen flex-col items-center max-w-6xl mx-auto'>
-        {process.env.NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED === 'true' ? <TelemetryVitals /> : null}
         <Header />
         {children}
         <Footer />

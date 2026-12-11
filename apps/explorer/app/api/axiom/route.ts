@@ -8,7 +8,6 @@ const MAX_BATCH_BYTES = 5 * 1024 * 1024
 
 const signalTypes = {
     exceptions: 'exception',
-    measurements: 'measurement',
 } as const
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

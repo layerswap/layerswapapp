@@ -2,7 +2,7 @@ import { createRandomId } from '@layerswap/widget-types'
 import { explorerVersion } from './apiClient'
 import { flattenContext, sanitizeValue, serializeConsoleArgs } from './telemetry-sanitizer'
 
-type Signal = 'exceptions' | 'measurements'
+type Signal = 'exceptions'
 type Session = { id: string }
 type Batch = {
     meta: string
@@ -136,8 +136,4 @@ export function captureException(error: unknown, context?: Record<string, unknow
         return enqueue('exceptions', { type: name, value: message, stack, context: context && flattenContext(context) })
     }
     catch { return false }
-}
-
-export function captureMeasurement(name: string, value: number, label: string): void {
-    enqueue('measurements', { type: label, values: { [name]: value } })
 }
