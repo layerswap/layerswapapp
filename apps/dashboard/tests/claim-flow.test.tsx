@@ -2,7 +2,8 @@ import type { ReactNode } from "react"
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { SWRConfig } from "swr"
 import { encodeAbiParameters, encodeEventTopics, type Hex, type PublicClient, type TransactionReceipt } from "viem"
 import { BASE_CHAIN_ID, USDC_ADDRESS, vaultatoryAbi } from "@/lib/vaultatory/contract"
 import { loadPending, savePending } from "@/lib/vaultatory/pending"
@@ -50,7 +51,8 @@ function setup() {
     const wait = vi.fn().mockReturnValue(receipt.promise)
     const client = { waitForTransactionReceipt: wait } as unknown as PublicClient
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
-    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}><TooltipProvider>{children}</TooltipProvider></QueryClientProvider>
+    const swr = { provider: () => new Map(), shouldRetryOnError: false }
+    const wrapper = ({ children }: { children: ReactNode }) => <SWRConfig value={swr}><QueryClientProvider client={queryClient}><TooltipProvider>{children}</TooltipProvider></QueryClientProvider></SWRConfig>
     return { client, wrapper, wait, receipt }
 }
 function successfulReceipt(amount = 50_000_001n): TransactionReceipt {
@@ -61,6 +63,7 @@ function successfulReceipt(amount = 50_000_001n): TransactionReceipt {
 }
 
 beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ [account]: "2500000", [other]: "3000000" }) }))
     vi.clearAllMocks()
     mocks.connection = { address: account, chainId: BASE_CHAIN_ID, status: "connected", connector: { uid: "browser" } }
     mocks.verify.mockReset().mockResolvedValue(true)
@@ -69,6 +72,8 @@ beforeEach(() => {
     mocks.wallet.mockReset().mockResolvedValue({})
     mocks.switchChain.mockReset().mockResolvedValue({ id: BASE_CHAIN_ID })
 })
+
+afterEach(() => vi.unstubAllGlobals())
 
 describe("claim lifecycle", () => {
     it("prevents duplicates while preparing, signing, and pending", async () => {
@@ -122,7 +127,7 @@ describe("claim lifecycle", () => {
             receipt.resolve({ ...successfulReceipt(), transactionHash: replacementHash })
         })
         if (reason === "cancelled") {
-            expect(result.current.transaction?.status).toBe("cancelled")
+            await waitFor(() => expect(result.current.transaction?.status).toBe("cancelled"))
             expect(loadPending(vault, account)).toBeNull()
         } else {
             await waitFor(() => expect(wait).toHaveBeenCalledTimes(2))
@@ -168,12 +173,24 @@ describe("claim page states", () => {
         await waitFor(() => expect(mocks.switchChain).toHaveBeenCalledWith(expect.anything(), { connector: mocks.connection.connector, chainId: BASE_CHAIN_ID }))
         expect(mocks.submit).not.toHaveBeenCalled()
     })
-    it("shows an empty balance and disables claiming", async () => {
+    it("shows undistributed fees for the active wallet while an empty vault balance disables claiming", async () => {
         mocks.balance.mockResolvedValue(0n)
         const { client, wrapper } = setup()
-        render(<ClaimWallet settings={settings} client={client} />, { wrapper })
+        const { rerender } = render(<ClaimWallet settings={settings} client={client} />, { wrapper })
+        expect(await screen.findByText("2.50 USDC")).toBeVisible()
+        mocks.connection.address = other
+        rerender(<ClaimWallet settings={settings} client={client} />)
+        expect(screen.queryByText("2.50 USDC")).not.toBeInTheDocument()
+        expect(await screen.findByText("3.00 USDC")).toBeVisible()
         expect(await screen.findByText("No fees available to claim.")).toBeVisible()
         expect(screen.getByRole("button", { name: "Claim all" })).toBeDisabled()
+    })
+    it("keeps funded claims available when pending fees cannot be loaded", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }))
+        const { client, wrapper } = setup()
+        render(<ClaimWallet settings={settings} client={client} />, { wrapper })
+        expect(await screen.findByText("Unavailable")).toBeVisible()
+        await waitFor(() => expect(screen.getByRole("button", { name: "Claim all" })).toBeEnabled())
     })
     it("shows RPC failure as unavailable rather than zero", async () => {
         mocks.balance.mockRejectedValue(new Error("RPC failed"))

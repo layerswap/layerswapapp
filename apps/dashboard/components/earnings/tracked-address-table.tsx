@@ -16,14 +16,17 @@ import { LoadingFallback } from "@/components/ui/loading-fallback"
 import { Icons } from "@/components/icons"
 import { ClaimContent, WalletPicker } from "@/components/claim/claim-wallet"
 import { useVaultVerification, useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
+import { usePendingFees } from "@/hooks/usePendingFees"
 import { apiClient, TRACKED_ADDRESS_LIMIT, type TrackedAddress } from "@/lib/layerSwapApiClient"
 import { BASE_CHAIN_ID, formatUsdc } from "@/lib/vaultatory/contract"
 import { claimSettings as settings } from "@/lib/vaultatory/settings"
 import { AddressDialog, type AddressAction } from "./address-dialog"
+import { PendingFeeAmount } from "./pending-fee-amount"
 
 export function TrackedAddressTable() {
     const { data, error, isLoading, isValidating, mutate } = useSWR("/tracked-addresses", () => apiClient.GetTrackedAddressesAsync())
     const entries = data?.data ?? []
+    const pendingFees = usePendingFees(entries.map(entry => entry.address))
     const problem = data?.error?.message || error?.response?.data?.error?.message || (error && "Couldn’t load your watchlist. Use Refresh to try again.")
     const [action, setAction] = useState<AddressAction | null>(null)
     const [claimBusy, setClaimBusy] = useState(false)
@@ -41,31 +44,33 @@ export function TrackedAddressTable() {
                     {!isLoading && !problem && <span className="ml-3 text-sm font-normal tabular-nums text-muted-foreground">{entries.length} / {TRACKED_ADDRESS_LIMIT}</span>}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
-                    <RefreshButton refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching)} disabled={loading} aria-label="Refresh balances" onClick={() => { void mutate(); if (settings) { void verification.refetch(); void queryClient.invalidateQueries({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings.vault] }) } }} />
+                    <RefreshButton refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={() => { void mutate(); void pendingFees.mutate(); if (settings) { void verification.refetch(); void queryClient.invalidateQueries({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings.vault] }) } }} />
                     {settings && <WalletPicker disabled={loading || claimBusy} />}
                 </div>
             </div>
             <LoadingFallback isLoading={isLoading} className="h-56">
                 {problem ? <p role="alert" className="p-8 text-center text-sm text-muted-foreground">{problem}</p> : entries.length ? (
-                    <Table className="min-w-[760px] table-fixed">
-                        <caption className="sr-only">Your tracked addresses and currently claimable USDC on Base</caption>
+                    <Table className="min-w-[900px]">
+                        <caption className="sr-only">Pending and claimable USDC per tracked address</caption>
                         <TableHeader className="bg-muted/40">
                             <TableRow>
                                 <TableHead className="w-[22%] pl-5">Label</TableHead>
                                 <TableHead className="w-1/4">Address</TableHead>
-                                <TableHead className="w-[15%]"><span className="sr-only">Explorer</span></TableHead>
-                                <TableHead className="w-1/5 text-right">Claimable USDC</TableHead>
+                                <TableHead><span className="sr-only">Explorer</span></TableHead>
+                                <TableHead className="text-right">Pending USDC</TableHead>
+                                <TableHead className="text-right">Claimable USDC</TableHead>
                                 <TableHead className="w-60 pr-5 text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
-                        <TableBody>{entries.map(entry => <TrackedAddressRow key={entry.id} entry={entry} client={client} busy={claimBusy} onAction={setAction} onBusyChange={setClaimBusy} />)}</TableBody>
+                        <TableBody>{entries.map(entry => <TrackedAddressRow key={entry.id} entry={entry} client={client} busy={claimBusy} onAction={setAction} onBusyChange={setClaimBusy}
+                            pendingAmount={pendingFees.error ? undefined : pendingFees.data?.[entry.address.toLowerCase()]} pendingLoading={pendingFees.isLoading} />)}</TableBody>
                     </Table>
-                ) : <p className="px-6 py-14 text-center text-sm text-muted-foreground">No tracked addresses. Add an EVM address to see its claimable USDC.</p>}
+                ) : <p className="px-6 py-14 text-center text-sm text-muted-foreground">Add an EVM address to see its pending and claimable USDC.</p>}
             </LoadingFallback>
             <div className="flex flex-col gap-4 border-t bg-muted/20 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="flex max-w-2xl items-start gap-2 text-sm leading-6 text-muted-foreground">
                     <Icons.info className="mt-1 size-4 shrink-0" aria-hidden="true" />
-                    <span>Claimable USDC on Base. Pending fees aren’t included.</span>
+                    <span>Pending fees become claimable on Base after distribution.</span>
                 </p>
                 <Button variant="outline" className="self-end sm:self-auto" onClick={() => setAction({ kind: "add", entry: null })} disabled={isLoading || !!problem || entries.length >= TRACKED_ADDRESS_LIMIT}><Icons.add />Add address</Button>
             </div>
@@ -75,8 +80,9 @@ export function TrackedAddressTable() {
     )
 }
 
-function TrackedAddressRow({ entry, client, busy, onAction, onBusyChange }: {
+function TrackedAddressRow({ entry, client, busy, onAction, onBusyChange, pendingAmount, pendingLoading }: {
     entry: TrackedAddress; client: PublicClient; busy: boolean
+    pendingAmount?: bigint; pendingLoading: boolean
     onAction: (action: AddressAction) => void; onBusyChange: (busy: boolean) => void
 }) {
     const [open, setOpen] = useState(false)
@@ -98,6 +104,9 @@ function TrackedAddressRow({ entry, client, busy, onAction, onBusyChange }: {
                     <a href={`https://basescan.org/address/${entry.address}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${entry.address} on BaseScan (opens in a new tab)`} className="inline-flex items-center gap-1 transition-colors hover:text-muted-foreground hover:underline">
                         Explorer <HugeiconsIcon icon={LinkSquare02Icon} className="size-4" aria-hidden="true" />
                     </a>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                    <PendingFeeAmount amount={pendingAmount} loading={pendingLoading} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                     {settings && balance.isPending && !verification.isError ? <Skeleton className="ml-auto h-5 w-24" /> : amount === undefined ? <span className="text-muted-foreground">Unavailable</span> : <span title={`${formatUnits(amount, 6)} USDC`}>{formatUsdc(amount)}</span>}

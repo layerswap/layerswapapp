@@ -4,8 +4,10 @@ import { formatUnits, type Address, type PublicClient } from "viem"
 import { Button, RefreshButton } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { ExtendedAddress } from "@/components/extended-address"
+import { PendingFeeAmount } from "@/components/earnings/pending-fee-amount"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
+import { usePendingFees } from "@/hooks/usePendingFees"
 import { BASE_CHAIN_ID, formatUsdc } from "@/lib/vaultatory/contract"
 import { claimErrorMessage } from "@/lib/vaultatory/errors"
 import type { ClaimSettings } from "@/lib/vaultatory/settings"
@@ -102,6 +104,8 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
     }, [phase, onBusyChange])
     const account = connection.address
     const target = recipient ?? account
+    const pendingFees = usePendingFees(!embedded && account && connection.status === "connected" ? [account] : [])
+    const pendingAmount = account && !pendingFees.error ? pendingFees.data?.[account.toLowerCase()] : undefined
     const pending = transaction?.status === "pending"
     const wrongChain = !!account && connection.chainId !== BASE_CHAIN_ID
     const readError = verification.error || balance.error
@@ -131,6 +135,10 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
                     </div>
                     {target && (
                         <dl className="mt-6 space-y-3 border-t pt-5 text-sm">
+                            {!embedded && connection.status === "connected" && <div className="flex justify-between gap-3">
+                                <dt className="text-muted-foreground">Pending distribution</dt>
+                                <dd className="tabular-nums" aria-live="polite"><PendingFeeAmount amount={pendingAmount} loading={pendingFees.isLoading} showUnit /></dd>
+                            </div>}
                             <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">{recipient ? "Recipient" : "Connected wallet"}</dt><dd><a href={`https://basescan.org/address/${target}`} target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-current"><ExtendedAddress address={target} /><span className="sr-only"> (opens BaseScan)</span></a></dd></div>
                             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Receive on</dt><dd>Base · USDC</dd></div>
                         </dl>
@@ -153,7 +161,7 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t px-5 py-3 text-xs sm:px-7">
                     <a href={`https://basescan.org/address/${settings.vault}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground underline underline-offset-4 hover:text-foreground">View vault on BaseScan</a>
-                    <RefreshButton refreshing={!loading && (balance.isFetching || verification.isFetching)} disabled={loading || !!phase} aria-label="Refresh balance" onClick={() => void state.refresh()} />
+                    <RefreshButton refreshing={!loading && (balance.isFetching || verification.isFetching || pendingFees.isValidating)} disabled={loading || !!phase} aria-label="Refresh balance" onClick={() => { void state.refresh(); void pendingFees.mutate() }} />
                 </div>
             </section>
         </>
