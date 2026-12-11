@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { withBrowserMetadata } from '../../lib/telemetry-browser'
 
 export const config = { api: { bodyParser: { sizeLimit: '5mb' } } }
 
@@ -80,6 +81,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return
     }
     const receivedAt = new Date().toISOString()
+    const metaJson = JSON.stringify(withBrowserMetadata(body.meta, req.headers))
     const records: string[] = []
     let outputBytes = 0
     // Metadata is repeated per record, so the request size does not bound output.
@@ -103,7 +105,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             swap_id: queryString(attributes.swap_id ?? context.swap_id),
             _time: timestamp, received_at: receivedAt, type,
             name: queryString(payload.name), session_id: queryString(session.id),
-            payload_json: JSON.stringify(payload), meta_json: JSON.stringify(body.meta),
+            payload_json: JSON.stringify(payload), meta_json: metaJson,
         })
         outputBytes += Buffer.byteLength(record, 'utf8') + 1
         if (outputBytes > MAX_BATCH_BYTES) return false
