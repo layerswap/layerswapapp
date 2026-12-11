@@ -30,10 +30,10 @@ export function amountPresetSource(network?: string, token?: string, accountId?:
 /** Fee observed for a swap attempt's real deposit transaction, kept by the swap
  * context. Before a swap exists the preset can only price a plain transfer, so
  * later presets for the same route and funding account budget at least this.
- * A failed fee check expires because no accepted swap can refresh its fee. */
+ * Observations expire once their swap stops refreshing the fee. */
 export type AmountPresetGasFloor = { scope: string; gas: GasWithToken; expiresAt?: number }
 
-export const FAILED_GAS_FLOOR_TTL_MS = 60_000
+export const DEPOSIT_GAS_FLOOR_TTL_MS = 60_000
 
 export function amountPresetGasFloorScope(presetSource: string | undefined, destinationNetwork: string | undefined, destinationToken: string | undefined): string {
     return JSON.stringify([presetSource, destinationNetwork, destinationToken])
@@ -145,7 +145,8 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
     let candidate = Number(amountText(initialAmount, token.decimals))
     if (candidate === 0) return '0'
     let bestVerifiedBitcoinMax: number | undefined
-    for (let attempt = 0; attempt < 4; attempt++) {
+    const maxEstimates = 4
+    for (let attempt = 1; attempt <= maxEstimates; attempt++) {
         const gas = await estimateGas(candidate)
         const payable = resolveMaxAllowedAmount({
             fromCurrency: token, native_currency: gas?.token ?? network.token,
@@ -162,15 +163,15 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const affordable = totalNeeded <= balance.amount + Number.EPSILON * Math.max(balance.amount, totalNeeded)
         const withinPreset = affordable && candidate <= payable * presetScale
             && (mode !== 'min' || candidate >= Number(minAmount))
-        // The fee buffer and the Half rule only select an amount. A reviewed amount
-        // is kept while it fits beside the current fee cap and account reserve.
         const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas ?? 0
         const confirmationFee = paysFeeInSource ? Math.max(gas?.gas ?? 0, maximumFee) + (gas?.reserve ?? 0) : 0
         const confirmationTotal = candidate + confirmationFee
         const covered = candidate <= limit
             && confirmationTotal <= balance.amount + Number.EPSILON * Math.max(balance.amount, confirmationTotal)
             && (mode !== 'min' || candidate >= Number(minAmount))
-        if (preserveAmount && candidate === probe && covered) return amountText(candidate, token.decimals)
+        // Bitcoin confirmation still prices a placeholder memo, so its fee needs the buffer.
+        const canKeepReviewedAmount = covered && (network.type !== NetworkType.Bitcoin || affordable)
+        if (preserveAmount && candidate === probe && canKeepReviewedAmount) return amountText(candidate, token.decimals)
         if (mode === 'min' && target > payable)
             throw new AmountPresetUnavailableError(balance.amount >= target && paysFeeInSource
                 ? `Not enough ${feeToken?.symbol ?? token.symbol} for network fees`
@@ -184,7 +185,7 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const revisitingVerifiedBitcoinMax = candidate === bestVerifiedBitcoinMax
         const canIncrease = mode === 'max' && gas?.requiredFee !== undefined
             && target > candidate && !revisitingVerifiedBitcoinMax
-        if (affordable && (target === candidate || (mode !== 'min' && withinPreset && attempt > 0 && !canIncrease)))
+        if (affordable && (target === candidate || (mode !== 'min' && withinPreset && attempt > 1 && !canIncrease)))
             return amountText(candidate, token.decimals)
         if (network.type === NetworkType.Bitcoin && mode === 'max' && withinPreset && candidate >= Number(minAmount)) {
             bestVerifiedBitcoinMax = Math.max(bestVerifiedBitcoinMax ?? 0, candidate)
@@ -194,11 +195,15 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         // when that happens, then verify the reduced amount on the next read.
         // Account reserves stay separate and are never multiplied.
         const feeMargin = paysFeeInSource ? resolveGasBalanceBudget({ gas: maximumFee }) - maximumFee : 0
-        const smallFeeIncrease = attempt > 0 && mode !== 'min'
+        const smallFeeIncrease = attempt > 1 && mode !== 'min'
             && candidate > target && candidate - target <= feeMargin * presetScale
         const cushionedTarget = Number(resolvePresetAmount(mode, Math.max(0, payable - feeMargin), minimum ?? 0, token.decimals))
         // Extra headroom must not push an otherwise valid transfer below minimum.
         candidate = smallFeeIncrease ? Math.max(Math.min(target, Number(minAmount)), cushionedTarget) : target
+        // Reserve the final read for fresh validation of a funded Bitcoin amount.
+        if (attempt === maxEstimates - 1 && bestVerifiedBitcoinMax !== undefined) {
+            candidate = Math.min(candidate, bestVerifiedBitcoinMax)
+        }
     }
     throw new Error('Network fees are changing. Wait a moment and try again.')
 }

@@ -48,7 +48,7 @@ import { hasSwapExecutionProgress, hasUnacknowledgedWalletAction } from '@/helpe
 import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 import { startPresetPreparation } from '@/lib/preparePresetAmount';
 import { estimateDepositActionGas } from '@/lib/depositActionGas';
-import { isAmountPreset, isWalletAmountFlow, amountPresetSource, amountPresetGasFloorScope, resolveAmountPresetGasFloor, AmountPresetChangedError, AMOUNT_ADJUSTMENT_MESSAGE, DEPOSIT_FEE_ADJUSTMENT_MESSAGE, FAILED_GAS_FLOOR_TTL_MS, type AmountPresetGasFloor } from '@/lib/amountPresets';
+import { isAmountPreset, isWalletAmountFlow, amountPresetSource, amountPresetGasFloorScope, resolveAmountPresetGasFloor, AmountPresetChangedError, AMOUNT_ADJUSTMENT_MESSAGE, DEPOSIT_FEE_ADJUSTMENT_MESSAGE, DEPOSIT_GAS_FLOOR_TTL_MS, type AmountPresetGasFloor } from '@/lib/amountPresets';
 
 export const SwapDataStateContext = createContext<SwapContextData | null>(null);
 
@@ -136,6 +136,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
     const { mutate: mutateCache } = useSWRConfig()
     const [swapBasicFormData, setSwapBasicFormData] = useState<SwapBasicData & { refuel: boolean }>()
 
+    const submittedDraftGeneration = useRef(0)
     const presetPreparation = useRef(false)
     const [preparingPreset, setPreparingPreset] = useState(false)
     const [presetCreated, setPresetCreated] = useState(false)
@@ -150,17 +151,28 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         current && current.scope === floor.scope && current.expiresAt === floor.expiresAt && current.gas.gas === floor.gas.gas && current.gas.maxFee === floor.gas.maxFee
             && current.gas.reserve === floor.gas.reserve && current.gas.token?.symbol === floor.gas.token?.symbol ? current : floor), [])
     const clearDepositGasFloor = useCallback(() => setDepositGasFloor(undefined), [])
+    const expireDepositGasFloor = useCallback(() => {
+        const expiresAt = Date.now() + DEPOSIT_GAS_FLOOR_TTL_MS
+        setDepositGasFloor(current => {
+            if (!current || current.expiresAt !== undefined) return current
+            return { ...current, expiresAt }
+        })
+    }, [])
     useEffect(() => {
-        if (depositGasFloor?.expiresAt === undefined) {
-            return
-        }
-        // Clearing state also changes the live preset's cache key, so an expired
-        // failure retries even when its balance and route have not changed.
+        if (depositGasFloor?.expiresAt === undefined) return
+        // Expiry invalidates the live preset even when balance and limits stay the same.
         const timeout = setTimeout(() => {
             setDepositGasFloor(current => current === depositGasFloor ? undefined : current)
         }, Math.max(0, depositGasFloor.expiresAt - Date.now()))
         return () => clearTimeout(timeout)
     }, [depositGasFloor])
+
+    const invalidateSubmittedDraft = useCallback(() => {
+        submittedDraftGeneration.current += 1
+        presetPreparation.current = false
+        setPreparingPreset(false)
+        expireDepositGasFloor()
+    }, [expireDepositGasFloor])
     const [presetRevisionNotice, setPresetRevisionNotice] = useState<string>()
     const [quoteIsLoading, setQuoteLoading] = useState<boolean>(false)
     const [withdrawType, setWithdrawType] = useState<WithdrawType>()
@@ -212,7 +224,11 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             publishWalletExecution()
         }
     }, [publishWalletExecution])
-    const [swapViewMounted, setSwapViewMounted] = useState(false)
+    const [swapViewMounted, updateSwapViewMounted] = useState(false)
+    const setSwapViewMounted = useCallback((mounted: boolean) => {
+        updateSwapViewMounted(mounted)
+        if (!mounted) invalidateSubmittedDraft()
+    }, [invalidateSubmittedDraft])
     const watchApprovalTransaction = useCallback((transaction: ApprovalTransaction) => {
         setApprovalWait(transaction)
         // Releasing an older wait must not stop a newer approval's receipt poll.
@@ -224,9 +240,10 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
     // Deposit address flow doesn't use limits — min/max come from the detailed quote there
     const { quote: formDataQuote, quoteError: formDataQuoteError, isQuoteLoading: draftQuoteLoading } = useQuoteData(quoteArgs, { refreshInterval: swapId ? 0 : undefined, skipLimits: isDepositAddressSwap(swapBasicFormData) });
 
-    const handleUpdateSwapid = (value: string | undefined) => {
+    const handleUpdateSwapid = useCallback((value: string | undefined) => {
+        if (!value) expireDepositGasFloor()
         setSwapId(value)
-    }
+    }, [expireDepositGasFloor])
 
     const setSubmitedFormValues = useCallback((values: NonNullable<SwapFormValues>) => {
         if (isAmountPreset(values.amountMode) && !isWalletAmountFlow(values)) {
@@ -238,6 +255,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         if (!isDepositAddressFlow(values.depositMethod, values.fromExchange) && !values.amount)
             throw new Error("Form data is missing")
 
+        invalidateSubmittedDraft()
         setPresetCreated(false)
         setPresetRevisionNotice(undefined)
         setSwapBasicFormData({
@@ -257,7 +275,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             refuel: !!values.refuel,
             source_exchange: values.fromExchange,
         })
-    }, [sourceRoutes, destinationRoutes])
+    }, [invalidateSubmittedDraft])
 
     const amountPresetLocked = preparingPreset || walletActionExecuting
         || (swapViewMounted && (!!swapId || presetCreated))
@@ -338,6 +356,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
     }, [data, swapBasicFormData, swapId, baseSwapData, extendedSwapData, presetCreated])
 
     const startFreshSwapAttempt = useCallback(() => {
+        expireDepositGasFloor()
         // Preserve the displayed inputs before detaching the stale attempt. This also makes
         // retry-after-reload safe when swapBasicFormData was never populated locally.
         if (swapBasicData) setSwapBasicFormData(current => ({
@@ -352,7 +371,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         setSwapError(null)
         setWalletExecution(undefined)
         setSwapId(undefined)
-    }, [swapBasicData, swapId])
+    }, [swapBasicData, expireDepositGasFloor])
 
     const swapDetails = useMemo(() => {
         if (swapId)
@@ -745,6 +764,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         const source = latestPresetSource.current
         if (!selectedSourceAccount || !selectedWallet || values.amountPresetSource !== source)
             throw new Error('The source account changed. Select an amount preset again.')
+        const generation = submittedDraftGeneration.current
         presetPreparation.current = true
         setPreparingPreset(true)
         const useGasless = useGaslessPreferenceStore.getState().gaslessEnabled && isGaslessCapableRoute({
@@ -759,7 +779,10 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         const gasFloor = resolveAmountPresetGasFloor(latestDepositGasFloor.current, floorScope)
         setPresetRevisionNotice(undefined)
         const { address } = selectedSourceAccount
-        const assertCurrentSource = () => {
+        const assertCurrentDraft = () => {
+            if (generation !== submittedDraftGeneration.current) {
+                throw new Error('The transfer details changed. Review the current transfer.')
+            }
             if (source !== latestPresetSource.current) {
                 throw new Error('The source account changed. Select an amount preset again.')
             }
@@ -772,36 +795,40 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             throw new AmountPresetChangedError(message)
         }
         const confirmAndCreate = async () => {
-            const preparation = await startPresetPreparation(values, address, selectedWallet, sourceRoutes, useGasless,
-                (key, response) => mutateCache(key, response, { revalidate: false }))
+            const preparation = await startPresetPreparation(values, address, selectedWallet, sourceRoutes, useGasless, (key, response) => {
+                assertCurrentDraft()
+                return mutateCache(key, response, { revalidate: false })
+            })
+            assertCurrentDraft()
             const amount = await preparation.calculate(gasFloor)
-            assertCurrentSource()
+            assertCurrentDraft()
             if (Number(amount) < Number(values.amount)
                 || (values.amountMode === 'min' && Number(amount) > Number(values.amount))) {
                 revise(amount)
             }
             // Extra balance or cheaper gas must not increase the reviewed amount.
             const created = await createSwapRequest(values, query, partner)
+            assertCurrentDraft()
             const depositGas = await estimateDepositActionGas(created.swap.deposit_actions, values, address, selectedWallet)
-            assertCurrentSource()
+            assertCurrentDraft()
             if (depositGas) {
-                const floor = { scope: floorScope, gas: depositGas }
-                // A failed check has no accepted swap to refresh its fee. Expire the
-                // observation so the route can recover when fees fall.
-                recordDepositGasFloor({ ...floor, expiresAt: Date.now() + FAILED_GAS_FLOOR_TTL_MS })
+                // The candidate may be discarded, so retain its fee only briefly during verification.
+                recordDepositGasFloor({ scope: floorScope, gas: depositGas, expiresAt: Date.now() + DEPOSIT_GAS_FLOOR_TTL_MS })
                 // Use this transaction's fee instead of the historical floor.
                 const affordable = await preparation.calculate(undefined, async () => depositGas)
-                assertCurrentSource()
+                assertCurrentDraft()
                 if (Number(affordable) < Number(values.amount)) {
                     revise(affordable, DEPOSIT_FEE_ADJUSTMENT_MESSAGE)
                 }
-                // Only accepted candidates can keep a fee floor without an expiry.
-                recordDepositGasFloor(floor)
             }
             setPresetCreated(true)
+            if (depositGas) {
+                recordDepositGasFloor({ scope: floorScope, gas: depositGas })
+            }
             return created
         }
         return createSwapAttempt(confirmAndCreate, hooks).finally(() => {
+            if (generation !== submittedDraftGeneration.current) return
             presetPreparation.current = false
             setPreparingPreset(false)
             setAmountPresetRevision(revision => revision + 1)
@@ -829,7 +856,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         setSubmitedFormValues,
         setQuoteLoading,
         setSwapModalOpen
-    }), [createSwap, syncAmountPresetDraft, canAdjustAmount, mutate, mutateDepositActions, setWalletActionExecuting, acquireWalletExecution, handleUpdateSwapid, markWalletExecutionStarted, startFreshSwapAttempt, recordDepositGasFloor, clearDepositGasFloor, watchApprovalTransaction, setSubmitedFormValues, reportWalletActionFeedback]);
+    }), [createSwap, syncAmountPresetDraft, canAdjustAmount, mutate, mutateDepositActions, setWalletActionExecuting, acquireWalletExecution, handleUpdateSwapid, setSwapViewMounted, markWalletExecutionStarted, startFreshSwapAttempt, recordDepositGasFloor, clearDepositGasFloor, watchApprovalTransaction, setSubmitedFormValues, reportWalletActionFeedback]);
 
     const stateValue = useMemo(() => ({
         gaslessAuthorization,

@@ -23,39 +23,61 @@ const token = { symbol: 'BTC', decimals: 8 }
 const network = { name: 'BITCOIN_MAINNET', type: NetworkType.Bitcoin, token }
 const unit = 1e8
 
-test('Bitcoin Max settles on a funded candidate across a stable input-count fee boundary', async t => {
-  const values = [4937, 5907, 6287, 6687, 6797, 7207, 7237, 7367, 7617, 7887]
+function mockBitcoinWallet(t, values, feeRate) {
   const balance = values.reduce((total, value) => total + value, 0) / unit
   const witness = Buffer.from('0014' + '11'.repeat(20), 'hex')
   const userAddress = address.fromOutputScript(witness, networks.bitcoin)
   const previous = new Transaction()
   previous.addInput(Buffer.alloc(32, 9), 0xffffffff)
   for (const value of values) previous.addOutput(witness, BigInt(value))
+  const fees = { fastestFee: feeRate, minimumFee: 1 }
   t.mock.method(axios, 'get', async url => {
-    if (url.endsWith('/fees/recommended')) return { data: { economyFee: 70, minimumFee: 1 } }
+    if (url.endsWith('/fees/recommended')) return { data: fees }
     if (url.endsWith('/utxo')) return { data: values.map((value, vout) => ({ txid: previous.getId(), vout, value })) }
     if (url.endsWith('/hex')) return { data: previous.toHex() }
     assert.fail('Unexpected request: ' + url)
   })
   const provider = new BitcoinGasProvider()
+  const estimateGas = amount => provider.getGas({ address: userAddress, network, token, amount })
   const params = {
     userAddress, depositAddress: 'bc1plxa9q77gz9r33g8pd4c2ygzezchjffuedtzdrkclyceseyw8v80qasmquf',
-    memo: bitcoinMemo('69420'), version: 'mainnet', feeRate: 70,
+    memo: bitcoinMemo('69420'), version: 'mainnet',
   }
+  return { balance, fees, estimateGas, params }
+}
+
+test('Bitcoin confirmation retains the fee buffer while the deposit memo is unknown', async t => {
+  const { balance, fees, estimateGas, params } = mockBitcoinWallet(t, [500000, 500000], 50)
+  const preset = { network, token, balance: { amount: balance }, limit: 1, estimateGas }
+  const reviewed = await amountPresets.calculatePresetAmount(preset)
+  assert.equal(reviewed, '0.00989494')
+
+  fees.fastestFee = 51
+  const actualDeposit = { ...params, memo: bitcoinMemo('22911311;') }
+  await assert.rejects(buildPsbt({ ...actualDeposit, amount: 989494 }), /Insufficient funds/)
+  const confirmed = await amountPresets.calculatePresetAmount({ ...preset, probeAmount: reviewed, preserveAmount: true })
+  assert.equal(confirmed, '0.00989283')
+  const { psbt } = await buildPsbt({ ...actualDeposit, amount: Math.round(Number(confirmed) * unit) })
+  assert.equal(psbt.inputCount, 2)
+})
+
+test('Bitcoin Max settles on a funded candidate across a stable input-count fee boundary', async t => {
+  const values = [4937, 5907, 6287, 6687, 6797, 7207, 7237, 7367, 7617, 7887]
+  const { balance, estimateGas, params } = mockBitcoinWallet(t, values, 70)
   const smaller = await buildPsbt({ ...params, amount: 12023 })
   const larger = await estimateBitcoinFees({ ...params, amount: 19092 })
   assert.equal(smaller.psbt.inputCount, 9)
   assert.ok(larger.requiredFee > smaller.requiredFee)
   await assert.rejects(buildPsbt({ ...params, amount: 19092 }), /Insufficient funds/)
 
-  for (const probeAmount of [undefined, '0.00012023', '0.00019092']) {
+  for (const probeAmount of [undefined, '0.00010000', '0.00012023', '0.00019092']) {
     const probes = []
     let gas
     const result = await amountPresets.calculatePresetAmount({
       network, token, balance: { amount: balance }, minimum: 10000 / unit, limit: 1, probeAmount,
       estimateGas: async amount => {
         probes.push(Math.round(amount * unit))
-        gas = await provider.getGas({ address: userAddress, network, token, amount })
+        gas = await estimateGas(amount)
         return gas
       },
     })

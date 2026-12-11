@@ -420,13 +420,13 @@ for (const [mode, amount, minimum, failedFee, failure] of [
     assert.deepEqual(state.announced, [])
     assert.equal(data.amountPresetLocked, false)
     const failedFloor = data.depositGasFloor
-    assert.equal(failedFloor.expiresAt, Date.now() + amountPresets.FAILED_GAS_FLOOR_TTL_MS)
+    assert.equal(failedFloor.expiresAt, Date.now() + amountPresets.DEPOSIT_GAS_FLOOR_TTL_MS)
 
     setDepositGas(0.0001)
     await act(() => assert.rejects(updates.createSwap(values, {}), failure))
     assert.equal(state.created.length, 1, 'immediate retries cannot create abandoned API swaps')
     assert.equal(data.depositGasFloor, failedFloor, 'a blocked retry must not extend the deadline')
-    await act(() => t.mock.timers.tick(amountPresets.FAILED_GAS_FLOOR_TTL_MS - 1))
+    await act(() => t.mock.timers.tick(amountPresets.DEPOSIT_GAS_FLOOR_TTL_MS - 1))
     assert.equal(data.depositGasFloor, failedFloor)
     await act(() => t.mock.timers.tick(1))
     assert.equal(data.depositGasFloor, undefined, 'expiry must publish state so live presets recalculate')
@@ -452,7 +452,7 @@ test('a discarded amount revision expires so lower balances can recover when fee
   assert.equal(data.swapBasicData.requested_amount, '0.0049')
   assert.deepEqual(state.announced, [])
   const discardedFloor = data.depositGasFloor
-  assert.equal(discardedFloor.expiresAt, Date.now() + amountPresets.FAILED_GAS_FLOOR_TTL_MS,
+  assert.equal(discardedFloor.expiresAt, Date.now() + amountPresets.DEPOSIT_GAS_FLOOR_TTL_MS,
     'a discarded candidate must retain its expiry')
   const revised = { ...values, amount: data.swapBasicData.requested_amount }
 
@@ -478,13 +478,51 @@ test('a discarded amount revision expires so lower balances can recover when fee
   assert.equal(data.depositGasFloor.expiresAt, undefined, 'the accepted swap keeps the fresh fee')
 })
 
+for (const abandon of ['close drawer', 'start fresh']) {
+  test(`an accepted swap's fee floor expires after ${abandon}`, async t => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
+    const limits = { min_amount: 0.004, max_amount: 2 }
+    await setDraft({ amount: '0.0049' })
+    state.prepare = createPresetPreparation({ token, balance: 0.01, gas: 0.0001, limits }).startPresetPreparation
+    setDepositGas(0.005)
+    await act(async () => {
+      const accepted = await updates.createSwap(values, {})
+      updates.setSwapId(accepted.swap.id)
+    })
+    await act(() => t.mock.timers.tick(60000))
+    assert.equal(data.depositGasFloor.gas.gas, 0.005)
+    assert.equal(data.depositGasFloor.expiresAt, undefined)
+
+    await act(() => {
+      if (abandon === 'close drawer') updates.setSwapViewMounted(false)
+      else updates.startFreshSwapAttempt()
+    })
+    const abandonedFloor = data.depositGasFloor
+    assert.equal(abandonedFloor.expiresAt, Date.now() + 60000)
+    await act(() => updates.setSwapId(undefined))
+    await setDraft({ amount: '0.0049' })
+    await act(() => updates.setSwapViewMounted(true))
+    state.prepare = createPresetPreparation({ token, balance: 0.007, gas: 0.0001, limits }).startPresetPreparation
+    setDepositGas(0.0001)
+    await act(() => assert.rejects(updates.createSwap(values, {}), /below the minimum swap amount/))
+    assert.equal(data.depositGasFloor, abandonedFloor)
+    assert.equal(state.created.length, 1)
+
+    await act(() => t.mock.timers.tick(60000))
+    assert.equal(data.depositGasFloor, undefined)
+    await act(() => updates.createSwap(values, {}))
+    assert.deepEqual(state.announced, ['created', 'created-2'])
+  })
+}
+
 test('a refreshed deposit fee replaces a failed floor without being cleared by its old deadline', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 })
   const scope = amountPresets.amountPresetGasFloorScope(values.amountPresetSource, network.name, token.symbol)
   const gas = { gas: 0.0012, token }
-  await act(() => updates.recordDepositGasFloor({ scope, gas, expiresAt: Date.now() + amountPresets.FAILED_GAS_FLOOR_TTL_MS }))
+  await act(() => updates.setSwapId('active-swap'))
+  await act(() => updates.recordDepositGasFloor({ scope, gas, expiresAt: Date.now() + amountPresets.DEPOSIT_GAS_FLOOR_TTL_MS }))
   await act(() => updates.recordDepositGasFloor({ scope, gas }))
-  await act(() => t.mock.timers.tick(amountPresets.FAILED_GAS_FLOOR_TTL_MS))
+  await act(() => t.mock.timers.tick(amountPresets.DEPOSIT_GAS_FLOOR_TTL_MS))
   assert.deepEqual(data.depositGasFloor, { scope, gas }, 'even an unchanged fee replaces the expiring observation')
 })
 
@@ -594,4 +632,47 @@ test('an account change during the deposit check cannot revise the draft or keep
   assert.equal(data.swapBasicData.requested_amount, '0.9')
   assert.ok(data.depositGasFloor.expiresAt, 'only the expiring observation for the previous account remains')
   assert.deepEqual(state.announced, [])
+})
+
+test('an old deposit estimate cannot revise a replacement manual draft on the same account', async () => {
+  const depositEstimate = Promise.withResolvers()
+  state.estimateDepositGas = () => depositEstimate.promise
+  state.preparation.resolve(values.amount)
+  state.verification.resolve('0.65')
+  let rejected
+  await act(() => { rejected = assert.rejects(updates.createSwap(values, {}), /transfer details changed/i) })
+  assert.equal(state.created.length, 1)
+  await act(() => updates.setSwapViewMounted(false))
+  await setDraft({ amountMode: 'manual', amount: '0.1', destination_address: 'new-destination' })
+  await act(() => updates.setSwapViewMounted(true))
+  await act(async () => {
+    depositEstimate.resolve({ gas: 0.2, token })
+    await rejected
+  })
+  assert.equal(data.swapBasicData.requested_amount, '0.1')
+  assert.equal(data.swapBasicData.destination_address, 'new-destination')
+  assert.equal(data.swapBasicData.amountMode, 'manual')
+  assert.equal(data.presetRevisionNotice, undefined)
+  assert.equal(data.depositGasFloor, undefined)
+  assert.deepEqual(state.announced, [])
+  assert.deepEqual(state.history, [])
+})
+
+test('a superseded preparation cannot release the next preset confirmation', async () => {
+  const oldAmount = state.preparation
+  let oldRejected
+  await act(() => { oldRejected = assert.rejects(updates.createSwap(values, {}), /transfer details changed/i) })
+  await setDraft({ amount: '0.7' })
+  state.preparation = Promise.withResolvers()
+  let currentAttempt
+  await act(() => { currentAttempt = updates.createSwap(values, {}) })
+
+  await act(async () => { oldAmount.resolve('0.6'); await oldRejected })
+  assert.equal(data.swapBasicData.requested_amount, '0.7')
+  assert.equal(data.amountPresetLocked, true)
+  assert.equal(updates.canAdjustAmount(), false)
+  assert.deepEqual(state.created, [])
+  await act(async () => { state.preparation.resolve('0.7'); await currentAttempt })
+  assert.deepEqual(state.created.map(request => request.amount), ['0.7'])
+  assert.deepEqual(state.announced, ['created'])
 })
