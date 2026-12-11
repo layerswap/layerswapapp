@@ -1,130 +1,125 @@
-import { useCallback, useEffect, useRef, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { useConfig, useConnection } from "wagmi"
-import { getConnection, getWalletClient, switchChain } from "wagmi/actions"
-import { isAddressEqual, type PublicClient } from "viem"
+import { useEffect, useRef, useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useConfig, useConnection, useConnections } from "wagmi"
+import { getConnection, getConnections, getWalletClient, switchChain } from "wagmi/actions"
+import { isAddressEqual, type Address, type PublicClient } from "viem"
 import { claimedAmount, readClaimBalance, submitClaim, verifyVault } from "@/lib/vaultatory/client"
-import { BASE_CHAIN_ID, USDC_ADDRESS } from "@/lib/vaultatory/contract"
+import { BASE_CHAIN_ID, USDC_ADDRESS, formatUsdc } from "@/lib/vaultatory/contract"
 import { claimErrorMessage } from "@/lib/vaultatory/errors"
 import { claimKey, clearPending, loadPending, savePending, type PendingClaim } from "@/lib/vaultatory/pending"
 import type { ClaimSettings } from "@/lib/vaultatory/settings"
+import { toast } from "@/components/ui/use-toast"
 
 type Transaction = PendingClaim & {
     status: "pending" | "confirmed" | "reverted" | "cancelled" | "unverified"
     amount?: bigint
 }
 
-export function useVaultatoryClaim(settings: ClaimSettings, client: PublicClient) {
+export function useVaultatoryClaim(settings: ClaimSettings | null, client: PublicClient, recipient?: Address) {
     const config = useConfig()
-    const connection = useConnection()
+    const defaultConnection = useConnection()
+    const connections = useConnections()
+    const wallet = recipient ? connections.find(item => item.accounts.some(address => isAddressEqual(address, recipient))) : undefined
+    const connection = recipient ? {
+        address: wallet && recipient,
+        chainId: wallet?.chainId,
+        connector: wallet?.connector,
+        status: wallet ? defaultConnection.status : "disconnected",
+    } : defaultConnection
     const account = connection.address
-    const key = account ? claimKey(settings.vault, account) : ""
-    const [transactions, setTransactions] = useState<Record<string, Transaction>>({})
-    const transaction = transactions[key]
-    const [restoredKey, setRestoredKey] = useState("")
+    const balanceAccount = recipient ?? account
+    const vault = settings?.vault
+    const key = vault && balanceAccount ? claimKey(vault, balanceAccount) : ""
+    const queryClient = useQueryClient()
     const [phase, setPhase] = useState<"checking" | "signing" | "switching" | null>(null)
     const busy = useRef(false)
-    const pendingKeys = useRef(new Set<string>())
     const mounted = useRef(true)
     useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
     const [problem, setProblem] = useState<{ key: string; text: string } | null>(null)
-    const [trackingProblem, setTrackingProblem] = useState<{ hash: string; text: string } | null>(null)
-    const [trackingAttempt, setTrackingAttempt] = useState(0)
+    useEffect(() => { setProblem(null) }, [key])
+    const { data: transaction } = useQuery<Transaction | null>({
+        queryKey: ["vaultatory-transaction", key], queryFn: () => null, enabled: false,
+        initialData: () => {
+            const pending = vault && balanceAccount ? loadPending(vault, balanceAccount) : null
+            return pending ? { ...pending, status: "pending" } : null
+        },
+    })
     const [storageWarning, setStorageWarning] = useState(false)
 
-    const verification = useQuery({
-        queryKey: ["vaultatory-verification", BASE_CHAIN_ID, settings.vault, USDC_ADDRESS, settings.rpcUrl],
-        queryFn: () => verifyVault(client, settings.vault),
-        staleTime: 30_000, retry: 1, refetchOnWindowFocus: "always",
-    })
-    const balance = useQuery({
-        queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings.vault, USDC_ADDRESS, account],
-        queryFn: () => readClaimBalance(client, settings.vault, account!),
-        enabled: !!account && verification.isSuccess,
-        refetchInterval: 15_000, refetchIntervalInBackground: false,
-        refetchOnWindowFocus: "always", staleTime: 0, retry: 1,
-    })
-    const refetchBalance = balance.refetch
-
-    useEffect(() => {
-        if (account) {
-            const pending = loadPending(settings.vault, account)
-            if (pending) {
-                pendingKeys.current.add(key)
-                setTransactions(previous => ({ ...previous, [key]: { ...pending, status: "pending" } }))
-            }
-        }
-        setRestoredKey(key)
-        setProblem(null)
-    }, [key, account, settings.vault])
-
-    const updateTransaction = useCallback((next: Transaction) => {
-        const nextKey = claimKey(next.vault, next.account)
+    function updateTransaction(next: Transaction) {
         if (next.status === "pending") {
-            pendingKeys.current.add(nextKey)
             setStorageWarning(!savePending(next))
         } else {
-            pendingKeys.current.delete(nextKey)
             clearPending(next.vault, next.account)
         }
-        setTransactions(previous => ({ ...previous, [nextKey]: next }))
-    }, [])
+        queryClient.setQueryData(["vaultatory-transaction", claimKey(next.vault, next.account)], next)
+    }
 
-    useEffect(() => {
-        if (!transaction || transaction.status !== "pending") return
-        let active = true
-        let replaced = false
-        setTrackingProblem(null)
-        client.waitForTransactionReceipt({
-            hash: transaction.hash, confirmations: 1, timeout: 120_000,
-            onReplaced: ({ reason, transaction: replacement }) => {
-                if (!active) return
-                replaced = true
-                updateTransaction({ ...transaction, hash: replacement.hash, status: reason === "cancelled" ? "cancelled" : "pending" })
-            },
-        }).then(receipt => {
-            if (!active || replaced) return
-            const amount = claimedAmount(receipt, transaction.vault, transaction.account)
+    const receipt = useQuery({
+        queryKey: ["vaultatory-receipt", BASE_CHAIN_ID, transaction?.hash],
+        enabled: transaction?.status === "pending", staleTime: Infinity, retry: false,
+        queryFn: async () => {
+            const pending = transaction!
+            const receipt = await client.waitForTransactionReceipt({
+                hash: pending.hash, confirmations: 1, timeout: 120_000,
+                onReplaced: ({ reason, transaction: replacement }) => {
+                    updateTransaction({ ...pending, hash: replacement.hash, status: reason === "cancelled" ? "cancelled" : "pending" })
+                },
+            })
+            const current = queryClient.getQueryData<Transaction>(["vaultatory-transaction", key])
+            if (current?.status !== "pending" || current.hash !== pending.hash) return null
+            const amount = claimedAmount(receipt, pending.vault, pending.account)
             updateTransaction({
-                ...transaction, hash: receipt.transactionHash,
+                ...pending, hash: receipt.transactionHash,
                 status: receipt.status === "reverted" ? "reverted" : amount === null ? "unverified" : "confirmed",
                 amount: amount ?? undefined,
             })
-            void refetchBalance()
-        }).catch(() => {
-            if (active && !replaced) setTrackingProblem({ hash: transaction.hash, text: "Confirmation is taking longer than expected. Check the transaction on BaseScan or retry checking." })
-        })
-        return () => { active = false }
-    }, [transaction, client, trackingAttempt, updateTransaction, refetchBalance])
+            if (receipt.status === "success" && amount !== null) toast({ title: "USDC claimed", description: `${formatUsdc(amount)} USDC sent on Base.` })
+            void queryClient.invalidateQueries({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, pending.vault] })
+            return receipt
+        },
+    })
 
+    const verification = useVaultVerification(client, settings)
+    const balance = useQuery({
+        queryKey: ["vaultatory-balance", BASE_CHAIN_ID, vault, USDC_ADDRESS, balanceAccount],
+        queryFn: () => readClaimBalance(client, vault!, balanceAccount!),
+        enabled: !!balanceAccount && verification.isSuccess,
+        refetchInterval: 15_000, refetchIntervalInBackground: false,
+        refetchOnWindowFocus: "always", staleTime: 0, retry: 1,
+    })
+    const canClaim = !!account && connection.status === "connected" && verification.isSuccess && balance.isSuccess && !balance.isFetching && balance.data > 0n && !phase && transaction?.status !== "pending"
     const refresh = async () => {
         setProblem(null)
+        if (!settings) return
         const result = await verification.refetch()
-        if (result.isSuccess && account) await balance.refetch()
+        if (result.isSuccess && balanceAccount) await balance.refetch()
     }
 
     const claim = async () => {
-        if (busy.current || !account || restoredKey !== key || pendingKeys.current.has(key) || transaction?.status === "pending"
-            || !verification.isSuccess || balance.isError || !balance.data || connection.chainId !== BASE_CHAIN_ID) return
+        if (!settings || !account || busy.current || !canClaim || connection.chainId !== BASE_CHAIN_ID) return
         busy.current = true
         setPhase("checking")
         setProblem(null)
         const connectorId = connection.connector?.uid
         try {
-            const wallet = await getWalletClient(config, { chainId: BASE_CHAIN_ID })
+            const wallet = await getWalletClient(config, { connector: connection.connector, account, chainId: BASE_CHAIN_ID })
             const hash = await submitClaim({
                 client, wallet, vault: settings.vault, account,
                 isCurrent: () => {
                     const current = getConnection(config)
-                    return mounted.current && !!current.address && current.status === "connected" && isAddressEqual(current.address, account)
-                        && current.chainId === BASE_CHAIN_ID && current.connector?.uid === connectorId
+                    const wallet = getConnections(config).find(item => item.connector.uid === connectorId)
+                    return mounted.current && current.status === "connected" && wallet?.chainId === BASE_CHAIN_ID
+                        && wallet.accounts.some(address => isAddressEqual(address, account))
+                        && (!!recipient || (current.chainId === BASE_CHAIN_ID && current.connector?.uid === connectorId
+                            && !!current.address && isAddressEqual(current.address, account)))
                 },
                 onSigning: () => setPhase("signing"),
             })
             updateTransaction({ version: 1, chainId: BASE_CHAIN_ID, vault: settings.vault, token: USDC_ADDRESS, account, hash, status: "pending" })
         } catch (error) {
             setProblem({ key, text: claimErrorMessage(error) })
-            void refetchBalance()
+            void balance.refetch()
         } finally {
             busy.current = false
             setPhase(null)
@@ -136,17 +131,24 @@ export function useVaultatoryClaim(settings: ClaimSettings, client: PublicClient
         busy.current = true
         setPhase("switching")
         setProblem(null)
-        try { await switchChain(config, { chainId: BASE_CHAIN_ID }) }
+        try { await switchChain(config, { connector: connection.connector, chainId: BASE_CHAIN_ID }) }
         catch (error) { setProblem({ key, text: claimErrorMessage(error) }) }
         finally { busy.current = false; setPhase(null) }
     }
 
     return {
-        connection, balance, verification, phase, transaction, storageWarning,
-        restoring: restoredKey !== key,
+        connection, balance, verification, phase, canClaim, transaction, storageWarning,
+        trackingError: receipt.isError ? "Confirmation is taking longer than expected. Check the transaction on BaseScan or retry checking." : null,
+        retryTracking: () => receipt.refetch(),
         error: problem?.key === key ? problem.text : null,
-        trackingError: trackingProblem?.hash === transaction?.hash ? trackingProblem?.text : null,
         refresh, claim, switchToBase,
-        retryTracking: () => setTrackingAttempt(value => value + 1),
     }
+}
+
+export function useVaultVerification(client: PublicClient, settings: ClaimSettings | null) {
+    return useQuery({
+        queryKey: ["vaultatory-verification", BASE_CHAIN_ID, settings?.vault, USDC_ADDRESS, settings?.rpcUrl],
+        queryFn: () => verifyVault(client, settings!.vault), enabled: !!settings,
+        staleTime: 30_000, retry: 1, refetchOnWindowFocus: "always",
+    })
 }

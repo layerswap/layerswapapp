@@ -5,7 +5,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader("Cache-Control", "private, no-store")
     try {
         const parts = req.query.path
-        if (!Array.isArray(parts) || parts[0] !== "organizations" || parts.some(p => !/^[A-Za-z0-9_-]+$/.test(p)))
+        if (!Array.isArray(parts) || !["organizations", "tracked-addresses"].includes(parts[0]) || parts.some(p => !/^[A-Za-z0-9_-]+$/.test(p)))
             return res.status(404).json({ error: "Not found" })
         const method = req.method || "GET"
         if (!["GET", "POST", "PUT", "DELETE", "PATCH"].includes(method)) return res.status(405).end()

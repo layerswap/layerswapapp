@@ -3,7 +3,8 @@ import { getAddress, isAddress, zeroAddress, type Address } from "viem"
 export interface ClaimSettings {
     vault: Address
     rpcUrl: string
-    projectId: string
+    // Only WalletConnect needs this; public reads and injected wallets do not.
+    projectId?: string
 }
 
 export function readClaimSettings(values: {
@@ -14,12 +15,12 @@ export function readClaimSettings(values: {
     const vault = values.vault?.trim()
     const rpcUrl = values.rpcUrl?.trim()
     const projectId = values.projectId?.trim()
-    if (!vault || !isAddress(vault) || vault.toLowerCase() === zeroAddress || !rpcUrl || !projectId) return null
+    if (!vault || !isAddress(vault) || vault.toLowerCase() === zeroAddress || !rpcUrl) return null
     try {
         const url = new URL(rpcUrl)
         const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
         if ((url.protocol !== "https:" && !(isLocal && url.protocol === "http:")) || url.username || url.password) return null
-        return { vault: getAddress(vault), rpcUrl, projectId }
+        return { vault: getAddress(vault), rpcUrl, projectId: projectId || undefined }
     } catch {
         return null
     }

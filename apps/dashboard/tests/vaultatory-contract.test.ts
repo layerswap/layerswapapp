@@ -79,7 +79,7 @@ describe("Vaultatory contract boundary", () => {
 })
 
 describe("precision, settings, and transaction storage", () => {
-    it.each([[0n, "0.000000"], [1n, "0.000001"], [125_500_000n, "125.500000"], [9007199254740993123456n, "9,007,199,254,740,993.123456"]])("formats %s without losing precision", (amount, formatted) => {
+    it.each([[0n, "0.00"], [1n, "<0.01"], [125_500_000n, "125.50"], [9007199254740993123456n, "9,007,199,254,740,993.12"]])("formats %s for display", (amount, formatted) => {
         expect(formatUsdc(amount as bigint)).toBe(formatted)
     })
     it("requires explicit browser-safe configuration", () => {
