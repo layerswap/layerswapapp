@@ -230,7 +230,7 @@ export type SwapBasicData = {
     amountPresetSource?: string
     amountPresetError?: string
     amountPresetPending?: boolean
-    amountPresetBalance?: number
+    amountPresetBalance?: bigint
     amountPresetGas?: GasWithToken
     source_network: Network,
     source_token: Token,

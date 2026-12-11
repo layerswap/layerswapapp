@@ -50,7 +50,7 @@ export const TokenInfoIcon = ({ item, route, className }: { item: Token, route: 
 };
 
 export const TokenTitleWithBalance = ({ item, route, tokenbalance, usdAmount }: TokenTitleWithBalanceProps) => {
-    const hasAmount = !!(tokenbalance && Number(tokenbalance?.amount) > 0 && Number(usdAmount) > 0);
+    const hasAmount = !!(tokenbalance?.amount && Number(usdAmount) > 0);
     return (
         <div className="flex items-center gap-2 justify-between w-full min-w-0">
             <div className="flex items-center gap-2 py-px min-w-0 flex-1 overflow-hidden">

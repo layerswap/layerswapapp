@@ -1,12 +1,12 @@
-import { formatUnits, isTestnetApi } from "@layerswap/utils";
-import { GasProvider, GasProps, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
+import { isTestnetApi, parseUnits } from "@layerswap/utils";
+import { GasProvider, GasProps, GasWithToken, NetworkType, LayerswapNetwork } from "@layerswap/widget-types";
 
 export class TronGasProvider implements GasProvider {
     supportsNetwork(network: LayerswapNetwork): boolean {
         return (network.type === NetworkType.Tron && !isTestnetApi())
     }
 
-    async getGas({ address, network, token }: GasProps): Promise<any> {
+    async getGas({ address, network, token }: GasProps): Promise<GasWithToken | undefined> {
 
         const { TronWeb } = await import('tronweb');
         const tronWeb = new TronWeb({ fullNode: network.node_url, solidityNode: network.node_url });
@@ -26,7 +26,7 @@ export class TronGasProvider implements GasProvider {
                 {},
                 [
                     { type: 'address', value: 'TWRdG7FoGpksQjpKjqvw2TENPDGaoxUJ8a' },
-                    { type: 'uint256', value: tronWeb.toBigNumber(0.5 * Math.pow(10, token.decimals)).toFixed() },
+                    { type: 'uint256', value: parseUnits('0.5', token.decimals).toString() },
                 ],
                 address,
             );
@@ -34,8 +34,8 @@ export class TronGasProvider implements GasProvider {
 
             if (!energyUsage) throw new Error('Failed to estimate energy usage');
 
-            const formatedGas = Number(formatUnits(BigInt(energyUsage * energyPrice), network.token?.decimals));
-            if (formatedGas) return { gas: formatedGas, token: network.token }
+            const gas = BigInt(energyUsage) * BigInt(energyPrice);
+            if (gas > 0n) return { gas, token: network.token }
         } catch (e) {
             throw new Error(e.message)
         }

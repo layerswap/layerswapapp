@@ -64,10 +64,17 @@ export const useStarknetStore = create<StarknetStoreState>()(
                     }
                 }),
             connectWallet: (wallet) => set((state) => {
-                if (state.connectedWallets.find(w => w.providerName === wallet.providerName && w.id === wallet.id && w.address === wallet.address)) {
-                    return state
+                const connectorId = wallet.metadata?.connectorId
+                if (!connectorId) return state
+                const isSameConnector = (w: Wallet) => w.metadata?.connectorId === connectorId
+                const wasActive = state.activeWalletAddress === state.starknetAccounts?.[connectorId]
+                return {
+                    connectedWallets: state.connectedWallets.some(isSameConnector)
+                        ? state.connectedWallets.map(w => isSameConnector(w) ? wallet : w)
+                        : [...state.connectedWallets, wallet],
+                    starknetAccounts: { ...state.starknetAccounts, [connectorId]: wallet.address },
+                    activeWalletAddress: wasActive ? wallet.address : state.activeWalletAddress,
                 }
-                return { connectedWallets: [...state.connectedWallets, wallet] }
             }),
 
             connectors: [],

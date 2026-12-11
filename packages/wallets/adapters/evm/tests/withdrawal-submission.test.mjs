@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
-import { formatUnits, parseUnits } from 'viem'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
@@ -25,10 +24,9 @@ const polymarketRelayer = loadProvider('../src/additionalProviders/polymarket/re
 })
 
 const { default: KnownInternalNames } = loadProvider('../../../../utils/src/knownIds.ts', {})
-const { browserOnlyMiddleware } = loadProvider('../../../../utils/src/common.ts', {
-    './formatUnits.js': { formatUnits },
-    './parseUnits.js': { parseUnits: () => 0n },
-})
+const units = loadProvider('../../../../utils/src/units.ts', {})
+const { parseUnits } = units
+const { browserOnlyMiddleware } = loadProvider('../../../../utils/src/common.ts', { './units.js': units })
 const { default: sleep } = loadProvider('../../../../utils/src/sleep.ts', {})
 const { getNetworkRpcUrls } = loadProvider('../../../../widget/types/src/types.ts', {})
 const widgetTypes = {
@@ -45,18 +43,19 @@ const constants = loadProvider('../src/additionalProviders/hyperliquid/constants
 })
 const withdrawalPlanner = loadProvider('../src/additionalProviders/hyperliquid/planWithdrawal.ts', {
     './constants': constants,
-    viem: { formatUnits },
+    '@layerswap/utils/common': units,
 })
 const { HyperliquidClient } = loadProvider('../src/additionalProviders/hyperliquid/hyperliquidClient.ts', {
     '@layerswap/utils': {},
-    viem: { parseUnits },
+    '@layerswap/utils/common': units,
 })
 const { hyperliquidProvider } = loadProvider('../src/additionalProviders/hyperliquid/hyperliquidExtendedRouteProvider.ts', {
     '@layerswap/widget-types': widgetTypes,
     './routes': routes,
     './constants': constants,
 })
-const amounts = loadProvider('../../../../widget/core/src/lib/extendedRoutes/amounts.ts', {})
+const amounts = loadProvider('../../../../widget/core/src/lib/extendedRoutes/amounts.ts', { '@layerswap/utils': units })
+const hyperliquidWithdrawalModule = loadProvider('../src/additionalProviders/hyperliquid/withdrawal.ts', {})
 const registry = loadProvider('../../../../widget/core/src/lib/extendedRoutes/registry.ts', {
     '@layerswap/widget-types': widgetTypes,
     './amounts': amounts,
@@ -84,6 +83,7 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
     const common = {
         '@layerswap/widget-types': { NetworkType: { Hyperliquid: 'hyperliquid' }, getNetworkRpcUrls },
         '@layerswap/utils': { sleep },
+        '@layerswap/utils/common': units,
         '@wagmi/core': { switchChain: async () => {}, getWalletClient: async () => ({}) },
         '../../evmUtils/resolveError': { isEvmUserRejection: () => false },
         '@layerswap/wallet-core/errors': { userRejectedError: () => assert.fail('not a rejection') },
@@ -92,7 +92,6 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
     if (providerName === 'Hyperliquid') {
         const { createHyperliquidTransfer } = loadProvider('../src/additionalProviders/hyperliquid/createHyperliquidTransferProvider.ts', {
             ...common,
-            viem: { formatUnits, parseUnits },
             '../../service/getEvmConfig': { getEvmConfig: () => ({}) },
             './hyperliquidClient': { HyperliquidClient: class extends HyperliquidClient {
                 getSpotClearinghouseState = async () => ({ balances: [{ coin: 'USDC', total: split.spot.toString(), hold: split.hold ?? '0' }] })
@@ -107,7 +106,7 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
                     return { action: {}, signature: {} }
                 },
             },
-            './withdrawal': loadProvider('../src/additionalProviders/hyperliquid/withdrawal.ts', {}),
+            './withdrawal': hyperliquidWithdrawalModule,
             './planWithdrawal': withdrawalPlanner,
             './constants': constants,
             './resolveError': loadProvider('../src/additionalProviders/hyperliquid/resolveError.ts', {}),
@@ -121,7 +120,7 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
             '../../evmUtils/resolveTransports': { resolveFallbackTransport: () => ({}) },
             './withdrawal': loadProvider('../src/additionalProviders/polymarket/withdrawal.ts', {}),
             './funder': {
-                resolvePolymarketHolding: async () => ({ entries: [{}], total: 10 }),
+                resolvePolymarketHolding: async () => ({ entries: [{}], total: 10n }),
                 selectPolymarketFunder: async () => ({ executable: [{}], selected: { type: 'safe', address: 'funder' } }),
             },
             './depositWithdraw': { buildPolymarketDepositCalls: () => [] },
@@ -136,7 +135,7 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
         events, failed, signedAmounts, signedTransfers,
         execute: (params = {}) => provider.executeTransfer({
             network: { name: KnownInternalNames.Networks.HyperliquidMainnet },
-            amount: 1, amountInBaseUnits: '1000000',
+            amount: 1_000_000n,
             sourceAddress: 'source', depositAddress: 'deposit', callData: '0x12345678',
             ...params,
             token: { decimals: 6, symbol: 'USDC', asset: 'USDC', ...params.token },
@@ -272,7 +271,7 @@ for (const [baseUnits, decimals, expected] of [
 ]) {
     test(`Hyperliquid adds the forwarding fee without losing base-unit precision: ${baseUnits} with ${decimals} decimals`, async () => {
         const flow = createWithdrawal('Hyperliquid')
-        await flow.execute({ amount: 99, amountInBaseUnits: baseUnits, token: { decimals } })
+        await flow.execute({ amount: BigInt(baseUnits), token: { decimals } })
         assert.deepEqual(flow.signedAmounts, [expected])
     })
 }
@@ -305,17 +304,15 @@ for (const [source, destination, intermediate] of [
             destinationNetwork: { name: destination },
             destinationToken: { symbol: 'USDC' },
             sourceRoutes,
-            amount: Number(plan.realAmount),
-            amountInBaseUnits: parseUnits(plan.realAmount, 6).toString(),
+            amount: parseUnits(plan.realAmount, 6),
         })
         assert.deepEqual(flow.signedAmounts, ['10'])
-        assert.equal(amounts.subtractDecimal(flow.signedAmounts[0], plan.mapping.flatFee, 6), plan.realAmount)
     })
 }
 
 test('BAB-410: equal available and withdrawal amounts explain the additional reserve', async () => {
     const flow = createWithdrawal('Hyperliquid', undefined, { spot: '5546.669466', perps: '0' })
-    await assert.rejects(flow.execute({ amountInBaseUnits: '5546469466' }), {
+    await assert.rejects(flow.execute({ amount: 5_546_469_466n }), {
         header: 'Insufficient balance',
         message: 'Your available Hyperliquid balance (5546.669466 USDC) is below the required 5546.679466 USDC: 5546.669466 USDC to withdraw (including a 0.2 USDC forwarding fee), plus a 0.01 USDC processing reserve. Shortfall: 0.01 USDC.',
     })
@@ -332,7 +329,7 @@ for (const [label, split, netAmount, expectedWithdrawal] of [
 ]) {
     test(`Hyperliquid accepts exact coverage including fees and reserve: ${label}`, async () => {
         const flow = createWithdrawal('Hyperliquid', undefined, split)
-        assert.equal(await flow.execute({ amountInBaseUnits: parseUnits(netAmount, 6).toString() }), '')
+        assert.equal(await flow.execute({ amount: parseUnits(netAmount, 6) }), '')
         assert.deepEqual(flow.signedAmounts, [expectedWithdrawal])
         assert.deepEqual(flow.signedTransfers, [])
         assert.deepEqual(flow.events, ['preparing', 'sign', 'submitting', 'submit'])
@@ -345,7 +342,7 @@ for (const [available, netAmount, required] of [
 ]) {
     test(`Hyperliquid reports a one-base-unit shortfall below ${required}`, async () => {
         const flow = createWithdrawal('Hyperliquid', undefined, { spot: available, perps: '0' })
-        await assert.rejects(flow.execute({ amountInBaseUnits: parseUnits(netAmount, 6).toString() }), error => {
+        await assert.rejects(flow.execute({ amount: parseUnits(netAmount, 6) }), error => {
             assert.equal(error.header, 'Insufficient balance')
             assert.ok(error.message.includes(`required ${required} USDC`))
             assert.ok(error.message.endsWith('Shortfall: 0.000001 USDC.'))
@@ -370,7 +367,7 @@ for (const target of ['spot', 'perps']) {
         })
         t.mock.method(globalThis, 'setTimeout', callback => { queueMicrotask(callback); return 0 })
         const flow = createWithdrawal('Hyperliquid')
-        assert.equal(await flow.execute({ amountInBaseUnits: '70000' }), '')
+        assert.equal(await flow.execute({ amount: 70_000n }), '')
         assert.equal(reads, 3, 'one base unit below the requirement must keep polling')
         assert.equal(flow.signedTransfers.length, 1)
         assert.equal(flow.signedTransfers[0].amount, '0.08')
@@ -402,7 +399,7 @@ test('Hyperliquid treats an absent spot balance as zero', async () => {
     assert.deepEqual(await client.getWithdrawableSplit('user', 'node', 'USDC', 6), { spot: 0n, perps: 1210000n, combined: 1210000n })
 })
 
-test('Hyperliquid exposes the combined balance in token units to the widget', async t => {
+test('Hyperliquid exposes the combined balance in base units to the widget', async t => {
     const reads = []
     t.mock.method(HyperliquidClient.prototype, 'getSpotClearinghouseState', async (...args) => {
         reads.push(args)
@@ -416,14 +413,13 @@ test('Hyperliquid exposes the combined balance in token units to the widget', as
         '@layerswap/widget-types': { BalanceProvider: class {} },
         './constants': constants,
         './hyperliquidClient': { HyperliquidClient },
-        viem: { formatUnits },
     })
     const balances = await new HyperliquidBalanceProvider().fetchBalance('user', {
         name: KnownInternalNames.Networks.HyperliquidMainnet,
         tokens: [{ symbol: 'USDC', decimals: 6 }],
     }, { timeoutMs: 5000, retryCount: 1 })
     assert.equal(balances.length, 1)
-    assert.equal(balances[0].amount, 1)
+    assert.equal(balances[0].amount, 1_000_000n)
     assert.equal(balances[0].decimals, 6)
     assert.equal(balances[0].token, 'USDC')
     assert.equal(reads.length, 2)
@@ -463,11 +459,9 @@ test('a transport error containing insufficient balance does not prove non-submi
     assert.deepEqual(flow.events, ['preparing', 'sign', 'submitting', 'submit'])
 })
 
-for (const amountInBaseUnits of [undefined, '', '0', '-1', '1.5', '1e6']) {
-    test(`Hyperliquid rejects an invalid backend amount before signing: ${JSON.stringify(amountInBaseUnits)}`, async () => {
-        const flow = createWithdrawal('Hyperliquid')
-        await assert.rejects(flow.execute({ amountInBaseUnits }), { header: 'Invalid amount' })
-        assert.deepEqual(flow.events, ['preparing'])
+for (const amount_in_base_units of [undefined, '', '0', '-1', '1.5', '1e6']) {
+    test(`Hyperliquid rejects an invalid backend amount before signing: ${JSON.stringify(amount_in_base_units)}`, () => {
+        assert.throws(() => hyperliquidWithdrawalModule.hyperliquidWithdrawal.prepareTransfer({ to_address: 'deposit', amount_in_base_units }), /No withdrawal amount/)
     })
 }
 

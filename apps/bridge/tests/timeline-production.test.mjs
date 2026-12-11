@@ -6,6 +6,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
 import ts from 'typescript';
+import { utils, widgetTypes } from './helpers/utils.mjs';
 
 const require = createRequire(import.meta.url);
 const core = new URL('../../../packages/widget/core/src/', import.meta.url);
@@ -69,17 +70,11 @@ function loadSource(path, imports = {}) {
         if (name === '@/lib/resolvers/resolverService') return {};
         if (name === '@/hooks/useClientLayoutEffect') return { useClientLayoutEffect: React.useLayoutEffect };
         if (name === '@/lib/amountPresets') return loadSource('lib/amountPresets.ts', {
-            '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
-            '@/components/Input/Amount/helpers': loadSource('components/Input/Amount/helpers.ts', {
-                '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
-                '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
-            }),
-            '@layerswap/utils': {
-                ...loadSource('../../../utils/src/truncateDecimals.ts'),
-                ...loadSource('../../../utils/src/environment.ts'),
-            },
-            '@layerswap/widget-types': loadSource('../../types/src/network.ts'),
+            '@/components/Input/Amount/helpers': loadSource('components/Input/Amount/helpers.ts'),
         });
+        if (name === '@/lib/gases/resolveGasBalanceBudget') return loadSource('lib/gases/resolveGasBalanceBudget.ts');
+        if (name === '@layerswap/utils') return utils;
+        if (name === '@layerswap/widget-types') return widgetTypes;
         // The send button's chain-switch helper is real logic, not presentation: load it
         // with the button's own lifecycle and rejection stubs instead of stubbing it away.
         if (name === './ensureSourceChain') {
@@ -111,10 +106,7 @@ function loadDepositActionPolling(api, stores, swapContext) {
 const withdraw = 'components/Pages/Swap/Withdraw/';
 const fees = 'components/Pages/Swap/Form/FeeDetails/';
 const gasless = loadSource('helpers/gasless.ts');
-const { browserOnlyMiddleware } = loadSource('../../../utils/src/common.ts', {
-    './formatUnits.js': { formatUnits: () => '' },
-    './parseUnits.js': { parseUnits: () => 0n },
-});
+const { browserOnlyMiddleware } = utils;
 const { resolveSwapFlow } = loadSource('components/utils/resolveSwapFlow.ts');
 const addressModule = loadSource('../../../utils/src/address/Address.ts', {
     './validator': { isValidAddress: () => false },
@@ -421,14 +413,14 @@ test('compact quote controls retain their nodes and cached values without gas or
     });
     balanceStore.useBalanceStore.setState({ balances: {
         [balanceStore.getKey(account.address, network.name)]: {
-            status: 'success', data: { balances: [{ network: network.name, token: token.symbol, amount: 1 }] },
+            status: 'success', data: { balances: [{ network: network.name, token: token.symbol, decimals: 18, amount: 10n ** 18n }] },
         },
     } });
     const gasHook = loadSource('lib/gases/useSWRGas.tsx', {
         swr: { default: useSWR },
         '../../stores/balanceStore': balanceStore,
         '../resolvers/resolverService': { resolverService: { getGasResolver: () => ({
-            getGas: async args => { requests.push(args); return { gas: 0.01, token: { asset: 'ETH' } }; },
+            getGas: async args => { requests.push(args); return { gas: 10n ** 16n, token: { asset: 'ETH', decimals: 18 } }; },
         }) } },
     });
     const nftHook = loadSource('lib/nft/useSWRNftBalance.tsx', {
@@ -515,7 +507,7 @@ test('compact quote controls retain their nodes and cached values without gas or
         await act(async () => root.render(view(false)));
         await act(async () => container.querySelector('[data-page2-quote-disclosure]').click());
         assert.equal(requests.length, 1, 'gas controls share one estimate for the quote amount');
-        assert.equal(requests[0].amount, 1);
+        assert.equal(requests[0].amount, 10n ** 18n);
         assert.ok(nftRequests.length > 0, 'expanded quotes request NFT eligibility');
         const nftRequestsBeforeCollapse = nftRequests.length;
         const gasNode = container.querySelector('[data-gas]');
@@ -580,7 +572,7 @@ function createSwapHistoryHarness(fetcher, { onCreate, selectedAccount } = {}) {
         '@/lib/apiClients/layerSwapApiClient': api,
         '@/components/utils/resolveSwapPhase': phases,
         '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
-        '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+        '@layerswap/utils': utils,
         './TransferStatusHeader': loadSource(`${withdraw}Presentation/TransferStatusHeader.tsx`, {
             ...motion,
             './StepText': { stepTextTransition: {} },
@@ -610,7 +602,7 @@ function createSwapHistoryHarness(fetcher, { onCreate, selectedAccount } = {}) {
         '@/Models/RangeError': rangeErrors,
         '@layerswap/utils': {
             ...shared['@layerswap/utils'],
-            ...loadSource('../../../utils/src/explorerUrl.ts'),
+            ...utils,
             shortenString: value => value,
         },
         'lucide-react': { CircleCheck: empty, Undo2: empty },
@@ -646,6 +638,7 @@ function createSwapHistoryHarness(fetcher, { onCreate, selectedAccount } = {}) {
         '@layerswap/widget-types': widgetTypes,
         '@/components/utils/formatTokenAmount': loadSource('components/utils/formatTokenAmount.ts'),
         '@/helpers/depository': { shouldUseDepository: () => false },
+        '@/helpers/requestedAmount': loadSource('helpers/requestedAmount.ts'),
         '@/helpers/swapProgress': loadSource('helpers/swapProgress.ts', {
             '@layerswap/widget-types': widgetTypes,
             '@/lib/apiClients/layerSwapApiClient': api,
@@ -1148,7 +1141,7 @@ for (const failure of ['rejected', 'failed']) {
         const lifecycle = { lifecycleContextFromSwap: () => ({}), lifecycleErrorDetails: () => ({}) };
         const rejection = { isUserRejection: error => error?.code === 4001 };
         const execution = loadSource(`${withdraw}Wallet/Common/depositExecution.ts`, {
-            '@layerswap/utils': loadSource('../../../utils/src/explorerUrl.ts'),
+            '@layerswap/utils': utils,
             '@/helpers/gasless': gasless,
             '@layerswap/widget-types': { ActionMessageType: { TransactionExpired: 'TransactionExpired' } },
             '@/lib/apiClients/layerSwapApiClient': harness.api,
@@ -1171,8 +1164,8 @@ for (const failure of ['rejected', 'failed']) {
             '@/context/settings': { useInitialSettings: () => ({}), useSettingsState: () => ({ networks: [formRoute], sourceRoutes: [formRoute], destinationRoutes: [formRoute] }) },
             '@/lib/swapLifecycle': lifecycle,
             '@/hooks/useTransferBlocked': { useTransferBlocked: noop },
-            '@/lib/balances/useBalance': { useBalance: () => ({ balances: [{ network: network.name, token: 'ETH', amount: 1, isNativeCurrency: true }] }) },
-            '@/lib/gases/useSWRGas': { default: () => ({ gasData: { gas: 0.01 } }) },
+            '@/lib/balances/useBalance': { useBalance: () => ({ balances: [{ network: network.name, token: 'ETH', decimals: 18, amount: 10n ** 18n, isNativeCurrency: true }] }) },
+            '@/lib/gases/useSWRGas': { default: () => ({ gasData: { gas: 10n ** 16n } }) },
         };
         const { SendTransactionButton } = loadSource(`${withdraw}Wallet/Common/buttons.tsx`, {
             ...walletRequestImports,
@@ -1206,19 +1199,14 @@ for (const failure of ['rejected', 'failed']) {
             '@/stores/swapTransactionStore': stores,
             '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
             '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
-            '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
             '@/helpers/gasless': gasless,
             '@/hooks/useIsGaslessActive': { useIsGaslessActive: () => false },
             '@/hooks/useSelectedSourceWallet': { useSelectedSourceWallet: () => undefined },
             '@/helpers/walletCapabilities': { getWalletCapabilities: () => undefined },
-            '@/components/utils/formatTokenAmount': { formatTokenAmount: value => String(value) },
-            '@/components/Input/Amount/helpers': loadSource('components/Input/Amount/helpers.ts', {
-                '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
-                '@/lib/gases/resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
-            }),
+            '@/components/Input/Amount/helpers': loadSource('components/Input/Amount/helpers.ts'),
             '@/components/Widget/Index': { Widget: { Footer: childrenOnly } },
             '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
-            '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({ minAllowedAmount: 0.001, maxAllowedAmount: 10 }) },
+            '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({ minAllowedAmount: 10n ** 15n, maxAllowedAmount: 10n ** 19n }) },
             '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: true }) },
             '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
             '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
@@ -1249,7 +1237,7 @@ for (const failure of ['rejected', 'failed']) {
                 React.createElement(harness.Provider, null, React.createElement(Screen)))));
             await act(async () => walletView.handleClick());
             assert.equal(walletRequests.length, 1, harness.state.swapError);
-            assert.equal(walletRequests[0].amount, 1);
+            assert.equal(walletRequests[0].amount, 10n ** 18n);
             assert.equal(harness.state.swapId, 'first', 'wallet failure retains the original attempt until inputs change');
             await act(async () => container.querySelector('button').click());
             assert.equal(formAmount, '0.9898');
@@ -1260,7 +1248,7 @@ for (const failure of ['rejected', 'failed']) {
             assert.equal(requests.length, 1);
             assert.equal(requests[0].amount, '0.9898');
             assert.equal(walletRequests.length, 2);
-            assert.equal(walletRequests[1].amount, 0.9898);
+            assert.equal(walletRequests[1].amount, 989_800_000_000_000_000n);
             assert.equal(walletRequests[1].swapId, 'replacement');
             assert.deepEqual(records, [['replacement', '0xpublished', 'wallet-transfer']]);
         } finally {

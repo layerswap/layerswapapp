@@ -23,7 +23,7 @@ const { transactionBuilder } = await import('../dist/esm/transferProvider/transa
 
 test('preparing an ordinary EVM transaction never waits for fee estimation or uses token fees as gas units', async () => {
     const tx = await transactionBuilder({
-        amount: '0.01', callData: '0x1234', depositAddress: '0x0000000000000000000000000000000000000002',
+        amount: 10000000000000000n, callData: '0x1234', depositAddress: '0x0000000000000000000000000000000000000002',
         selectedWallet: { address: '0x0000000000000000000000000000000000000001' }, network: { chain_id: '10' }, token: { decimals: 18 },
     })
     assert.equal(tx.gas, undefined)

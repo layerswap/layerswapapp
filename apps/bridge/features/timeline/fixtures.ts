@@ -2944,8 +2944,7 @@ export const scenarios: readonly TimelineScenario[] = [
                         manual: { ...manual(true).manual!, loading: true },
                         quoteUpdate: {
                             isBelowMin,
-                            minAllowedAmount: isBelowMin ? 200 : 5,
-                            maxAllowedAmount: isBelowMin ? 10000 : 50,
+                            limit: isBelowMin ? '200' : '50',
                         },
                     }),
                 ),

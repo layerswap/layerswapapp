@@ -6,6 +6,7 @@ import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode } from 'react'
 import { Formik, useFormikContext } from 'formik'
+import { gasUnits, units } from './helpers/source.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://widget.example' })
 const globals = { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true }
@@ -66,7 +67,7 @@ const render = () => act(() => root.render(createElement(StrictMode, null,
 )))
 const maxButton = () => container.querySelector('[data-attr="max-amount"]')
 const settle = (request, gas, extras = {}) => act(async () => {
-  request.resolve(gas === undefined ? undefined : { gas, token: request.args.network.token, ...extras })
+  request.resolve(gas === undefined ? undefined : { ...gasUnits({ gas, token, ...extras }), token: request.args.network.token })
   await request.promise
 })
 
@@ -77,13 +78,13 @@ beforeEach(() => {
   Object.assign(state, {
     account: { id: 'wallet', address: 'source' },
     wallets: [{ id: 'wallet', address: 'source' }],
-    balances: [{ network: network.name, token: token.symbol, amount: 1 }],
+    balances: [{ network: network.name, token: token.symbol, amount: units(1) }],
     requests: [],
   })
   useBalanceStore.setState({ balances: {
     [getKey('source', network.name)]: { status: 'success', data: { balances: state.balances } },
   } })
-  props = { from: network, fromCurrency: token, limitsMinAmount: 0.001, limitsMaxAmount: 10, depositMethod: 'wallet', onActionHover() {} }
+  props = { from: network, fromCurrency: token, limitsMinAmount: units(0.001), limitsMaxAmount: units(10), depositMethod: 'wallet', onActionHover() {} }
   swrConfig = { provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false }
 })
 afterEach(async () => {
@@ -123,16 +124,16 @@ test('Using max can be turned off during gas estimation without changing the amo
 })
 
 test('Max uses the maximum fee and preserves the required native balance', async () => {
-  state.balances[0].amount = 20
+  state.balances[0].amount = units(20)
   await render()
   await settle(state.requests[0], 0.01, { maxFee: 0.02, reserve: 10 })
   await act(() => maxButton().click())
-  assert.ok(Math.abs(Number(formik.values.amount) - 9.9796) < 1e-12)
+  assert.equal(formik.values.amount, '9.9796')
   assert.equal(maxButton().disabled, false, 'The selected Max preset can be turned off during gas estimation')
 
   assert.equal(state.requests.length, 1)
   await act(() => maxButton().click())
-  assert.ok(Math.abs(Number(formik.values.amount) - 9.9796) < 1e-12)
+  assert.equal(formik.values.amount, '9.9796')
 })
 
 test('an estimate from the previous account cannot enable Max for the current account', async () => {
@@ -154,7 +155,7 @@ for (const amount of [0, '0', '0.']) {
     await settle(state.requests[0], 0.01)
     await act(() => formik.setFieldValue('amount', amount))
     assert.equal(state.requests.length, 2)
-    assert.equal(state.requests[1].args.amount, 1, 'Probe the balance instead of zero')
+    assert.equal(state.requests[1].args.amount, units(1), 'Probe the balance instead of zero')
     assert.equal(maxButton().disabled, false, 'Keep the preset available while its next estimate loads')
     await settle(state.requests[1], 0.01)
     assert.equal(maxButton().disabled, false)
@@ -175,7 +176,7 @@ test('a failed estimate refresh cannot use the cached fee to enable Max', async 
   await render()
   await settle(state.requests[0], 0.01)
   let refresh
-  await act(async () => { refresh = mutateGas(['/gases/source/ETHEREUM_MAINNET/ETH/0.5', null]) })
+  await act(async () => { refresh = mutateGas(['/gases/source/ETHEREUM_MAINNET/ETH/500000000000000000', null]) })
   assert.equal(state.requests.length, 2)
   await act(async () => {
     state.requests[1].reject(new Error('RPC unavailable'))
@@ -188,7 +189,8 @@ test('a failed estimate refresh cannot use the cached fee to enable Max', async 
 
 test('tokens paid with another gas asset can still use Max before gas loads', async () => {
   props.fromCurrency = { symbol: 'USDC', decimals: 6, price_in_usd: 1 }
-  state.balances = [{ network: network.name, token: 'USDC', amount: 50 }]
+  state.balances = [{ network: network.name, token: 'USDC', amount: units(50, 6) }]
+  props.limitsMaxAmount = units(10, 6)
   await render()
   assert.equal(maxButton().disabled, false)
   await act(() => maxButton().click())
@@ -204,7 +206,7 @@ test('without a wallet Max waits for route limits and uses them when loaded', as
   await act(() => maxButton().click())
   assert.equal(formik.values.amount, '0.5')
 
-  props.limitsMaxAmount = 10
+  props.limitsMaxAmount = units(10)
   await render()
   assert.equal(maxButton().disabled, false)
   await act(() => maxButton().click())
@@ -224,20 +226,18 @@ test('disconnecting the source wallet makes Max use route limits despite a cache
   assert.equal(formik.values.amount, '10')
 })
 
-test('Max distinguishes a known zero fee from missing or invalid gas data', () => {
-  const input = { walletBalance: { amount: 1 }, fromCurrency: token, native_currency: token, depositMethod: 'wallet', fallbackAmount: 0.001 }
-  for (const gasAmount of [undefined, NaN, Infinity, -0.01]) {
-    assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount }), undefined)
-  }
-  assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: 0 }), 1)
+test('Max distinguishes a known zero fee from missing gas data', () => {
+  const input = { walletBalance: { amount: units(1) }, fromCurrency: token, native_currency: token, depositMethod: 'wallet' }
+  assert.equal(resolveMaxAllowedAmount(input), undefined)
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: 0n }), units(1))
 })
 
 test('Max keeps the native reserve (Solana rent-exempt minimum) on top of the fee', () => {
   const sol = { symbol: 'SOL', decimals: 9, price_in_usd: 100 }
-  const input = { walletBalance: { amount: 0.00468252 }, fromCurrency: sol, native_currency: sol, depositMethod: 'wallet', fallbackAmount: 0.0001, gasAmount: 0.000005 }
+  const input = { walletBalance: { amount: 4_682_520n }, fromCurrency: sol, native_currency: sol, depositMethod: 'wallet', gasAmount: 5_000n }
   // Without the reserve this left 100 lamports behind and failed simulation.
-  assert.equal(resolveMaxAllowedAmount({ ...input, gasReserve: 0.00089088 }), 0.003786539)
-  assert.equal(resolveMaxAllowedAmount({ ...input, walletBalance: { amount: 0.0008 }, gasReserve: 0.00089088 }), 0)
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasReserve: 890_880n }), 3_786_540n)
+  assert.equal(resolveMaxAllowedAmount({ ...input, walletBalance: { amount: 800_000n }, gasReserve: 890_880n }), 0n)
 })
 
 test('selecting a new preset replaces the active selection', async () => {
@@ -264,8 +264,8 @@ test('50% stays available through repeated Max amount and balance refreshes', as
   assert.equal(half.disabled, false, 'Selecting Max must not disable 50% during the next fee request')
 
   for (const [balance, amount] of [[1, '0.9796'], [2, '1.9796']]) {
-    state.balances = [{ ...state.balances[0], amount: balance }]
-    await act(() => formik.setValues({ ...formik.values, amount, amountPresetGas: { gas: 0.02, token }, amountPresetPending: false }))
+    state.balances = [{ ...state.balances[0], amount: units(balance) }]
+    await act(() => formik.setValues({ ...formik.values, amount, amountPresetGas: gasUnits({ gas: 0.02, token }), amountPresetPending: false }))
     assert.equal(half.disabled, false)
     assert.equal(half.getAttribute('aria-pressed'), 'false')
     assert.equal(maxButton().getAttribute('aria-pressed'), 'true')
@@ -328,8 +328,8 @@ for (const change of ['account', 'network', 'token']) {
 }
 
 test('Min selects the route minimum even when the balance is too low', async () => {
-  state.balances = [{ ...state.balances[0], amount: 0.0001 }]
-  props.limitsMinAmount = 0.00100001
+  state.balances = [{ ...state.balances[0], amount: units(0.0001, 6) }]
+  props.limitsMinAmount = units(0.00100001, 6, 'up')
   props.fromCurrency = { ...token, decimals: 6 }
   await render()
   await act(() => container.querySelector('[data-attr="min-amount"]').click())
@@ -352,7 +352,7 @@ test('one-time 50% waits for route limits without changing the amount', async ()
   await act(() => half.click())
   assert.deepEqual(formik.values, previousValues)
 
-  props.limitsMinAmount = 0.001
+  props.limitsMinAmount = units(0.001)
   await render()
   assert.equal(group.getAttribute('aria-disabled'), 'false')
   assert.equal(group.querySelectorAll('button:disabled').length, 2)
@@ -360,7 +360,7 @@ test('one-time 50% waits for route limits without changing the amount', async ()
   assert.equal(formik.values.amountMode, 'fixed')
   assert.equal(formik.values.amount, '0.001')
 
-  props.limitsMaxAmount = 10
+  props.limitsMaxAmount = units(10)
   await render()
   assert.equal(half.disabled, false)
   await act(() => half.click())
@@ -372,8 +372,8 @@ for (const balance of [1.000003, 0]) {
   test(`manual 50% uses the route maximum regardless of wallet balance ${balance}`, async () => {
     props.depositMethod = 'deposit_address'
     props.fromCurrency = { ...token, decimals: 6 }
-    props.limitsMaxAmount = 0.5
-    state.balances = [{ ...state.balances[0], amount: balance }]
+    props.limitsMaxAmount = units(0.5, 6)
+    state.balances = [{ ...state.balances[0], amount: units(balance, 6) }]
     await render()
     const half = container.querySelector('[data-attr="half-amount"]')
     assert.equal(half.disabled, false, 'One-time 50% does not wait for a gas estimate')

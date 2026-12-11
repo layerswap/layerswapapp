@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import * as widgetTypes from '@layerswap/widget-types'
+import { utils } from './helpers/source.mjs'
 import test from 'node:test'
 import ts from 'typescript'
 
@@ -17,6 +19,8 @@ function loadSource(path, imports = {}) {
         if (name === '../components/utils/resolveSwapFlow.js') return loadSource("../src/components/utils/resolveSwapFlow.ts");
         if (name === '../../helpers/depositActions.js') return loadSource('../src/helpers/depositActions.ts');
         if (name in imports) return imports[name]
+        if (name === '@layerswap/utils') return utils
+        if (name === '@layerswap/widget-types') return widgetTypes
         throw new Error(`Unexpected dependency: ${name}`)
     }, module, module.exports)
     return module.exports

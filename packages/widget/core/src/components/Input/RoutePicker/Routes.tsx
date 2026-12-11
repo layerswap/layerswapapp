@@ -1,5 +1,5 @@
 import { NetworkRoute, Token } from "@layerswap/widget-types";
-import { truncateDecimals } from "@layerswap/utils";
+import { displayUnits } from "@layerswap/utils";
 import { SelectItem } from "@/components/Select/Selector/SelectItem";
 import { ChevronDown, Info } from "lucide-react";
 import RoutePickerIcon from "@/components/Icons/RoutePickerPlaceholder";
@@ -10,7 +10,7 @@ import { getKey, useBalanceStore } from "@/stores/balanceStore";
 import { useSwapAccounts } from "@/context/swapAccounts";
 import { formatUsd } from "@/components/utils/formatUsdAmount";
 import { SwapDirection } from "@/components/Pages/Swap/Form/SwapFormValues";
-import { getTotalBalanceInUSD } from "@/helpers/balanceHelper";
+import { balanceToNumber, getTotalBalanceInUSD } from "@/helpers/balanceHelper";
 import { useMemo, memo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { TokenInfoIcon, TokenTitleWithBalance } from "./TokenTitleDetails";
@@ -54,8 +54,8 @@ export const NetworkTokenTitle = (props: NetworkTokenItemProps) => {
 
     const tokenbalance = hideBalances ? undefined : balances?.find(b => b.token === item.symbol)
 
-    const formatted_balance_amount = (tokenbalance?.amount || tokenbalance?.amount === 0) ? truncateDecimals(tokenbalance?.amount, item.precision) : ''
-    const usdAmount = (tokenbalance?.amount && item?.price_in_usd) ? item?.price_in_usd * tokenbalance?.amount : undefined;
+    const formatted_balance_amount = tokenbalance?.amount !== undefined ? displayUnits(tokenbalance.amount, item.decimals, item.precision) : ''
+    const usdAmount = (tokenbalance?.amount && item?.price_in_usd) ? item.price_in_usd * balanceToNumber(tokenbalance) : undefined;
 
     return <SelectItem.DetailedTitle
         title={<TokenTitleWithBalance
@@ -77,7 +77,7 @@ export const NetworkTokenTitle = (props: NetworkTokenItemProps) => {
         }
         secondaryLogoSrc={route.logo}
     >
-        {(tokenbalance && Number(tokenbalance?.amount) > 0) ? (
+        {tokenbalance?.amount ? (
             <span className="text-sm text-secondary-text text-right my-auto font-medium block">
                 <div className='text-xs leading-4 truncate'>
                     {formatted_balance_amount}
@@ -102,7 +102,7 @@ export const NetworkRouteSelectItemDisplay = (props: NetworkRouteItemProps) => {
     const selectedAccount = swapAccounts?.find(w => (direction == 'from' ? w.provider?.withdrawalSupportedNetworks : w.provider?.autofillSupportedNetworks)?.includes(item.name));
     const networkBalances = useBalance(hideBalances ? undefined : selectedAccount?.address, item)
     const totalInUSD = useMemo(() => (hideBalances ? undefined : networkBalances ? getTotalBalanceInUSD(networkBalances, item) : undefined), [networkBalances.balances, item, hideBalances])
-    const tokensWithBalance = hideBalances ? undefined : networkBalances.balances?.filter(b => b.amount && b.amount > 0)
+    const tokensWithBalance = hideBalances ? undefined : networkBalances.balances?.filter(b => b.amount && b.amount > 0n)
         ?.map(b => b.token);
     const filteredNetworkTokens = item?.tokens?.filter(token =>
         tokensWithBalance?.includes(token.symbol)
@@ -196,7 +196,7 @@ export const GroupedTokenHeader = ({
                     const networkRoute = route.route;
 
                     const balanceEntry = networkBalances[index]?.balances?.find(
-                        (b) => b.token === tokenSymbol && b.amount && b.amount >= 0
+                        (b) => b.token === tokenSymbol && b.amount && b.amount > 0n
                     );
 
                     return balanceEntry ? [networkRoute.name, networkRoute] as const : null;
@@ -216,7 +216,7 @@ export const GroupedTokenHeader = ({
             );
 
             if (!balanceEntry?.amount) return acc;
-            return { sum: acc.sum + balanceEntry.amount * price, hasVale: true };
+            return { sum: acc.sum + balanceToNumber(balanceEntry) * price, hasVale: true };
         }, { sum: 0, hasVale: false });
 
     const mainToken = tokens[0]?.route.token;

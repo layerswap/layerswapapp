@@ -48,10 +48,10 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
 const { state } = await import(rpcUrl)
 const { transactionBuilder } = await import('../dist/esm/transferProvider/transactionBuilder.js')
 const { EVMGasProvider } = await import('../dist/esm/gasProviders/evmGasProvider.js')
-const { createWalletClient, custom, parseUnits } = await import('viem')
+const { createWalletClient, custom } = await import('viem')
 const token = { symbol: 'MON', decimals: 18 }
 const params = {
-    amount: 1,
+    amount: 10n ** 18n,
     depositAddress: `0x${'12'.repeat(20)}`,
     selectedWallet: { address: `0x${'34'.repeat(20)}` },
     network: { name: 'MONAD_MAINNET', chain_id: '143', nodes: [], node_url: 'https://rpc.example', token },
@@ -108,10 +108,10 @@ test('gas quotes and submissions fall back to node_url when nodes is empty', asy
 test('exact deposit quotes budget the gas signed for the same recipient, calldata and value', async () => {
     state.estimateGas = args => args.value > 0n && args.data === '0x1234' && args.to === params.depositAddress ? 40_001n : 21_000n
     state.accountCode = `0xef0100${'78'.repeat(20)}`
-    const action = { ...params, callData: '0x1234', amountInBaseUnits: '1000000000000000001' }
+    const action = { ...params, callData: '0x1234', amount: 1_000_000_000_000_000_001n }
     const quote = await new EVMGasProvider().getGas({
         network: action.network, token: action.token, amount: action.amount,
-        amountInBaseUnits: action.amountInBaseUnits, callData: action.callData,
+        callData: action.callData,
         address: action.selectedWallet.address, recipientAddress: action.depositAddress,
     })
     assert.equal(state.estimate.to, action.depositAddress)
@@ -120,8 +120,8 @@ test('exact deposit quotes budget the gas signed for the same recipient, calldat
     const tx = await transactionBuilder(action)
     assert.equal(tx.gas, 43_002n)
     assert.equal(tx.value, 1_000_000_000_000_000_001n)
-    assert.equal(parseUnits(String(quote.maxFee), 18), tx.gas * tx.maxFeePerGas)
-    assert.equal(quote.reserve, 10)
+    assert.equal(quote.maxFee, tx.gas * tx.maxFeePerGas)
+    assert.equal(quote.reserve, 10n * 10n ** 18n)
 })
 
 test('exact token deposit quotes preserve server calldata and destination with zero native value', async () => {
@@ -134,7 +134,7 @@ test('exact token deposit quotes preserve server calldata and destination with z
     assert.equal(state.estimate.data, action.callData)
     assert.equal(state.estimate.value, 0n)
     const tx = await transactionBuilder(action)
-    assert.equal(parseUnits(String(quote.maxFee), 18), tx.gas * tx.maxFeePerGas)
+    assert.equal(quote.maxFee, tx.gas * tx.maxFeePerGas)
 })
 
 test('a reserve-violating delegated native action remains quotable without changing submission state', async () => {
@@ -145,15 +145,15 @@ test('a reserve-violating delegated native action remains quotable without chang
         if (balance - args.value < reserve) throw new Error('reserve balance violation')
         return 40_001n
     }
-    const action = { ...params, amount: 19, callData: '0x1234', amountInBaseUnits: '19000000000000000001' }
+    const action = { ...params, callData: '0x1234', amount: 19_000_000_000_000_000_001n }
     const quote = await new EVMGasProvider().getGas({
         network: action.network, token: action.token, amount: action.amount,
-        amountInBaseUnits: action.amountInBaseUnits, callData: action.callData,
+        callData: action.callData,
         address: action.selectedWallet.address, recipientAddress: action.depositAddress,
     })
     assert.ok(quote)
-    assert.equal(quote.reserve, 10)
-    assert.ok(quote.maxFee >= quote.gas && quote.gas > 0)
+    assert.equal(quote.reserve, 10n * 10n ** 18n)
+    assert.ok(quote.maxFee >= quote.gas && quote.gas > 0n)
     assert.equal(state.estimate.to, action.depositAddress)
     assert.equal(state.estimate.data, action.callData)
     assert.equal(state.estimate.value, 19_000_000_000_000_000_001n)
@@ -173,7 +173,7 @@ test('an affordable delegated native quote preserves the actual sender balance',
         ...params, address: params.selectedWallet.address,
         recipientAddress: params.depositAddress, callData: '',
     })
-    assert.equal(quote.reserve, 10)
+    assert.equal(quote.reserve, 10n * 10n ** 18n)
     assert.equal(state.balanceRequests, 1)
     assert.equal(state.estimate.stateOverride, undefined)
 })
@@ -200,7 +200,7 @@ test('Avalanche quotes apply the configured priority-fee floor and adjusted cap'
     state.fees = { maxFeePerGas: 122_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n }
     const network = { ...params.network, name: 'AVAX_MAINNET', chain_id: '43114' }
     const quote = await new EVMGasProvider().getGas({ ...params, network, address: params.selectedWallet.address })
-    assert.equal(parseUnits(String(quote.gas), 18), 22_515n * 122_500_000_000n)
+    assert.equal(quote.gas, 22_515n * 122_500_000_000n)
 })
 
 test('missing priority-fee estimates use the shared RPC fallback', async () => {
@@ -227,7 +227,7 @@ test('Optimism L1 fees serialize the same deposit payload as the execution estim
     // Oracle metadata alone enables the L1 data fee, not the operator fee.
     assert.equal(state.operatorEstimate, undefined)
     assert.deepEqual(state.nodes, [action.network.node_url])
-    assert.equal(parseUnits(String(quote.gas), 18), 22_515n * state.fees.maxFeePerGas + state.l1Fee)
+    assert.equal(quote.gas, 22_515n * state.fees.maxFeePerGas + state.l1Fee)
 })
 
 const bscAction = {
@@ -239,7 +239,7 @@ const bscAction = {
 
 const quoteAction = action => new EVMGasProvider().getGas({
     address: action.selectedWallet.address, network: action.network,
-    token: action.token, amount: action.amount, amountInBaseUnits: action.amountInBaseUnits,
+    token: action.token, amount: action.amount,
     recipientAddress: action.depositAddress, callData: action.callData,
 })
 
@@ -263,7 +263,7 @@ test('Ethereum quotes and submits a valid zero priority fee without requesting a
     const action = { ...bscAction, network: { ...bscAction.network, chain_id: '1' } }
     const quote = await quoteAction(action)
     const tx = await transactionBuilder(action)
-    assert.equal(parseUnits(String(quote.maxFee), 18), tx.gas * tx.maxFeePerGas)
+    assert.equal(quote.maxFee, tx.gas * tx.maxFeePerGas)
     assert.equal(tx.maxPriorityFeePerGas, 0n)
     assert.equal(state.priorityRequests, 0)
 })
@@ -274,10 +274,10 @@ test('BSC Max reserves and submits the same legacy price and buffered limit', as
     state.estimateGas = () => 22_615n
     // An unrelated 1559 cap must not affect a legacy quote or transaction.
     state.fees = { maxFeePerGas: 3_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n }
-    const quote = await quoteAction({ ...bscAction, amount: '0.000533814478846153' })
-    const fee = parseUnits(String(quote.maxFee), 18)
+    const quote = await quoteAction({ ...bscAction, amount: 533_814_478_846_153n })
+    const fee = quote.maxFee
     const bufferedFee = (fee * 102n + 99n) / 100n
-    const action = { ...bscAction, amount: '0', amountInBaseUnits: String(state.balance - bufferedFee) }
+    const action = { ...bscAction, amount: state.balance - bufferedFee }
     const tx = await transactionBuilder(action)
     assert.equal(tx.gas, 27_138n)
     assert.equal(tx.gasPrice, 50_000_000n)
@@ -293,10 +293,10 @@ test('Ethereum Max budgets the explicit EIP-1559 cap rather than wallet defaults
     state.estimateGas = () => 22_615n
     state.gasPrice = 100_000_000n
     state.fees = { maxFeePerGas: 355_992_205n, maxPriorityFeePerGas: 238_915_805n }
-    const action = { ...bscAction, network: { ...bscAction.network, name: 'ETHEREUM_MAINNET', chain_id: '1' }, amount: '0' }
+    const action = { ...bscAction, network: { ...bscAction.network, name: 'ETHEREUM_MAINNET', chain_id: '1' }, amount: 0n }
     const quote = await quoteAction(action)
-    const fee = parseUnits(String(quote.maxFee), 18)
-    const tx = await transactionBuilder({ ...action, amountInBaseUnits: String(state.balance - (fee * 102n + 99n) / 100n) })
+    const fee = quote.maxFee
+    const tx = await transactionBuilder({ ...action, amount: state.balance - (fee * 102n + 99n) / 100n })
     assert.equal(tx.gas, 27_138n)
     assert.equal(tx.maxFeePerGas, 355_992_205n)
     assert.equal(tx.maxPriorityFeePerGas, 238_915_805n)
@@ -306,12 +306,12 @@ test('Ethereum Max budgets the explicit EIP-1559 cap rather than wallet defaults
 })
 
 test('BSC passes a native amount the balance cannot cover with fees to the wallet unchanged', async () => {
-    const amount = '0.000533814478846153'
+    const amount = 533_814_478_846_153n
     state.balance = 534_967_843_846_153n
     state.gasPrice = 3_000_000_000n
     state.estimateGas = () => 22_615n
     const tx = await transactionBuilder({ ...bscAction, amount })
-    assert.equal(tx.value, parseUnits(amount, 18))
+    assert.equal(tx.value, amount)
     assert.ok(tx.value + tx.gas * tx.gasPrice > state.balance)
 })
 
@@ -319,14 +319,14 @@ test('a fee increase after the quote submits the fixed deposit amount with the c
     state.balance = 534_967_843_846_153n
     state.gasPrice = 50_000_000n
     state.estimateGas = () => 22_615n
-    const quote = await quoteAction({ ...bscAction, amount: '0' })
-    const fee = parseUnits(String(quote.maxFee), 18)
-    const amountInBaseUnits = String(state.balance - (fee * 102n + 99n) / 100n)
+    const quote = await quoteAction({ ...bscAction, amount: 0n })
+    const fee = quote.maxFee
+    const amount = state.balance - (fee * 102n + 99n) / 100n
     state.gasPrice = 3_000_000_000n
-    const tx = await transactionBuilder({ ...bscAction, amount: '0', amountInBaseUnits })
-    assert.equal(tx.value, BigInt(amountInBaseUnits))
+    const tx = await transactionBuilder({ ...bscAction, amount })
+    assert.equal(tx.value, amount)
     assert.equal(tx.gasPrice, 3_000_000_000n)
-    assert.equal(state.estimate.value, BigInt(amountInBaseUnits))
+    assert.equal(state.estimate.value, amount)
 })
 
 test('BSC refuses to silently return to wallet fees when its price is unavailable', async () => {
@@ -394,17 +394,17 @@ test('Base Max includes L1 and operator fees and passes the same execution budge
     state.fees = { maxFeePerGas: 20_000_000n, maxPriorityFeePerGas: 1_000_000n }
     state.l1Fee = 40_000_000_000n
     state.operatorFee = 10_000_000_000n
-    const quote = await quoteAction({ ...baseAction, amount: 0 })
-    const fee = parseUnits(quote.maxFee.toFixed(18), 18)
-    const amountInBaseUnits = String(state.balance - (fee * 102n + 99n) / 100n)
-    const tx = await transactionBuilder({ ...baseAction, amount: 0, amountInBaseUnits })
+    const quote = await quoteAction({ ...baseAction, amount: 0n })
+    const fee = quote.maxFee
+    const amount = state.balance - (fee * 102n + 99n) / 100n
+    const tx = await transactionBuilder({ ...baseAction, amount })
     assert.equal(tx.gas, 27_138n)
     assert.equal(tx.maxFeePerGas, 20_000_000n)
     assert.equal(fee, tx.gas * tx.maxFeePerGas + state.l1Fee + state.operatorFee)
     assert.deepEqual(state.operatorEstimate.args, [tx.gas])
     assert.ok(tx.value + fee <= state.balance)
     // Quoting the final amount hands the L1 estimator the exact submission payload.
-    await quoteAction({ ...baseAction, amount: 0, amountInBaseUnits })
+    await quoteAction({ ...baseAction, amount })
     assert.equal(state.l1Estimate.data, baseAction.callData)
     assert.equal(state.l1Estimate.to, tx.to)
     assert.equal(state.l1Estimate.value, tx.value)
@@ -423,9 +423,9 @@ for (const field of ['l1Error', 'operatorError']) {
 test('Base generic native quotes preserve the candidate value including sub-micro ETH amounts', async () => {
     const quote = await new EVMGasProvider().getGas({
         address: baseAction.selectedWallet.address, network: baseAction.network,
-        token: baseAction.token, amount: 1e-7,
+        token: baseAction.token, amount: 100_000_000_000n,
     })
-    assert.ok(quote.maxFee > 0)
+    assert.ok(quote.maxFee > 0n)
     assert.equal(state.l1Estimate.value, 100_000_000_000n)
     // Execution estimation keeps using the value-free placeholder.
     assert.equal(state.estimate.value, undefined)
@@ -435,7 +435,7 @@ test('Base generic native quotes preserve the candidate value including sub-micr
 test('Base preparation propagates the original RPC error', async () => {
     const timeout = Object.assign(new Error('Transport request timed out'), { name: 'TimeoutError' })
     state.estimateGas = () => { throw timeout }
-    await assert.rejects(transactionBuilder({ ...baseAction, amount: 0.0001476 }), error => error === timeout)
+    await assert.rejects(transactionBuilder({ ...baseAction, amount: 147_600_000_000_000n }), error => error === timeout)
 })
 
 test('Base Sepolia quotes and validates the same complete fee budget', async () => {
@@ -445,7 +445,7 @@ test('Base Sepolia quotes and validates the same complete fee budget', async () 
     assert.equal(tx.chainId, 84532)
     assert.equal(state.l1Estimate.chain.id, 84532)
     assert.equal(state.l1Estimate.gasPriceOracleAddress, action.network.metadata.evm_oracle_contract)
-    assert.equal(parseUnits(quote.maxFee.toFixed(18), 18), tx.gas * tx.maxFeePerGas + state.l1Fee)
+    assert.equal(quote.maxFee, tx.gas * tx.maxFeePerGas + state.l1Fee)
 })
 
 test('L1 estimation starts while execution estimation is still pending', async () => {
@@ -460,8 +460,8 @@ test('L1 estimation starts while execution estimation is still pending', async (
     assert.ok(await quote)
 })
 
-test('small native amounts use identical base units for exact quotes and submission', async () => {
-    const action = { ...baseAction, amount: 1e-7 }
+test('exact quotes and submission send the same native value', async () => {
+    const action = { ...baseAction, amount: 100_000_000_000n }
     const quote = await quoteAction(action)
     assert.ok(quote)
     const tx = await transactionBuilder(action)

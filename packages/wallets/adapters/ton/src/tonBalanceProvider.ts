@@ -1,4 +1,4 @@
-import { formatUnits, retryWithExponentialBackoff } from "@layerswap/utils";
+import { retryWithExponentialBackoff } from "@layerswap/utils";
 import { insertIfNotExists, LayerswapNetwork, LayerswapToken } from "@layerswap/widget-types";
 import { createTonClient } from "./client";
 import { BalanceProvider, TokenBalance } from "@layerswap/widget-types";
@@ -67,7 +67,7 @@ const getNativeAssetBalance = async ({ network, token, address, tonClient }: { n
     return ({
         network: network.name,
         token: token.symbol,
-        amount: Number(formatUnits(BigInt(tonBalance.toString()), Number(token?.decimals))),
+        amount: BigInt(tonBalance),
         request_time: new Date().toJSON(),
         decimals: Number(token?.decimals),
         isNativeCurrency: true,
@@ -97,7 +97,7 @@ const getJettonBalance = async ({ network, token, address, tonClient }: { networ
     const balance = {
         network: network.name,
         token: token.symbol,
-        amount: Number(formatUnits(BigInt(jettonBalance), token.decimals)),
+        amount: BigInt(jettonBalance),
         request_time: new Date().toJSON(),
         decimals: token.decimals,
         isNativeCurrency: false,

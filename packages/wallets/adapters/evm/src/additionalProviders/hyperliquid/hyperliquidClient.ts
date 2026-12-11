@@ -1,5 +1,5 @@
 import { fetchWithTimeout, retry } from "@layerswap/utils";
-import { parseUnits } from "viem";
+import { parseUnits } from "@layerswap/utils/common";
 
 interface ClearinghouseState {
     assetPositions: {
@@ -124,6 +124,7 @@ const getWithdrawableAmount = (total: string, hold: string, decimals: number): b
     if (![total, hold].every(value => typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value))) {
         throw new Error('Unable to read your Hyperliquid balance. Please try again.')
     }
+    if (total.startsWith('-')) return 0n
     const precision = Math.max(decimals, total.split('.')[1]?.length ?? 0, hold.split('.')[1]?.length ?? 0)
     const available = parseUnits(total, precision) - parseUnits(hold, precision)
     return available > 0n ? available / (10n ** BigInt(precision - decimals)) : 0n

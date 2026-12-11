@@ -6,6 +6,7 @@ import { QuoteReward, SwapQuote } from '@/lib/apiClients/layerSwapApiClient';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import useSWRNftBalance from '@/lib/nft/useSWRNftBalance';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
+import { baseUnitsToNumber, tryParseUnits } from '@layerswap/utils';
 import { Network } from '@layerswap/widget-types';
 import { FC, useState } from 'react';
 import { ManualQuoteView } from '../../Withdraw/Presentation/ManualQuoteView';
@@ -98,13 +99,13 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
         selectedSourceAccount?.address,
         values.from,
         values.fromAsset,
-        values.amount,
+        tryParseUnits(values.amount, values.fromAsset?.decimals ?? 18),
         wallet,
         { enabled, keepPreviousData: true },
     );
     const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
     const gasFeeInUsd =
-        gasData && gasTokenPriceInUsd ? gasData.gas * gasTokenPriceInUsd : null;
+        gasData && gasTokenPriceInUsd ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd : null;
     const averageCompletionTime = quote?.avg_completion_time;
 
     const gaslessEnabled = useGaslessPreferenceStore((s) => s.gaslessEnabled);

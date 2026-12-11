@@ -1,3 +1,5 @@
+import { displayUnits, formatUnits, tryParseUnits } from './units.js'
+
 export function isScientific(x: string | number | undefined): boolean {
     const s = String(x);
 
@@ -14,21 +16,9 @@ export function isScientific(x: string | number | undefined): boolean {
 /** Display formatter: truncates to `decimals` and adds thousands separators (returns a
  * localized string, e.g. "1,234.56"). Use for UI text, not for amount math. */
 export function truncateDecimals(value: number, decimals = 0): string {
-    if (value === 0) return '0';
-
-    const factor = Math.pow(10, decimals);
-    const truncated = Math.trunc(value * factor) / factor;
-
-    const formatted = isScientific(truncated)
-        ? (!isNaN(Number(truncated))
-            ? truncated.toFixed(decimals).replace(/\.?0+$/, '')
-            : '')
-        : truncated?.toString();
-
-    return Number(formatted).toLocaleString('en-US', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: decimals
-    });
+    const units = tryParseUnits(Math.abs(value), decimals)
+    if (units === undefined) return Number(value).toLocaleString('en-US')
+    return displayUnits(value < 0 ? -units : units, decimals)
 }
 
 /** Ceil to `decimals` (number in, number out). Values already representable at
@@ -42,23 +32,11 @@ export function ceilToDecimals(value: number, decimals: number): number {
     return Number((nearest + 1 / factor).toFixed(decimals));
 }
 
-/**
- * Amount floor: truncates a decimal string to `decimals` with no separators (returns a
- * plain string). String-based for the common case to avoid float precision loss, with a
- * numeric fallback for scientific notation. Use for on-chain/transfer amounts.
- */
+/** Truncates a decimal amount to `decimals`, without separators. An invalid amount is returned unchanged. */
 export function truncateToDecimals(value: string, decimals: number): string {
-    const v = value.trim()
-    if (/^\d+(\.\d+)?$/.test(v)) {
-        const [int, frac = ''] = v.split('.')
-        if (frac.length <= decimals) return v
-        const truncated = frac.slice(0, decimals)
-        return truncated.length ? `${int}.${truncated}` : int
-    }
-    const n = Number(v)
-    if (!Number.isFinite(n)) return v
-    const factor = 10 ** decimals
-    return (Math.floor(n * factor) / factor).toString()
+    const amount = value.trim()
+    const units = tryParseUnits(amount, decimals)
+    return units === undefined ? amount : formatUnits(units, decimals)
 }
 
 /** Numeric round to `decimals` (number in, number out). Non-finite inputs (e.g. Infinity

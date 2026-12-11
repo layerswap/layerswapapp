@@ -1,4 +1,5 @@
 import { wantsFrontendSwap } from '@/helpers/swapFlow';
+import { formatUnits, tryParseUnits } from '@layerswap/utils';
 import { useAsyncModal } from '@/context/asyncModal';
 import { getLimits, validDestinationAddress } from '@/hooks/useFee';
 import { SwapFormValues } from '../Form/SwapFormValues';
@@ -20,6 +21,7 @@ export async function handleLimitsUpdate(params: {
     const { minAllowedAmount, maxAllowedAmount } = await getLimits({
         sourceNetwork: swapValues.from?.name,
         sourceToken: swapValues.fromAsset?.symbol,
+        sourceDecimals: swapValues.fromAsset?.decimals,
         destinationNetwork: swapValues.to?.name,
         destinationToken: swapValues.toAsset?.symbol,
         useDepositAddress: swapValues.depositMethod == 'deposit_address',
@@ -36,7 +38,8 @@ export async function handleLimitsUpdate(params: {
         ),
     });
 
-    const requestedAmount = parseFloat(swapValues.amount || '0');
+    const decimals = swapValues.fromAsset?.decimals ?? 18;
+    const requestedAmount = tryParseUnits(swapValues.amount, decimals) ?? 0n;
 
     const belowMin =
         minAllowedAmount !== undefined && requestedAmount < minAllowedAmount;
@@ -48,17 +51,12 @@ export async function handleLimitsUpdate(params: {
         return;
     }
 
-    const newAmount = needsLimitConfirm
-        ? belowMin
-            ? minAllowedAmount!
-            : maxAllowedAmount!
-        : requestedAmount;
+    const limit = formatUnits(belowMin ? minAllowedAmount! : maxAllowedAmount!, decimals);
 
     const confirmed = await params.getConfirmation({
         content: (
             <QuoteUpdated
-                minAllowedAmount={minAllowedAmount}
-                maxAllowedAmount={maxAllowedAmount}
+                limit={limit}
                 isBelowMin={belowMin}
                 network={network?.display_name}
                 token={token?.asset}
@@ -72,7 +70,5 @@ export async function handleLimitsUpdate(params: {
         throw new Error('User cancelled the operation.');
     }
 
-    if (needsLimitConfirm) {
-        swapValues.amount = newAmount.toString();
-    }
+    swapValues.amount = limit;
 }

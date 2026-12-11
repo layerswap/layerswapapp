@@ -13,7 +13,7 @@ export function createBitcoinTransfer(): TransferProvider {
         },
 
         async executeTransfer(params: TransferProps): Promise<string> {
-            const { amount, amountInBaseUnits, callData, depositAddress, network } = params
+            const { amount, callData, depositAddress, network } = params
 
             if (!depositAddress) {
                 throw new Error("Deposit address not provided")
@@ -32,7 +32,6 @@ export function createBitcoinTransfer(): TransferProvider {
             try {
                 const txHash = await sendTransaction({
                     amount,
-                    amountInBaseUnits,
                     onWalletPrompt: params.onWalletPrompt,
                     depositAddress,
                     userAddress: params.selectedWallet.address,

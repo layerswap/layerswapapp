@@ -1,6 +1,4 @@
-import { formatUnits } from './formatUnits.js'
-
-export { parseUnits } from './parseUnits.js'
+export { baseUnitsToNumber, formatUnits, mulDivUp, parseUnits, tryParseUnits } from './units.js'
 
 export type StorageType = 'localStorage' | 'sessionStorage'
 
@@ -26,16 +24,6 @@ export function hexToBytes(hex: string): Uint8Array {
 
 export function sameBytes(left: Uint8Array | undefined, right: Uint8Array): boolean {
     return !!left && left.length === right.length && left.every((byte, index) => byte === right[index])
-}
-
-export function baseUnitsToNumber(value: bigint, decimals: number): number {
-    if (!Number.isSafeInteger(decimals) || decimals < 0) {
-        throw new RangeError('Decimals must be a non-negative safe integer')
-    }
-
-    const result = Number(formatUnits(value, decimals))
-    if (!Number.isFinite(result)) throw new RangeError('Base-unit value is outside the finite number range')
-    return result
 }
 
 export function classNames(...classes: (string | boolean | null | undefined)[]): string {

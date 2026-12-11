@@ -69,7 +69,8 @@ export function CallbackProvider({ children, callbacks }: CallbackProviderProps)
     const value = useMemo<CallbackContextValue>(() => {
         return {
             onTelemetry: event => { try { callbacks?.onTelemetry?.(event) } catch { /* optional telemetry */ } },
-            onFormChange: (formData: SwapFormValues) => { try { callbacks?.onFormChange?.(formData) } catch (error) { reportCallbackError(error) } },
+            // Preset balance and gas are internal, and their bigints would break hosts that JSON-serialize the form.
+            onFormChange: ({ amountPresetBalance, amountPresetGas, ...formData }: SwapFormValues) => { try { callbacks?.onFormChange?.(formData) } catch (error) { reportCallbackError(error) } },
             onSwapCreate: (swapData: SwapResponse) => {
                 backendStatuses.created(swapData.swap.id)
                 try { callbacks?.onSwapCreate?.(swapData) } catch (error) { reportCallbackError(error) }

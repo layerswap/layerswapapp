@@ -57,9 +57,7 @@ for (const shape of ['transfer', 'send_calls', 'completed-approval']) test(`${sh
     : shape === 'completed-approval' ? [{ step: 'approve', status: 'completed' }, publication] : [publication]
   const actions = resolveAtomicDepositActions(input)
   const { transactionBuilder } = loadAdapterSource('../../../wallets/adapters/evm/src/transferProvider/transactionBuilder.ts', {
-    './resolveEVMTransactionRequest': loadAdapterSource('../../../wallets/adapters/evm/src/transferProvider/resolveEVMTransactionRequest.ts', {
-      '../evmUtils/parseNativeAmount': loadAdapterSource('../../../wallets/adapters/evm/src/evmUtils/parseNativeAmount.ts', {}),
-    }),
+    './resolveEVMTransactionRequest': loadAdapterSource('../../../wallets/adapters/evm/src/transferProvider/resolveEVMTransactionRequest.ts', {}),
     '../gasProviders/resolveEVMTransactionGasParameters': { resolveEVMTransactionGasParameters: async () => undefined },
   })
   const transactions = [], receipts = [], catchups = [], walletRequests = []
@@ -112,8 +110,8 @@ for (const [callData, expectedMemo] of [[null, ''], [undefined, ''], ['', ''], [
         } }
         trx = { sendRawTransaction: async () => ({ result: true }) }
       } },
-      './transactionBuilder': { buildInitialTransaction: async ({ amountInWei }) => {
-        amounts.push(amountInWei)
+      './transactionBuilder': { buildInitialTransaction: async ({ amount }) => {
+        amounts.push(amount)
         return { txID: 'tron-hash' }
       } },
       './toTransferError': { toTransferError: error => error },
@@ -134,9 +132,7 @@ for (const [callData, expectedMemo] of [[null, ''], [undefined, ''], ['', ''], [
 for (const [callData, expectedData] of [[null, '0x'], [undefined, '0x'], ['', '0x'], ['0x1234', '0x1234']]) {
   test(`EVM normalizes deposit calldata ${JSON.stringify(callData)} at the adapter boundary`, async () => {
     const { transactionBuilder } = loadAdapterSource('../../../wallets/adapters/evm/src/transferProvider/transactionBuilder.ts', {
-      './resolveEVMTransactionRequest': loadAdapterSource('../../../wallets/adapters/evm/src/transferProvider/resolveEVMTransactionRequest.ts', {
-        '../evmUtils/parseNativeAmount': loadAdapterSource('../../../wallets/adapters/evm/src/evmUtils/parseNativeAmount.ts', {}),
-      }),
+      './resolveEVMTransactionRequest': loadAdapterSource('../../../wallets/adapters/evm/src/transferProvider/resolveEVMTransactionRequest.ts', {}),
       '../gasProviders/resolveEVMTransactionGasParameters': { resolveEVMTransactionGasParameters: async () => undefined },
     })
     const ctx = calldataContext(callData, { name: 'ETHEREUM_MAINNET', type: 'evm', chain_id: '1' })
@@ -196,7 +192,7 @@ for (const result of ['success', 'rejected', 'expired-again', 'refresh-failed', 
     t.after(widgetTelemetry.register(event => operations.push(event)))
     const ctx = {
       swapData: { id: 'swap-stellar', source_address: 'source', metadata: {} },
-      swapBasicData: { requested_amount: '1', source_network: { name: 'STELLAR_MAINNET' } },
+      swapBasicData: { requested_amount: '1', source_network: { name: 'STELLAR_MAINNET' }, source_token: { decimals: 6 } },
       depositActions: [action], selectedWallet: { providerName: 'Stellar', address: 'wallet-source' },
       sourceAddress: 'source', setActionStateText() {},
       setSwapTransaction: (...args) => published.push(args), onSuccess: () => { successes++ },
@@ -261,7 +257,7 @@ for (const [label, thrown, expected] of [
     const action = { type: 'transfer', amount: '1', to_address: 'deposit', from_address: 'source', call_data: 'calldata' }
     const ctx = {
       swapData: { id: 'swap-label', source_address: 'source', metadata: {} },
-      swapBasicData: { requested_amount: '1', source_network: { name: 'STARKNET_MAINNET' } },
+      swapBasicData: { requested_amount: '1', source_network: { name: 'STARKNET_MAINNET' }, source_token: { decimals: 6 } },
       depositActions: [action], selectedWallet: { providerName: 'Starknet', address: 'wallet-source' },
       sourceAddress: 'source', setActionStateText() {},
       setSwapTransaction: () => assert.fail('nothing is published'), onSuccess: () => assert.fail('no success'),
@@ -290,7 +286,7 @@ for (const hash of ['transaction-hash', '', undefined]) {
     t.after(widgetTelemetry.register(event => operations.push(event)))
     const ctx = {
       swapData: { id: 'swap-standard', metadata: {} },
-      swapBasicData: { requested_amount: '1', source_network: { name: 'ETHEREUM_MAINNET' } },
+      swapBasicData: { requested_amount: '1', source_network: { name: 'ETHEREUM_MAINNET' }, source_token: { decimals: 6 } },
       depositActions: [{ type: 'transfer', amount: '1', to_address: 'deposit' }],
       selectedWallet: { providerName: 'EVM', address: 'source' },
       setActionStateText() {},

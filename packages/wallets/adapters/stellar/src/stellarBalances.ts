@@ -1,5 +1,5 @@
 import type { LayerswapToken, TokenBalance, LayerswapNetworkWithTokens } from '@layerswap/widget-types'
-import { baseUnitsToNumber } from '@layerswap/utils/common'
+import { parseUnits } from '@layerswap/utils/common'
 import { resolveStellarAsset } from './stellarNetwork'
 
 type StellarBalanceLine = {
@@ -25,7 +25,7 @@ export function createStellarZeroBalance(
     return {
         network: network.name,
         token: token.symbol,
-        amount: 0,
+        amount: 0n,
         request_time: new Date().toJSON(),
         decimals: token.decimals,
         isNativeCurrency: asset.isNative(),
@@ -36,7 +36,7 @@ export function resolveStellarBalanceAmount(
     token: LayerswapToken,
     balances: readonly StellarBalanceLine[],
     reserve?: { account: StellarAccountReserveData, baseReserveInStroops: number },
-): number {
+): bigint {
     const asset = resolveStellarAsset(token)
     const line = asset.isNative()
         ? balances.find(balance => balance.asset_type === 'native')
@@ -45,20 +45,19 @@ export function resolveStellarBalanceAmount(
             && balance.asset_code === asset.getCode()
             && balance.asset_issuer === asset.getIssuer()
         ))
-    if (!line) return 0
+    if (!line) return 0n
     if (!asset.isNative() && line.is_authorized !== true) {
         throw new Error(`The ${token.symbol} trustline is not authorized`)
     }
 
-    let spendable = Number(line.balance) - Number(line.selling_liabilities ?? 0)
+    let spendable = parseUnits(line.balance, token.decimals) - parseUnits(line.selling_liabilities ?? 0, token.decimals)
     if (asset.isNative()) {
         if (!reserve) throw new Error('Stellar base reserve is unavailable')
         const { account, baseReserveInStroops } = reserve
         const reserveUnits = 2 + account.subentry_count + account.num_sponsoring - account.num_sponsored
-        spendable -= reserveUnits * baseUnitsToNumber(BigInt(baseReserveInStroops), token.decimals)
+        spendable -= BigInt(reserveUnits) * BigInt(baseReserveInStroops)
     }
-    if (!Number.isFinite(spendable)) throw new Error(`Horizon returned an invalid ${token.symbol} balance`)
-    return Math.max(0, spendable)
+    return spendable > 0n ? spendable : 0n
 }
 
 export function createUnfundedStellarBalances(

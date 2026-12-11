@@ -45,7 +45,6 @@ const fixtureUrl = moduleUrl(`
   export const Loader2 = () => null
   export const ErrorDisplay = () => null
   export const ICON_CLASSES_WARNING = ''
-  export const sleep = () => Promise.resolve()
   export const WalletMessageDetails = ({ children }) => children
   export const useAsyncModal = () => ({})
   export const useContractAddressStore = () => ({})
@@ -99,9 +98,6 @@ const formFixtures = ['/context/asyncModal', '/stores/contractAddressStore', '/h
   '/lib/generateSwapInitialValues', '/Common/Sceletons', '/Input/Address/ContractAddressNote',
   '/Input/Address/UrlAddressNote', '/validationError/ContractAddressValidationCache']
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
-  if (context.parentURL?.endsWith('/Presentation/walletProgress.js') && specifier === '@layerswap/utils') {
-    return nextResolve(specifier, context)
-  }
   if (specifier.endsWith('/AppSettings')) return { url: settingsUrl, shortCircuit: true }
   if (specifier.endsWith('/context/swap') && ['/TransferBlock.js', '/useSwapRetry.js', '/useResolvedSwapStatus.js', '/useDepositActionPolling.js'].some(path => context.parentURL?.endsWith(path))) {
     return { url: fixtureUrl, shortCircuit: true }
@@ -116,7 +112,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
     if (specifier.endsWith('/Buttons/submitButton')) return { url: buttonUrl, shortCircuit: true }
     if (specifier.endsWith('/hooks/useWallet')) return { url: moduleUrl(`import { state } from ${JSON.stringify(fixtureUrl)}; export default () => ({ wallets:[state.wallet], getProvider() {} })`), shortCircuit: true }
     if (specifier.endsWith('/lib/gases/useSWRGas')) return { url: moduleUrl('export default () => ({})'), shortCircuit: true }
-    if (fixtures.some(s => specifier.endsWith(s)) || ['@layerswap/utils', '@layerswap/ui-kit/internal', 'lucide-react'].includes(specifier)) return { url: fixtureUrl, shortCircuit: true }
+    if (fixtures.some(s => specifier.endsWith(s)) || ['@layerswap/ui-kit/internal', 'lucide-react'].includes(specifier)) return { url: fixtureUrl, shortCircuit: true }
   }
   if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
     const file = new URL(specifier + '.js', context.parentURL)
@@ -170,7 +166,7 @@ function DepositActionsSchedule() {
 }
 
 const basic = { requested_amount: '1', source_network: { name: 'A' }, destination_network: { name: 'B' },
-  source_token: { symbol: 'X', contract: '0xtoken', supports_gasless_deposit: true, gasless_standard: 'eip3009' }, destination_token: { symbol: 'Y' }, destination_address: 'destination', use_deposit_address: false }
+  source_token: { symbol: 'X', decimals: 18, contract: '0xtoken', supports_gasless_deposit: true, gasless_standard: 'eip3009' }, destination_token: { symbol: 'Y' }, destination_address: 'destination', use_deposit_address: false }
 let container, root, errors, lifecycle, swrConfig
 beforeEach(() => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)

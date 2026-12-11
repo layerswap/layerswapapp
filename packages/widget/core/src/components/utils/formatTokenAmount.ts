@@ -1,3 +1,5 @@
+import { formatUnits, parseUnits } from "@layerswap/utils";
+
 /** Format token amounts with adaptive decimals by default.
  *  Explicit precision returns ungrouped amounts for form values. */
 export function formatTokenAmount(value: number, precision?: number): string {
@@ -12,7 +14,7 @@ export function formatTokenAmount(value: number, precision?: number): string {
 }
 
 /** Token amount worth `usd`, truncated (not rounded) to `precision` decimals. */
-export function usdToTokenAmount(usd: number, priceInUsd: number, precision: number): number {
-    const factor = Math.pow(10, precision);
-    return Math.trunc((usd / priceInUsd) * factor) / factor;
+export function usdToTokenAmount(usd: number, priceInUsd: number, precision: number): string {
+    const price = parseUnits(priceInUsd, 18);
+    return price > 0n ? formatUnits(parseUnits(usd, 18) * 10n ** BigInt(precision) / price, precision) : '0';
 }

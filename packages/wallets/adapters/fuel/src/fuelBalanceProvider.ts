@@ -1,4 +1,4 @@
-import { retryWithExponentialBackoff, fetchWithTimeout, formatUnits } from "@layerswap/utils";
+import { retryWithExponentialBackoff, fetchWithTimeout } from "@layerswap/utils";
 import { BalanceProvider, NetworkType, TokenBalance } from "@layerswap/widget-types";
 
 type FuelBalancePage = {
@@ -98,7 +98,7 @@ export class FuelBalanceProvider extends BalanceProvider {
             const amount = assetId ? amountsByAsset.get(assetId) ?? 0n : undefined
             return {
                 network: network.name,
-                amount: amount === undefined ? undefined : Number(formatUnits(amount, token.decimals)),
+                amount,
                 decimals: token.decimals,
                 isNativeCurrency: network.token?.symbol === token.symbol,
                 token: token.symbol,

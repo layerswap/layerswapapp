@@ -14,7 +14,7 @@ import { ArrowUpDown } from "lucide-react";
 interface AmountFieldProps {
     fee: ReturnType<typeof useQuoteData>['quote'];
     quoteTokenPrices?: QuoteTokenPrices;
-    actionValue?: number;
+    actionValue?: string;
     actionValueUsd?: string;
     className?: string;
     showToggle?: boolean;
@@ -63,17 +63,17 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
     // --- USD mode display computations ---
 
     const actionValueAsUsd = useMemo(() => {
-        if (actionValue === undefined || actionValue <= 0)
+        if (!(Number(actionValue) > 0))
             return undefined;
         if (actionValueUsd) return actionValueUsd;
         if (!sourceCurrencyPriceInUsd) return undefined;
-        return (actionValue * sourceCurrencyPriceInUsd).toFixed(2).replace(/\.?0+$/, '');
+        return (Number(actionValue) * sourceCurrencyPriceInUsd).toFixed(2).replace(/\.?0+$/, '');
     }, [actionValue, actionValueUsd, sourceCurrencyPriceInUsd]);
 
     const actionValueAsToken = useMemo(() => {
-        if (actionValue === undefined || actionValue <= 0) return undefined;
+        if (!(Number(actionValue) > 0)) return undefined;
         const precision = fromCurrency?.precision || 6;
-        return truncateDecimals(actionValue, precision);
+        return truncateDecimals(Number(actionValue), precision);
     }, [actionValue, fromCurrency?.precision]);
 
     const formattedTokenAmount = useMemo(() => {
@@ -91,7 +91,7 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
         const suffix = suffixRef.current;
         if (!input || !suffix) return;
         const font = getFontFromElement(input);
-        const width = getTextWidth(actionValue?.toString() || amount || "0", font);
+        const width = getTextWidth(actionValue || amount || "0", font);
         suffix.style.left = `${width + 16}px`;
     }, [amount, requestedAmountInUsd, actionValue, isUsdMode]);
 

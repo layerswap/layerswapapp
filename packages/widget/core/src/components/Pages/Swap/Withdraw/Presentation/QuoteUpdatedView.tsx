@@ -2,8 +2,7 @@ import AlertIcon from '@/components/Icons/AlertIcon';
 import type { FC } from 'react';
 export interface QuoteUpdatedProps {
     isBelowMin?: boolean;
-    minAllowedAmount: number | undefined;
-    maxAllowedAmount: number | undefined;
+    limit: string;
     network: string | undefined;
     token: string | undefined;
 }
@@ -29,9 +28,7 @@ export const QuoteUpdated: FC<QuoteUpdatedProps> = (props) => {
                 <span>{props.network}</span>
                 <span> is </span>
                 <span>
-                    {props.isBelowMin
-                        ? props?.minAllowedAmount
-                        : props?.maxAllowedAmount}
+                    {props.limit}
                 </span>
                 <span>
                     {' '}

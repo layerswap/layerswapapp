@@ -29,7 +29,7 @@ type ExtendedDepositOption = {
     compatibleWallet?: Wallet;
     /** The `compatibleWallet`'s withdrawable balance on this source, in the source
      * token. `undefined` until the balance resolves. */
-    compatibleWalletBalance?: number;
+    compatibleWalletBalance?: bigint;
 };
 
 /**

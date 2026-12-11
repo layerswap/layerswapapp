@@ -4,7 +4,6 @@ import { Chain, PublicClient, erc20Abi } from "viem"
 import resolveChain from "../evmUtils/resolveChain"
 import BalanceGetterAbi from "../jsons/BALANCEGETTERABI.json"
 import { resolveFallbackTransport } from "../evmUtils/resolveTransports"
-import { toSafeBalanceNumber } from "./toSafeBalanceNumber"
 import { isEvmTokenNetwork } from "../constants"
 
 const nativeBalanceSkip = [4217, 42431]
@@ -102,12 +101,11 @@ export class EVMBalanceProvider extends BalanceProvider {
         const resolvedERC20Balances = network.tokens.filter(t => t.contract)?.map((token, index) => {
             const amount = balances[1][index]
 
-            if (amount >= 0) {
-                const formattedAmount = toSafeBalanceNumber(amount, token.decimals)
+            if (amount >= 0n) {
                 return {
                     network: network.name,
                     token: token.symbol,
-                    amount: formattedAmount,
+                    amount,
                     request_time: new Date().toJSON(),
                     decimals: token.decimals,
                     isNativeCurrency: false,
@@ -120,7 +118,7 @@ export class EVMBalanceProvider extends BalanceProvider {
         const nativeTokenResolvedBalance: TokenBalance | undefined = network.token?.decimals ? {
             network: network.name,
             token: network.token?.symbol,
-            amount: nativeTokenBalance >= 0 ? toSafeBalanceNumber(nativeTokenBalance, network.token?.decimals) : undefined,
+            amount: nativeTokenBalance >= 0n ? nativeTokenBalance : undefined,
             request_time: new Date().toJSON(),
             decimals: network.token?.decimals,
             isNativeCurrency: true,
@@ -144,7 +142,7 @@ export class EVMBalanceProvider extends BalanceProvider {
                 return {
                     network: network.name,
                     token: currency.symbol,
-                    amount: toSafeBalanceNumber(BigInt(d.result as string | number), currency.decimals),
+                    amount: BigInt(d.result as string | number),
                     request_time: new Date().toJSON(),
                     decimals: currency.decimals,
                     isNativeCurrency: false,
@@ -168,7 +166,7 @@ export class EVMBalanceProvider extends BalanceProvider {
         const nativeBalance: TokenBalance = {
             network: network.name,
             token: token.symbol,
-            amount: toSafeBalanceNumber((balanceData as GetBalanceReturnType).value, token.decimals),
+            amount: (balanceData as GetBalanceReturnType).value,
             request_time: new Date().toJSON(),
             decimals: token.decimals,
             isNativeCurrency: true,

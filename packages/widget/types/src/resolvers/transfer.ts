@@ -6,12 +6,12 @@ export type TransferProps = {
     network: LayerswapNetwork,
     token: LayerswapToken,
     callData: string
-    amountInBaseUnits?: string
     /** Called immediately before wallet signing; may throw to cancel the request. */
     onWalletPrompt?: () => void
     encodedArgs?: string[] | null
     depositAddress?: string
-    amount: number
+    /** Transfer amount in base units of `token`. */
+    amount: bigint
     swapId?: string
     userDestinationAddress?: string
     sequenceNumber?: number;
@@ -44,7 +44,6 @@ export type TransferProgress = { title: string; description?: string }
 export type WithdrawalAction = {
     to_address?: string
     call_data?: string | null
-    amount?: number
     amount_in_base_units?: string
     token?: LayerswapToken
 }
@@ -55,9 +54,9 @@ export type WalletWithdrawal = {
     displayName: string
     preparationLabel?: string
     amountDecimals?: (token: LayerswapToken) => number
-    prepareTransfer: (action: WithdrawalAction | undefined, amount: number) =>
+    prepareTransfer: (action: WithdrawalAction | undefined, amount: bigint) =>
         Pick<TransferProps, 'amount' | 'depositAddress' | 'callData'>
-        & Partial<Pick<TransferProps, 'amountInBaseUnits' | 'token'>>
+        & Partial<Pick<TransferProps, 'token'>>
 }
 
 export interface TransferProvider {

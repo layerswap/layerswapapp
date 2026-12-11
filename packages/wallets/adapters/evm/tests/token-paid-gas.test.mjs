@@ -11,7 +11,7 @@ const wallet = (alternateGasFees, chainId = 59144) => ({
     metadata: { capabilities: { [account]: { [chainId]: { atomic: 'unsupported', alternateGasFees } } } },
 })
 // 0.00002 ETH expected, 0.00006 ETH maximum: 0.06 / 0.18 USDC.
-const nativeGas = { gas: 0.00002, maxFee: 0.00006 }
+const nativeGas = { gas: 20_000_000_000_000n, maxFee: 60_000_000_000_000n }
 
 function client({ native = 0n, token = 100_000_000n } = {}) {
     const calls = []
@@ -23,14 +23,14 @@ function client({ native = 0n, token = 100_000_000n } = {}) {
 }
 
 const resolve = (overrides = {}) => resolveTokenPaidGas({
-    publicClient: client(), network, token: usdc, wallet: wallet(true), account, amount: 1, nativeGas, ...overrides,
+    publicClient: client(), network, token: usdc, wallet: wallet(true), account, amount: 1_000_000n, nativeGas, ...overrides,
 })
 
 test('prices the fee in the token when native funds fall short and the token covers amount and fee', async () => {
     const gas = await resolve()
     assert.equal(gas.token, usdc)
-    assert.ok(Math.abs(gas.gas - 0.06) < 1e-9)
-    assert.ok(Math.abs(gas.maxFee - 0.18) < 1e-9)
+    assert.equal(gas.gas, 60_000n)
+    assert.equal(gas.maxFee, 180_000n)
 })
 
 test('a global capability entry applies to the source chain', async () => {
@@ -38,8 +38,8 @@ test('a global capability entry applies to the source chain', async () => {
 })
 
 test('Max leaves no token for the fee, so the native fee stands', async () => {
-    assert.equal(await resolve({ amount: 100 }), undefined)
-    assert.equal((await resolve({ amount: 99.8 })).token, usdc)
+    assert.equal(await resolve({ amount: 99_820_001n }), undefined)
+    assert.equal((await resolve({ amount: 99_820_000n })).token, usdc)
 })
 
 test('a native balance that covers the maximum fee keeps the native fee', async () => {
@@ -54,7 +54,7 @@ for (const [name, overrides] of [
     ['a native token transfer', { token: { ...eth, contract: null } }],
     ['a missing token price', { token: { ...usdc, price_in_usd: 0 } }],
     ['a missing native price', { network: { ...network, token: { ...eth, price_in_usd: undefined } } }],
-    ['a native account reserve', { nativeGas: { ...nativeGas, reserve: 0.1 } }],
+    ['a native account reserve', { nativeGas: { ...nativeGas, reserve: 1n } }],
 ]) {
     test(`${name} keeps the native fee without reading balances`, async () => {
         const publicClient = client()

@@ -8,18 +8,18 @@ interface UseOutOfGasParams {
     address: string | undefined
     network: Network | undefined | null
     token: Token | undefined | null
-    amount: number | string | undefined
+    amount: bigint | undefined
     balances: TokenBalance[] | null | undefined
-    minAllowedAmount?: number
-    maxAllowedAmount?: number
-    transaction?: Pick<GasProps, 'recipientAddress' | 'callData' | 'amountInBaseUnits'>
+    minAllowedAmount?: bigint
+    maxAllowedAmount?: bigint
+    transaction?: Pick<GasProps, 'recipientAddress' | 'callData'>
     /** A supplied estimate owns the fee, including while its data is pending. */
     gasEstimate?: { gasData?: GasWithToken }
 }
 
 type NativeGasShortage = {
-    requiredFee: number
-    availableBalance: number
+    requiredFee: bigint
+    availableBalance: bigint
     symbol: string
 }
 
@@ -53,9 +53,7 @@ const useOutOfGas = ({
         && network.token
         && gasData?.token.symbol === network.token.symbol
         && balance != null
-        && Number.isFinite(balance)
         && requiredFee != null
-        && Number.isFinite(requiredFee)
         && requiredFee > balance) {
         return {
             outOfGas: false,
@@ -67,16 +65,14 @@ const useOutOfGas = ({
         return { outOfGas: false }
     }
 
-    const numAmount = Number(amount)
     const gasAndReserve = transaction && gasData.requiredFee !== undefined
-        ? gasData.gas + (gasData.reserve ?? 0)
+        ? gasData.gas + (gasData.reserve ?? 0n)
         : resolveGasBalanceBudget(gasData)
-    const totalNeeded = numAmount + gasAndReserve
-    const balanceCoversAmount = numAmount <= balance
+    const balanceCoversAmount = amount <= balance
     const balanceExceedsMaxWithGas = balance > (maxAllowedAmount + gasAndReserve)
     const balanceAboveMin = balance > minAllowedAmount
 
-    const outOfGas = totalNeeded > balance + Number.EPSILON * Math.max(balance, totalNeeded)
+    const outOfGas = amount + gasAndReserve > balance
         && balanceCoversAmount
         && balanceAboveMin
         && !balanceExceedsMaxWithGas

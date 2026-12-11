@@ -3,11 +3,11 @@ import test from 'node:test'
 import { createRequire } from 'node:module'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
-import { loadSource } from './helpers/source.mjs'
+import { loadSource, utils as sourceUtils } from './helpers/source.mjs'
 
 const require = createRequire(import.meta.url)
 const types = require('@layerswap/widget-types')
-const utils = { KnownInternalNames: require('@layerswap/utils/known-ids').default }
+const utils = { ...sourceUtils, KnownInternalNames: require('@layerswap/utils/known-ids').default }
 const providerSource = '../../../wallets/adapters/evm/src/additionalProviders/polymarket/'
 const constants = loadSource(`${providerSource}constants.ts`, {
     '@layerswap/utils': utils,
@@ -145,7 +145,7 @@ for (const source of [polymarket, polygon]) {
         const requests = []
         const { useQuoteData } = feeHarness(requests)
         function Probe() {
-            useQuoteData({ from: source.name, fromCurrency: source === polymarket ? 'pUSD' : 'USDC.e',
+            useQuoteData({ from: source.name, fromCurrency: source === polymarket ? 'pUSD' : 'USDC.e', sourceDecimals: 6,
                 to: target.name, toCurrency: 'USDC', amount: '10', depositMethod: 'wallet', destinationAddress: destination })
             return null
         }
