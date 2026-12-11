@@ -4,7 +4,6 @@ import { cn } from "@/lib/utils"
 import { Icons } from "@/components/icons"
 import { SidebarNavItem } from "@/types"
 import { useRouter } from "next/router"
-import { Url } from "next/dist/shared/lib/router/router"
 
 interface DashboardNavProps {
   items: SidebarNavItem[]
@@ -21,13 +20,14 @@ export function DashboardNav({ items }: DashboardNavProps) {
     <nav className="grid items-start gap-2">
       {items.map((item, index) => {
         const Icon = Icons[item.icon || "arrowRight"]
+        const isActive = router.pathname === item.href?.pathname
         return (
           item.href && (
-            <Link key={index} href={item.disabled ? "/" : item.href}>
+            <Link key={index} href={item.disabled ? "/" : item.href} aria-current={isActive ? "page" : undefined}>
               <span
                 className={cn(
-                  "group flex items-center rounded-2xl px-3 py-2.5 text-sm font-medium hover:bg-accent/50 hover:text-accent-foreground md:py-2",
-                  router.pathname === item.href.pathname ? "!bg-accent" : "transparent",
+                  "group flex items-center rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent/50 md:py-2",
+                  isActive ? "bg-accent text-foreground" : "text-muted-foreground",
                   item.disabled && "cursor-not-allowed opacity-80"
                 )}
               >

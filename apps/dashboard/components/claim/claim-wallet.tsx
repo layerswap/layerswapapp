@@ -66,7 +66,7 @@ export function ClaimWallet({ settings, client }: { settings: ClaimSettings; cli
 
     return (
         <ClaimShell wallet={connectDialog}>
-            <section aria-label="Available fees" className="overflow-hidden rounded-3xl border bg-card">
+            <section aria-label="Available fees" className="overflow-hidden rounded-2xl border bg-card">
                 <div className="p-5 sm:p-7">
                     <div className="flex items-center justify-between gap-3">
                         <h2 className="text-sm text-muted-foreground">Available to claim</h2>

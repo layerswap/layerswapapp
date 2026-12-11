@@ -7,7 +7,7 @@ import {
     emailOrganizationName,
     organizationNameMaxLength,
 } from "@/lib/defaultOrganization"
-import { Organization } from "@/lib/layerSwapApiClient"
+import { type App, type Organization } from "@/lib/layerSwapApiClient"
 import { Button } from "./ui/button"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
@@ -22,7 +22,7 @@ function apiErrorMessage(error: unknown): string | undefined {
 interface OrganizationNameStepProps {
     /** Names the organization after the email when the user skips. */
     email: string | undefined
-    onCreated: (organization: Organization) => void | Promise<void>
+    onCreated: (organization: Organization, app?: App) => void | Promise<void>
 }
 
 /**
@@ -43,21 +43,21 @@ export function OrganizationNameStep({ email, onCreated }: OrganizationNameStepP
         }
         setSaving(typedName ? "name" : "skip")
         setError(undefined)
-        let organization: Organization | undefined
+        let created: Awaited<ReturnType<typeof createDefaultOrganization>>
         try {
-            organization = await createDefaultOrganization(organizationName)
+            created = await createDefaultOrganization(organizationName)
         } catch (failure) {
             // A refused name (taken, or not allowed) is the user's to change.
             setError(typedName ? apiErrorMessage(failure) ?? "We couldn't use that name. Try another one, or skip." : accountError)
             setSaving(undefined)
             return
         }
-        if (!organization) {
+        if (!created?.data) {
             setError(accountError)
             setSaving(undefined)
             return
         }
-        await onCreated(organization)
+        await onCreated(created.data, created.app)
     }
 
     const submit = (event: FormEvent) => {
@@ -87,7 +87,7 @@ export function OrganizationNameStep({ email, onCreated }: OrganizationNameStepP
                 disabled={!!saving}
                 aria-invalid={!!error}
                 aria-describedby={error ? "organization-name-error" : undefined}
-                className="mt-6 h-12 rounded-2xl px-4 text-base"
+                className="mt-6 h-12 px-4 text-base"
             />
             {error && (
                 <p id="organization-name-error" role="alert" className="mt-2 w-full px-1 text-left text-xs text-destructive">
@@ -97,7 +97,7 @@ export function OrganizationNameStep({ email, onCreated }: OrganizationNameStepP
             <Button
                 type="submit"
                 size="lg"
-                className="mt-3 h-12 w-full rounded-2xl"
+                className="mt-3 h-12 w-full"
                 disabled={!!saving || !cleanOrganizationName(name)}
             >
                 {saving === "name"

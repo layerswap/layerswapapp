@@ -13,7 +13,7 @@ export function EmptyPlaceholder({
   return (
     <div
       className={cn(
-        "flex min-h-[280px] flex-col items-center justify-center rounded-4xl border border-dashed p-6 text-center animate-in fade-in-50 sm:min-h-[400px] sm:p-8",
+        "flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed p-6 text-center animate-in fade-in-50 sm:min-h-[400px] sm:p-8",
         className
       )}
       {...props}

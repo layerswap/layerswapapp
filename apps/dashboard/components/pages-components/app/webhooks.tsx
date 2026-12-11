@@ -1,8 +1,7 @@
 import { EmptyPlaceholder } from "@/components/empty-placeholder"
 import { DashboardHeader } from "@/components/header"
-import { Icons } from "@/components/icons"
 import { DashboardShell } from "@/components/shell"
-import { buttonVariants } from "@/components/ui/button"
+import { ButtonContent, buttonVariants } from "@/components/ui/button"
 import CopyButton from "@/components/ui/copy-button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { WebhookItem } from "@/components/webhook-item"
@@ -10,7 +9,7 @@ import { apiClient, Webhook } from "@/lib/layerSwapApiClient"
 import { useApiCall } from "@/hooks/useApiCall"
 import { cn } from "@/lib/utils"
 import { ApiResponse } from "@/models/ApiResponse"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { File01Icon, Loading03Icon } from "@hugeicons/core-free-icons"
@@ -50,7 +49,7 @@ const Webhooks = () => {
 
     return (
         <AppWrapper>
-            <DashboardShell>
+            <DashboardShell className="w-full min-w-0">
                 <DashboardHeader
                     heading="Webhooks"
                     text="Add and manage webhook settings."
@@ -65,21 +64,21 @@ const Webhooks = () => {
                                     <CardContent className="space-y-4">
                                         <div>
                                             <h2 className="text-lg font-semibold"> Add Webhook </h2>
-                                            <p className="text-sm text-muted-foreground"> Webhook events will be sent as <code>POST</code> requests to the specified URL. </p>
                                         </div>
                                         <Input value={url} onChange={v => setUrl(v.target.value)} placeholder="https://my-app.com/webhooks" />
+                                    </CardContent>
+                                    <CardFooter>
+                                        <p className="mr-auto text-sm text-muted-foreground">Events are sent as <code>POST</code> requests to this URL.</p>
                                         <button
                                             type="submit"
                                             className={cn(buttonVariants())}
                                             onClick={() => handleCreateWebhook()}
                                             disabled={!url || loading}
+                                            aria-busy={loading}
                                         >
-                                            {loading && (
-                                                <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
-                                            )}
-                                            <span>Create Webhook</span>
+                                            <ButtonContent loading={loading}>Create Webhook</ButtonContent>
                                         </button>
-                                    </CardContent>
+                                    </CardFooter>
                                 </Card>
                             </div>
 
@@ -104,7 +103,7 @@ const Webhooks = () => {
                                                 ))}
                                             </div>
                                             :
-                                            <EmptyPlaceholder className="min-h-[200px] rounded-4xl">
+                                            <EmptyPlaceholder className="min-h-[200px] rounded-2xl">
                                                 <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
                                                     <HugeiconsIcon icon={File01Icon} className="h-10 w-10" />
                                                 </div>
@@ -123,32 +122,30 @@ const Webhooks = () => {
                     <DialogHeader>
                         <DialogTitle>Webhook</DialogTitle>
                     </DialogHeader>
-                    <div className="space-y-1">
-                        <label>
-                            Id
-                        </label>
-                        <div className="flex items-center justify-between gap-2 w-full p-3 border border-border rounded-lg">
-                            <p className="min-w-0 break-all">
-                                {selectedWebhook?.id}
-                            </p>
-                            <CopyButton toCopy={selectedWebhook?.id || ''} />
+                    <dl className="grid gap-4">
+                        <div className="space-y-2">
+                            <dt className="text-sm font-medium text-muted-foreground">Webhook ID</dt>
+                            <dd className="flex items-center justify-between gap-2 w-full p-3 border border-border rounded-lg">
+                                <p className="min-w-0 break-all font-mono text-sm">
+                                    {selectedWebhook?.id}
+                                </p>
+                                <CopyButton toCopy={selectedWebhook?.id || ''} />
+                            </dd>
                         </div>
-                    </div>
-                    <div className="space-y-1">
-                        <label>
-                            Secret
-                        </label>
-                        <div className="flex items-center justify-between gap-2 w-full p-3 border border-border rounded-lg">
-                            <p className="min-w-0 break-all">
-                                {selectedWebhook?.secret}
-                            </p>
-                            <CopyButton toCopy={selectedWebhook?.secret || ''} />
+                        <div className="space-y-2">
+                            <dt className="text-sm font-medium text-muted-foreground">Secret</dt>
+                            <dd className="flex items-center justify-between gap-2 w-full p-3 border border-border rounded-lg">
+                                <p className="min-w-0 break-all font-mono text-sm">
+                                    {selectedWebhook?.secret}
+                                </p>
+                                <CopyButton toCopy={selectedWebhook?.secret || ''} />
+                            </dd>
                         </div>
-                    </div>
+                    </dl>
                     <DialogFooter className="gap-2 sm:gap-0">
                         <button
                             className={cn(
-                                buttonVariants({ variant: 'secondary' }),
+                                buttonVariants(),
                                 'cursor-pointer'
                             )}
                             onClick={() => setOpenDialog(false)}

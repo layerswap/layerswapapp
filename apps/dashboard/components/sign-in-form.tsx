@@ -86,14 +86,14 @@ export function SignInForm() {
     const returnUrl = typeof router.query.returnUrl === "string" ? `?returnUrl=${encodeURIComponent(router.query.returnUrl)}` : ""
     return <>
         {!session && !discoveryFailed && <div className="mt-6 flex w-full flex-col gap-3" aria-busy="true">
-            {expectedProviders.map(provider => <Button key={provider} type="button" variant="outline" className="h-12 rounded-2xl" disabled>
+            {expectedProviders.map(provider => <Button key={provider} type="button" variant="outline" className="h-12" disabled>
                 <HugeiconsIcon icon={Loading03Icon} className="size-4 animate-spin" aria-hidden="true" />
                 Continue with {providerNames[provider]}
             </Button>)}
             {divider}
         </div>}
         {!!session?.providers.length && <div className="mt-6 flex w-full flex-col gap-3">
-            {session.providers.map(provider => <Button key={provider} asChild variant="outline" className="h-12 rounded-2xl">
+            {session.providers.map(provider => <Button key={provider} asChild variant="outline" className="h-12">
                 <a href={`${endpoint}/${provider}/start${returnUrl}`}>
                     <ProviderIcon provider={provider} />
                     Continue with {providerNames[provider]}

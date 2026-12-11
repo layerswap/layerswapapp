@@ -1,4 +1,5 @@
 import { apiClient, Organization } from "@/lib/layerSwapApiClient"
+import { createOrganization } from "@/lib/createOrganization"
 
 export const organizationNameMaxLength = 64
 
@@ -19,9 +20,9 @@ export async function findDefaultOrganization(): Promise<Organization | undefine
 }
 
 /** Creates the user's first organization and makes it their default. Rejects when DashboardAPI refuses the name. */
-export async function createDefaultOrganization(name: string): Promise<Organization | undefined> {
-    const created = (await apiClient.CreateOrganizationAsync({ name })).data
-    if (!created) return undefined
-    await apiClient.SetDefaultOrganizationAsync(created)
+export async function createDefaultOrganization(name: string) {
+    const created = await createOrganization(name)
+    if (created.error || !created.data) return undefined
+    await apiClient.SetDefaultOrganizationAsync(created.data)
     return created
 }

@@ -28,7 +28,8 @@ export default function Breadcrumb() {
                 <BreadcrumbItem className="shrink-0">
                     <BreadcrumbLink asChild>
                         <Link
-                            href="/organizations"
+                            href="/organizations/list"
+                            aria-label="All organizations"
                             className="flex items-center gap-2 text-foreground"
                         >
                             <LogoSymbol className="h-6 w-6 shrink-0" />

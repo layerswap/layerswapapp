@@ -44,6 +44,14 @@ export const dashboardConfig = () => {
         },
         icon: "settings",
       },
+      {
+        title: "Advanced",
+        href: {
+          pathname: "/organizations/[organization]/[app]/advanced",
+          query: { organization: router.query.organization?.toString(), app: router.query.app?.toString() }
+        },
+        icon: "advanced",
+      },
     ],
   }
 

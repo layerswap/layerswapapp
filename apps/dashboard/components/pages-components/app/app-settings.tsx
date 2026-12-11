@@ -9,7 +9,7 @@ export default function AppSettingsPage() {
 
   return (
     <AppWrapper>
-      <DashboardShell>
+      <DashboardShell className="w-full min-w-0">
         <DashboardHeader
           heading="Settings"
           text="Manage account and website settings."

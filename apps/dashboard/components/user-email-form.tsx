@@ -3,12 +3,14 @@ import { useRouter } from "next/router"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
+import { isAxiosError } from "axios"
 
 import { cn } from "@/lib/utils"
 import { userAuthSchema } from "@/lib/validations/auth"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { toast } from "@/components/ui/use-toast"
 import LayerSwapAuthApiClient from "@/lib/userAuthApiClient"
@@ -73,12 +75,13 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
         const authRes = await apiAuthClient.connectAsync(tempEmail, code)
         updateAuthData(authRes)
         router.push(authReturnPath(router.query.returnUrl))
-      } catch {
-        // DashboardAPI gives one answer for every failure, so it never reveals a lockout.
+      } catch (error) {
+        // Rejected codes share one answer without disclosing account or lockout state.
+        const invalidCode = isAxiosError(error) && error.response?.status === 400 && error.response.data?.error === "invalid_login"
         setIsLoading(false)
         return toast({
-          title: "Something went wrong.",
-          description: "Your sign in request failed. Please try again.",
+          title: invalidCode ? "Incorrect code" : "Couldn’t verify code",
+          description: invalidCode ? "The code is incorrect or has expired. Try again or request a new one." : "Please try again in a moment.",
           variant: "destructive",
         })
       }
@@ -90,11 +93,11 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
       <div className={cn("flex flex-col gap-6", className)} {...props}>
         <form onSubmit={handleSubmit(() => onCodeSubmit(code))} className="flex flex-col gap-6">
           <div className="flex flex-col items-center gap-2 text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
+            <Badge variant="outline" className="h-auto gap-2 border-border/60 bg-muted/40 px-3 py-1 font-normal text-muted-foreground [&_svg]:size-3.5!">
               <HugeiconsIcon icon={Mail01Icon} className="size-3.5" />
               <span>Code sent to</span>
               <span className="font-medium text-foreground">{tempEmail}</span>
-            </div>
+            </Badge>
             <p className="text-sm text-muted-foreground">
               Enter the 6-digit code we just emailed you
             </p>
@@ -201,7 +204,7 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
               autoCorrect="off"
               disabled={isLoading}
               aria-invalid={!!errors?.email}
-              className="h-12 rounded-2xl pl-11 pr-4 text-base"
+              className="h-12 pl-11 pr-4 text-base"
               {...register("email")}
             />
           </div>
@@ -216,7 +219,7 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
           type="submit"
           className={cn(
             buttonVariants({ size: "lg" }),
-            "h-12 w-full rounded-2xl bg-foreground text-sm font-semibold text-background hover:bg-foreground/90"
+            "h-12 w-full bg-foreground text-sm font-semibold text-background hover:bg-foreground/90"
           )}
           disabled={isLoading}
         >

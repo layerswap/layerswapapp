@@ -4,8 +4,9 @@ import ComponentLayout from "../component-layout"
 import { useRouter } from "next/router"
 import { useEffect, useRef, useState } from "react"
 import { useAuthState } from "@/context/auth"
+import { createdOrganizationUrl } from "@/lib/createOrganization"
 import { findDefaultOrganization } from "@/lib/defaultOrganization"
-import { Organization } from "@/lib/layerSwapApiClient"
+import { type App, type Organization } from "@/lib/layerSwapApiClient"
 import { OrganizationNameStep } from "../organization-name-step"
 import { LayerswapMark } from "../icons/LayerswapLogo"
 
@@ -18,7 +19,7 @@ const OrganizationsPageWrapper = () => {
     // The session refresh can update auth state again; run once so a new user gets one organization.
     const started = useRef(false)
 
-    const open = async (organization: Organization) => { await router.replace(`/organizations/${organization.name}`) }
+    const open = async (organization: Organization, app?: App) => { await router.replace(createdOrganizationUrl(organization, app)) }
 
     useEffect(() => {
         // Wait for the session check; the email may stay unknown if that check fails.
