@@ -156,7 +156,7 @@ const RoutePicker = ({ randomRoute, randomToken, direction, amount }: { randomRo
             </div>
         </div>
         <div className="flex items-start w-full justify-between">
-            <div className="space-y-0.5">
+            <div className="space-y-0.5 min-w-0 max-w-1/2 overflow-x-clip sm:max-w-none sm:overflow-x-visible">
                 <p className="text-[28px] h-12">
                     <NumberFlow value={amount || 0} trend={0} format={{ maximumFractionDigits: randomToken?.decimals || 2 }} />
                 </p>
@@ -166,7 +166,7 @@ const RoutePicker = ({ randomRoute, randomToken, direction, amount }: { randomRo
             </div>
             <div className='flex items-center gap-3 mt-1 p-2 bg-secondary-300 rounded-xl shadow-'>
                 <motion.div
-                    className="mt-1"
+                    className="mt-1 shrink-0"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.5 }}
@@ -207,16 +207,17 @@ const RoutePicker = ({ randomRoute, randomToken, direction, amount }: { randomRo
                         })}
                     </motion.p>
                     <motion.p
-                        className='text-sm leading-4 text-secondary-text'
+                        className='text-sm leading-4 text-secondary-text whitespace-nowrap'
                         variants={sentence}
                         initial='hidden'
                         animate='visible'
                         key={randomRoute.name}
                     >
-                        {randomRoute.display_name.split("").map((char, index) => {
+                        {randomRoute.display_name.split("").map((char, index, chars) => {
+                            const long = chars.length > 8
                             return (
-                                <motion.span key={char + "-" + index} variants={letter}>
-                                    {char}
+                                <motion.span key={char + "-" + index} variants={letter} className={long && index > 7 ? 'hidden sm:inline' : undefined}>
+                                    {long && index === 7 ? <><span className="sm:hidden">…</span><span className="hidden sm:inline">{char}</span></> : char}
                                 </motion.span>
                             )
                         })}

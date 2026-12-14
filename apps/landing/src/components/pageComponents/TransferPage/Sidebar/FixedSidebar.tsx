@@ -23,7 +23,7 @@ const FixedSidebar = ({ children }: { children: React.ReactNode }) => {
         <div className="relative flex-none overflow-hidden lg:pointer-events-none lg:fixed lg:inset-0 lg:z-40 lg:flex lg:px-0">
             <Glow />
             <div className="relative flex flex-col lg:flex-row w-full lg:pointer-events-auto lg:mr-[calc(max(2rem,50%-38rem)+40rem)] lg:min-w-[32rem] lg:overflow-y-auto lg:overflow-x-hidden lg:pl-[max(4rem,calc(50%-45rem))] styled-scroll">
-                <div className="max-w-lg mx-auto lg:mx-0 lg:flex lg:max-w-none lg:flex-col lg:before:flex-1 lg:before:pt-6 nested-element">
+                <div className="w-full max-w-lg mx-auto lg:w-auto lg:mx-0 lg:flex lg:max-w-none lg:flex-col lg:before:flex-1 lg:before:pt-6 nested-element">
                     <div className="sm:hidden mt-10 px-6">{header}</div>
                     <div className="pb-16 pt-12 relative">{content}</div>
                     <div className="flex flex-1 items-end justify-center pb-4 lg:justify-start lg:pb-6">
