@@ -1,18 +1,12 @@
-import { NetworkType, type Network, type Token } from "@layerswap/widget-types";
-import { tryParseUnits } from "@layerswap/utils/common";
 import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from "@/lib/apiClients/layerSwapApiClient";
 
-export function resolveDepositAddress(
+export function getDepositAddressAction(
     network: { type?: string } | undefined,
     depositActions: DepositAction[] | undefined
-): string | undefined {
-    if (!depositActions || depositActions.length === 0) return undefined;
-    const transfers = depositActions.filter(action =>
-        (action.type === 'transfer' || action.type === 'manual_transfer') && action.step !== 'approve' && action.to_address
-    );
-    if (!network) return transfers[0]?.to_address;
-    const match = transfers.find(action => action.network?.type === network.type);
-    return match?.to_address ?? transfers[0]?.to_address;
+): TransferDepositAction | undefined {
+    const transfers = depositActions?.filter(isTransferAction).filter(action => !isApprovalAction(action) && action.to_address)
+    if (!network) return transfers?.[0]
+    return transfers?.find(action => action.network?.type === network.type) ?? transfers?.[0]
 }
 
 export const isSignAction = (action: DepositAction): action is SignDepositAction => action.type === 'sign'
@@ -21,11 +15,10 @@ export const isBatchTransferAction = (action: DepositAction): action is BatchTra
 export const isTransferAction = (action: DepositAction): action is TransferDepositAction =>
     action.type === 'transfer' || action.type === 'manual_transfer'
 
-/** Zero base units can accompany a positive decimal amount, except for EVM native calls where zero is the value to send. */
-export const depositActionUnits = (action: TransferDepositAction, network: Network, token: Token): bigint | undefined => {
-    const units = tryParseUnits(action.amount_in_base_units, 0)
-    if (units || (units === 0n && network.type === NetworkType.EVM && !token.contract)) return units
-    return tryParseUnits(action.amount, token.decimals) ?? units
+// An explicit zero is valid, including a contract call with no native value.
+export function depositActionUnits(action: TransferDepositAction): bigint | undefined {
+    const units = action.amount_in_base_units
+    return typeof units === 'string' && /^\d+$/.test(units) ? BigInt(units) : undefined
 }
 
 export const isApprovalAction = (action: DepositAction): action is DepositAction & { step: 'approve' | 'approve_permit2' } =>

@@ -58,6 +58,27 @@ after(() => {
   }
 })
 
+test('inline host callbacks can store serializable form updates without triggering another update', async () => {
+  const received = []
+  function Form({ values }) {
+    const { onFormChange } = useCallbacks()
+    useEffect(() => { onFormChange(values) }, [values, onFormChange])
+    return null
+  }
+  function Host({ amount }) {
+    const [, setForm] = useState()
+    const values = useMemo(() => ({ amount, amountPresetBalance: 1n, amountPresetGas: { gas: 2n } }), [amount])
+    return createElement(CallbackProvider, { callbacks: { onFormChange(form) {
+      received.push([amount, JSON.stringify(form)])
+      if (received.length < 5) setForm(form)
+    } } }, createElement(Form, { values }))
+  }
+  for (const amount of ['1', '1', '2']) {
+    await act(() => root.render(createElement(Host, { amount })))
+  }
+  assert.deepEqual(received, [['1', '{"amount":"1"}'], ['2', '{"amount":"2"}']])
+})
+
 // Status notifications report transitions of swaps this widget created or watched before their
 // transfer; a swap only opened in a status is baselined (tests/callback-observations.test.mjs).
 const created = swapId => ({ step: 'swap_created', stage: 'swap_creation', outcome: 'succeeded', path: 'test', swapId })

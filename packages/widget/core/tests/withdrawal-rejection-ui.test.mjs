@@ -369,7 +369,7 @@ test('an arbitrary registered adapter uses the shared withdrawal flow without wi
   try {
     await act(() => mounted.result.handleWithdraw())
     assert.equal(state.creations, 1)
-    assert.equal(state.transfers[0][0].amount, 1_234_000n)
+    assert.equal(state.transfers[0][0].amount, 1_000_000n, 'the action overrides the normalized draft')
     assert.equal(state.transfers[0][0].depositAddress, 'deposit')
     assert.equal(state.successes, 1)
     assert.equal(useSwapTransactionStore.getState().swapTransactions['third-party-swap'].hash, 'third-party-hash')
@@ -482,9 +482,9 @@ test('Hyperliquid passes the deposit action amount and its token to the provider
   }
 })
 
-test('Hyperliquid does not withdraw the requested amount when the deposit action has no base-unit amount', async () => {
-  state.depositActions = [{ type: 'transfer', to_address: 'deposit' }]
-  const mounted = await mountWithdrawal(useHyperliquidWithdrawal)
+for (const useWithdrawal of [useHyperliquidWithdrawal, usePolymarketWithdrawal]) test(`${useWithdrawal.name} rejects a decimal-only action`, async () => {
+  state.depositActions = [{ type: 'transfer', to_address: 'deposit', call_data: '0xabc', amount: 12 }]
+  const mounted = await mountWithdrawal(useWithdrawal)
   try {
     await act(async () => mounted.result.handleWithdraw())
     assert.equal(mounted.result.error.details, 'No withdrawal amount')
@@ -905,9 +905,8 @@ for (const useWithdrawal of [useHyperliquidWithdrawal, usePolymarketWithdrawal])
       assert.deepEqual(state.actionRefreshes, [['new-swap', backendSourceAddress]])
       if (useWithdrawal === usePolymarketWithdrawal) {
         assert.deepEqual(state.transfers.map(([params]) => params.callData), ['new-calldata', '0xfresh'])
-      } else {
-        assert.deepEqual(state.transfers.map(([params]) => params.amount), [1_000_000n, 2_000_000n])
       }
+      assert.deepEqual(state.transfers.map(([params]) => params.amount), [1_000_000n, 2_000_000n])
       assert.deepEqual(state.published, [])
       assert.equal(state.successes, 1)
     } finally {
@@ -926,9 +925,7 @@ for (const useWithdrawal of [useHyperliquidWithdrawal, usePolymarketWithdrawal])
       assert.equal(state.creations, 0)
       assert.deepEqual(state.actionRefreshes, [['swap-1', backendSourceAddress]])
       assert.equal(state.transfers[0][0].depositAddress, 'refreshed-deposit')
-      if (useWithdrawal === useHyperliquidWithdrawal) {
-        assert.equal(state.transfers[0][0].amount, 2_000_000n)
-      }
+      assert.equal(state.transfers[0][0].amount, 2_000_000n)
       assert.deepEqual(state.published, [])
     } finally {
       await mounted.unmount()

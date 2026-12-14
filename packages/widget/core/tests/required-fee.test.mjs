@@ -59,19 +59,29 @@ test('a required fee cannot hide an unaffordable actual fee', async () => {
   }), /fees are changing/)
 })
 
-test('a deposit action uses its base units, or its decimal amount when only zero units are given', () => {
+test('zero base units are authoritative even when the display amount is positive', () => {
   const action = { type: 'transfer', amount: 0.00009363, to_address: 'recipient', amount_in_base_units: '0' }
   const amountOf = (change, on = network, of = token) => depositTransfer.resolveDepositTransfer({ ...action, ...change }, on, of, 'sender')?.amount
-  assert.equal(amountOf({}), 9363n)
+  assert.equal(amountOf({}), 0n)
+  assert.equal(amountOf({ amount_in_base_units: undefined }), undefined)
   assert.equal(amountOf({ amount_in_base_units: '9999' }), 9999n)
   const evm = { ...network, type: 'evm' }
   assert.equal(amountOf({}, evm), 0n, 'zero is the exact native value of an EVM call')
-  assert.equal(amountOf({}, evm, { ...token, contract: '0xtoken' }), 9363n)
+  assert.equal(amountOf({}, evm, { ...token, contract: '0xtoken' }), 0n)
+})
+
+test('a base-unit-only transfer retains its transaction for gas estimation', () => {
+  const action = { type: 'transfer', to_address: 'recipient', call_data: '0xabc', amount_in_base_units: '12345' }
+  assert.deepEqual(depositTransfer.resolveDepositTransfer(action, network, token, 'sender'), {
+    amount: 12345n, transaction: { recipientAddress: 'recipient', callData: '0xabc' },
+  })
+  assert.equal(depositTransfer.resolveDepositTransfer({ ...action, amount: 1, amount_in_base_units: '1.9' },
+    network, token, 'sender'), undefined)
 })
 
 test('deposit transfer preserves recipient, memo and amount on any network', () => {
   const action = { type: 'transfer', step: 'transfer', amount: 0.00009363, to_address: 'recipient',
-    from_address: 'sender', call_data: '22911311;', amount_in_base_units: '0', network, token }
+    from_address: 'sender', call_data: '22911311;', amount_in_base_units: '9363', network, token }
   const result = depositTransfer.resolveDepositTransfer(action, network, token, 'sender')
   assert.deepEqual(result, { amount: 9363n, transaction: { recipientAddress: 'recipient', callData: '22911311;' } })
   assert.equal(depositTransfer.resolveDepositTransfer(action, { name: 'other' }, token, 'sender'), undefined)
@@ -79,17 +89,13 @@ test('deposit transfer preserves recipient, memo and amount on any network', () 
 })
 
 test('a planned Bitcoin transfer that spends the whole balance is not out of gas', () => {
-  const { default: useOutOfGas } = loadSource('lib/gases/useOutOfGas.ts', {
-    './useSWRGas': { default: () => ({}) }, './resolveGasBalanceBudget': { resolveGasBalanceBudget },
-    '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
-  })
+  const { resolveGasWarning } = loadSource('lib/gases/resolveGasWarning.ts')
   const args = { network, token, amount: 6041n,
     balances: [{ network: network.name, token: token.symbol, amount: 6252n, isNativeCurrency: true }],
     minAllowedAmount: 100n, maxAllowedAmount: 100_000_000n,
-    gasEstimate: { gasData: { token, gas: 211n, requiredFee: 211n } },
-    transaction: { recipientAddress: 'recipient', callData: 'memo' } }
-  assert.equal(useOutOfGas(args).outOfGas, false)
-  assert.equal(useOutOfGas({ ...args, amount: 6042n }).outOfGas, true)
-  assert.equal(useOutOfGas({ ...args, transaction: undefined }).outOfGas, true)
-  assert.equal(useOutOfGas({ ...args, gasEstimate: { gasData: { token, gas: 211n } } }).outOfGas, true)
+    gasData: { token, gas: 211n, requiredFee: 211n }, hasTransaction: true }
+  assert.equal(resolveGasWarning(args).outOfGas, false)
+  assert.equal(resolveGasWarning({ ...args, amount: 6042n }).outOfGas, true)
+  assert.equal(resolveGasWarning({ ...args, hasTransaction: false }).outOfGas, true)
+  assert.equal(resolveGasWarning({ ...args, gasData: { token, gas: 211n } }).outOfGas, true)
 })

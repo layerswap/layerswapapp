@@ -271,7 +271,7 @@ const resolveTransactionData = (swapDetails: SwapDetails, depositAction: Transfe
     if (!depositAction.to_address) throw new Error('Deposit action is missing a target address')
     const network = depositAction.network ?? swapBasicData.source_network
     const token = depositAction.token ?? swapBasicData.source_token
-    const amount = depositActionUnits(depositAction, network, token)
+    const amount = depositActionUnits(depositAction)
     if (amount === undefined) throw new Error('Deposit action is missing an amount')
 
     return {

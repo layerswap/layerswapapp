@@ -1,5 +1,5 @@
 import { wantsFrontendSwap } from '@/helpers/swapFlow';
-import { formatUnits, tryParseUnits } from '@layerswap/utils';
+import { formatUnits, parseUnits } from '@layerswap/utils';
 import { useAsyncModal } from '@/context/asyncModal';
 import { getLimits, validDestinationAddress } from '@/hooks/useFee';
 import { SwapFormValues } from '../Form/SwapFormValues';
@@ -17,11 +17,17 @@ export async function handleLimitsUpdate(params: {
     getConfirmation: ReturnType<typeof useAsyncModal>['getConfirmation'];
 }): Promise<void> {
     const { swapValues, network, token } = params;
+    if (!swapValues.amount || swapValues.fromAsset?.decimals === undefined) {
+        throw new Error('Missing deposit amount or token precision');
+    }
+    const decimals = swapValues.fromAsset.decimals;
+    const floor = parseUnits(swapValues.amount, decimals, 'down');
+    const ceiling = parseUnits(swapValues.amount, decimals, 'up');
 
     const { minAllowedAmount, maxAllowedAmount } = await getLimits({
         sourceNetwork: swapValues.from?.name,
         sourceToken: swapValues.fromAsset?.symbol,
-        sourceDecimals: swapValues.fromAsset?.decimals,
+        sourceDecimals: decimals,
         destinationNetwork: swapValues.to?.name,
         destinationToken: swapValues.toAsset?.symbol,
         useDepositAddress: swapValues.depositMethod == 'deposit_address',
@@ -38,28 +44,23 @@ export async function handleLimitsUpdate(params: {
         ),
     });
 
-    const decimals = swapValues.fromAsset?.decimals ?? 18;
-    const requestedAmount = tryParseUnits(swapValues.amount, decimals) ?? 0n;
+    // A network switch can reduce token precision even inside the new limits.
+    const belowMin = minAllowedAmount !== undefined && floor < minAllowedAmount;
+    const aboveMax = maxAllowedAmount !== undefined && ceiling > maxAllowedAmount;
+    if (!belowMin && !aboveMax && floor === ceiling) return;
 
-    const belowMin =
-        minAllowedAmount !== undefined && requestedAmount < minAllowedAmount;
-    const aboveMax =
-        maxAllowedAmount !== undefined && requestedAmount > maxAllowedAmount;
-    const needsLimitConfirm = belowMin || aboveMax;
-
-    if (!needsLimitConfirm) {
-        return;
-    }
-
-    const limit = formatUnits(belowMin ? minAllowedAmount! : maxAllowedAmount!, decimals);
+    const adjusted = belowMin ? minAllowedAmount : aboveMax ? maxAllowedAmount : floor;
+    if (adjusted === 0n) throw new Error('Deposit amount is below token precision');
+    const limit = formatUnits(adjusted, decimals);
 
     const confirmed = await params.getConfirmation({
         content: (
             <QuoteUpdated
                 limit={limit}
                 isBelowMin={belowMin}
-                network={network?.display_name}
-                token={token?.asset}
+                isPrecisionAdjustment={!belowMin && !aboveMax}
+                network={network?.display_name ?? swapValues.from?.name}
+                token={token?.asset ?? swapValues.fromAsset.symbol}
             />
         ),
         submitText: 'Continue',

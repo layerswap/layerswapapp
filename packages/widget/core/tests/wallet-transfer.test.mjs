@@ -41,7 +41,7 @@ function calldataContext(callData, network) {
   return {
     swapData: { id: 'swap-calldata', metadata: {} },
     swapBasicData: { source_network: network, source_token: { decimals: 6 } },
-    depositActions: [{ type: 'transfer', amount: 1, to_address: 'destination', call_data: callData }],
+    depositActions: [{ type: 'transfer', amount: 99, amount_in_base_units: '1000000', to_address: 'destination', call_data: callData }],
     selectedWallet: { address: 'source' },
     setActionStateText() {}, setSwapTransaction() {}, onSuccess() {}, onLifecycle() {},
     layerswapApiClient: { SwapCatchup: async () => {} },
@@ -144,6 +144,22 @@ for (const [callData, expectedData] of [[null, '0x'], [undefined, '0x'], ['', '0
   })
 }
 
+test('a native single-call publication preserves the entire value through EVM wallet preparation', async () => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/atomic-batch.json', import.meta.url)))
+  const action = { ...fixture.actions.precise_value, token: { symbol: 'ETH', decimals: 18, contract: null } }
+  const ctx = calldataContext('', action.network)
+  ctx.swapBasicData.source_token = action.token
+  ctx.depositActions = resolveAtomicDepositActions([action])
+  const { resolveEVMTransactionRequest } = loadAdapterSource('../../../wallets/adapters/evm/src/transferProvider/resolveEVMTransactionRequest.ts', {})
+  await executeWalletTransfer(ctx, async props => {
+    const request = resolveEVMTransactionRequest({ ...props, account: fixture.account })
+    assert.equal(request.value, BigInt(action.calls[0].value))
+    assert.equal(request.to, action.calls[0].to)
+    assert.equal(request.data, action.calls[0].data)
+    return 'evm-hash'
+  })
+})
+
 for (const phase of ['preparing', 'signing']) {
   test(`transfer cancellation during ${phase} reaches the adapter without losing an opened request's receipt`, async () => {
     const controller = new AbortController()
@@ -188,7 +204,7 @@ for (const result of ['success', 'rejected', 'expired-again', 'refresh-failed', 
     const expired = Object.assign(new Error('Expired Stellar transaction'), { name: ActionMessageType.TransactionExpired })
     const rejected = Object.assign(new Error('User declined'), { code: 4001 })
     const refreshError = new Error('Refresh failed')
-    const action = { type: 'transfer', amount: '1', to_address: 'deposit', from_address: 'source', call_data: 'original-xdr' }
+    const action = { type: 'transfer', amount_in_base_units: '1000000', to_address: 'deposit', from_address: 'source', call_data: 'original-xdr' }
     t.after(widgetTelemetry.register(event => operations.push(event)))
     const ctx = {
       swapData: { id: 'swap-stellar', source_address: 'source', metadata: {} },
@@ -202,13 +218,14 @@ for (const result of ['success', 'rejected', 'expired-again', 'refresh-failed', 
           refreshes++
           assert.deepEqual(args, ['swap-stellar', 'source'])
           if (result === 'refresh-failed') throw refreshError
-          return { data: result === 'empty-refresh' ? [] : [{ ...action, call_data: 'fresh-xdr' }] }
+          return { data: result === 'empty-refresh' ? [] : [{ ...action, call_data: 'fresh-xdr', amount_in_base_units: '1000001' }] }
         },
         SwapCatchup: async (...args) => { catchups.push(args) },
       },
     }
     const transfer = executeWalletTransfer(ctx, async props => {
       prompts.push(props.callData)
+      assert.equal(props.amount, prompts.length === 1 ? 1000000n : 1000001n)
       assert.equal(lifecycle.at(-1).step, 'wallet_prompt_opened', 'every wallet call has a prompt event')
       if (prompts.length === 1 || result === 'expired-again') throw expired
       if (result === 'rejected') throw rejected
@@ -254,7 +271,7 @@ for (const [label, thrown, expected] of [
     const lifecycle = []
     const operations = []
     t.after(widgetTelemetry.register(event => operations.push(event)))
-    const action = { type: 'transfer', amount: '1', to_address: 'deposit', from_address: 'source', call_data: 'calldata' }
+    const action = { type: 'transfer', amount_in_base_units: '1000000', to_address: 'deposit', from_address: 'source', call_data: 'calldata' }
     const ctx = {
       swapData: { id: 'swap-label', source_address: 'source', metadata: {} },
       swapBasicData: { requested_amount: '1', source_network: { name: 'STARKNET_MAINNET' }, source_token: { decimals: 6 } },
@@ -287,7 +304,7 @@ for (const hash of ['transaction-hash', '', undefined]) {
     const ctx = {
       swapData: { id: 'swap-standard', metadata: {} },
       swapBasicData: { requested_amount: '1', source_network: { name: 'ETHEREUM_MAINNET' }, source_token: { decimals: 6 } },
-      depositActions: [{ type: 'transfer', amount: '1', to_address: 'deposit' }],
+      depositActions: [{ type: 'transfer', amount_in_base_units: '1000000', to_address: 'deposit' }],
       selectedWallet: { providerName: 'EVM', address: 'source' },
       setActionStateText() {},
       setSwapTransaction: (...args) => published.push(args), onSuccess: () => { successes++ },

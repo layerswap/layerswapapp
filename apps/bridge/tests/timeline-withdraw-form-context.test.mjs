@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import ts from 'typescript';
-import { utils } from './helpers/utils.mjs';
+import { utils, widgetTypes } from './helpers/utils.mjs';
 
 const require = createRequire(import.meta.url);
 const core = new URL('../../../packages/widget/core/', import.meta.url);
@@ -23,6 +23,7 @@ let adjust;
 const imports = {
     '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
     '@layerswap/utils': utils,
+    '@layerswap/widget-types': widgetTypes,
     '@/components/Widget/Index': { Widget: { Footer: ({ children }) => children } },
     '@/context/settings': { useSettingsState: () => ({ networks: [network], sourceRoutes: [network], destinationRoutes: [network] }) },
     '@/context/swap': {
@@ -33,7 +34,7 @@ const imports = {
     '@/helpers/swapFlow': { isDepositAddressSwap: () => false },
     '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({ minAllowedAmount: 100_000n, maxAllowedAmount: 10_000_000n }) },
     '@/lib/balances/useBalance': { useBalance: () => ({ balances: [{ network: network.name, token: 'ETH', decimals: 6, amount: 1_000_000n }] }) },
-    '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: true }) },
+    '@/lib/gases/resolveGasWarning': { resolveGasWarning: () => ({ outOfGas: true }) },
     '@/lib/gases/useSWRGas': { default: () => ({}) },
     '@/components/Input/Amount/helpers': { resolveMaxAllowedAmount: () => 900_000n },
     '@/lib/amountPresets': { amountPresetSource: noop, isAmountPreset: () => false },

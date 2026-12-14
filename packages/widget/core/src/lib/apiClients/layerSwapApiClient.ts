@@ -1,12 +1,10 @@
-import type { GasWithToken } from '@layerswap/widget-types';
+import type { DecimalInput, GasWithToken } from '@layerswap/widget-types';
 import type { AmountMode } from '@/lib/amountPresets';
 import { SwapStatus, type Refuel } from '@layerswap/widget-types';
 import AppSettings from "../AppSettings";
-import { InitializeUnauthInstance, InitializeAuthInstance } from "../axiosInterceptor"
 import { v4 as uuidv4 } from 'uuid';
-import { AxiosInstance, Method } from "axios";
-import { AuthRefreshFailedError } from "../Errors/AuthRefreshFailedError";
-import { type ApiResponse, EmptyApiResponse } from "@layerswap/widget-types";
+import axios, { type Method } from "axios";
+import type { ApiResponse } from "@layerswap/widget-types";
 import { NetworkWithTokens, NetworkRoute, Network, Token } from "@layerswap/widget-types";
 import { Exchange } from "../../Models/Exchange";
 import { ErrorHandler } from "@/lib/ErrorHandler";
@@ -24,58 +22,56 @@ export default class LayerSwapApiClient {
     static apiBaseEndpoint?: string = AppSettings.LayerswapApiUri;
     static apiKey: string = AppSettings.LayerswapApiKeys[AppSettings.ApiVersion || 'mainnet'];
 
-    _authInterceptor: AxiosInstance;
-    _unauthInterceptor: AxiosInstance
-    constructor() {
-        this._authInterceptor = InitializeAuthInstance();
-        this._unauthInterceptor = InitializeUnauthInstance(LayerSwapApiClient.apiBaseEndpoint)
-    }
+    private readonly http = axios.create()
 
     fetcher = (url: string, options?: { signal?: AbortSignal }) =>
-        this.AuthenticatedRequest<ApiResponse<any>>("GET", url, undefined, undefined, options?.signal)
+        this.request<any>("GET", url, options)
 
     async GetRoutesAsync(direction: 'sources' | 'destinations', useFrontendSwap: boolean = true, options?: RequestOptions): Promise<ApiResponse<NetworkRoute[]>> {
-        return await this.UnauthenticatedRequest<ApiResponse<NetworkRoute[]>>("GET", `/${direction}?include_unmatched=true&include_swaps=true&include_unavailable=true&use_frontend_swap=${useFrontendSwap}`, undefined, undefined, options)
+        return await this.request<NetworkRoute[]>("GET", `/${direction}?include_unmatched=true&include_swaps=true&include_unavailable=true&use_frontend_swap=${useFrontendSwap}`, options)
     }
 
     async GetSourceExchangesAsync(options?: RequestOptions): Promise<ApiResponse<Exchange[]>> {
-        return await this.UnauthenticatedRequest<ApiResponse<Exchange[]>>("GET", `/source_exchanges`, undefined, undefined, options);
+        return await this.request<Exchange[]>("GET", `/source_exchanges`, options);
     }
 
     async GetLSNetworksAsync(options?: RequestOptions): Promise<ApiResponse<NetworkWithTokens[]>> {
-        return await this.UnauthenticatedRequest<ApiResponse<NetworkWithTokens[]>>("GET", `/networks`, undefined, undefined, options);
+        return await this.request<NetworkWithTokens[]>("GET", `/networks`, options);
     }
 
     async CreateSwapAsync(params: CreateSwapParams): Promise<ApiResponse<SwapResponse>> {
         const correlationId = uuidv4()
-        const response = await this.AuthenticatedRequest<ApiResponse<SwapResponse>>("POST", `/swaps`, {
-            ...params,
-            use_frontend_swap: params.use_frontend_swap !== false,
-            use_gasless: params.use_gasless === true,
-        }, { 'X-LS-CORRELATION-ID': correlationId });
+        const response = await this.request<SwapResponse>("POST", `/swaps`, {
+            headers: { 'X-LS-CORRELATION-ID': correlationId },
+            data: {
+                ...params,
+                use_frontend_swap: params.use_frontend_swap !== false,
+                use_gasless: params.use_gasless === true,
+            },
+        });
         return this.resolveSwapDepositActions(response);
     }
 
     async GetTransactionStatus(network: string, tx_id: string): Promise<ApiResponse<any>> {
         // 404 means the tx is not indexed yet. The rejection drives the caller's SWR error-retry polling.
-        return await this.UnauthenticatedRequest<ApiResponse<any>>("GET", `/transaction_status?network=${network}&transaction_id=${tx_id}`, undefined, undefined, { expectedStatuses: [404] });
+        return await this.request<any>("GET", `/transaction_status?network=${network}&transaction_id=${tx_id}`, { expectedStatuses: [404] });
     }
 
     async SwapCatchup(swapId: string, tx_id: string): Promise<ApiResponse<void>> {
-        return await this.AuthenticatedRequest<ApiResponse<void>>("POST", `/swaps/${swapId}/deposit_speedup`, { transaction_id: tx_id });
+        return await this.request<void>("POST", `/swaps/${swapId}/deposit_speedup`, { data: { transaction_id: tx_id } });
     }
 
     async AuthorizeSwapAsync(swapId: string, signature: string, signerAddress: string): Promise<ApiResponse<void>> {
-        return await this.AuthenticatedRequest<ApiResponse<void>>("POST", `/swaps/${swapId}/authorize`, { signature, signer_address: signerAddress });
+        return await this.request<void>("POST", `/swaps/${swapId}/authorize`, { data: { signature, signer_address: signerAddress } });
     }
 
     async GetGaslessAuthorizationAsync(swapId: string): Promise<ApiResponse<GaslessAuthorizationResult>> {
-        return await this.AuthenticatedRequest<ApiResponse<GaslessAuthorizationResult>>("GET", `/swaps/${swapId}/authorize`);
+        return await this.request<GaslessAuthorizationResult>("GET", `/swaps/${swapId}/authorize`);
     }
 
     async GetDepositActionsAsync(swapId: string, sourceAddress?: string): Promise<ApiResponse<DepositAction[]>> {
         const query = sourceAddress ? `?source_address=${encodeURIComponent(sourceAddress)}` : "";
-        const response = await this.AuthenticatedRequest<ApiResponse<DepositAction[]>>("GET", `/swaps/${swapId}/deposit_actions${query}`);
+        const response = await this.request<DepositAction[]>("GET", `/swaps/${swapId}/deposit_actions${query}`);
         if (response.error || !Array.isArray(response.data)) {
             return response;
         }
@@ -85,7 +81,7 @@ export default class LayerSwapApiClient {
 
     async GetSwapAsync(swapId: string, sourceAddress?: string): Promise<ApiResponse<SwapResponse>> {
         const query = sourceAddress ? `?source_address=${encodeURIComponent(sourceAddress)}` : "";
-        const response = await this.AuthenticatedRequest<ApiResponse<SwapResponse>>("GET", `/swaps/${swapId}${query}`);
+        const response = await this.request<SwapResponse>("GET", `/swaps/${swapId}${query}`);
         return this.resolveSwapDepositActions(response);
     }
 
@@ -104,51 +100,43 @@ export default class LayerSwapApiClient {
         }
     }
 
-    private async AuthenticatedRequest<T extends EmptyApiResponse>(method: Method, endpoint: string, data?: any, header?: {}, signal?: AbortSignal): Promise<T> {
+    private async request<T>(method: Method, endpoint: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
         const finishTelemetry = startApiOperation(method, endpoint)
-        let uri = LayerSwapApiClient.apiBaseEndpoint + "/api/v2" + endpoint;
-        return await this._authInterceptor(uri, { method: method, data: data, signal, headers: { 'Access-Control-Allow-Origin': '*', ...(header ? header : {}) } })
-            .then(res => {
-                finishTelemetry(res?.data?.error ? 'failed' : 'succeeded', { http_status: res?.status }, res?.data?.data)
-                return res?.data;
-            })
-            .catch(async reason => {
-                finishTelemetry(reason?.code === 'ERR_CANCELED' ? 'cancelled' : 'failed', { http_status: reason?.response?.status })
-                if (signal?.aborted && reason?.code === 'ERR_CANCELED') {
-                    return Promise.reject(reason);
-                }
-                if (reason instanceof AuthRefreshFailedError) {
-                    return Promise.resolve(new EmptyApiResponse());
-                }
-                else {
-                    reportApiError(endpoint, reason);
-                    return Promise.reject(reason);
-                }
-            });
-    }
+        const isLimits = endpoint.startsWith('/limits')
+        const isSwap = endpoint.startsWith('/swaps')
+        try {
+            const apiKey = LayerSwapApiClient.apiKey
+            if (!apiKey) throw new Error('Api key is not provided')
 
-    private async UnauthenticatedRequest<T extends EmptyApiResponse>(method: Method, endpoint: string, data?: any, header?: {}, options?: RequestOptions): Promise<T> {
-        let uri = LayerSwapApiClient.apiBaseEndpoint + "/api/v2" + endpoint;
-        return await this._unauthInterceptor(uri, { method: method, data: data, signal: options?.signal, headers: { 'Access-Control-Allow-Origin': '*', ...(header ? header : {}) } })
-            .then(res => {
-                return res?.data;
+            const response = await this.http<ApiResponse<T>>(LayerSwapApiClient.apiBaseEndpoint + '/api/v2' + endpoint, {
+                method,
+                data: options.data,
+                signal: options.signal,
+                headers: { 'Content-Type': 'application/json', ...options.headers, 'X-LS-APIKEY': apiKey },
+                // Preserve the original display text and the exact route limits.
+                parseReviver: isSwap || isLimits ? function (key, value, context) {
+                    if (typeof value !== 'number' || !context?.source) return value
+                    if (key === 'requested_amount' && this.id) return context.source
+                    if (isLimits && (key === 'min_amount' || key === 'max_amount') && String(value) !== context.source) return context.source
+                    return value
+                } : undefined,
             })
-            .catch(async reason => {
-                if (options?.signal?.aborted && reason?.code === 'ERR_CANCELED') {
-                    return Promise.reject(reason);
-                }
-                if (reason instanceof AuthRefreshFailedError) {
-                    return Promise.resolve(new EmptyApiResponse());
-                }
-                else {
-                    reportApiError(endpoint, reason, options);
-                    return Promise.reject(reason);
-                }
-            });
+            finishTelemetry(response.data?.error ? 'failed' : 'succeeded', { http_status: response.status }, response.data?.data)
+            return response.data
+        } catch (error: any) {
+            const cancelled = error?.code === 'ERR_CANCELED'
+            finishTelemetry(cancelled ? 'cancelled' : 'failed', { http_status: error?.response?.status })
+            if (!cancelled || !options.signal?.aborted) {
+                reportApiError(endpoint, error, options)
+            }
+            throw error
+        }
     }
 }
 
 type RequestOptions = {
+    data?: unknown
+    headers?: Record<string, string>
     signal?: AbortSignal
     /** HTTP statuses that are a normal outcome for this endpoint: still rejected, never reported. */
     expectedStatuses?: number[]
@@ -271,7 +259,8 @@ export type SwapItem = {
     destination_token: Token,
     destination_address: string,
     source_address?: string,
-    requested_amount: number,
+    /** Display only. Transfers use the current deposit action's amount_in_base_units. */
+    requested_amount: DecimalInput,
     use_deposit_address: boolean
 
 

@@ -36,7 +36,6 @@ export const FORM_VALIDATION_ERROR_CODES = {
 
 export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isUsdMode, sourceAddress, sameAccountNetwork, quoteError, noExchangeWithdrawalRoute }: Params): { message: string; code?: string } {
     const token = values.fromAsset;
-    const amount = tryParseUnits(values.amount, token?.decimals ?? 18);
 
     // Deposit address flow without exchange: no amount or exchange required
     const depositAddressFlow = isDepositAddressFlow(values.depositMethod, values.fromExchange);
@@ -58,8 +57,17 @@ export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmou
     }
     if (!depositAddressFlow) {
         if (isAmountPreset(values.amountMode) && values.amountPresetError) return { message: values.amountPresetError };
-        if (values.amount?.startsWith('-')) {
+        const amountText = String(values.amount ?? '');
+        if (amountText.startsWith('-')) {
             return { message: "Can't be negative" };
+        }
+        // URL values and amounts retained across token changes can bypass the input's precision limit.
+        const amount = tryParseUnits(amountText, token?.decimals ?? 18, 'exact');
+        if (token && amount === undefined && amountText && tryParseUnits(amountText, token.decimals) !== undefined) {
+            return {
+                code: FORM_VALIDATION_ERROR_CODES.INVALID_AMOUNT,
+                message: `Use at most ${token.decimals} decimal places`,
+            };
         }
         if (!amount) {
             return { message: 'Enter an amount' };
@@ -72,7 +80,7 @@ export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmou
         if (token && minAllowedAmount !== undefined && amount < minAllowedAmount) {
             return { code: FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR, message: minimumAmountMessage(minAllowedAmount, token, minAllowedAmountInUsd, isUsdMode) };
         }
-        if (!/^[0-9]*[.,]?[0-9]*$/i.test(values.amount ?? '')) {
+        if (!/^[0-9]*[.,]?[0-9]*$/i.test(amountText)) {
             return { message: 'Invalid amount', code: FORM_VALIDATION_ERROR_CODES.INVALID_AMOUNT };
         }
     }

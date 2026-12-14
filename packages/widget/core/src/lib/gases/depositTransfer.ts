@@ -4,11 +4,11 @@ import { depositActionUnits, isTransferAction } from '@/helpers/depositActions'
 
 export function resolveDepositTransfer(action: DepositAction | undefined, network: Network | undefined, token: Token | undefined, address: string | undefined) {
     if (!action || !isTransferAction(action) || !network || !token || !address
-        || !action.to_address || action.amount == null
+        || !action.to_address
         || (action.network && action.network.name !== network.name)
         || (action.token && action.token.symbol !== token.symbol)
         || (action.from_address && action.from_address.toLowerCase() !== address.toLowerCase())) return undefined
-    const amount = depositActionUnits(action, network, token)
+    const amount = depositActionUnits(action)
     if (amount === undefined) return undefined
     return {
         amount,

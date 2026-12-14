@@ -41,7 +41,6 @@ const SwapDetails: FC<Props> = ({
         swapDetails,
         flow,
         refuel,
-        depositActionsResponse,
         quote,
         quoteIsLoading,
         quoteError,
@@ -153,6 +152,7 @@ const SwapDetails: FC<Props> = ({
                         quote={
                             !swapBasicData.use_deposit_address && (
                                 <SwapQuoteDetails
+                                    gasEstimate={model.gasEstimate}
                                     swapBasicData={swapBasicData}
                                     sourceAddress={sourceAddress}
                                     quote={quote}

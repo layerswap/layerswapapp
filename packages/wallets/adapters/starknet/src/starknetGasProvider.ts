@@ -4,9 +4,6 @@ import type { EstimateFeeResponseOverhead } from "starknet-rpc";
 import { GasProvider, GasProps } from "@layerswap/widget-types";
 import { isStarknetNetwork } from "./constants";
 
-// Covers the fee limits wallets set before signing
-const MAX_FEE_MULTIPLIER = 4n
-
 export class StarknetGasProvider implements GasProvider {
     supportsNetwork = isStarknetNetwork
 
@@ -41,16 +38,13 @@ export class StarknetGasProvider implements GasProvider {
             [transferCall, watch],
             { skipValidate: true }
         );
-        if (BigInt(starknetWalletAccount.address) !== BigInt(wallet.address)) {
-            throw new Error('The selected Starknet wallet account changed.');
-        }
         if (!resp?.overall_fee) {
             throw new Error(`Couldn't get fee estimation for the transfer. Response: ${JSON.stringify(resp)}`);
         };
 
         const gas = BigInt(resp.overall_fee)
 
-        return { gas, maxFee: gas * MAX_FEE_MULTIPLIER, token: network.token }
+        return { gas, token: network.token }
 
     }
 }

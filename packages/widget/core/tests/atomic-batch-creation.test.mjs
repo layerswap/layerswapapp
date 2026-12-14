@@ -92,7 +92,7 @@ async function setup({ capability = async () => 'supported', stored, gasless = f
             '@/hooks/useSwapPolling': { useSwapPolling: id => ({ data: id ? swapSnapshot : undefined }) },
             '@/lib/swapLifecycle': { lifecycleContextFromForm: () => ({}) },
             '@/lib/swapCreation': { createSwapAttempt: async prepare => (await (await prepare()).request()).data },
-            '@layerswap/utils': { KnownInternalNames: { Networks: {} } },
+            '@layerswap/utils': { ...utils, KnownInternalNames: { Networks: {} } },
         },
     })
     const labels = []

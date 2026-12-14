@@ -94,9 +94,7 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         const affordable = candidate + requiredFee <= available
         const withinPreset = affordable && candidate <= (mode === 'min' ? payable : target)
             && (mode !== 'min' || candidate >= minimum)
-        const coversSigningCap = mode === 'max' && network.type === NetworkType.Starknet && paysFeeInSource
-            && gas?.maxFee != null && candidate + gas.maxFee + (gas.reserve ?? 0n) <= available
-        if (preserveAmount && candidate === probe && (withinPreset || coversSigningCap)) return toText(candidate)
+        if (preserveAmount && candidate === probe && withinPreset) return toText(candidate)
         if (mode === 'min' && target > payable)
             throw new AmountPresetUnavailableError(available >= target && paysFeeInSource
                 ? `Not enough ${feeToken?.symbol ?? token.symbol} for network fees`

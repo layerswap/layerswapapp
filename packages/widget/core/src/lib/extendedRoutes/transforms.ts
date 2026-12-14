@@ -6,9 +6,9 @@ import { baseUnitsToNumber, maxBigInt, parseUnits, tryParseUnits } from "@layers
 import { addDecimal, decimalToNumber, isPositiveDecimal } from "./amounts";
 
 export type ApiLimits = {
-    min_amount: number
+    min_amount: DecimalInput
     min_amount_in_usd: number
-    max_amount: number
+    max_amount: DecimalInput
     max_amount_in_usd: number
 }
 
@@ -28,9 +28,11 @@ export function resolveRouteLimits(limits: ApiLimits | undefined, decimals: numb
     if (min === undefined || max === undefined) return undefined
     if (!mapping) return { minAmount: min, maxAmount: max, minAmountInUsd: limits.min_amount_in_usd, maxAmountInUsd: limits.max_amount_in_usd }
 
+    const minForPrice = Number(limits.min_amount)
+    const maxForPrice = Number(limits.max_amount)
     const pricePerToken =
-        limits.min_amount > 0 ? limits.min_amount_in_usd / limits.min_amount
-            : limits.max_amount > 0 ? limits.max_amount_in_usd / limits.max_amount
+        minForPrice > 0 ? limits.min_amount_in_usd / minForPrice
+            : maxForPrice > 0 ? limits.max_amount_in_usd / maxForPrice
                 : 1
     const flatFee = parseUnits(mapping.flatFee, decimals, 'up')
     const minAmount = maxBigInt(min + flatFee, parseUnits(mapping.minAmount ?? '0', decimals, 'up'))

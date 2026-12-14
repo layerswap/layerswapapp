@@ -61,9 +61,8 @@ function apiHarness() {
     const { default: Client } = loadSource('lib/apiClients/layerSwapApiClient.ts', {
         '@layerswap/widget-types': types,
         '../AppSettings': { default: { LayerswapApiUri: 'https://api.test', LayerswapApiKeys: { mainnet: 'test' } } },
-        '../axiosInterceptor': { InitializeAuthInstance: () => transport, InitializeUnauthInstance: () => transport },
+        axios: { default: { create: () => transport } },
         uuid: { v4: () => 'test-correlation-id' },
-        '../Errors/AuthRefreshFailedError': { AuthRefreshFailedError: class extends Error {} },
         '@/lib/ErrorHandler': { ErrorHandler: error => assert.fail(String(error)) },
         '../widgetTelemetry': { startApiOperation: () => () => {} },
         '../atomicBatchActions': {},

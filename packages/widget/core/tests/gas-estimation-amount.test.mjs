@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode } from 'react'
+import { loadSource } from './helpers/source.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://widget.example' })
 const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true }
@@ -215,6 +216,57 @@ test('exact transaction estimates are scoped to recipient, calldata and amount',
     assert.equal(gasResult.gasData, undefined)
     await settle(requests[count], 3n)
   }
+})
+
+test('a preliminary fee check never treats the wallet balance as a signature amount', async () => {
+  props.token = { symbol: 'USDC', decimals: 6, contract: '0xtoken' }
+  props.options = { estimateWithoutAmount: true }
+  await setBalance(75n)
+  await render()
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].args.amount, undefined)
+  await setBalance(0n)
+  assert.equal(requests.length, 1)
+})
+
+test('the draft fee clears when a network has no estimate, the amount clears or the account disconnects', async () => {
+  const { useQuoteGas } = loadSource('components/Pages/Swap/Form/FeeDetails/SwapQuote/DetailedEstimates.tsx', {
+    './GasFeeView': {}, './DetailedEstimatesView': {}, '@layerswap/ui-kit/internal': {}, '../Slippage': {},
+    '@/context/swapAccounts': { useSelectedAccount: () => props.address && props.wallet },
+    '@/hooks/useWallet': { default: () => ({ wallets: [props.wallet] }) },
+    '@/helpers/gasless': { isGaslessCapableRoute: () => false },
+    '@/helpers/tokenHelper': { resolveTokenUsdPrice: () => 1000 },
+    '@/lib/address/Address': {}, '@/lib/nft/useSWRNftBalance': {},
+    '@/lib/gases/useSWRGas': { default: useSWRGas },
+    '@/stores/gaslessPreferenceStore': { useGaslessPreferenceStore: () => false },
+  })
+  function Fee() {
+    gasResult = useQuoteGas({ from: props.network, fromAsset: props.token, amount: props.amount }, undefined, true)
+    return null
+  }
+  const renderFee = () => act(() => root.render(createElement(SWRConfig, { value: swrConfig }, createElement(Fee))))
+  props.amount = '1'
+  await renderFee()
+  await settle(requests[0], 10n ** 15n)
+  assert.equal(gasResult.gasFeeInUsd, 1)
+  props.network = { name: 'BNB', token: { symbol: 'BNB', decimals: 18 } }
+  await renderFee()
+  await act(async () => { requests[1].resolve(undefined); await requests[1].promise })
+  assert.equal(gasResult.isGasLoading, false)
+  assert.equal(gasResult.gasData, undefined)
+  assert.equal(gasResult.gasFeeInUsd, null)
+  props.network = network
+  await renderFee()
+  assert.equal(gasResult.gasFeeInUsd, 1)
+  props.amount = ''
+  await renderFee()
+  assert.equal(gasResult.gasData, undefined)
+  props.amount = '1'
+  await renderFee()
+  assert.equal(gasResult.gasFeeInUsd, 1)
+  props.address = undefined
+  await renderFee()
+  assert.equal(gasResult.gasData, undefined)
 })
 
 test('a zero-value deposit action still estimates its actual calldata', async () => {

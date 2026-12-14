@@ -31,7 +31,7 @@ export function useExtendedSourceSkin() {
                 ...swapResponse.swap,
                 source_network: skin.network,
                 source_token: skin.token,
-                requested_amount: Number(record.sourceAmount),
+                requested_amount: record.sourceAmount,
             },
         }
     }, [networks])

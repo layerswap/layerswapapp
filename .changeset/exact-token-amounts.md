@@ -16,9 +16,10 @@
 
 - `TokenBalance.amount`, and `gas`, `maxFee`, `requiredFee` and `reserve` on `GasWithToken`, are `bigint`.
 - `amount` in `GasProps`, `TransferProps` and `WalletWithdrawal.prepareTransfer` is `bigint`.
-- `amountInBaseUnits` and `maxFeeInBaseUnits` are removed; use `amount` and `maxFee`.
+- Use `amount` in place of `amountInBaseUnits` on `GasProps` and `TransferProps`.
+- `WithdrawalAction.amount` was removed. The `bigint` argument to `prepareTransfer` comes from the current action’s `amount_in_base_units`. Transfers require this field, including explicit zero values.
 - `flatFee` and `minAmount` of an extended route mapping are decimal strings.
 
-`@layerswap/utils` adds `tryParseUnits`, `displayUnits`, `mulDivUp`, `minBigInt` and `maxBigInt`. `parseUnits` and `formatUnits` now reject invalid token decimals instead of returning a wrong amount, and `truncateDecimals` no longer drops a unit from values such as 4.35.
+`@layerswap/utils` adds `tryParseUnits`, `formatDecimalAmount`, `displayUnits`, `mulDivUp`, `minBigInt` and `maxBigInt`. Pass `'exact'` as the third argument to `parseUnits` or `tryParseUnits` to reject fractions of a base unit. `parseUnits` and `formatUnits` now reject invalid token decimals, and `truncateDecimals` no longer drops a unit from values such as 4.35.
 
-Keep the selected Starknet account in sync with the wallet. Show the unbuffered Starknet fee estimate, reserve enough for the wallet's fee limit when filling STRK Max, and keep the reviewed amount while that reserve still fits. Keep the exact amount after a swap is created, so sending a full balance no longer shows a false insufficient balance warning.
+Keep the exact amount after a swap is created, so sending a full balance no longer shows a false insufficient balance warning.

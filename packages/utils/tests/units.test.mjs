@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { truncateDecimals } from '../dist/esm/truncateDecimals.js'
-import { displayUnits, formatUnits, parseUnits, tryParseUnits } from '../dist/esm/units.js'
+import { displayUnits, formatDecimalAmount, formatUnits, mulDivUp, parseUnits, tryParseUnits } from '../dist/esm/units.js'
+
+test('ceiling division works for signed products and divisors', () => {
+  assert.equal(mulDivUp(-10n, 2n, 5n), -4n)
+  assert.equal(mulDivUp(7n, -1n, 3n), -2n)
+  assert.equal(mulDivUp(7n, 1n, -3n), -2n)
+  assert.equal(mulDivUp(-7n, 1n, -3n), 3n)
+  assert.equal(displayUnits(-100n, 2, 1, 'up'), '-1')
+  assert.equal(displayUnits(-109n, 2, 1, 'up'), '-1')
+})
 
 test('decimal amounts convert to base units without floating-point loss', () => {
   assert.equal(parseUnits(0.00008005, 8), 8005n)
@@ -42,6 +51,25 @@ test('minimums round up and invalid amounts are reported as missing', () => {
   assert.equal(parseUnits('0.0000010', 6, 'up'), 1n)
   assert.equal(tryParseUnits('1e-7', 8), 10n)
   for (const missing of [undefined, null, '', 'abc', '-1']) assert.equal(tryParseUnits(missing, 8), undefined)
+})
+
+test('exact amounts allow trailing zeros but reject fractions of one base unit', () => {
+  assert.equal(parseUnits('1.2300000', 6, 'exact'), 1230000n)
+  assert.equal(parseUnits('1e-18', 18, 'exact'), 1n)
+  assert.throws(() => parseUnits('1e-7', 6, 'exact'), RangeError)
+  assert.equal(tryParseUnits('0.9999999999999999999', 6, 'exact'), undefined)
+})
+
+test('decimal inputs expand exponents and keep exact digits without grouping or rounding', () => {
+  assert.equal(formatDecimalAmount('0.040628320751147058', 18), '0.040628320751147058')
+  assert.equal(formatDecimalAmount('1e-18', 18), '0.000000000000000001')
+  assert.equal(formatDecimalAmount(1e-8, 8), '0.00000001')
+  assert.equal(formatDecimalAmount('1234.5000', 2), '1234.5')
+  assert.equal(formatDecimalAmount(0, 0), '0')
+  for (const amount of ['1.0000001', 1.0000001]) {
+    assert.equal(formatDecimalAmount(amount, 6), '1.0000001')
+  }
+  assert.equal(formatDecimalAmount(Number.NaN, 6), '')
 })
 
 test('display text keeps exact digits at the requested precision', () => {

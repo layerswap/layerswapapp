@@ -1,5 +1,7 @@
-/** Base units of a decimal amount. Digits beyond `decimals` are dropped, or rounded up when `rounding` is 'up'. */
-export function parseUnits(value: number | string, decimals: number, rounding: 'down' | 'up' = 'down'): bigint {
+type UnitRounding = 'down' | 'up' | 'exact'
+
+/** Convert to base units. Use 'exact' to reject fractions of a base unit. */
+export function parseUnits(value: number | string, decimals: number, rounding: UnitRounding = 'down'): bigint {
     assertDecimals(decimals)
     const match = /^(\d*)(?:\.(\d*))?(?:e([+-]?\d{1,3}))?$/i.exec(String(value))
     if (!match || !(match[1] || match[2])) throw new Error(`Invalid decimal amount: ${value}`)
@@ -8,11 +10,14 @@ export function parseUnits(value: number | string, decimals: number, rounding: '
     const shift = decimals + Number(exponent) - fraction.length
     if (shift >= 0) return digits * 10n ** BigInt(shift)
     const scale = 10n ** BigInt(-shift)
+    if (rounding === 'exact' && digits % scale !== 0n) {
+        throw new RangeError('Amount exceeds token precision')
+    }
     return rounding === 'up' ? mulDivUp(digits, 1n, scale) : digits / scale
 }
 
 /** Same as `parseUnits`, but returns undefined for a missing or invalid amount. */
-export function tryParseUnits(value: number | string | null | undefined, decimals: number, rounding?: 'down' | 'up'): bigint | undefined {
+export function tryParseUnits(value: number | string | null | undefined, decimals: number, rounding?: UnitRounding): bigint | undefined {
     if (value == null) return undefined
     try {
         return parseUnits(value, decimals, rounding)
@@ -29,6 +34,13 @@ export function formatUnits(value: bigint, decimals: number): string {
     const whole = digits.slice(0, digits.length - decimals)
     const fraction = digits.slice(digits.length - decimals).replace(/0+$/, '')
     return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`
+}
+
+/** Plain decimal text for inputs. Preserve excess digits so validation can flag them. */
+export function formatDecimalAmount(amount: string | number, decimals: number): string {
+    if (typeof amount !== 'string' && !Number.isFinite(amount)) return ''
+    const units = tryParseUnits(amount, decimals, 'exact')
+    return units === undefined ? String(amount) : formatUnits(units, decimals)
 }
 
 /** Display text for a base-unit amount, e.g. "1,234.56". Never parse this back into an amount. */
@@ -57,7 +69,11 @@ export function maxBigInt(first: bigint, ...rest: bigint[]): bigint {
 
 /** `value * numerator / denominator`, rounded up. */
 export function mulDivUp(value: bigint, numerator: bigint, denominator: bigint): bigint {
-    return (value * numerator + denominator - 1n) / denominator
+    const product = value * numerator
+    const quotient = product / denominator
+    const remainder = product % denominator
+    // BigInt truncates toward zero, which is already the ceiling for negative results.
+    return remainder !== 0n && (remainder > 0n) === (denominator > 0n) ? quotient + 1n : quotient
 }
 
 function assertDecimals(decimals: number): void {

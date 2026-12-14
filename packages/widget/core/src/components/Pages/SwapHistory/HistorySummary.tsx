@@ -77,7 +77,7 @@ const HistorySummary: FC<SwapInfoProps> = ({
                                 <Tooltip>
                                     <TooltipTrigger asChild>
                                         <span className="truncate block shrink">
-                                            {truncateDecimals(sentAmount, source_token.precision)}
+                                            {truncateDecimals(Number(sentAmount), source_token.precision)}
                                         </span>
                                     </TooltipTrigger>
                                     <TooltipContent>

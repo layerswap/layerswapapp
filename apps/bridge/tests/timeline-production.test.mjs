@@ -534,6 +534,26 @@ test('compact quote controls retain their nodes and cached values without gas or
         await tick(60_000);
         assert.ok(requests.length > beforeRefresh, 'expanding restores gas refreshes');
         assert.ok(nftRequests.length > beforeNftRefresh, 'expanding restores NFT eligibility refreshes');
+
+        const { SwapQuoteDetails } = loadSource(`${withdraw}SwapQuoteDetails.tsx`, {
+            '../Form/FeeDetails/SwapQuote': { default: SwapQuote },
+            './Presentation/QuoteAvailabilityView': { QuoteAvailabilityView: childrenOnly },
+        });
+        const review = gasEstimate => React.createElement(SWRConfig, { value: config }, React.createElement(SwapQuoteDetails, {
+            swapBasicData: { source_network: network, source_token: token, requested_amount: '3', destination_network: network },
+            quote: { source_network: network },
+            gasEstimate,
+        }));
+        const beforeReview = requests.length;
+        await act(async () => root.render(review({ gasData: { gas: 2n * 10n ** 16n, token: { asset: 'ETH', decimals: 18 } }, isGasLoading: false })));
+        await act(async () => container.querySelector('[data-page2-quote-disclosure]').click());
+        assert.equal(container.querySelector('[data-gas]').textContent, '0.02');
+        assert.equal(container.querySelector('[data-details]').textContent, '2');
+        await act(async () => root.render(review({ gasData: undefined, isGasLoading: true })));
+        await tick(60_000);
+        assert.equal(container.querySelector('[data-gas]').textContent, '');
+        assert.equal(container.querySelector('[data-details]').textContent, '');
+        assert.equal(requests.length, beforeReview, 'neither fee row estimates from the display amount or balance');
     } finally {
         await act(() => root.unmount());
         t.mock.timers.reset();
@@ -636,9 +656,7 @@ function createSwapHistoryHarness(fetcher, { onCreate, selectedAccount } = {}) {
     const context = loadSource('context/swap.tsx', {
         '@/lib/swapExecution': execution,
         '@layerswap/widget-types': widgetTypes,
-        '@/components/utils/formatTokenAmount': loadSource('components/utils/formatTokenAmount.ts'),
         '@/helpers/depository': { shouldUseDepository: () => false },
-        '@/helpers/requestedAmount': loadSource('helpers/requestedAmount.ts'),
         '@/helpers/swapProgress': loadSource('helpers/swapProgress.ts', {
             '@layerswap/widget-types': widgetTypes,
             '@/lib/apiClients/layerSwapApiClient': api,
@@ -1112,7 +1130,7 @@ for (const failure of ['rejected', 'failed']) {
                 destination_address: '0xdestination', use_deposit_address: false, transactions: [], metadata: {},
             },
             quote: { receive_amount: Number(amount) },
-            deposit_actions: [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: Number(amount), to_address: '0xdeposit' }],
+            deposit_actions: [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: utils.parseUnits(amount, 18).toString(), to_address: '0xdeposit' }],
         } });
         const responses = new Map([['first', makeResponse('first', '1')]]);
         const requests = [];
@@ -1207,7 +1225,7 @@ for (const failure of ['rejected', 'failed']) {
             '@/components/Widget/Index': { Widget: { Footer: childrenOnly } },
             '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
             '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({ minAllowedAmount: 10n ** 15n, maxAllowedAmount: 10n ** 19n }) },
-            '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: true }) },
+            '@/lib/gases/resolveGasWarning': { resolveGasWarning: () => ({ outOfGas: true }) },
             '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
             '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
                 AdjustAmountButton: ({ onEditAmount }) => React.createElement('button', { onClick: onEditAmount }, 'Adjust amount'),

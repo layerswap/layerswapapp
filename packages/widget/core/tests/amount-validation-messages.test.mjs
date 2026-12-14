@@ -15,7 +15,7 @@ const validate = (valueChanges = {}, options = {}) => resolveFormValidation({
 for (const isUsdMode of [false, true]) {
   test(`empty and zero inputs request an amount in ${isUsdMode ? 'USD' : 'token'} mode`, () => {
     for (const amountMode of ['manual', 'fixed'])
-      for (const amount of [undefined, '', '0', '0.000'])
+      for (const amount of [undefined, '', 0, '0', '0.000'])
         assert.equal(validate({ amount, amountMode }, { isUsdMode }).message, 'Enter an amount')
   })
 
@@ -27,6 +27,16 @@ for (const isUsdMode of [false, true]) {
     assert.equal(validate({ amount: '0.089012' }, { isUsdMode }).message, '')
   })
 }
+
+test('a seeded amount must be representable in whole units of the selected token', () => {
+  const limits = { maxAllowedAmount: units(1, 6) }
+  for (const amount of ['1.0000001', '0.1000001', '0.0000001']) {
+    assert.deepEqual(validate({ amount }, limits), {
+      code: FORM_VALIDATION_ERROR_CODES.INVALID_AMOUNT, message: 'Use at most 6 decimal places',
+    })
+  }
+  assert.equal(validate({ amount: '1.0000000' }, limits).message, '')
+})
 
 test('the minimum falls back to token units without a USD limit and keeps small amounts plain', () => {
   assert.equal(validate({ amount: '0.01' }, { isUsdMode: true, minAllowedAmountInUsd: undefined }).message,

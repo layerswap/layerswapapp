@@ -16,6 +16,7 @@ export function ManualInstructionsView({
     quote,
     loading,
     depositAddress,
+    depositAmount,
     depositAddressError,
     sourceSelector,
     destinationAddress,
@@ -29,6 +30,7 @@ export function ManualInstructionsView({
     quote?: SwapQuote;
     loading?: boolean;
     depositAddress?: string;
+    depositAmount?: string;
     depositAddressError?: string;
     sourceSelector?: ReactNode;
     destinationAddress?: ReactNode;
@@ -43,7 +45,7 @@ export function ManualInstructionsView({
     const requestAmount = (
         <span className="inline-flex items-center gap-1 px-1.5 bg-secondary-300 rounded-lg whitespace-nowrap">
             <span>
-                {truncateDecimals(
+                {depositAmount ?? truncateDecimals(
                     Number(swapBasicData?.requested_amount),
                     swapBasicData?.source_token?.precision,
                 )}

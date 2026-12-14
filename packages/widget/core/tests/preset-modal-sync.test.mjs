@@ -35,7 +35,10 @@ const { BalanceResolver } = loadSource('lib/balances/balanceResolver.ts', {
   '../widgetTelemetry': { widgetTelemetry: { beginOperation: () => () => {} } },
 })
 const context = createSwapContext({
-  Client: class {}, getSwapId: () => undefined, getAccount: () => state.account,
+  Client: class {
+    async GetDepositActionsAsync() { return { data: state.backendResponse.data.deposit_actions } }
+  },
+  getSwapId: () => undefined, getAccount: () => state.account,
   overrides: {
     '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
     '@/hooks/useSwapPolling': { useSwapPolling: id => ({ data: id ? state.backendResponse : undefined, mutate() {} }) },
@@ -78,9 +81,8 @@ const { default: Summary } = loadSource('components/Pages/Swap/Withdraw/Summary/
 })
 const passthrough = ({ children }) => children
 const gasHook = { default: () => ({ gasData: gasUnits(state.gas) }) }
-const { default: useOutOfGas } = loadSource('lib/gases/useOutOfGas.ts', {
+const { resolveGasWarning } = loadSource('lib/gases/resolveGasWarning.ts', {
   '@layerswap/widget-types': require('@layerswap/widget-types'),
-  './useSWRGas': gasHook,
 })
 const errorDisplay = loadSource('components/Pages/Swap/Form/SecondaryComponents/validationError/ErrorDisplay.tsx', { react: React })
 const availabilityView = loadSource('components/Pages/Swap/Withdraw/Presentation/QuoteAvailabilityView.tsx', {
@@ -169,7 +171,7 @@ const { default: Withdraw } = loadSource('components/Pages/Swap/Withdraw/Withdra
   '@/hooks/useFee': { transformSwapDataToQuoteArgs: values => values, useQuoteData: () => quoteLimits() },
   '@/lib/balances/useBalance': { useBalance: () => ({ balances: balances() }) },
   '@/lib/gases/depositTransfer': loadSource('lib/gases/depositTransfer.ts', { '@/helpers/depositActions': loadSource('helpers/depositActions.ts') }),
-  '@/lib/gases/useSWRGas': gasHook, '@/lib/gases/useOutOfGas': { default: useOutOfGas },
+  '@/lib/gases/useSWRGas': gasHook, '@/lib/gases/resolveGasWarning': { resolveGasWarning },
   '../Form/SecondaryComponents/validationError/AdjustAmountButton': { AdjustAmountButton: ({ onEditAmount }) => createElement('button', { onClick: onEditAmount }, 'Adjust amount') },
   '../Form/SecondaryComponents/validationError/RefreshBalanceButton': { RefreshBalanceButton: () => createElement('button', null, 'Refresh') },
   './Presentation/BalanceWarningView': warningViews,
@@ -577,7 +579,7 @@ test('Adjust after wallet rejection and a USDC balance decrease restores configu
     destination_network: { name: destination.name, token },
     source_token: { symbol: usdc.symbol, decimals: 6 }, destination_token: { symbol: usdc.symbol, decimals: 6 },
     requested_amount: 2.913482, destination_address: 'destination', transactions: [], use_deposit_address: false,
-  } } }
+  }, deposit_actions: [{ type: 'transfer', to_address: 'recipient', amount_in_base_units: '2913482' }] } }
   await act(() => updates.setSwapId('rejected'))
   assert.equal(data.amountPresetLocked, true)
   assert.equal(updates.canAdjustAmount(), true)

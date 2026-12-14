@@ -10,7 +10,7 @@ import { Widget } from '@/components/Widget/Index';
 import { useAsyncModal } from '@/context/asyncModal';
 import { useInitialSettings } from '@/context/settings';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
-import { resolveDepositAddress } from '@/helpers/depositActions';
+import { depositActionUnits, getDepositAddressAction } from '@/helpers/depositActions';
 import useExchangeNetworks from '@/hooks/useExchangeNetworks';
 import useWallet from '@/hooks/useWallet';
 import { Address } from '@/lib/address/Address';
@@ -20,6 +20,7 @@ import {
     SwapBasicData,
     SwapQuote,
 } from '@/lib/apiClients/layerSwapApiClient';
+import { formatUnits } from '@layerswap/utils';
 import { useCopyClipboard } from '@layerswap/utils/react';
 import { CopyButton } from '@layerswap/ui-kit/internal';
 import {
@@ -97,10 +98,10 @@ export function useManualWithdrawController({
         setSelectedFrom({ network: swapBasicData.source_network, token: swapBasicData.source_token });
     }, [active]);
     const initialSettings = useInitialSettings();
-    const depositAddress = resolveDepositAddress(
-        swapBasicData?.source_network,
-        depositActions,
-    );
+    const action = getDepositAddressAction(swapBasicData.source_network, depositActions);
+    const depositAddress = action?.to_address;
+    const units = action && depositActionUnits(action);
+    const depositAmount = units !== undefined ? formatUnits(units, swapBasicData.source_token.decimals) : undefined;
     const { destination_address: destinationAddressFromQuery } =
         initialSettings;
 
@@ -162,7 +163,7 @@ export function useManualWithdrawController({
         const fromToken = selectedFrom.token ?? swapBasicData?.source_token;
 
         return {
-            amount: swapBasicData?.requested_amount?.toString(),
+            amount: depositAmount,
             from: fromNetwork,
             to: swapBasicData?.destination_network as NetworkRoute,
             fromAsset: fromToken,
@@ -172,19 +173,15 @@ export function useManualWithdrawController({
             fromExchange: swapBasicData?.source_exchange,
             depositMethod: 'deposit_address',
         };
-    }, [selectedFrom.network, selectedFrom.token, swapBasicData, refuel]);
+    }, [selectedFrom.network, selectedFrom.token, swapBasicData, refuel, depositAmount]);
 
     const handleClick = async (network: Network, token: Token) => {
+        if (depositAmount === undefined) return;
+
         const nextSwapValues: SwapFormValues = {
-            amount: swapBasicData?.requested_amount?.toString(),
+            ...swapValues,
             from: network as NetworkRoute,
-            to: swapBasicData?.destination_network as NetworkRoute,
             fromAsset: token,
-            toAsset: swapBasicData?.destination_token,
-            refuel: !!refuel,
-            destination_address: swapBasicData?.destination_address,
-            fromExchange: swapBasicData?.source_exchange,
-            depositMethod: 'deposit_address',
         };
 
         try {
@@ -260,6 +257,7 @@ export function useManualWithdrawController({
                 quote={quote}
                 loading={loading || exchangeSourceNetworksLoading}
                 depositAddress={depositAddress}
+                depositAmount={depositAmount}
                 sourceSelector={
                     <ManualSourceSelectorView
                         network={
@@ -271,9 +269,9 @@ export function useManualWithdrawController({
                         onSelect={handleClick}
                     />
                 }
-                amountCopy={
+                amountCopy={depositAmount !== undefined &&
                     <CopyButton
-                        toCopy={swapBasicData.requested_amount}
+                        toCopy={depositAmount}
                         iconClassName="text-secondary-text"
                     />
                 }

@@ -72,7 +72,9 @@ const formUrl = moduleUrl(`
   import { createElement, Fragment } from ${JSON.stringify(import.meta.resolve('react'))}
   import { Formik } from ${JSON.stringify(import.meta.resolve('formik'))}
   export default ({ initialValues, onSubmit, children }) => createElement(Formik, { initialValues, onSubmit },
-    props => createElement(Fragment, null, createElement('output', { id: 'amount' }, String(props.values.amount)), children(props)))
+    props => createElement(Fragment, null, createElement('output', {
+      id: 'amount', 'data-type': typeof props.values.amount,
+    }, String(props.values.amount)), children(props)))
 `)
 const drawerUrl = moduleUrl(`
   import { state } from ${JSON.stringify(fixtureUrl)}
@@ -348,7 +350,7 @@ test(`the real button resumes ${initialPublish ? 'known' : 'late'} publication f
   useGaslessPreferenceStore.getState().setGaslessEnabled(false)
   state.swap.swapDetails.metadata = {}
   const sign = state.swap.depositActionsResponse[0]
-  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount: 1, to_address: 'deposit' }
+  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount_in_base_units: '1000000000000000000', to_address: 'deposit' }
   state.swap.depositActionsResponse = initialPublish ? [sign, publish] : [sign]
   let signs = 0, transfers = 0
   await clickTransfer(async () => { signs++; return 'signature' }, {
@@ -402,7 +404,7 @@ test(`a transient completed ${initialPublish ? 'known' : 'late'} publication pre
   state.swap.swapModalOpen = true
   state.swap.swapDetails.metadata = {}
   const sign = state.swap.depositActionsResponse[0]
-  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount: 1, to_address: 'deposit' }
+  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount_in_base_units: '1000000000000000000', to_address: 'deposit' }
   state.swap.depositActionsResponse = initialPublish ? [sign, publish] : [sign]
   let signs = 0, transfers = 0
   const submission = Promise.withResolvers()
@@ -447,6 +449,7 @@ test(`a transient completed ${initialPublish ? 'known' : 'late'} publication pre
   await act(async () => { submission.resolve('published-hash'); await state.pending })
   assert.equal(state.successes, 1)
   assert.equal(amount(), '0', 'the confirmed wallet submission clears the form')
+  assert.equal(container.querySelector('#amount').dataset.type, 'string', 'validation expects decimal text after success')
   assert.equal(useGaslessPreferenceStore.getState().gaslessEnabled, false, 'submission preserves the active quote until the modal closes')
   assert.equal(state.balanceRefreshes, 1)
   assert.equal(useDepositSignatureStore.getState().signatures['swap-1'], undefined)

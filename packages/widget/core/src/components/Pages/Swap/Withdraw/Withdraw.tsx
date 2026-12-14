@@ -1,5 +1,6 @@
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { baseUnitsToNumber, displayUnits, formatUnits, tryParseUnits } from '@layerswap/utils';
+import { NetworkType } from '@layerswap/widget-types';
 import { Widget } from '@/components/Widget/Index';
 import { useSettingsState } from '@/context/settings';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
@@ -7,7 +8,7 @@ import { useSelectedAccount } from '@/context/swapAccounts';
 import { isDepositAddressSwap } from '@/helpers/swapFlow';
 import { transformSwapDataToQuoteArgs, useQuoteData } from '@/hooks/useFee';
 import { useBalance } from '@/lib/balances/useBalance';
-import useOutOfGas from '@/lib/gases/useOutOfGas';
+import { resolveGasWarning } from '@/lib/gases/resolveGasWarning';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers';
 import { amountPresetSource, isAmountPreset } from '@/lib/amountPresets';
@@ -27,7 +28,7 @@ import { lifecycleContextFromSwap } from '@/lib/swapLifecycle';
 import { TransferBlock } from './TransferBlock';
 import { useHasSubmittedTransfer } from '@/hooks/useHasSubmittedTransfer';
 import { type ObservedLifecycleEvent, useLifecycleObservation } from '@/hooks/useLifecycleObservation';
-import { getActionableDepositAction } from '@/helpers/depositActions';
+import { getActionableDepositAction, isApprovalAction } from '@/helpers/depositActions';
 import { isGaslessDepositWorkflow } from '@/helpers/gasless';
 import { useIsGaslessActive } from '@/hooks/useIsGaslessActive';
 import { useSelectedSourceWallet } from '@/hooks/useSelectedSourceWallet';
@@ -48,7 +49,8 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const hasSubmittedTransfer = useHasSubmittedTransfer();
     const draftGasless = useIsGaslessActive(swapBasicData);
     // Created swaps follow their execution plan even if the draft preference changed.
-    const isGaslessExecution = isGaslessDepositWorkflow(depositActionsResponse) ?? draftGasless;
+    const gaslessWorkflow = isGaslessDepositWorkflow(depositActionsResponse);
+    const isGaslessExecution = gaslessWorkflow ?? draftGasless;
 
     const { networks, sourceRoutes, destinationRoutes } = useSettingsState();
     const source_network =
@@ -75,8 +77,16 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const action = getActionableDepositAction(depositActionsResponse);
     const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
     const gasTransaction = depositTransfer?.transaction;
-    const requestedUnits = swapBasicData && tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals);
-    const gasEstimationAmount = depositTransfer?.amount ?? requestedUnits;
+    // Before creation only the draft exists. After creation wait for the wallet's action.
+    const draftAmount = !swapId && swapBasicData
+        ? tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals, 'exact')
+        : undefined;
+    const transferAmount = depositTransfer?.amount ?? draftAmount;
+    const isErc20 = source_network?.type === NetworkType.EVM && !!swapBasicData?.source_token.contract;
+    // Approval and publication values are native currency. The API doesn't give us the token spend.
+    const isTokenCall = isErc20 && action && (isApprovalAction(action) || action.step === 'publish' || transferAmount === 0n);
+    const fundingAmount = isTokenCall ? undefined : transferAmount;
+
     const currentPresetSource = amountPresetSource(
         swapBasicData?.source_network.name, swapBasicData?.source_token.symbol,
         selectedSourceAccount?.id, selectedSourceAccount?.address,
@@ -84,14 +94,18 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const livePreset = !swapId && !amountPresetLocked && isAmountPreset(swapBasicData?.amountMode)
         && swapBasicData?.amountPresetSource === currentPresetSource;
     const sourceWallet = useSelectedSourceWallet(source_network || undefined);
-    const { gasData: estimatedGas } = useSWRGas(
+    const checkSignatureGas = isErc20 && action?.type === 'sign' && gaslessWorkflow === false;
+    const estimateGas = active && !livePreset && (transferAmount !== undefined || checkSignatureGas);
+    const { gasData: estimatedGas, isGasLoading } = useSWRGas(
         active ? selectedSourceAccount?.address : undefined,
         source_network,
         swapBasicData?.source_token,
-        gasEstimationAmount, sourceWallet, { enabled: active && !livePreset, transaction: gasTransaction },
+        transferAmount,
+        sourceWallet,
+        { enabled: estimateGas, transaction: gasTransaction, estimateWithoutAmount: checkSignatureGas },
     );
 
-    const gasData = livePreset ? swapBasicData?.amountPresetGas : estimatedGas;
+    const gasData = estimateGas ? estimatedGas : livePreset ? swapBasicData?.amountPresetGas : undefined;
 
     const lifecycleContext = useMemo(
         () => swapBasicData ? lifecycleContextFromSwap(swapBasicData, swapDetails) : undefined,
@@ -112,12 +126,12 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     useLifecycleObservation(active && swapBasicData && !swapBasicData.use_deposit_address ? AWAITING_WALLET_ACTION : undefined, lifecycleContext)
 
     const quoteArgs = active ? transformSwapDataToQuoteArgs(swapBasicData, !!refuel) : undefined;
-    // Limits feed useOutOfGas, which only matters for wallet withdrawals — skip them in deposit address flow
+    // Only wallet withdrawals need limits for gas warnings.
     const { minAllowedAmount, maxAllowedAmount } = useQuoteData(quoteArgs, {
         skipLimits: isDepositAddressSwap(swapBasicData),
     });
     const adjustedAmount = (() => {
-        if (!swapBasicData || walletBalanceAmount === undefined || !selectedSourceAccount?.address || requestedUnits === undefined
+        if (!swapBasicData || walletBalanceAmount === undefined || !selectedSourceAccount?.address || fundingAmount === undefined
             || minAllowedAmount === undefined || maxAllowedAmount === undefined) return undefined;
         const maxAmount = resolveMaxAllowedAmount({
             walletBalance, gasAmount: gasData?.maxFee ?? gasData?.requiredFee ?? gasData?.gas, gasReserve: gasData?.reserve,
@@ -125,7 +139,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             limitsMaxAmount: maxAllowedAmount, depositMethod: 'wallet',
         });
         // Only offer a reduction that can satisfy the route.
-        return maxAmount && maxAmount >= minAllowedAmount && maxAmount < requestedUnits
+        return maxAmount && maxAmount >= minAllowedAmount && maxAmount < fundingAmount
             ? formatUnits(maxAmount, swapBasicData.source_token.decimals) : undefined;
     })();
     // API swap networks are display metadata, not complete form routes. Restart
@@ -184,19 +198,18 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // may already be spent, so funding warnings must not replace recovery controls.
     const showInsufficientBalanceWarning = !hasSubmittedTransfer && !presetIsSyncing &&
         swapBasicData?.use_deposit_address === false &&
-        requestedUnits !== undefined && walletBalanceAmount !== undefined &&
-        walletBalanceAmount < requestedUnits;
+        fundingAmount !== undefined && walletBalanceAmount !== undefined &&
+        walletBalanceAmount < fundingAmount;
 
-    const { outOfGas, nativeGasShortage } = useOutOfGas({
-        address: active ? selectedSourceAccount?.address : undefined,
+    const { outOfGas, nativeGasShortage } = resolveGasWarning({
         network: source_network,
         token: swapBasicData?.source_token,
-        amount: gasEstimationAmount,
+        amount: fundingAmount,
         balances,
         minAllowedAmount,
         maxAllowedAmount,
-        transaction: gasTransaction,
-        gasEstimate: { gasData },
+        hasTransaction: !!gasTransaction,
+        gasData,
     });
     // A preset recalculation clears its gas snapshot; keep the last shortage until it settles.
     const lastGasShortage = useRef(nativeGasShortage);
@@ -229,7 +242,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             }}>
                 <BalanceWarningView
                     amount={balanceAmount}
-                    requiredAmount={swapBasicData.requested_amount}
+                    requiredAmount={formatUnits(fundingAmount, swapBasicData.source_token.decimals)}
                     network={swapBasicData.source_network.display_name}
                     asset={swapBasicData?.source_token?.asset}
                     refreshing={showSpinner}
@@ -257,7 +270,13 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         actionKey = 'transfer';
         warning = <GasWarningView adjustButton={showAdjustAmount && <AdjustAmountButton compact onEditAmount={handleEditAmount} isLoading={quoteIsLoading} />} />;
     }
-    return { warning, actionKey, blocked };
+    return {
+        warning, actionKey, blocked,
+        gasEstimate: {
+            gasData: transferAmount === undefined ? undefined : gasData,
+            isGasLoading: livePreset ? !!swapBasicData?.amountPresetPending : transferAmount !== undefined && isGasLoading,
+        },
+    };
 }
 
 const Withdraw: FC<{

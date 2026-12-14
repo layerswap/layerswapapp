@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import React from 'react'
 import ts from 'typescript'
-import { formatTokenAmount } from '../../dist/esm/components/utils/formatTokenAmount.js'
 import { amountPresets, loadSource, swapProgress, utils } from './source.mjs'
 
 const require = createRequire(import.meta.url)
@@ -22,12 +21,10 @@ export function createSwapContext({ Client, getSwapId, getAccount, stores, swapT
     }
     const resolved = {}
     const imports = {
-        '@/components/utils/formatTokenAmount': { formatTokenAmount },
         '@/lib/amountPresets': amountPresets,
         '@layerswap/utils': utils,
         '@/lib/preparePresetAmount': { preparePresetAmount: () => { throw new Error('Unexpected preset preparation') } },
         '@/helpers/swapProgress': swapProgress,
-        '@/helpers/requestedAmount': loadSource('helpers/requestedAmount.ts'),
         '@/helpers/depository': { shouldUseDepository: () => false },
         react: React,
         'react/jsx-runtime': require('react/jsx-runtime'),

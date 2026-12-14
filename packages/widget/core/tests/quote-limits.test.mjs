@@ -61,6 +61,10 @@ for (const scenario of [
   { name: 'standard minimum adjustment', useGasless: false, amount: '15', expected: '20' },
   { name: 'valid standard amount above the gasless maximum', useGasless: false, amount: '150', expected: '150' },
   { name: 'manual deposit minimum adjustment', useGasless: false, depositMethod: 'deposit_address', amount: '15', expected: '20' },
+  { name: 'just below the minimum', useGasless: false, depositMethod: 'deposit_address', amount: '19.9999999', expected: '20' },
+  { name: 'just above the maximum', useGasless: false, depositMethod: 'deposit_address', amount: '200.0000001', expected: '200' },
+  { name: 'fewer decimals on the new network', useGasless: false, depositMethod: 'deposit_address', amount: '25.1234567', expected: '25.123456', precision: true },
+  { name: 'exact maximum with trailing zeros', useGasless: false, depositMethod: 'deposit_address', amount: '200.0000000', expected: '200.0000000' },
 ]) {
   test(`limit recheck uses the requested execution mode for ${scenario.name}`, async () => {
     const { handleLimitsUpdate, requests } = harness()
@@ -80,6 +84,7 @@ for (const scenario of [
     assert.equal(confirmations.length, Number(scenario.amount !== scenario.expected))
     if (confirmations.length) {
       assert.equal(confirmations[0].content.props.limit, scenario.expected)
+      assert.equal(confirmations[0].content.props.isPrecisionAdjustment, !!scenario.precision)
     }
   })
 }

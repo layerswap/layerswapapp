@@ -459,9 +459,15 @@ test('a transport error containing insufficient balance does not prove non-submi
     assert.deepEqual(flow.events, ['preparing', 'sign', 'submitting', 'submit'])
 })
 
-for (const amount_in_base_units of [undefined, '', '0', '-1', '1.5', '1e6']) {
-    test(`Hyperliquid rejects an invalid backend amount before signing: ${JSON.stringify(amount_in_base_units)}`, () => {
-        assert.throws(() => hyperliquidWithdrawalModule.hyperliquidWithdrawal.prepareTransfer({ to_address: 'deposit', amount_in_base_units }), /No withdrawal amount/)
+test('Hyperliquid uses the base units supplied by the withdrawal controller', () => {
+    const amount = 900719925474099312345n
+    const transfer = hyperliquidWithdrawalModule.hyperliquidWithdrawal.prepareTransfer({ to_address: 'deposit' }, amount)
+    assert.equal(transfer.amount, amount)
+})
+
+for (const amount of [undefined, 0n, -1n, '1']) {
+    test(`Hyperliquid rejects an invalid withdrawal amount before signing: ${String(amount)}`, () => {
+        assert.throws(() => hyperliquidWithdrawalModule.hyperliquidWithdrawal.prepareTransfer({ to_address: 'deposit' }, amount), /No withdrawal amount/)
     })
 }
 

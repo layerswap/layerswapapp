@@ -23,7 +23,7 @@ import ReceivePicker from "./ReceivePicker";
 import DepositAddressInfo from "./DepositAddressInfo";
 import DepositAddressFormButton from "./DepositAddressFormButton";
 import { DepositAddressTransition } from "./DepositAddressTransition";
-import { resolveDepositAddress } from "@/helpers/depositActions";
+import { getDepositAddressAction } from "@/helpers/depositActions";
 import { SwapFormValues } from "../SwapFormValues";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
 // `Processing` is the post-deposit progress UI. It only renders when the
@@ -203,7 +203,7 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
         submitForm();
     }, [fieldKey, swapId, isSubmitting, isValid, submitForm, isAutoSourceUpdating]);
 
-    const depositAddress = resolveDepositAddress(from, depositActionsResponse);
+    const depositAddress = getDepositAddressAction(from, depositActionsResponse)?.to_address;
 
     // Show the Processing panel once the swap has moved past the
     // "user-needs-to-send" phase (i.e. any status other than created /
