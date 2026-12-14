@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import useSWR from "swr"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import { useConnection, usePublicClient } from "wagmi"
@@ -10,6 +10,7 @@ import { ExtendedAddress } from "@/components/extended-address"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
 import { LoadingFallback } from "@/components/ui/loading-fallback"
@@ -30,6 +31,14 @@ export function TrackedAddressTable() {
     const problem = data?.error?.message || error?.response?.data?.error?.message || (error && "Couldn’t load your watchlist. Use Refresh to try again.")
     const [action, setAction] = useState<AddressAction | null>(null)
     const [claimBusy, setClaimBusy] = useState(false)
+    const [touchInput, setTouchInput] = useState(false)
+    useEffect(() => {
+        const media = window.matchMedia("(hover: none)")
+        const update = () => setTouchInput(media.matches)
+        update()
+        media.addEventListener("change", update)
+        return () => media.removeEventListener("change", update)
+    }, [])
     const { status } = useConnection()
     const client = usePublicClient({ chainId: BASE_CHAIN_ID })!
     const queryClient = useQueryClient()
@@ -37,6 +46,11 @@ export function TrackedAddressTable() {
     const fetchingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault] }) > 0
     const loadingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault], predicate: query => query.state.data === undefined }) > 0
     const loading = isLoading || verification.isLoading || loadingBalances || status === "connecting" || status === "reconnecting"
+    const pendingInfoTrigger = (
+        <Button type="button" variant="ghost" size="icon-xs" aria-label="About pending balance" className="size-4 p-0 text-muted-foreground">
+            <Icons.info className="size-3.5" aria-hidden="true" />
+        </Button>
+    )
     return (
         <section aria-labelledby="tracked-addresses-heading" className="overflow-hidden rounded-3xl border bg-card">
             <div className="flex min-h-18 flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
@@ -44,21 +58,38 @@ export function TrackedAddressTable() {
                     {!isLoading && !problem && <span className="ml-3 text-sm font-normal tabular-nums text-muted-foreground">{entries.length} / {TRACKED_ADDRESS_LIMIT}</span>}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
-                    <RefreshButton refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={() => { void mutate(); void pendingFees.mutate(); if (settings) { void verification.refetch(); void queryClient.invalidateQueries({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings.vault] }) } }} />
+                    <RefreshButton size="default" refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={() => { void mutate(); void pendingFees.mutate(); if (settings) { void verification.refetch(); void queryClient.invalidateQueries({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings.vault] }) } }} />
                     {settings && <WalletPicker disabled={loading || claimBusy} />}
                 </div>
             </div>
             <LoadingFallback isLoading={isLoading} className="h-56">
                 {problem ? <p role="alert" className="p-8 text-center text-sm text-muted-foreground">{problem}</p> : entries.length ? (
                     <Table className="min-w-[900px]">
-                        <caption className="sr-only">Pending and claimable USDC per tracked address</caption>
+                        <caption className="sr-only">Claimable and pending USDC per tracked address</caption>
                         <TableHeader className="bg-muted/40">
                             <TableRow>
                                 <TableHead className="w-[22%] pl-5">Label</TableHead>
                                 <TableHead className="w-1/4">Address</TableHead>
                                 <TableHead><span className="sr-only">Explorer</span></TableHead>
-                                <TableHead className="text-right">Pending USDC</TableHead>
                                 <TableHead className="text-right">Claimable USDC</TableHead>
+                                <TableHead className="text-right">
+                                    <span className="inline-flex items-center gap-0.5">
+                                        Pending USDC
+                                        {touchInput ? (
+                                            <Popover>
+                                                <PopoverTrigger asChild>{pendingInfoTrigger}</PopoverTrigger>
+                                                <PopoverContent aria-label="About pending balance" className="w-64 font-normal" onOpenAutoFocus={event => event.preventDefault()}>
+                                                    Earned integrator fees awaiting distribution.
+                                                </PopoverContent>
+                                            </Popover>
+                                        ) : (
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>{pendingInfoTrigger}</TooltipTrigger>
+                                                <TooltipContent sideOffset={6}>Earned integrator fees awaiting distribution.</TooltipContent>
+                                            </Tooltip>
+                                        )}
+                                    </span>
+                                </TableHead>
                                 <TableHead className="w-60 pr-5 text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -67,11 +98,7 @@ export function TrackedAddressTable() {
                     </Table>
                 ) : <p className="px-6 py-14 text-center text-sm text-muted-foreground">Add an EVM address to see its pending and claimable USDC.</p>}
             </LoadingFallback>
-            <div className="flex flex-col gap-4 border-t bg-muted/20 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="flex max-w-2xl items-start gap-2 text-sm leading-6 text-muted-foreground">
-                    <Icons.info className="mt-1 size-4 shrink-0" aria-hidden="true" />
-                    <span>Pending fees become claimable on Base after distribution.</span>
-                </p>
+            <div className="flex justify-end border-t bg-muted/20 px-5 py-4">
                 <Button variant="outline" className="self-end sm:self-auto" onClick={() => setAction({ kind: "add", entry: null })} disabled={isLoading || !!problem || entries.length >= TRACKED_ADDRESS_LIMIT}><Icons.add />Add address</Button>
             </div>
             {action && <AddressDialog action={action} onClose={() => setAction(null)} onSaved={() => { setAction(null); void mutate() }} />}
@@ -106,10 +133,10 @@ function TrackedAddressRow({ entry, client, busy, onAction, onBusyChange, pendin
                     </a>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                    <PendingFeeAmount amount={pendingAmount} loading={pendingLoading} />
+                    {settings && balance.isPending && !verification.isError ? <Skeleton className="ml-auto h-5 w-24" /> : amount === undefined ? <span className="text-muted-foreground">Unavailable</span> : <span title={`${formatUnits(amount, 6)} USDC`}>{formatUsdc(amount)}</span>}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                    {settings && balance.isPending && !verification.isError ? <Skeleton className="ml-auto h-5 w-24" /> : amount === undefined ? <span className="text-muted-foreground">Unavailable</span> : <span title={`${formatUnits(amount, 6)} USDC`}>{formatUsdc(amount)}</span>}
+                    <PendingFeeAmount amount={pendingAmount} loading={pendingLoading} />
                 </TableCell>
                 <TableCell className="pr-5">
                     <div className="flex items-center justify-end gap-2">
