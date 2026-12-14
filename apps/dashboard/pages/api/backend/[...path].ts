@@ -10,6 +10,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const method = req.method || "GET"
         if (!["GET", "POST", "PUT", "DELETE", "PATCH"].includes(method)) return res.status(405).end()
         if (method !== "GET" && !sameOrigin(req)) return res.status(403).json({ error: "Invalid origin" })
+        // Only the create-chat route should publish a permanent Telegram invite.
+        if (method === "PUT" && parts.length === 3 && parts[2].toLowerCase() === "telegram_group") {
+            return res.status(403).json({ error: "Use the support chat flow" })
+        }
         const token = sessionToken(req.cookies)
         if (!token) return res.status(401).json({ error: "Sign in required" })
         const url = new URL(dashboardApi() + "/api/" + parts.join("/"))

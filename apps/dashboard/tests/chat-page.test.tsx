@@ -55,6 +55,7 @@ it("opens an organization's existing chat without creating another", async () =>
     expect(button).toHaveAttribute("href", "https://t.me/+existing")
     expect(button).toHaveAttribute("target", "_blank")
     expect(screen.getByText(/opened your private group .* in a new tab/)).toBeInTheDocument()
+    expect(screen.getByText(/If support isn't in the group yet, we'll invite them when you join/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Continue to dashboard" })).toHaveAttribute("href", "/organizations/Acme")
 })
 
