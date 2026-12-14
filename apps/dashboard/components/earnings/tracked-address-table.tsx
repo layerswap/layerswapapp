@@ -63,11 +63,25 @@ export function TrackedAddressTable() {
     return (
         <section aria-labelledby="tracked-addresses-heading" className="overflow-hidden rounded-3xl border bg-card">
             <div className="flex min-h-18 flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
-                <h2 id="tracked-addresses-heading" className="font-medium">Tracked addresses
-                    {!isLoading && !problem && <span className="ml-3 text-sm font-normal tabular-nums text-muted-foreground">{entries.length} / {TRACKED_ADDRESS_LIMIT}</span>}
-                </h2>
+                <div className="flex items-center gap-1">
+                    <h2 id="tracked-addresses-heading" className="font-medium">Tracked addresses
+                        {!isLoading && !problem && <span className="ml-3 text-sm font-normal tabular-nums text-muted-foreground">{entries.length} / {TRACKED_ADDRESS_LIMIT}</span>}
+                    </h2>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button type="button" variant="ghost" size="icon-sm" aria-label="About tracked addresses" className="text-muted-foreground">
+                                <Icons.info className="size-4" aria-hidden="true" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="start" aria-label="About tracked addresses" className="max-w-[calc(100vw-2rem)] gap-2">
+                            <p><span className="font-medium">Pending:</span> Fees waiting for distribution.</p>
+                            <p><span className="font-medium">Claimable:</span> USDC ready to withdraw on Base.</p>
+                            <p>Claim with the receiving wallet. Gas is paid in ETH on Base.</p>
+                        </PopoverContent>
+                    </Popover>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <RefreshButton size="default" refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={refreshBalances} />
+                    {(entries.length > 0 || problem) && <RefreshButton size="default" refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={refreshBalances} />}
                     {settings && <WalletPicker disabled={loading || claimBusy} />}
                 </div>
             </div>
@@ -111,7 +125,7 @@ export function TrackedAddressTable() {
                 <Button variant="outline" className="self-end sm:self-auto" onClick={() => setAction({ kind: "add", entry: null })} disabled={isLoading || !!problem || entries.length >= TRACKED_ADDRESS_LIMIT}><Icons.add />Add address</Button>
             </div>
             {action && <AddressDialog action={action} onClose={() => setAction(null)} onSaved={() => { setAction(null); void mutate() }} />}
-            {verification.isError && <p role="alert" className="border-t px-5 py-3 text-sm text-destructive">Couldn’t read balances on Base. Use Refresh to try again.</p>}
+            {entries.length > 0 && verification.isError && <p role="alert" className="border-t px-5 py-3 text-sm text-destructive">Couldn’t read balances on Base. Use Refresh to try again.</p>}
         </section>
     )
 }
