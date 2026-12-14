@@ -9,7 +9,7 @@ export default function OrganizationSettingsPage() {
 
     return (
         <OrganizationWrapper>
-            <DashboardShell>
+            <DashboardShell className="w-full min-w-0">
                 <DashboardHeader
                     heading="Settings"
                     text="Manage organization settings."

@@ -137,7 +137,7 @@ const Dashboard = () => {
             {hasAnySwaps && (
                 <div className="mb-5 space-y-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-baseline-last sm:justify-between sm:gap-4">
-                        <div className="min-w-0 truncate text-2xl sm:text-3xl md:text-4xl">
+                        <div className="min-w-0 truncate text-xl font-medium tracking-tight sm:text-2xl">
                             {appFromSettings?.display_name}
                         </div>
                         <Card size="sm" className="w-full shrink-0 gap-0 py-1.5 sm:w-auto sm:py-2">

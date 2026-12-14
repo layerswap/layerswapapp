@@ -53,6 +53,10 @@ export default class LayerSwapApiClient {
         return await this.AuthenticatedRequest<ApiResponse<EmptyApiResponse>>("DELETE", `/organizations/${organization_id}/apps/${app_id}`);
     }
 
+    async UpdateSwapProviderPreferenceAsync(organization_id: number, app_id: number, params: SwapProviderPreferenceUpdate): Promise<ApiResponse<SwapProviderPreference>> {
+        return await this.AuthenticatedRequest<ApiResponse<SwapProviderPreference>>("PUT", `/organizations/${organization_id}/apps/${app_id}/swap-provider-preference`, params);
+    }
+
     async CreateWebhookAsync(params: { url: string }, organization_id: number, app_id: number): Promise<ApiResponse<Webhook>> {
         return await this.AuthenticatedRequest<ApiResponse<Webhook>>("POST", `/organizations/${organization_id}/app/${app_id}/webhooks`, params);
     }
@@ -127,6 +131,25 @@ export type CreateApp = {
     display_name: string,
     is_wallet: boolean,
     is_testnet?: boolean
+}
+
+export type SwapProviderPreferenceRange = {
+    minimum: number | null
+    default: number | null
+    maximum: number | null
+}
+
+export type SwapProviderPreferenceUpdate = {
+    preferred_provider: string | null
+    price_tolerance_bps: number | null
+    extra_wait_ms: number | null
+}
+
+export type SwapProviderPreference = SwapProviderPreferenceUpdate & {
+    is_configured: boolean
+    price_tolerance_bps_range: SwapProviderPreferenceRange
+    extra_wait_ms_range: SwapProviderPreferenceRange
+    available_providers: string[]
 }
 
 

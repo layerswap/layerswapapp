@@ -33,7 +33,7 @@ const OrganizationsPage = () => {
     )
 
     if (isOrganizationsLoading) return (
-        <div className="divide-border-200 container divide-y overflow-hidden rounded-2xl border">
+        <div className="divide-border-200 divide-y overflow-hidden rounded-2xl border">
             <OrganizationItem.Skeleton />
             <OrganizationItem.Skeleton />
             <OrganizationItem.Skeleton />
@@ -44,7 +44,7 @@ const OrganizationsPage = () => {
 
     return (
         <>
-            <DashboardShell className="container mb-5">
+            <DashboardShell className="mb-5">
                 <DashboardHeader heading="Organizations" text="Create and manage organizations.">
                     {NewButton('default')}
                 </DashboardHeader>

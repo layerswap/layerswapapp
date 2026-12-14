@@ -4,7 +4,6 @@ import Link from "next/link"
 import { LayerswapMark } from "@/components/icons/LayerswapLogo"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { SiteFooter } from "@/components/site-footer"
 
 export function ClaimShell({ children, wallet }: { children: ReactNode; wallet?: ReactNode }) {
     const basePath = (process.env.NEXT_PUBLIC_APP_BASE_PATH || "").replace(/\/$/, "")
@@ -35,12 +34,11 @@ export function ClaimShell({ children, wallet }: { children: ReactNode; wallet?:
                     </p>
                     <Link href="/organizations" prefetch={false} className="mt-6 inline-block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">Open dashboard</Link>
                 </main>
-                <SiteFooter />
             </div>
         </ThemeProvider>
     )
 }
 
 export function ClaimLoading() {
-    return <ClaimShell><div role="status" className="rounded-3xl border p-6 text-sm text-muted-foreground">Loading claims…</div></ClaimShell>
+    return <ClaimShell><div role="status" className="rounded-2xl border p-6 text-sm text-muted-foreground">Loading claims…</div></ClaimShell>
 }

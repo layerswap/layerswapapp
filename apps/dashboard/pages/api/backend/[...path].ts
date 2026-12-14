@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next"
 import { clearSession, dashboardApi, sameOrigin, sessionToken } from "@/lib/server/dashboardSession"
+import { providerPreview } from "@/lib/server/providerPreview"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Cache-Control", "private, no-store")
@@ -28,6 +29,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             }
             body = Buffer.concat(chunks)
         }
+        if (await providerPreview(req, res, parts, body)) return
         const response = await fetch(url, { method,
             headers: { Authorization: `Bearer ${token}`, ...(req.headers["content-type"] ? { "Content-Type": req.headers["content-type"] } : {}) },
             body: body ? new Uint8Array(body).buffer : undefined, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30000) })

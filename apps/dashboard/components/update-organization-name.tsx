@@ -1,11 +1,10 @@
 import { cn } from "@/lib/utils"
-import { buttonVariants } from "./ui/button"
+import { ButtonContent, buttonVariants } from "./ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { apiClient } from "@/lib/layerSwapApiClient"
 import { useState } from "react"
-import { Icons } from "./icons"
 import { useRouter } from "next/router"
 import { useSettingsState } from "@/context/settings"
 import { useApiCall } from "@/hooks/useApiCall"
@@ -59,12 +58,10 @@ const UpdateOrganizationName = () => {
                     type="submit"
                     className={cn(buttonVariants())}
                     disabled={loading || (organization.name === organizationName)}
+                    aria-busy={loading}
                     onClick={() => execute()}
                 >
-                    {loading && (
-                        <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
-                    )}
-                    <span>Save</span>
+                    <ButtonContent loading={loading}>Save</ButtonContent>
                 </button>
             </CardFooter>
         </Card>

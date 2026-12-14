@@ -45,7 +45,7 @@ export function Switcher({
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <div className="flex min-w-0 items-center gap-1">
-                <Link href={selectedHref} className="flex min-w-0 items-center font-medium text-sm">
+                <Link href={selectedHref} className="flex min-w-0 items-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground">
                     <SmartAvatar src={selected.logo} seed={selected.label} className="mr-2 shrink-0" />
                     <span className="truncate">{selected.label}</span>
                 </Link>
@@ -55,9 +55,9 @@ export function Switcher({
                         role="combobox"
                         aria-expanded={open}
                         aria-label={ariaLabel}
-                        className={cn("w-fit shrink-0 justify-between p-1", className)}
+                        className={cn("w-fit shrink-0 cursor-pointer justify-between p-1 text-muted-foreground hover:text-foreground focus-visible:text-foreground data-[state=open]:text-foreground", className)}
                     >
-                        <HugeiconsIcon icon={ArrowUpDownIcon} className="h-4 w-4 shrink-0 opacity-50" />
+                        <HugeiconsIcon icon={ArrowUpDownIcon} className="h-4 w-4 shrink-0" />
                     </Button>
                 </PopoverTrigger>
             </div>

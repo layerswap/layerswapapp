@@ -10,7 +10,7 @@ const AppLogo = () => {
     return (
         <LogoUploadCard
             title="App Logo"
-            description="Update your app logo."
+            description="Upload a logo that represents your product or service."
             successDescription="Your app logo was updated"
             upload={(formData) => apiClient.UpdateAppLogo(organization.id, app.id, formData)}
         />

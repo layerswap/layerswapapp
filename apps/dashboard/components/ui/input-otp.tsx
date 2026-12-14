@@ -52,7 +52,7 @@ function InputOTPSlot({
       data-active={isActive}
       data-filled={!!char}
       className={cn(
-        "relative flex size-10 items-center justify-center rounded-xl border border-border bg-background/60 text-base font-semibold tabular-nums shadow-sm transition-all outline-none sm:rounded-2xl sm:text-lg",
+        "relative flex size-10 items-center justify-center rounded-lg border border-border bg-background/60 text-base font-semibold tabular-nums shadow-sm transition-all outline-none sm:text-lg",
         "data-[filled=true]:border-foreground/30 data-[filled=true]:bg-background",
         "data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-3 data-[active=true]:ring-ring/30",
         "aria-invalid:border-destructive data-[active=true]:aria-invalid:ring-destructive/20 dark:data-[active=true]:aria-invalid:ring-destructive/40",

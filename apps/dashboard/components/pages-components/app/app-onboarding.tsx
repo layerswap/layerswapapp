@@ -64,7 +64,7 @@ const AppOnboarding = ({ apiKey, sandboxApiKey }: AppOnboardingProps) => {
         <Card className="mb-5">
             <CardContent className="space-y-6">
                 <div className="space-y-1.5">
-                    <h2 className="font-heading text-xl sm:text-2xl">
+                    <h2 className="font-heading text-lg font-medium">
                         Welcome
                     </h2>
                     <p className="text-sm text-muted-foreground">
@@ -79,17 +79,12 @@ const AppOnboarding = ({ apiKey, sandboxApiKey }: AppOnboardingProps) => {
                     <KeyField label="Testnet API key" value={sandboxApiKey} isTestnet />
                 </div>
 
-                <div className="space-y-2 rounded-2xl bg-muted/40 p-4 text-sm text-muted-foreground">
-                    <p>
-                        Use your <span className="text-foreground">mainnet key</span> for production
-                        networks, and your <span className="text-foreground">testnet key</span> to run
-                        swaps on testnet networks.
-                    </p>
-                    <p>
-                        Once swaps start coming in, your app&apos;s dashboard will show your volume,
-                        counts and charts.
-                    </p>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                    Use your <span className="text-foreground">mainnet key</span> for production
+                    networks, and your <span className="text-foreground">testnet key</span> to run
+                    swaps on testnet networks. Once swaps start coming in, your app&apos;s dashboard
+                    will show your volume, counts and charts.
+                </p>
 
                 <div className="flex">
                     <Link

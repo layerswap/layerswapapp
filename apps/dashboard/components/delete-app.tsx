@@ -1,13 +1,11 @@
 import { cn } from "@/lib/utils"
 import { Icons } from "./icons"
-import { buttonVariants } from "./ui/button"
+import { ButtonContent, buttonVariants } from "./ui/button"
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card"
 import { apiClient } from "@/lib/layerSwapApiClient"
 import { useState } from "react"
 import { useRouter } from "next/router"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { Loading03Icon } from "@hugeicons/core-free-icons"
 import { useSettingsState } from "@/context/settings"
 import { useApiCall } from "@/hooks/useApiCall"
 
@@ -43,7 +41,7 @@ const DeleteApp = () => {
                         This will archive your app from the dashboard. If you&apos;ll need to recover it, please contact to our support team.
                     </CardDescription>
                 </CardHeader>
-                <CardFooter className="-mb-6 bg-destructive/10 border-t border-destructive/30 dark:border-destructive/40 pb-6">
+                <CardFooter className="bg-destructive/10 border-destructive/30 dark:border-destructive/40">
                     <button
                         type="submit"
                         className={cn(buttonVariants({ variant: 'destructive' }))}
@@ -63,18 +61,8 @@ const DeleteApp = () => {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
-                        <AlertDialogAction disabled={loading} onClick={() => execute()} className={cn(buttonVariants({ variant: 'destructive' }))}>
-                            {loading ?
-                                <>
-                                    <HugeiconsIcon icon={Loading03Icon} className="mr-2 h-4 w-4 animate-spin" />
-                                    Please wait
-                                </>
-                                :
-                                <>
-                                    <Icons.trash className="mr-2 h-4 w-4" />
-                                    <span>Delete</span>
-                                </>
-                            }
+                        <AlertDialogAction disabled={loading} aria-busy={loading} onClick={() => execute()} className={cn(buttonVariants({ variant: 'destructive' }))}>
+                            <ButtonContent loading={loading} icon={<Icons.trash className="mr-2 h-4 w-4" />}>Delete</ButtonContent>
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

@@ -1,12 +1,11 @@
 import { cn } from "@/lib/utils"
-import { buttonVariants } from "./ui/button"
+import { ButtonContent, buttonVariants } from "./ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { Switch } from "./ui/switch"
 import { apiClient } from "@/lib/layerSwapApiClient"
 import { useState } from "react"
-import { Icons } from "./icons"
 import { useRouter } from "next/router"
 import { useSettingsState } from "@/context/settings"
 import { useApiCall } from "@/hooks/useApiCall"
@@ -46,7 +45,7 @@ const UpdateAppName = () => {
             <CardHeader>
                 <CardTitle>App Name</CardTitle>
                 <CardDescription>
-                    Change app name.
+                    Use the name of the product or service you’re integrating with Layerswap.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -65,19 +64,18 @@ const UpdateAppName = () => {
                 </div>
             </CardContent>
             <CardFooter>
+                <p className="mr-auto text-sm text-muted-foreground">Renaming changes this app’s dashboard URL.</p>
                 <button
                     type="submit"
                     className={cn(buttonVariants())}
                     disabled={loading || (app.display_name === appName)}
+                    aria-busy={loading}
                     onClick={() => updateApp({
                         display_name: appName ?? app.display_name,
                         is_wallet: app.is_wallet,
                     })}
                 >
-                    {loading && (
-                        <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
-                    )}
-                    <span>Save</span>
+                    <ButtonContent loading={loading}>Save</ButtonContent>
                 </button>
             </CardFooter>
         </Card>
@@ -99,9 +97,9 @@ const UpdateAppWalletIntegration = () => {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <div className="flex items-center space-x-2">
-                    <Switch checked={isWallet} onCheckedChange={setIsWallet} id="is-wallet" />
-                    <Label htmlFor="is-wallet">Enable wallet integration branding</Label>
+                <div className="flex items-center justify-between gap-4">
+                    <span id="wallet-integration-label" className="text-sm font-medium">Enable wallet integration branding</span>
+                    <Switch checked={isWallet} onCheckedChange={setIsWallet} id="is-wallet" type="button" aria-labelledby="wallet-integration-label" className="after:hidden" />
                 </div>
                 <div className="mt-3 p-3 bg-muted rounded-md">
                     <p className="text-sm text-muted-foreground">
@@ -119,15 +117,13 @@ const UpdateAppWalletIntegration = () => {
                     type="submit"
                     className={cn(buttonVariants())}
                     disabled={loading || (app.is_wallet === isWallet)}
+                    aria-busy={loading}
                     onClick={() => updateApp({
                         display_name: app.display_name,
                         is_wallet: isWallet ?? false,
                     })}
                 >
-                    {loading && (
-                        <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
-                    )}
-                    <span>Save</span>
+                    <ButtonContent loading={loading}>Save</ButtonContent>
                 </button>
             </CardFooter>
         </Card>
