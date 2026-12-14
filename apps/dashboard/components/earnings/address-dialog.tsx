@@ -1,5 +1,6 @@
 import { isAxiosError } from "axios"
 import { useForm } from "react-hook-form"
+import { isAddress } from "viem"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -42,10 +43,14 @@ export function AddressDialog({ action, onClose, onSaved }: {
                         {removing ? <>Remove {entry.label || <ExtendedAddress address={entry.address} />} from your watchlist. Its funds and claim eligibility are unaffected.</> : "Track any EVM address. A wallet connection is only needed to claim."}
                     </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={handleSubmit(save)} className="space-y-5" noValidate>
-                    {!removing && <fieldset disabled={loading} className="min-w-0 space-y-2">
+                <form onSubmit={handleSubmit(save)} className="grid gap-2" noValidate>
+                    {!removing && <fieldset disabled={loading} className="grid min-w-0 gap-2">
                         <Label htmlFor="tracked-address">EVM address</Label>
-                        <Input {...register("address", { required: "Enter an EVM address." })} id="tracked-address" placeholder="0x…" autoComplete="off" spellCheck={false}
+                        <Input {...register("address", {
+                            setValueAs: (value: string) => value.trim(),
+                            required: "Enter an EVM address.",
+                            validate: value => isAddress(value) || "Enter a valid EVM address.",
+                        })} id="tracked-address" placeholder="0x…" autoComplete="off" spellCheck={false}
                             className="font-mono" aria-invalid={!!errors.address} aria-describedby={errors.address ? "tracked-address-error" : undefined} />
                         <div className="flex items-center justify-between gap-3 pt-3">
                             <Label htmlFor="tracked-label">Label <span className="font-normal text-muted-foreground">(optional)</span></Label>
@@ -56,7 +61,7 @@ export function AddressDialog({ action, onClose, onSaved }: {
                             maxLength: { value: LABEL_LIMIT, message: `Label must be at most ${LABEL_LIMIT} characters.` },
                         })} id="tracked-label" placeholder="e.g. Fee collector" aria-invalid={!!errors.label}
                             aria-describedby={errors.label ? "tracked-address-error" : undefined} />
-                        {problem && <p id="tracked-address-error" role="alert" className="pt-3 text-sm text-destructive">{problem}</p>}
+                        {problem && <p id="tracked-address-error" role="alert" className="px-1 text-xs text-destructive">{problem}</p>}
                     </fieldset>}
                     <DialogFooter>
                         <Button type="button" variant="outline" disabled={loading} onClick={onClose}>Cancel</Button>
