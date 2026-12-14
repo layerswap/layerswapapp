@@ -25,6 +25,11 @@ export default class LayerSwapApiClient {
         return this.AuthenticatedRequest("GET", "/tracked-addresses");
     }
 
+    async GetPendingFeesAsync(addresses: string[]): Promise<Record<string, string>> {
+        const query = new URLSearchParams(addresses.map(address => ["address", address]));
+        return this.AuthenticatedRequest("GET", `/integrator-fees/pending?${query}`);
+    }
+
     async SaveTrackedAddressAsync(input: TrackedAddressInput, id?: string): Promise<ApiResponse<TrackedAddress>> {
         return this.AuthenticatedRequest(id ? "PUT" : "POST", "/tracked-addresses" + (id ? "/" + id : ""), input);
     }
@@ -93,7 +98,7 @@ export default class LayerSwapApiClient {
         return await this.AuthenticatedRequest<ApiResponse<any>>('PUT', `/organizations/${organization_id}/apps/${app_id}/upload_logo`, formData, { "Content-Type": "multipart/form-data" })
     }
 
-    private async AuthenticatedRequest<T extends EmptyApiResponse>(method: Method, endpoint: string, data?: unknown, header?: Record<string, string>): Promise<T> {
+    private async AuthenticatedRequest<T>(method: Method, endpoint: string, data?: unknown, header?: Record<string, string>): Promise<T> {
         let uri = (process.env.NEXT_PUBLIC_APP_BASE_PATH || "") + "/api/backend" + endpoint;
         return await this._authInterceptor(uri, { method: method, data: data, headers: { ...(header ? header : {}) } })
             .then(res => {
