@@ -137,6 +137,24 @@ const render = () => act(() => root.render(createElement(StrictMode, null, creat
 const blocks = () => state.events.filter(event => event.step === 'transfer_blocked')
 const sendButton = () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Send transaction')
 
+test('STRK warnings use the wallet signing cap including reserves without a second Max buffer', async () => {
+  const strk = { symbol: 'STRK', decimals: 18, contract: '0x456' }
+  const starknet = { name: 'STARKNET_MAINNET', type: 'starknet', token: strk }
+  Object.assign(state.swap, { source_network: starknet, source_token: strk, requested_amount: '0.9' })
+  state.balances = [{ network: starknet.name, token: strk.symbol, amount: 1, isNativeCurrency: true }]
+  state.gasData = { gas: 0.03125, maxFee: 0.125, token: strk }
+  await render()
+  assert.match(container.textContent, /Insufficient balance for gas/)
+  state.swap = { ...state.swap, amountMode: 'max', requested_amount: '0.875' }
+  state.swapId = 'confirmed'
+  state.actions = [{ type: 'transfer', to_address: 'recipient', amount_in_base_units: '875000000000000000' }]
+  await render()
+  assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)
+  state.gasData.reserve = '0.000000000000000001'
+  await render()
+  assert.match(container.textContent, /Insufficient balance for gas/)
+})
+
 test('a gas warning leaves Send available without reporting a blocked transfer', async () => {
   await render()
   assert.match(container.textContent, /Insufficient balance for gas/)
