@@ -5,7 +5,8 @@ import { useConnection, usePublicClient } from "wagmi"
 import { formatUnits, type Address, type PublicClient } from "viem"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { LinkSquare02Icon } from "@hugeicons/core-free-icons"
-import { Button, RefreshButton } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
+import { RefreshButton } from "@/components/ui/refresh-button"
 import { ExtendedAddress } from "@/components/extended-address"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -46,6 +47,14 @@ export function TrackedAddressTable() {
     const fetchingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault] }) > 0
     const loadingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault], predicate: query => query.state.data === undefined }) > 0
     const loading = isLoading || verification.isLoading || loadingBalances || status === "connecting" || status === "reconnecting"
+    function refreshBalances() {
+        void mutate()
+        void pendingFees.mutate()
+        if (settings) {
+            void verification.refetch()
+            void queryClient.invalidateQueries({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings.vault] })
+        }
+    }
     const pendingInfoTrigger = (
         <Button type="button" variant="ghost" size="icon-xs" aria-label="About pending balance" className="size-4 p-0 text-muted-foreground">
             <Icons.info className="size-3.5" aria-hidden="true" />
@@ -58,7 +67,7 @@ export function TrackedAddressTable() {
                     {!isLoading && !problem && <span className="ml-3 text-sm font-normal tabular-nums text-muted-foreground">{entries.length} / {TRACKED_ADDRESS_LIMIT}</span>}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
-                    <RefreshButton size="default" refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={() => { void mutate(); void pendingFees.mutate(); if (settings) { void verification.refetch(); void queryClient.invalidateQueries({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings.vault] }) } }} />
+                    <RefreshButton size="default" refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={refreshBalances} />
                     {settings && <WalletPicker disabled={loading || claimBusy} />}
                 </div>
             </div>

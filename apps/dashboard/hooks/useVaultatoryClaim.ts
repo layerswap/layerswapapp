@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useConfig, useConnection, useConnections } from "wagmi"
 import { getConnection, getConnections, getWalletClient, switchChain } from "wagmi/actions"
@@ -6,14 +6,10 @@ import { isAddressEqual, type Address, type PublicClient } from "viem"
 import { claimedAmount, readClaimBalance, submitClaim, verifyVault } from "@/lib/vaultatory/client"
 import { BASE_CHAIN_ID, USDC_ADDRESS, formatUsdc } from "@/lib/vaultatory/contract"
 import { claimErrorMessage } from "@/lib/vaultatory/errors"
-import { claimKey, clearPending, loadPending, savePending, type PendingClaim } from "@/lib/vaultatory/pending"
+import { claimKey, clearPending, loadPending, savePending } from "@/lib/vaultatory/pending"
 import type { ClaimSettings } from "@/lib/vaultatory/settings"
+import { useClaimTransactionStore, type ClaimTransaction } from "@/stores/claimTransactionStore"
 import { toast } from "@/components/ui/use-toast"
-
-type Transaction = PendingClaim & {
-    status: "pending" | "confirmed" | "reverted" | "cancelled" | "unverified"
-    amount?: bigint
-}
 
 export function useVaultatoryClaim(settings: ClaimSettings | null, client: PublicClient, recipient?: Address) {
     const config = useConfig()
@@ -37,22 +33,21 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
     useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
     const [problem, setProblem] = useState<{ key: string; text: string } | null>(null)
     useEffect(() => { setProblem(null) }, [key])
-    const { data: transaction } = useQuery<Transaction | null>({
-        queryKey: ["vaultatory-transaction", key], queryFn: () => null, enabled: false,
-        initialData: () => {
-            const pending = vault && balanceAccount ? loadPending(vault, balanceAccount) : null
-            return pending ? { ...pending, status: "pending" } : null
-        },
-    })
+    const restoredTransaction = useMemo<ClaimTransaction | null>(() => {
+        const pending = vault && balanceAccount ? loadPending(vault, balanceAccount) : null
+        return pending ? { ...pending, status: "pending" } : null
+    }, [vault, balanceAccount])
+    const transaction = useClaimTransactionStore(state => state.transactions[key] ?? restoredTransaction)
+    const setTransaction = useClaimTransactionStore(state => state.setTransaction)
     const [storageWarning, setStorageWarning] = useState(false)
 
-    function updateTransaction(next: Transaction) {
+    function updateTransaction(next: ClaimTransaction) {
         if (next.status === "pending") {
             setStorageWarning(!savePending(next))
         } else {
             clearPending(next.vault, next.account)
         }
-        queryClient.setQueryData(["vaultatory-transaction", claimKey(next.vault, next.account)], next)
+        setTransaction(next)
     }
 
     const receipt = useQuery({
@@ -66,7 +61,7 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
                     updateTransaction({ ...pending, hash: replacement.hash, status: reason === "cancelled" ? "cancelled" : "pending" })
                 },
             })
-            const current = queryClient.getQueryData<Transaction>(["vaultatory-transaction", key])
+            const current = useClaimTransactionStore.getState().transactions[key] ?? pending
             if (current?.status !== "pending" || current.hash !== pending.hash) return null
             const amount = claimedAmount(receipt, pending.vault, pending.account)
             updateTransaction({
@@ -103,16 +98,25 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
         setProblem(null)
         const connectorId = connection.connector?.uid
         try {
-            const wallet = await getWalletClient(config, { connector: connection.connector, account, chainId: BASE_CHAIN_ID })
+            const walletClient = await getWalletClient(config, { connector: connection.connector, account, chainId: BASE_CHAIN_ID })
             const hash = await submitClaim({
-                client, wallet, vault: settings.vault, account,
+                client, wallet: walletClient, vault: settings.vault, account,
                 isCurrent: () => {
-                    const current = getConnection(config)
-                    const wallet = getConnections(config).find(item => item.connector.uid === connectorId)
-                    return mounted.current && current.status === "connected" && wallet?.chainId === BASE_CHAIN_ID
-                        && wallet.accounts.some(address => isAddressEqual(address, account))
-                        && (!!recipient || (current.chainId === BASE_CHAIN_ID && current.connector?.uid === connectorId
-                            && !!current.address && isAddressEqual(current.address, account)))
+                    const activeConnection = getConnection(config)
+                    const claimConnection = getConnections(config).find(item => item.connector.uid === connectorId)
+                    if (!mounted.current || activeConnection.status !== "connected") {
+                        return false
+                    }
+                    if (claimConnection?.chainId !== BASE_CHAIN_ID
+                        || !claimConnection.accounts.some(address => isAddressEqual(address, account))) {
+                        return false
+                    }
+                    if (recipient) {
+                        return true
+                    }
+                    return activeConnection.chainId === BASE_CHAIN_ID
+                        && activeConnection.connector?.uid === connectorId
+                        && !!activeConnection.address && isAddressEqual(activeConnection.address, account)
                 },
                 onSigning: () => setPhase("signing"),
             })

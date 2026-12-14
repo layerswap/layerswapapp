@@ -7,6 +7,7 @@ import { encodeAbiParameters, encodeEventTopics, type Hex, type PublicClient, ty
 import { BASE_CHAIN_ID, USDC_ADDRESS, vaultatoryAbi } from "@/lib/vaultatory/contract"
 import { loadPending, savePending } from "@/lib/vaultatory/pending"
 import { useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
+import { useClaimTransactionStore } from "@/stores/claimTransactionStore"
 import { ClaimWallet } from "@/components/claim/claim-wallet"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -61,6 +62,7 @@ function successfulReceipt(amount = 50_000_001n): TransactionReceipt {
 }
 
 beforeEach(() => {
+    useClaimTransactionStore.setState({ transactions: {} })
     vi.clearAllMocks()
     mocks.connection = { address: account, chainId: BASE_CHAIN_ID, status: "connected", connector: { uid: "browser" } }
     mocks.verify.mockReset().mockResolvedValue(true)
