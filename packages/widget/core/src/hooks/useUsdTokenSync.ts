@@ -23,7 +23,7 @@ interface UseUsdTokenSyncArgs {
         source_token?: { symbol: string; price_in_usd: number };
         destination_token?: { symbol: string; price_in_usd: number };
     } | undefined;
-    fromCurrency: { symbol?: string; precision?: number; price_in_usd?: number } | undefined;
+    fromCurrency: { symbol?: string; decimals?: number; precision?: number; price_in_usd?: number } | undefined;
     amount: string | undefined;
     amountMode?: AmountMode;
     setFieldValue: (field: string, value: any, shouldValidate?: boolean) => void;
@@ -99,7 +99,8 @@ export function useUsdTokenSync({
         if (!sourceCurrencyPriceInUsd || sourceCurrencyPriceInUsd === 0 || preciseUsd <= 0) {
             newAmount = '';
         } else {
-            const precision = fromCurrency?.precision || 6;
+            const displayPrecision = fromCurrency?.precision ?? 6;
+            const precision = Math.min(displayPrecision, fromCurrency?.decimals ?? displayPrecision);
             newAmount = usdToTokenAmount(preciseUsd, sourceCurrencyPriceInUsd, precision);
         }
         // Only mark as internal if the value actually changes;
@@ -108,7 +109,7 @@ export function useUsdTokenSync({
             internalAmountChangeRef.current = true;
         }
         setFieldValue('amount', newAmount, true);
-    }, [sourceCurrencyPriceInUsd, fromCurrency?.precision, setFieldValue]);
+    }, [sourceCurrencyPriceInUsd, fromCurrency?.precision, fromCurrency?.decimals, setFieldValue]);
 
     // --- Sync effects ---
 
@@ -208,12 +209,15 @@ export function useUsdTokenSync({
         const value = e.target.value.replace(',', '.');
         // Allow empty, or a valid USD amount: no leading zeros (except "0" itself), up to 2 decimals
         if (value !== '' && !/^(0|[1-9]\d*)\.?\d{0,2}$/.test(value)) return;
+        const numValue = Number(value);
+        if (!Number.isFinite(numValue)) {
+            return;
+        }
         widgetTelemetry.recordAmountInput('manual');
         setFieldValue('amountMode', 'manual', false);
         setFieldValue('amountPresetSource', undefined, false);
         setFieldValue('amountPresetPending', false, false);
         setFieldValue('amountPresetError', undefined, false);
-        const numValue = Number(value) || 0;
         preciseUsdRef.current = numValue;
         setUsdAmount(value);
         computeAndSetTokenAmount(numValue);

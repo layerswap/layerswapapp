@@ -4,12 +4,18 @@ import { resolverService } from "../resolvers/resolverService"
 import useSWR from "swr"
 import { getKey, useBalanceStore } from "../../stores/balanceStore"
 
-export type GasEstimate = { gasData: GasWithToken | undefined, isGasLoading: boolean }
+export type GasEstimate = {
+    gasData: GasWithToken | undefined
+    isGasLoading: boolean
+    isPreliminary?: boolean
+    /** Created swaps follow their execution plan. Drafts use the wallet preference. */
+    isGasless?: boolean
+}
 
 type GasOptions = {
     enabled?: boolean
     transaction?: Pick<GasProps, 'recipientAddress' | 'callData'>
-    /** A self-paid signature needs a preliminary gas check before publication exists. */
+    /** Self-paid signatures and batches need a gas check without a single transfer amount. */
     estimateWithoutAmount?: boolean
 }
 

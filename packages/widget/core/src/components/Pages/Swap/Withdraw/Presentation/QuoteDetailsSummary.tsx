@@ -14,6 +14,7 @@ const CupIcon = lazy(() =>
 export function QuoteDetailsSummary({
     gasFeeInUsd,
     isGasless,
+    isPreliminary,
     isQuoteLoading,
     isGasLoading,
     isExchange,
@@ -23,6 +24,7 @@ export function QuoteDetailsSummary({
 }: {
     gasFeeInUsd?: number | null;
     isGasless?: boolean;
+    isPreliminary?: boolean;
     isQuoteLoading?: boolean;
     isGasLoading?: boolean;
     isExchange?: boolean;
@@ -53,6 +55,7 @@ export function QuoteDetailsSummary({
                                     <ExchangeGasIcon className="h-5 w-5 text-secondary-text" />
                                 )}
                             </div>
+                            {isPreliminary && <span className="text-sm">Est.</span>}
                             <NumFlowWithFallback
                                 className="text-primary-text text-sm leading-6"
                                 value={

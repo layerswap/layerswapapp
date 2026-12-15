@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, afterEach, beforeEach } from 'node:test'
 import React, { act, createElement, StrictMode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { JSDOM } from 'jsdom'
 import useSWR, { SWRConfig } from 'swr'
 import { loadSource } from './helpers/source.mjs'
@@ -61,9 +62,10 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@/context/asyncModal': { useAsyncModal: () => ({}) },
   '@/context/settings': { useInitialSettings: () => ({}) },
   '@/context/swap': { useSwapDataState: () => state, useSwapDataUpdate: () => ({
+    mutateSwap: async () => { state.swapRetries++; await state.refreshSwap?.() },
     mutateDepositActions: async () => { state.retries++; if (state.mutate) return state.mutate(); await state.refresh?.() },
     createSwap: async values => { state.replacements.push(values); return { swap: { id: 'replacement' } } },
-    setSwapId() {},
+    setSwapId(id) { state.swapId = id },
   }) },
   '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
   '@/hooks/useExchangeNetworks': { default: () => ({}) },
@@ -73,14 +75,15 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@layerswap/utils/react': { useCopyClipboard: () => [false, () => { state.copies++ }] },
   '@layerswap/ui-kit/internal': { CopyButton: empty, ExtendedAddress: empty },
   '../Form/FeeDetails': { default: empty },
-  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, depositAmount, sourceSelector, amountCopy }) => {
+  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, depositAmount, sourceSelector, amountCopy, loading }) => {
+    state.loading = loading
     state.depositAmount = depositAmount
     state.amountToCopy = amountCopy?.props?.toCopy
     return createElement('section', null, 'Amount and quote', sourceSelector, depositAddress || 'Loading address')
   } },
   './QuoteUpdate': { handleLimitsUpdate: () => { if (state.decline) throw new Error('Declined network change') } },
   '@/context/callbackProvider': callbacks,
-  '@/lib/swapLifecycle': { lifecycleContextFromSwap: (_, swap) => ({ swapId: swap.id }) },
+  '@/lib/swapLifecycle': { lifecycleContextFromSwap: (_, swap) => ({ swapId: swap?.id }) },
   '@/hooks/useLifecycleObservation': { useLifecycleObservation },
 })
 let root, container
@@ -92,7 +95,7 @@ function View() {
     state.depositActionsError = request.error?.message
     state.mutate = request.mutate
   }
-  const model = useManualWithdrawController({ swapBasicData, depositActions: state.actions }, state.active)
+  const model = useManualWithdrawController({ swapBasicData: state.swapDetails ?? swapBasicData, depositActions: state.actions }, state.active)
   return createElement(React.Fragment, null, model.controls, state.active ? model.footer : null)
 }
 const render = () => act(async () => {
@@ -101,7 +104,12 @@ const render = () => act(async () => {
 beforeEach(() => {
   state.replacements = []
   state.decline = false
-  Object.assign(state, { swapDetails: { id: 'manual-swap' }, actions: undefined, depositActionsError: undefined, active: true, retries: 0, copies: 0, refresh: undefined, mutate: undefined, retryAction: undefined, realSWR: false })
+  state.swapId = 'manual-swap'
+  state.swapDetails = { ...swapBasicData, id: state.swapId }
+  state.swapDetailsError = undefined
+  state.swapRetries = 0
+  state.refreshSwap = undefined
+  Object.assign(state, { actions: undefined, depositActionsError: undefined, active: true, retries: 0, copies: 0, refresh: undefined, mutate: undefined, retryAction: undefined, realSWR: false })
   events.length = 0
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
 })
@@ -130,6 +138,118 @@ test('manual copy uses the deposit action units and never falls back to the disp
   await render()
   assert.equal(state.amountToCopy, undefined)
   assert.equal(container.querySelector('button').disabled, false)
+})
+
+test('manual instructions do not render or offer to copy the requested amount without exact units', () => {
+  const { ManualInstructionsView } = loadSource('components/Pages/Swap/Withdraw/Presentation/ManualInstructionsView.tsx', {
+    '@/components/Widget/Content': { default: ({ children }) => children },
+    '@/components/Common/RecipientAddressView': { RecipientAddressView: empty },
+    '@/lib/address/Address': {},
+    '@layerswap/ui-kit/internal': { ImageWithFallback: empty },
+  })
+  const instructions = depositAmount => renderToStaticMarkup(createElement(ManualInstructionsView, {
+    swapBasicData: { ...swapBasicData, source_exchange: { name: 'exchange' }, requested_amount: '987.654' },
+    depositAmount,
+    sourceSelector: 'Choose network',
+    amountCopy: 'Copy amount',
+  }))
+  assert.doesNotMatch(instructions(undefined), /987\.654|Copy amount|Choose network/)
+  assert.match(instructions('1'), /Choose network/)
+})
+
+for (const first of ['action', 'details']) {
+  test(`exchange network change waits for matching instructions when ${first} arrives first`, async () => {
+    const oldDecimals = first === 'action' ? 6 : 18
+    const oldToken = { symbol: 'USDT', decimals: oldDecimals }
+    const token = { symbol: 'USDT', decimals: oldDecimals === 6 ? 18 : 6 }
+    const network = { name: 'new-network', type: 'evm' }
+    state.swapDetails.source_token = oldToken
+    state.swapDetails.source_exchange = { name: 'exchange' }
+    state.actions = [{ type: 'manual_transfer', to_address: 'old-address', amount_in_base_units: String(10n ** BigInt(oldDecimals)) }]
+    await render()
+    await act(async () => state.selectSource(network, token))
+    assert.equal(state.replacements[0].amount, '1')
+    assert.equal(state.swapId, 'replacement')
+
+    const details = { ...state.swapDetails, id: state.swapId, source_network: network, source_token: token }
+    const action = { type: 'manual_transfer', to_address: 'new-address', network, amount_in_base_units: String(10n ** BigInt(token.decimals)) }
+    state.actions = first === 'action' ? [action] : undefined
+    state.swapDetails = first === 'details' ? details : undefined
+    await render()
+    assert.equal(state.loading, true)
+    assert.equal(state.depositAmount, undefined)
+    assert.equal(state.amountToCopy, undefined)
+    assert.doesNotMatch(container.textContent, /new-address|old-address/)
+    assert.equal(container.querySelector('button').disabled, true)
+
+    state.swapDetails = details
+    state.actions = [action]
+    await render()
+    assert.equal(state.loading, false)
+    assert.equal(state.amountToCopy, '1')
+    assert.match(container.textContent, /new-address/)
+  })
+}
+
+test('retrying a failed replacement fetch keeps its address hidden until matching details arrive', async () => {
+  const network = { name: 'replacement-network' }
+  const token = { symbol: 'ETH', decimals: 6 }
+  state.actions = [{ type: 'manual_transfer', to_address: 'old-address', amount_in_base_units: '1000000000000000000' }]
+  await render()
+  await act(async () => state.selectSource(network, token))
+  state.swapDetails = undefined
+  state.swapDetailsError = 'Could not load swap details'
+  state.actions = [{ type: 'manual_transfer', network, token, to_address: 'new-address', amount_in_base_units: '1000000' }]
+  await render()
+  assert.match(container.querySelector('[role="alert"]').textContent, /Could not load swap details/)
+  assert.equal(container.querySelector('button').textContent, 'Retry')
+  assert.doesNotMatch(container.textContent, /new-address|old-address/)
+  assert.equal(events.at(-1).reasonCode, 'swap_error')
+
+  const pending = Promise.withResolvers()
+  state.refreshSwap = () => pending.promise
+  const retry = state.retryAction
+  let request
+  await act(async () => {
+    request = retry()
+    await retry()
+  })
+  assert.equal(state.swapRetries, 1)
+  assert.equal(container.querySelector('button').disabled, true)
+  assert.doesNotMatch(container.textContent, /new-address|old-address/)
+  await act(async () => { pending.resolve(); await request })
+  assert.equal(container.querySelector('button').disabled, false)
+
+  state.refreshSwap = () => {
+    state.swapDetailsError = undefined
+    state.swapDetails = { ...swapBasicData, id: state.swapId, source_network: network, source_token: token }
+  }
+  await act(async () => state.retryAction())
+  await render()
+  assert.equal(state.swapId, 'replacement')
+  assert.equal(state.replacements.length, 1)
+  assert.equal(state.swapRetries, 2)
+  assert.equal(state.retries, 0, 'the current action is already cached')
+  assert.equal(state.amountToCopy, '1')
+  assert.match(container.textContent, /new-address/)
+  assert.equal(events.at(-1).step, 'awaiting_user_deposit')
+})
+
+test('a stale swap or conflicting action metadata cannot supply instructions', async () => {
+  const action = { type: 'manual_transfer', to_address: 'stale-address', amount_in_base_units: '1000000' }
+  for (const [id, mismatch] of [
+    ['manual-swap', { network: { name: 'other' } }],
+    ['manual-swap', { token: { symbol: 'ETH', decimals: 6 } }],
+    ['manual-swap', { token: { symbol: 'USDC', decimals: 18 } }],
+    ['another-swap', {}],
+  ]) {
+    state.swapId = id
+    state.actions = [{ ...action, ...mismatch }]
+    await render()
+    assert.equal(state.amountToCopy, undefined)
+    assert.equal(state.depositAmount, undefined)
+    assert.doesNotMatch(container.textContent, /stale-address/)
+  }
 })
 for (const error of [false, true]) {
   test(`settled missing address reports once and retries to usable instructions (error=${error})`, async () => {

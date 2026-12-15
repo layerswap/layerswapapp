@@ -111,7 +111,9 @@ export function useQuoteGas(values: SwapValues, quote: SwapQuote | undefined, en
         sourceIsSupported: !!network && wallet?.asSourceSupportedNetworks?.includes(network.name),
         sourceAddress: account?.address,
     });
-    return { gasData, gasFeeInUsd, isGasLoading, isGaslessCapable, gaslessEnabled };
+    const isGasless = values.gasEstimate?.isGasless ?? (isGaslessCapable && gaslessEnabled);
+    const isPreliminary = values.gasEstimate?.isPreliminary ?? hasDraft;
+    return { gasData, gasFeeInUsd, isGasLoading, isGasless, isPreliminary, isGaslessCapable, gaslessEnabled };
 }
 
 export const GasFee = ({
@@ -123,16 +125,13 @@ export const GasFee = ({
     quote: SwapQuote | undefined;
     enabled?: boolean;
 }) => {
-    const { gasData, gasFeeInUsd, isGasLoading, isGaslessCapable, gaslessEnabled } = useQuoteGas(values, quote, enabled);
+    const { gasData, ...fee } = useQuoteGas(values, quote, enabled);
     const setGaslessEnabled = useGaslessPreferenceStore(s => s.setGaslessEnabled);
     return (
         <GasFeeView
-            gasFeeInUsd={gasFeeInUsd}
+            {...fee}
             gas={gasData && formatUnits(gasData.gas, gasData.token.decimals)}
             gasCurrencyName={gasData?.token.asset}
-            isGasLoading={isGasLoading}
-            isGaslessCapable={isGaslessCapable}
-            gaslessEnabled={gaslessEnabled}
             setGaslessEnabled={setGaslessEnabled}
         />
     );

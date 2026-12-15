@@ -1,9 +1,57 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import { loadSource, routeTransforms } from './helpers/source.mjs'
+import { loadSource, routeTransforms, utils } from './helpers/source.mjs'
 
 const require = createRequire(import.meta.url)
+
+test('route resolution preserves provider instances and only offers usable tokens', () => {
+  const registry = loadSource('lib/extendedRoutes/registry.ts', { './amounts': loadSource('lib/extendedRoutes/amounts.ts') })
+  const real = { name: 'real', deposit_methods: ['wallet'], tokens: [{ symbol: 'USDC', status: 'active' }] }
+  const valid = { real: { networkName: real.name, tokenSymbol: 'USDC' }, flatFee: '0.0000010', realDecimals: 6 }
+  const invalid = { ...valid, flatFee: '0.0000009' }
+  class Provider {
+    enabledByDefault = true
+    extendedNetworkNames = ['source']
+    funding = 'wallet'
+    mappings = { source: { valid, invalid, badMin: { ...valid, minAmount: '' }, coarse: valid } }
+    #tokens = Object.keys(this.mappings.source).map(symbol => ({ symbol, decimals: symbol === 'coarse' ? 5 : 6 }))
+    resolveExtendedRoute(name) { return { name, tokens: this.#tokens } }
+  }
+  const provider = new Provider()
+  registry.setExtendedRouteProviders([provider])
+  assert.equal(registry.getSourceProviders()[0], provider)
+  assert.equal(provider.mappings.source.invalid, invalid)
+  assert.equal(registry.getExtendedMapping('source', 'invalid'), undefined)
+  assert.equal(registry.getExtendedMapping('source', 'badMin'), undefined)
+  for (const destination of [[], ['destination', 'USDC']]) {
+    const routes = registry.mergeExtendedSourceRoutes([real], [], ...destination)
+    assert.deepEqual(routes[1].tokens.map(token => token.symbol), ['valid'])
+  }
+
+  const mapping = registry.getExtendedMapping('source', 'valid')
+  const limits = { min_amount: '0', max_amount: '1', min_amount_in_usd: 0, max_amount_in_usd: 1 }
+  const { maxAmount } = routeTransforms.resolveRouteLimits(limits, 6, mapping)
+  assert.equal(maxAmount, 1_000_001n)
+  assert.equal(mapping.toRealAmount('1.000001'), '1')
+  assert.equal(routeTransforms.resolveRouteLimits(limits, 5, mapping), undefined)
+
+  registry.setExtendedRouteProviders([{ ...provider, resolveActiveMapping: () => invalid }])
+  assert.equal(registry.getExtendedMapping('source', 'valid'), undefined)
+})
+
+test('Min forwards enough across different source and backend token precisions', () => {
+  const registry = loadSource('lib/extendedRoutes/registry.ts', { './amounts': loadSource('lib/extendedRoutes/amounts.ts') })
+  const limits = { min_amount: '0.999999999999999999', max_amount: '2', min_amount_in_usd: 1, max_amount_in_usd: 2 }
+  for (const [sourceDecimals, realDecimals] of [[18, 6], [6, 18]]) {
+    registry.setExtendedRouteProviders([{ mappings: { source: { USDC: { flatFee: '0.2', realDecimals } } } }])
+    const mapping = registry.getExtendedMapping('source', 'USDC')
+    const { minAmount } = routeTransforms.resolveRouteLimits(limits, sourceDecimals, mapping)
+    const gross = utils.formatUnits(minAmount, sourceDecimals)
+    assert.equal(gross, '1.2')
+    assert.equal(mapping.toRealAmount(gross), '1')
+  }
+})
 
 function harness() {
   const requests = []

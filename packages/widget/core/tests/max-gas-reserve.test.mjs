@@ -232,6 +232,12 @@ test('Max distinguishes a known zero fee from missing gas data', () => {
   assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: 0n }), units(1))
 })
 
+test('Max rejects negative provider fees and reserves instead of adding them to the balance', () => {
+  const input = { walletBalance: { amount: 100n }, limitsMaxAmount: 200n, fromCurrency: token, native_currency: token, depositMethod: 'wallet' }
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: -10n }), undefined)
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: 5n, gasReserve: -20n }), undefined)
+})
+
 test('Max keeps the native reserve (Solana rent-exempt minimum) on top of the fee', () => {
   const sol = { symbol: 'SOL', decimals: 9, price_in_usd: 100 }
   const input = { walletBalance: { amount: 4_682_520n }, fromCurrency: sol, native_currency: sol, depositMethod: 'wallet', gasAmount: 5_000n }

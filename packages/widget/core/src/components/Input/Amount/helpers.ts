@@ -29,7 +29,9 @@ export const resolveMaxAllowedAmount = (props: ResolveMaxAllowedAmountProps): bi
 
     // An unavailable estimate is not a zero fee. In particular, changing the
     // amount starts a new estimate; another Max click must not spend its reserve.
-    if (gasAmount === undefined) return undefined
+    if (gasAmount === undefined || gasAmount < 0n || (gasReserve ?? 0n) < 0n) {
+        return undefined
+    }
 
     return cap(resolveNativePayableAmount(walletBalance.amount, gasAmount, gasReserve))
 }

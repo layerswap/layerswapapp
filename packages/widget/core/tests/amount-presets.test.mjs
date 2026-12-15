@@ -53,9 +53,10 @@ const network = { name: 'ETHEREUM_MAINNET', token }
 const usdStore = require('zustand').create(set => ({ isUsdMode: true, usdAmount: '',
   setUsdAmount: usdAmount => set({ usdAmount }), toggleMode: () => set(s => ({ isUsdMode: !s.isUsdMode })),
 }))
+const tokenAmounts = loadSource('components/utils/formatTokenAmount.ts')
 const { useUsdTokenSync } = loadSource('hooks/useUsdTokenSync.ts', {
   '@/lib/widgetTelemetry': { widgetTelemetry },
-  '@/components/utils/formatTokenAmount': loadSource('components/utils/formatTokenAmount.ts'),
+  '@/components/utils/formatTokenAmount': tokenAmounts,
   react: React, '@/lib/amountPresets': amountPresets, '@/stores/usdModeStore': { useUsdModeStore: usdStore },
 })
 const { default: SubmitButton } = loadSource('components/Buttons/submitButton.tsx', {
@@ -121,6 +122,46 @@ after(() => {
   for (const key of ['window', 'document', 'Element', 'IS_REACT_ACT_ENVIRONMENT']) {
     if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
   }
+})
+
+test('USD conversion only truncates the final token amount, including prices below 1e-18', () => {
+  const { usdToTokenAmount } = tokenAmounts
+  assert.equal(usdToTokenAmount(1, 1.234567891234567e-7, 6), '8100000.06561')
+  assert.equal(usdToTokenAmount(1, 1e-19, 6), '10000000000000000000')
+  assert.equal(usdToTokenAmount(1e-19, 3e-19, 6), '0.333333')
+  assert.equal(usdToTokenAmount(0.29, 0.1, 6), '2.9')
+  assert.equal(usdToTokenAmount(Infinity, 1, 6), '0')
+  assert.equal(usdToTokenAmount(1, Infinity, 6), '0')
+})
+
+for (const [decimals, precision, expected] of [[0, 0, '3'], [2, 6, '3.33'], [6, 0, '3']]) {
+  test(`USD entry and default deposits respect ${decimals} decimals and precision ${precision}`, async () => {
+    const { seedDefaultAmount } = loadSource('components/Pages/Deposit/seedDefaultAmount.ts', {
+      '@/components/utils/formatTokenAmount': tokenAmounts,
+    })
+    const fromAsset = { ...token, decimals, precision, price_in_usd: 3 }
+    assert.equal(seedDefaultAmount(fromAsset, 10), expected)
+    initialValues = { ...initialValues, fromAsset, amountMode: 'manual', amount: '' }
+    state.usdMode = true
+    state.usdPrice = 3
+    usdStore.setState({ isUsdMode: true })
+    await render()
+    await act(() => usd.handleUsdInputChange({ target: { value: '10' } }))
+    assert.equal(formik.values.amount, expected)
+    assert.equal(formValidation.resolveFormValidation({ values: formik.values }).message, '')
+  })
+}
+
+test('an overflowing paste leaves the USD field, token amount and preset intact', async () => {
+  state.usdMode = true
+  usdStore.setState({ isUsdMode: true })
+  await render()
+  const previousUsd = usd.usdAmount
+  const previousAmount = formik.values.amount
+  await act(() => usd.handleUsdInputChange({ target: { value: '9'.repeat(309) } }))
+  assert.equal(usd.usdAmount, previousUsd)
+  assert.equal(formik.values.amount, previousAmount)
+  assert.equal(formik.values.amountMode, 'max')
 })
 
 test('Max follows balance, fee and route-limit refreshes, syncing the modal draft', async () => {

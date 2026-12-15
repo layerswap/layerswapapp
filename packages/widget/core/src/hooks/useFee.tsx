@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { isDiffByPercent } from '@/components/utils/numbers'
 import { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues'
 import { useSlippageStore } from '@/stores/slippageStore'
-import { sleep, type AddressNetwork } from '@layerswap/utils';
+import { sleep, tryParseUnits, type AddressNetwork } from '@layerswap/utils';
 import { useSettingsState } from '@/context/settings'
 import { resolveExtendedRoutePlan } from '@/lib/extendedRoutes/registry'
 import { requiredDepositMethod } from '@layerswap/widget-types';
@@ -20,6 +20,10 @@ import { Address } from '@/lib/address/Address';
 import { wantsFrontendSwap } from '@/helpers/swapFlow';
 
 const apiClient = new LayerswapApiClient()
+const unsupportedFeeError: QuoteError = {
+    code: 'ROUTE_NOT_FOUND_ERROR',
+    message: 'The route fee exceeds the source token precision.',
+}
 
 export type QuoteTokenPrices = Pick<SwapQuote, 'source_token' | 'destination_token'>
 
@@ -117,6 +121,9 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         availableRoutes: sourceRoutes,
     }), [from, fromCurrency, to, toCurrency, debouncedAmount, sourceRoutes])
     const extendedMapping = extendedPlan?.mapping
+    // Missing limits alone mean "still loading" to the form and live presets.
+    const invalidSourceFee = extendedMapping && sourceDecimals !== undefined
+        && tryParseUnits(extendedMapping.flatFee, sourceDecimals, 'exact') === undefined
     const isBridge = !!extendedPlan
     const effectiveFrom = isBridge ? extendedMapping!.real.networkName : from
     const effectiveFromToken = isBridge ? extendedMapping!.real.tokenSymbol : fromCurrency
@@ -141,7 +148,7 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         sourceAddress: selectedSourceAccount?.address,
     })
 
-    const limitsURL = (!skipLimits && from && to && depositMethod && toCurrency && fromCurrency) ?
+    const limitsURL = (!skipLimits && !invalidSourceFee && from && to && depositMethod && toCurrency && fromCurrency) ?
         buildLimitsUrl({
             sourceNetwork: effectiveFrom!,
             sourceToken: effectiveFromToken!,
@@ -159,7 +166,7 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         dedupingInterval: 5000
     })
 
-    const hasQuoteParams = from && to && depositMethod && toCurrency && fromCurrency && debouncedAmount
+    const hasQuoteParams = !invalidSourceFee && from && to && depositMethod && toCurrency && fromCurrency && debouncedAmount
 
     // Bridge mode fetches the backend quote for the truncated real amount (A - fee).
     const effectiveAmount = isBridge ? extendedPlan.realAmount : debouncedAmount
@@ -252,8 +259,8 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         } : undefined,
         isQuoteLoading: isQuoteLoading || isTransitioning,
         isDebouncing: isDebouncing || amount !== debouncedAmount,
-        quoteError,
-        limitsError,
+        quoteError: invalidSourceFee ? unsupportedFeeError : quoteError,
+        limitsError: invalidSourceFee ? unsupportedFeeError : limitsError,
         mutateFee,
         mutateLimits,
         limitsValidating,

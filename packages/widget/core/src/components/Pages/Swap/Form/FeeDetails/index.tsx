@@ -82,7 +82,7 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
     destinationAddress,
     enabled = true,
 }) => {
-    const { gasFeeInUsd, isGasLoading, isGaslessCapable, gaslessEnabled } = useQuoteGas(values, quote, enabled);
+    const { gasFeeInUsd, isGasLoading, isGasless, isPreliminary } = useQuoteGas(values, quote, enabled);
     const averageCompletionTime = quote?.avg_completion_time;
 
     const shouldCheckNFT =
@@ -102,7 +102,8 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
     return (
         <QuoteDetailsSummary
             gasFeeInUsd={gasFeeInUsd}
-            isGasless={isGaslessCapable && gaslessEnabled}
+            isGasless={isGasless}
+            isPreliminary={isPreliminary}
             isQuoteLoading={isQuoteLoading}
             isGasLoading={isGasLoading}
             isExchange={!!values.fromExchange}

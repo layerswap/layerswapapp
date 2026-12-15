@@ -21,6 +21,11 @@ export async function resolveTokenPaidGas({ publicClient, network, token, wallet
     amount: bigint | undefined
     nativeGas: NativeGas
 }): Promise<GasWithToken | undefined> {
+    // A preliminary estimate or a zero-value contract call does not tell us
+    // how many tokens will remain available to cover the fee.
+    if (amount === undefined || amount <= 0n) {
+        return undefined
+    }
     const nativeToken = network.token
     const nativePrice = tryParseUnits(nativeToken?.price_in_usd, PRICE_DECIMALS)
     const tokenPrice = tryParseUnits(token.price_in_usd, PRICE_DECIMALS)
@@ -42,7 +47,7 @@ export async function resolveTokenPaidGas({ publicClient, network, token, wallet
     const tokenScale = nativePrice * 10n ** BigInt(token.decimals)
     const nativeScale = tokenPrice * 10n ** BigInt(nativeToken.decimals)
     const toToken = (nativeAmount: bigint) => mulDivUp(nativeAmount, tokenScale, nativeScale)
-    if (tokenBalance < (amount ?? 0n) + toToken(requiredFee)) {
+    if (tokenBalance < amount + toToken(requiredFee)) {
         return undefined
     }
 

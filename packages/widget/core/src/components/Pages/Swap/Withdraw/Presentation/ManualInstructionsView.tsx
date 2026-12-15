@@ -44,14 +44,9 @@ export function ManualInstructionsView({
     const depositAddressUnavailable = !depositAddress && !!depositAddressError;
     const requestAmount = (
         <span className="inline-flex items-center gap-1 px-1.5 bg-secondary-300 rounded-lg whitespace-nowrap">
-            <span>
-                {depositAmount ?? truncateDecimals(
-                    Number(swapBasicData?.requested_amount),
-                    swapBasicData?.source_token?.precision,
-                )}
-            </span>{' '}
+            <span>{depositAmount ?? '—'}</span>{' '}
             <span>{swapBasicData?.source_token?.asset}</span>
-            {amountCopy}
+            {depositAmount !== undefined && amountCopy}
         </span>
     );
 
@@ -118,7 +113,7 @@ export function ManualInstructionsView({
                                         <span>Send</span>
                                         {requestAmount}
                                         <span>via</span>
-                                        {swapBasicData?.source_exchange ? (
+                                        {swapBasicData?.source_exchange && depositAmount !== undefined ? (
                                             sourceSelector
                                         ) : (
                                             <span className="inline-flex items-center gap-1 px-1.5 bg-secondary-300 rounded-lg whitespace-nowrap">

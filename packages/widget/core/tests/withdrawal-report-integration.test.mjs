@@ -448,7 +448,7 @@ test(`a transient completed ${initialPublish ? 'known' : 'late'} publication pre
 
   await act(async () => { submission.resolve('published-hash'); await state.pending })
   assert.equal(state.successes, 1)
-  assert.equal(amount(), '0', 'the confirmed wallet submission clears the form')
+  assert.equal(amount(), '', 'wallet success clears the amount without triggering a zero-amount quote')
   assert.equal(container.querySelector('#amount').dataset.type, 'string', 'validation expects decimal text after success')
   assert.equal(useGaslessPreferenceStore.getState().gaslessEnabled, false, 'submission preserves the active quote until the modal closes')
   assert.equal(state.balanceRefreshes, 1)

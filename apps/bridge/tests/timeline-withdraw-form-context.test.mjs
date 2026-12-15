@@ -55,6 +55,7 @@ const imports = {
     '@/hooks/useTransferBlocked': { useTransferBlocked: noop },
     '@/hooks/useLifecycleObservation': { useLifecycleObservation: noop },
     '@/stores/swapTransactionStore': { useSwapTransactionStore: selector => selector({}) },
+    '@/stores/extendedRoutesStore': { useExtendedRoutesStore: noop },
     '@/helpers/depositActions': { getActionableDepositAction: noop },
     '@/helpers/gasless': { isGaslessDepositWorkflow: () => undefined },
     '@/hooks/useIsGaslessActive': { useIsGaslessActive: () => false },

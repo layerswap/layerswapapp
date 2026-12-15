@@ -146,6 +146,7 @@ const { default: WalletTransferButton } = loadSource('components/Pages/Swap/With
   } },
 })
 const { default: Withdraw } = loadSource('components/Pages/Swap/Withdraw/Withdraw.tsx', {
+  '@/stores/extendedRoutesStore': { useExtendedRoutesStore: () => undefined },
   './TransferBlock': loadSource('components/Pages/Swap/Withdraw/TransferBlock.tsx', {
     '@/context/callbackProvider': { useOptionalCallbacks: () => ({}) },
     '@/context/swap': context, '@/lib/swapLifecycle': { lifecycleContextFromSwap: swap => ({ amount: swap.requested_amount }) },

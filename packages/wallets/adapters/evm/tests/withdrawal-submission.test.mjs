@@ -58,6 +58,7 @@ const amounts = loadProvider('../../../../widget/core/src/lib/extendedRoutes/amo
 const hyperliquidWithdrawalModule = loadProvider('../src/additionalProviders/hyperliquid/withdrawal.ts', {})
 const registry = loadProvider('../../../../widget/core/src/lib/extendedRoutes/registry.ts', {
     '@layerswap/widget-types': widgetTypes,
+    '@layerswap/utils': units,
     './amounts': amounts,
 })
 registry.setExtendedRouteProviders([hyperliquidProvider])

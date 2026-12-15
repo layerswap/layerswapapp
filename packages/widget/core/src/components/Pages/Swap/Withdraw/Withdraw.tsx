@@ -32,6 +32,7 @@ import { getActionableDepositAction, isApprovalAction } from '@/helpers/depositA
 import { isGaslessDepositWorkflow } from '@/helpers/gasless';
 import { useIsGaslessActive } from '@/hooks/useIsGaslessActive';
 import { useSelectedSourceWallet } from '@/hooks/useSelectedSourceWallet';
+import { useExtendedRoutesStore } from '@/stores/extendedRoutesStore';
 
 // "Transfer screen shown": reported once while the screen is visible, before any swap exists.
 const AWAITING_WALLET_ACTION: ObservedLifecycleEvent = {
@@ -43,14 +44,16 @@ const AWAITING_WALLET_ACTION: ObservedLifecycleEvent = {
 }
 
 export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: SwapFormValues) => void) {
-    const { swapBasicData, swapDetails, swapId, amountPresetLocked, depositActionsResponse, refuel, quoteIsLoading } =
+    const { swapBasicData, swapDetails, swapId, flow, amountPresetLocked, depositActionsResponse, refuel, quoteIsLoading } =
         useSwapDataState();
     const { startFreshSwapAttempt, canAdjustAmount } = useSwapDataUpdate();
     const hasSubmittedTransfer = useHasSubmittedTransfer();
     const draftGasless = useIsGaslessActive(swapBasicData);
     // Created swaps follow their execution plan even if the draft preference changed.
     const gaslessWorkflow = isGaslessDepositWorkflow(depositActionsResponse);
-    const isGaslessExecution = gaslessWorkflow ?? draftGasless;
+    const isGaslessExecution = swapId
+        ? (gaslessWorkflow ?? flow?.kind === 'gasless-deposit')
+        : draftGasless;
 
     const { networks, sourceRoutes, destinationRoutes } = useSettingsState();
     const source_network =
@@ -74,14 +77,21 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                 b?.token === swapBasicData?.source_token?.symbol,
         );
     const walletBalanceAmount = walletBalance?.amount;
-    const action = getActionableDepositAction(depositActionsResponse);
+    // Extended routes debit the gross amount from the provider account. The
+    // backend action funds a different network after the provider's fee.
+    const record = useExtendedRoutesStore(state => swapId ? state.records[swapId] : undefined);
+    const isExtendedSource = record && swapBasicData
+        && record.extendedNetwork === swapBasicData.source_network.name
+        && record.extendedToken === swapBasicData.source_token.symbol;
+    const action = isExtendedSource ? undefined : getActionableDepositAction(depositActionsResponse);
     const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
     const gasTransaction = depositTransfer?.transaction;
-    // Before creation only the draft exists. After creation wait for the wallet's action.
-    const draftAmount = !swapId && swapBasicData
-        ? tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals, 'exact')
-        : undefined;
-    const transferAmount = depositTransfer?.amount ?? draftAmount;
+    let transferAmount = depositTransfer?.amount;
+    if (isExtendedSource) {
+        transferAmount = tryParseUnits(record.sourceAmount, swapBasicData.source_token.decimals, 'exact');
+    } else if (!swapId && swapBasicData && transferAmount === undefined) {
+        transferAmount = tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals, 'exact');
+    }
     const isErc20 = source_network?.type === NetworkType.EVM && !!swapBasicData?.source_token.contract;
     // Approval and publication values are native currency. The API doesn't give us the token spend.
     const isTokenCall = isErc20 && action && (isApprovalAction(action) || action.step === 'publish' || transferAmount === 0n);
@@ -94,15 +104,16 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const livePreset = !swapId && !amountPresetLocked && isAmountPreset(swapBasicData?.amountMode)
         && swapBasicData?.amountPresetSource === currentPresetSource;
     const sourceWallet = useSelectedSourceWallet(source_network || undefined);
-    const checkSignatureGas = isErc20 && action?.type === 'sign' && gaslessWorkflow === false;
-    const estimateGas = active && !livePreset && (transferAmount !== undefined || checkSignatureGas);
+    const checkPreliminaryGas = isErc20 && gaslessWorkflow === false
+        && (action?.type === 'sign' || action?.type === 'send_calls');
+    const estimateGas = active && !livePreset && (transferAmount !== undefined || checkPreliminaryGas);
     const { gasData: estimatedGas, isGasLoading } = useSWRGas(
         active ? selectedSourceAccount?.address : undefined,
         source_network,
         swapBasicData?.source_token,
         transferAmount,
         sourceWallet,
-        { enabled: estimateGas, transaction: gasTransaction, estimateWithoutAmount: checkSignatureGas },
+        { enabled: estimateGas, transaction: gasTransaction, estimateWithoutAmount: checkPreliminaryGas },
     );
 
     const gasData = estimateGas ? estimatedGas : livePreset ? swapBasicData?.amountPresetGas : undefined;
@@ -273,8 +284,10 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     return {
         warning, actionKey, blocked,
         gasEstimate: {
-            gasData: transferAmount === undefined ? undefined : gasData,
-            isGasLoading: livePreset ? !!swapBasicData?.amountPresetPending : transferAmount !== undefined && isGasLoading,
+            gasData,
+            isGasLoading: livePreset ? !!swapBasicData?.amountPresetPending : estimateGas && isGasLoading,
+            isPreliminary: !gasTransaction,
+            isGasless: swapId ? isGaslessExecution : undefined,
         },
     };
 }

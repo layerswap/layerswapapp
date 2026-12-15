@@ -523,6 +523,7 @@ function createWorkflow({
         if (page2Host) {
             const balanceController = realBalance ? loadSource('../src/components/Pages/Swap/Withdraw/Withdraw.tsx', {
                 ...buttonImports,
+                '@/stores/extendedRoutesStore': { useExtendedRoutesStore: () => undefined },
                 '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
                 '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
                 '@layerswap/utils': utils,

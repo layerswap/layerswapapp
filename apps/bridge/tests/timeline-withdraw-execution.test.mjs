@@ -344,6 +344,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
     );
     const { default: Withdraw } = loadSource(base + 'Withdraw.tsx', {
         ...imports,
+        '@/stores/extendedRoutesStore': { useExtendedRoutesStore: noop },
         '@/components/Widget/Index': { Widget: { Footer: childrenOnly } },
         '@/helpers/swapFlow': { isDepositAddressSwap: () => false },
         '@/hooks/useFee': {

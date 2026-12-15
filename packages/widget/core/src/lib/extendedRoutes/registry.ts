@@ -1,4 +1,5 @@
 import { DecimalInput, NetworkRoute, NetworkWithTokens } from "@layerswap/widget-types";
+import { tryParseUnits } from "@layerswap/utils";
 import { addDecimal, subtractDecimal } from "./amounts";
 import { ExtendedRouteFlags, ExtendedRoutePlan, ExtendedRouteProvider, ResolvedExtendedMapping, requiredDepositMethod } from "@layerswap/widget-types";
 import { realRoutePresent } from "@layerswap/widget-types";
@@ -57,8 +58,11 @@ export function getExtendedMapping(
             ? provider.resolveActiveMapping(networkName, tokenSymbol, toNetworkName, toTokenSymbol, availableRoutes)
             : provider.mappings[networkName]?.[tokenSymbol]
         if (!mapping) continue
-
         const realDecimals = mapping.realDecimals ?? 6
+        if (tryParseUnits(mapping.flatFee, realDecimals, 'exact') === undefined
+            || (mapping.minAmount !== undefined && tryParseUnits(mapping.minAmount, realDecimals, 'up') === undefined)) {
+            return undefined
+        }
 
         return {
             ...mapping,
@@ -129,35 +133,33 @@ export function mergeExtendedSourceRoutes(
     toTokenSymbol?: string,
     flags?: ExtendedRouteFlags,
 ): NetworkRoute[] {
-    const hasDestination = !!toNetworkName && !!toTokenSymbol
     const additions: NetworkRoute[] = []
     for (const provider of activeProviders(flags)) {
         for (const extendedName of provider.extendedNetworkNames) {
             // Future backend adoption = zero conflict: skip names already present.
             if (routes.some(r => r.name === extendedName)) continue
             const extendedRoute = provider.resolveExtendedRoute(extendedName, networks)
-            if (!extendedRoute) continue
-            if (!hasDestination) {
+            if (extendedRoute) {
                 additions.push(extendedRoute)
-                continue
             }
-            const tokens = extendedRoute.tokens?.filter(t => !!getExtendedMapping(extendedName, t.symbol, toNetworkName, toTokenSymbol)) ?? []
-            if (!tokens.length) continue
-            additions.push(tokens.length === extendedRoute.tokens?.length ? extendedRoute : { ...extendedRoute, tokens })
         }
     }
     const merged = additions.length ? [...routes, ...additions] : routes
 
-    return merged.filter(route => {
-        if (!isExtendedSourceNetwork(route.name)) return true
-        return (route.tokens ?? []).some(token =>
-            resolveExtendedRoutePlan({
+    return merged.flatMap(route => {
+        if (!isExtendedSourceNetwork(route.name)) return [route]
+        const tokens = (route.tokens ?? []).filter(token => {
+            const plan = resolveExtendedRoutePlan({
                 sourceNetworkName: route.name,
                 sourceTokenSymbol: token.symbol,
                 destinationNetworkName: toNetworkName,
                 destinationTokenSymbol: toTokenSymbol,
                 availableRoutes: routes,
-            }) !== undefined)
+            })
+            return plan && tryParseUnits(plan.mapping.flatFee, token.decimals, 'exact') !== undefined
+        })
+        if (!tokens.length) return []
+        return tokens.length === route.tokens.length ? [route] : [{ ...route, tokens }]
     })
 }
 

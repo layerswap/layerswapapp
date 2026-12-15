@@ -48,6 +48,8 @@ test('a native balance that covers the maximum fee keeps the native fee', async 
 })
 
 for (const [name, overrides] of [
+    ['an unknown token spend', { amount: undefined }],
+    ['a zero native call value', { amount: 0n }],
     ['no alternate gas capability', { wallet: wallet(false) }],
     ['no wallet', { wallet: undefined }],
     ['a capability for another chain', { wallet: wallet(true, 1) }],

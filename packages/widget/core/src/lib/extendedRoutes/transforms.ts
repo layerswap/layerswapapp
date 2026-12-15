@@ -23,9 +23,12 @@ export type RouteLimits = {
  * the minimum to the provider's own (e.g. the Polymarket bridge's minimum checkout). */
 export function resolveRouteLimits(limits: ApiLimits | undefined, decimals: number | undefined, mapping?: ResolvedExtendedMapping): RouteLimits | undefined {
     if (!limits || decimals === undefined) return undefined
-    const min = tryParseUnits(limits.min_amount, decimals, 'up')
+    // Round up before forwarding can truncate the minimum at the real token's precision.
+    const minDecimals = mapping ? Math.min(decimals, mapping.realDecimals ?? 6) : decimals
+    const lowerBound = tryParseUnits(limits.min_amount, minDecimals, 'up')
     const max = tryParseUnits(limits.max_amount, decimals)
-    if (min === undefined || max === undefined) return undefined
+    if (lowerBound === undefined || max === undefined) return undefined
+    const min = lowerBound * 10n ** BigInt(decimals - minDecimals)
     if (!mapping) return { minAmount: min, maxAmount: max, minAmountInUsd: limits.min_amount_in_usd, maxAmountInUsd: limits.max_amount_in_usd }
 
     const minForPrice = Number(limits.min_amount)
@@ -34,7 +37,9 @@ export function resolveRouteLimits(limits: ApiLimits | undefined, decimals: numb
         minForPrice > 0 ? limits.min_amount_in_usd / minForPrice
             : maxForPrice > 0 ? limits.max_amount_in_usd / maxForPrice
                 : 1
-    const flatFee = parseUnits(mapping.flatFee, decimals, 'up')
+    // The source token can have fewer decimals than the real route.
+    const flatFee = tryParseUnits(mapping.flatFee, decimals, 'exact')
+    if (flatFee === undefined) return undefined
     const minAmount = maxBigInt(min + flatFee, parseUnits(mapping.minAmount ?? '0', decimals, 'up'))
     const maxAmount = max + flatFee
 
@@ -88,6 +93,7 @@ function addSecondsToHms(value: string | undefined, addSeconds: number): string 
 
 export type ExtendedCreateSwapParamsArgs = {
     plan: ExtendedRoutePlan
+    sourceDecimals: number
     destinationNetworkName: string
     destinationTokenSymbol: string
     destinationAddress: string
@@ -99,6 +105,7 @@ export type ExtendedCreateSwapParamsArgs = {
 
 export function buildCreateSwapParamsForExtendedRoute({
     plan,
+    sourceDecimals,
     destinationNetworkName,
     destinationTokenSymbol,
     destinationAddress,
@@ -107,6 +114,9 @@ export function buildCreateSwapParamsForExtendedRoute({
     sourceAddress,
     useFrontendSwap,
 }: ExtendedCreateSwapParamsArgs): CreateSwapParams {
+    if (tryParseUnits(plan.mapping.flatFee, sourceDecimals, 'exact') === undefined) {
+        throw new Error('The route fee exceeds the source token precision.')
+    }
     if (!plan.realAmount) throw new Error('Extended route amount is missing')
     if (!isPositiveDecimal(plan.realAmount)) throw new Error('Extended route amount is invalid')
 
