@@ -117,7 +117,7 @@ export function TrackedAddressTable() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>{entries.map(entry => <TrackedAddressRow key={entry.id} entry={entry} client={client} busy={claimBusy} onAction={setAction} onBusyChange={setClaimBusy}
-                            pendingAmount={pendingFees.data?.[entry.address.toLowerCase()]} pendingLoading={pendingFees.isLoading} />)}</TableBody>
+                            pendingAmount={pendingFees.data?.[entry.address.toLowerCase()]} pendingLoading={pendingFees.isLoading && !pendingFees.error} />)}</TableBody>
                     </Table>
                 ) : <p className="px-6 py-14 text-center text-sm text-muted-foreground">Add an EVM address to see its pending and claimable USDC.</p>}
             </LoadingFallback>

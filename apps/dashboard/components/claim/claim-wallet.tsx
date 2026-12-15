@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useConnect, useConnection, useConnections, useConnectors, useDisconnect, type Connector } from "wagmi"
 import { formatUnits, type Address, type PublicClient } from "viem"
 import { Button } from "@/components/ui/button"
@@ -20,7 +20,6 @@ export function WalletPicker({ disabled = false, className }: { disabled?: boole
     const { mutate: disconnect, isPending: disconnecting, error: disconnectError, reset: resetDisconnect } = useDisconnect()
     const connectors = useConnectors()
     const [open, setOpen] = useState(false)
-    const attempt = useRef(0)
     const accounts = connections.flatMap(item => item.accounts)
     const reconnecting = connection.status === "reconnecting"
     const busy = disabled || connecting || disconnecting || reconnecting
@@ -36,14 +35,12 @@ export function WalletPicker({ disabled = false, className }: { disabled?: boole
     async function connectWallet(connector: Connector) {
         // WalletConnect opens its own modal; release this dialog's focus trap first.
         if (connector.id === "walletConnect") setOpen(false)
-        const current = ++attempt.current
-        try { await connect({ connector }); if (current === attempt.current) setOpen(false) }
-        catch { if (current === attempt.current) setOpen(true) }
+        try { await connect({ connector }); setOpen(false) }
+        catch { if (connector.id === "walletConnect") setOpen(true) }
     }
 
     return (
         <Dialog open={open} onOpenChange={open => {
-            attempt.current++
             setOpen(open)
             if (open) { reset(); resetDisconnect() }
         }}>

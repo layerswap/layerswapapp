@@ -22,6 +22,10 @@ export function AddressDialog({ action, entries, onClose, onSaved }: {
     })
     const labelLength = watch("label")?.length ?? 0
     const problem = errors.address?.message ?? errors.label?.message
+    function validateAddress(value: string) {
+        if (!isAddress(value)) return "Enter a valid EVM address."
+        if (entries.some(other => other.id !== entry?.id && other.address.toLowerCase() === value.toLowerCase())) return "This address is already tracked."
+    }
     const { execute: save, loading } = useApiCall(
         (input: TrackedAddressInput) => action.kind === "remove"
             ? apiClient.DeleteTrackedAddressAsync(action.entry.id)
@@ -49,10 +53,7 @@ export function AddressDialog({ action, entries, onClose, onSaved }: {
                         <Input {...register("address", {
                             setValueAs: (value: string) => value.trim(),
                             required: "Enter an EVM address.",
-                            validate: {
-                                valid: value => isAddress(value) || "Enter a valid EVM address.",
-                                untracked: value => !entries.some(other => other.id !== entry?.id && other.address.toLowerCase() === value.toLowerCase()) || "This address is already tracked.",
-                            },
+                            validate: validateAddress,
                         })} id="tracked-address" placeholder="0x…" autoComplete="off" spellCheck={false}
                             className="font-mono" aria-invalid={!!errors.address} aria-describedby={errors.address ? "tracked-address-error" : undefined} />
                         <div className="flex items-center justify-between gap-3 pt-3">
