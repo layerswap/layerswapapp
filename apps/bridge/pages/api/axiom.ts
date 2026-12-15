@@ -1,4 +1,4 @@
-import { createAxiomHandler } from '../../../../packages/telemetry/dist/server'
+import { createAxiomHandler } from '@layerswap/telemetry/server'
 
 export const config = { api: { bodyParser: { sizeLimit: '5mb' } } }
 

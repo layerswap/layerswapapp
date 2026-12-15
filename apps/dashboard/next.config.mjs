@@ -6,6 +6,7 @@ const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url))
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  productionBrowserSourceMaps: true,
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
   transpilePackages: ["@layerswap/telemetry", "@hugeicons/core-free-icons", "@hugeicons/react"],

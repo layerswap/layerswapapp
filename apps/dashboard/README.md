@@ -7,9 +7,13 @@ Use the workspace's Node.js 24 and pnpm 10.20.0. From the repository root:
 
 ```sh
 pnpm install
+pnpm --filter @layerswap/telemetry build
 cp apps/dashboard/.env.example apps/dashboard/.env.local
 pnpm --filter @layerswap/dashboard dev --port 3001
 ```
+
+The telemetry build is required once per clone, and again when `packages/telemetry`
+changes; the dev server, typecheck and production build all import its output.
 
 The example environment serves the app at `http://localhost:3001/dashboard`.
 Use `apps/dashboard/.env` or `.env.local` for local configuration. Without

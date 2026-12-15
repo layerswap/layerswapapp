@@ -18,6 +18,10 @@
       "types": "./dist/sanitize.d.ts",
       "default": "./dist/sanitize.js"
     },
+    "./widget-errors": {
+      "types": "./dist/widget-errors.d.ts",
+      "default": "./dist/widget-errors.js"
+    },
     "./config": "./config.cjs"
   },
   "scripts": {

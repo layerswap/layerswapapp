@@ -33,9 +33,7 @@ export function withBrowserMetadata(meta: Record<string, unknown>, headers: Inco
     }
 }
 
-type Signal = keyof typeof signalTypes
 interface CollectorOptions {
-    signals?: readonly Signal[]
     queryAttributes?: readonly string[]
     allowTraces?: boolean
 }
@@ -128,9 +126,6 @@ export function createAxiomHandler(options: CollectorOptions = {}) {
             return true
         }
         for (const [key, type] of Object.entries(signalTypes)) {
-            if (options.signals && !options.signals.includes(key as Signal)) {
-                continue
-            }
             const signals = body[key]
             if (signals === undefined) continue
             if (!Array.isArray(signals)) {

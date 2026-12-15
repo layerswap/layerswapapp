@@ -1,4 +1,4 @@
-import { createTelemetry } from '../../../packages/telemetry/dist/browser'
+import { createTelemetry } from '@layerswap/telemetry/browser'
 import { flattenContext } from './telemetry-sanitizer'
 import { getBridgeApiVersion } from './apiConfig'
 import { createSwapContextWriter, updateSessionContext } from './telemetry-session-context'

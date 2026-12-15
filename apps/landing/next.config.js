@@ -111,6 +111,7 @@ const partnerRedirects = partnerQueryParams.map(param => {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  productionBrowserSourceMaps: true,
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
   images: {

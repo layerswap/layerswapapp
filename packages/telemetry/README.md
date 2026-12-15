@@ -14,7 +14,9 @@ Axiom forwarding. App-specific query fields remain in the app's configuration.
 Explorer explicitly preserves its existing non-strict null checking because Next
 otherwise enables it automatically when App Router and Pages API routes coexist.
 Explorer, dashboard, and landing currently capture browser exceptions only.
-Landing also forwards widget errors while preserving its existing logger.
+Landing also forwards widget errors while preserving its existing logger, skipping
+wallet rejections and background diagnostics through `widget-errors`, the policy it
+shares with bridge.
 
 Build with `pnpm --filter @layerswap/telemetry build`, or include the app's
 workspace dependencies in its build. Configure each app before starting/building:

@@ -11,7 +11,10 @@ function compile(name) {
     return buildSync({
         entryPoints: [fileURLToPath(new URL(name, import.meta.url))],
         bundle: true, platform: 'node', packages: 'external', write: false,
-        alias: { '@layerswap/utils': fileURLToPath(new URL('../../../../packages/utils/src/environment.ts', import.meta.url)) },
+        alias: {
+            '@layerswap/utils': fileURLToPath(new URL('../../../../packages/utils/src/environment.ts', import.meta.url)),
+            '@layerswap/telemetry/browser': fileURLToPath(new URL('../../../../packages/telemetry/src/browser.ts', import.meta.url)),
+        },
     }).outputFiles[0].text
 }
 const compiled = compile('../telemetry.ts')

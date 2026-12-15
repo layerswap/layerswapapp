@@ -8,6 +8,7 @@ import { buildSync } from 'esbuild'
 const compiled = buildSync({
     entryPoints: [fileURLToPath(new URL('../../pages/api/axiom.ts', import.meta.url))],
     bundle: true, platform: 'node', packages: 'external', write: false,
+    alias: { '@layerswap/telemetry/server': fileURLToPath(new URL('../../../../packages/telemetry/src/server.ts', import.meta.url)) },
 }).outputFiles[0].text
 function harness(fetch, env = {}) {
     const module = { exports: {} }

@@ -81,4 +81,5 @@ Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
 
 This app captures console errors, uncaught browser errors, and unhandled promise
 rejections. It does not automatically emit page views, engagement events, or local
-log files. Landing also reports widget callbacks and widget-loading failures.
+log files. Landing also reports widget-loading failures and widget
+errors, except wallet rejections and background balance, gas and API failures.

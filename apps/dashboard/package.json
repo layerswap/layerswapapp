@@ -21,6 +21,7 @@
     "@hookform/resolvers": "^3.1.1",
     "@hugeicons/core-free-icons": "^4.1.1",
     "@hugeicons/react": "^1.1.6",
+    "@layerswap/telemetry": "workspace:*",
     "@tanstack/react-query": "^5.104.0",
     "@walletconnect/ethereum-provider": "catalog:",
     "axios": "catalog:",
@@ -47,8 +48,7 @@
     "viem": "catalog:",
     "wagmi": "^3.7.7",
     "zod": "^3.22.4",
-    "zustand": "catalog:",
-    "@layerswap/telemetry": "workspace:*"
+    "zustand": "catalog:"
   },
   "packageManager": "pnpm@10.20.0",
   "devDependencies": {

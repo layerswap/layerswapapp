@@ -10,6 +10,7 @@
     "check:types": "tsc --noEmit"
   },
   "dependencies": {
+    "@layerswap/telemetry": "workspace:*",
     "@layerswap/utils": "workspace:^",
     "@layerswap/widget-types": "workspace:^",
     "@radix-ui/react-accordion": "^1.1.2",
@@ -28,8 +29,7 @@
     "recharts": "^3.10.1",
     "swr": "catalog:",
     "tailwind-merge": "^3.3.0",
-    "tailwindcss-animate": "^1.0.6",
-    "@layerswap/telemetry": "workspace:*"
+    "tailwindcss-animate": "^1.0.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.15",
