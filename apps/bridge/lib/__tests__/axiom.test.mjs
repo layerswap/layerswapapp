@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import ts from 'typescript'
+import { buildSync } from 'esbuild'
 
-const compiled = ts.transpileModule(readFileSync(new URL('../../pages/api/axiom.ts', import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText
+const compiled = buildSync({
+    entryPoints: [fileURLToPath(new URL('../../pages/api/axiom.ts', import.meta.url))],
+    bundle: true, platform: 'node', packages: 'external', write: false,
+}).outputFiles[0].text
 function harness(fetch, env = {}) {
-    const exports = {}
-    vm.runInNewContext(compiled, { exports, require: createRequire(import.meta.url), URL, AbortSignal, console: { error() {} },
+    const module = { exports: {} }
+    vm.runInNewContext(compiled, { module, require: createRequire(import.meta.url), URL, AbortSignal, console: { error() {} },
         process: { env: { AXIOM_TOKEN: 'secret', AXIOM_DATASET: 'frontend', ...env } }, fetch })
     return async (body, overrides = {}) => {
         const res = { setHeader() {}, status(code) { this.statusCode = code; return this }, end() {}, json(body) { this.body = body } }
-        await exports.default({ method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body, ...overrides }, res)
+        await module.exports.default({ method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body, ...overrides }, res)
         return res
     }
 }
@@ -36,6 +37,30 @@ test('forwards correlated events to Axiom using server credentials and original 
     })
     assert.equal((await post(batch)).statusCode, 204)
 })
+test('all signals carry browser diagnostics in the existing metadata field', async () => {
+    const userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+    const headers = { 'content-type': 'application/json', 'user-agent': userAgent }
+    const olderClient = { name: 'Firefox', version: '132.0', language: 'en-US' }
+    for (const [input, hints, expected] of [
+        [{}, {}, { name: 'Chrome', version: '130.0.0.0', os: 'Linux x86_64' }],
+        [{}, { 'sec-ch-ua': '"Chromium";v="130", "Brave";v="130"' }, { name: 'Brave', version: '130', os: 'Linux x86_64' }],
+        [{ browser: olderClient }, {}, olderClient],
+    ]) {
+        let records
+        const post = harness(async (_url, options) => {
+            records = JSON.parse(options.body)
+            return Response.json({ ingested: records.length, failed: 0 })
+        })
+        const res = await post({ ...batch, meta: input, exceptions: [{ value: 'Signing failed' }] }, { headers: { ...headers, ...hints } })
+        assert.equal(res.statusCode, 204)
+        assert.equal(records.length, 2)
+        for (const row of records) {
+            assert.deepEqual(JSON.parse(row.meta_json).browser, expected)
+            assert.equal(row.browser, undefined)
+        }
+    }
+})
+
 test('rejects unconfigured, cross-site, malformed and oversized batches before forwarding', async () => {
     const unexpected = () => assert.fail('must not forward')
     assert.equal((await harness(unexpected, { AXIOM_TOKEN: '' })(batch)).statusCode, 503)

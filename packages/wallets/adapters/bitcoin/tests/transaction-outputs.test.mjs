@@ -168,7 +168,7 @@ test('the gas provider prices the sender memo, including dust absorbed into the 
   await withUtxo(10000, async () => {
     const original = axios.get
     axios.get = async url => url.endsWith('/fees/recommended')
-      ? { data: { economyFee: 2, minimumFee: 1 } } : original(url)
+      ? { data: { fastestFee: 2, minimumFee: 1 } } : original(url)
     try {
       const provider = new BitcoinGasProvider()
       const args = { address: userAddress, recipientAddress: depositAddress, token,
@@ -225,7 +225,7 @@ test('Bitcoin cancellation during preparation stops signing through the transfer
       for (const cancel of [true, false]) {
         const controller = new AbortController()
         axios.get = async url => {
-          if (url.endsWith('/fees/recommended')) return { data: { economyFee: 1, minimumFee: 1 } }
+          if (url.endsWith('/fees/recommended')) return { data: { fastestFee: 1, minimumFee: 1 } }
           const response = await original(url)
           if (cancel && url.endsWith('/hex')) controller.abort()
           return response
@@ -265,7 +265,7 @@ test('a wallet that changes the prepared transaction is rejected before broadcas
     await withUtxo(10000, async () => {
       const original = axios.get
       axios.get = async url => url.endsWith('/fees/recommended')
-        ? { data: { economyFee: 1, minimumFee: 1 } } : original(url)
+        ? { data: { fastestFee: 1, minimumFee: 1 } } : original(url)
       try {
         await assert.rejects(sendTransaction({
           amount: 0.00008005, userAddress, depositAddress, callData: '22911311;', connector, rpcClient,

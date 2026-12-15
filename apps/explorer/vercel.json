@@ -1,11 +1,6 @@
 {
-  "installCommand": "pnpm install",
-  "buildCommand": "cd ../.. && pnpm build:packages && cd apps/explorer && pnpm build",
   "framework": "nextjs",
-  "git": {
-    "deploymentEnabled": {
-      "main": true
-    }
-  },
-  "ignoreCommand": "bash -c 'cd ../.. && git diff --quiet HEAD^ HEAD -- apps/explorer || exit 1'"
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm -w lint:widget && pnpm --filter @layerswap/explorer... build",
+  "ignoreCommand": "git -C ../.. diff --quiet HEAD^ HEAD -- apps/explorer packages/utils packages/widget/types package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc || exit 1"
 }

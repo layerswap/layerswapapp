@@ -1,6 +1,14 @@
 # Dependency audit — 2026-12-04
 
-Scope: the 24 projects in `pnpm-workspace.yaml`, plus all nine standalone examples. Each example retains its own package manager and lockfile; its results are reported separately below.
+Original scope: the 24 projects in `pnpm-workspace.yaml`, plus all nine standalone examples. Each example retains its own package manager and lockfile; its results are reported separately below.
+
+## Merge validation — 2026-12-15
+
+Merged `origin/dev`'s dashboard and landing imports, Bitcoin explorer fallback, telemetry metadata, and Vercel configuration changes. The workspace now contains 26 projects. The regenerated lockfile preserves the existing security resolutions and Node 24.23.0 runtime.
+
+The imported apps initially raised the workspace audit from 5 to 48 findings. Direct upgrades resolve the additional findings: landing uses Next.js and `eslint-config-next` 15.5.29, and dashboard uses Vitest 4.1.12. Dashboard's existing Next.js range resolves to patched 16.5.1. No new overrides or advisory suppressions were added. The final audit returns to the same five findings as the pre-merge branch: 3 high, 1 moderate, and 1 low.
+
+Frozen installation, all package builds, dashboard and landing production builds, and dashboard/bridge/Explorer/playground type checks pass. All 1,816 existing workspace tests, 307 dashboard tests, and 92 bridge timeline tests pass. Dashboard's optional local Anvil test is skipped because no Anvil endpoint is configured. Landing's build reports three React Hook lint warnings in the imported application code. Live wallet transactions and dashboard service integrations were not exercised.
 
 ## Merge validation — 2026-12-10
 
