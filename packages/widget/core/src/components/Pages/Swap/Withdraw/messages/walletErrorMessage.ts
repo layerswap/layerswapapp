@@ -1,6 +1,8 @@
 import { NetworkType, type Network, type WalletErrorReasonCode } from '@layerswap/widget-types';
 import type { WalletMessageProps } from './Message';
 
+export const missingAmountMessage = 'The original amount is unavailable. Go back and enter the amount again.';
+
 export const walletDisconnectedMessage: WalletMessageProps = {
     status: 'error',
     header: 'Wallet disconnected',

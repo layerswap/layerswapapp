@@ -10,7 +10,7 @@ import { Widget } from '@/components/Widget/Index';
 import { useAsyncModal } from '@/context/asyncModal';
 import { useInitialSettings } from '@/context/settings';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
-import { depositActionUnits, getDepositAddressAction } from '@/helpers/depositActions';
+import { depositActionUnits, getDepositAddressAction, matchesDepositAsset } from '@/helpers/depositActions';
 import useExchangeNetworks from '@/hooks/useExchangeNetworks';
 import useWallet from '@/hooks/useWallet';
 import { Address } from '@/lib/address/Address';
@@ -94,14 +94,12 @@ export function useManualWithdrawController({
     const hasCurrentSwap = !!swapId && swapDetails?.id === swapId;
     const { source_network, source_token } = swapBasicData;
     const candidate = hasCurrentSwap ? getDepositAddressAction(source_network, depositActions) : undefined;
-    const matchesNetwork = !candidate?.network || candidate.network.name === source_network.name;
-    const matchesToken = !candidate?.token || (
-        candidate.token.symbol === source_token.symbol && candidate.token.decimals === source_token.decimals
-    );
-    const action = matchesNetwork && matchesToken ? candidate : undefined;
-    const depositAddress = action?.to_address;
+    const action = candidate && matchesDepositAsset(candidate, source_network, source_token) ? candidate : undefined;
     const units = action && depositActionUnits(action);
-    const depositAmount = units !== undefined ? formatUnits(units, source_token.decimals) : undefined;
+    // Exchanges require a fixed amount. A standalone deposit address can accept any amount.
+    const missingExchangeAmount = !!swapBasicData.source_exchange && !!action?.to_address && !units;
+    const depositAddress = missingExchangeAmount ? undefined : action?.to_address;
+    const depositAmount = units ? formatUnits(units, source_token.decimals) : undefined;
     const { destination_address: destinationAddressFromQuery } =
         initialSettings;
 
@@ -216,8 +214,10 @@ export function useManualWithdrawController({
         isLoading: exchangeSourceNetworksLoading,
     } = useExchangeNetworks(active ? exchangeNetworkParams : {});
 
-    const addressError = getDepositAddressError(depositAddress, depositActions, depositActionsError);
-    const recoveryError = hasCurrentSwap ? addressError : swapDetailsError;
+    const instructionError = missingExchangeAmount
+        ? 'The deposit amount is unavailable. Please try again.'
+        : getDepositAddressError(depositAddress, depositActions, depositActionsError);
+    const recoveryError = hasCurrentSwap ? instructionError : swapDetailsError;
     const waitingForInstructions = !depositAddress && !recoveryError;
     const retryAddress = async () => {
         // The ref guards repeated invocations before the retrying state commits.
@@ -241,7 +241,7 @@ export function useManualWithdrawController({
     const footer = recoveryError ? (
         <TransferBlock reasonCode={hasCurrentSwap ? "deposit_actions_unavailable" : "swap_error"} path="ManualWithdraw"
             stage="input_transfer" reason={recoveryError}>
-            <DepositAddressRecoveryView message={recoveryError}
+            <DepositAddressRecoveryView message={recoveryError} title={missingExchangeAmount ? "Couldn't load deposit instructions" : undefined}
                 isRetrying={isRetryingAddress || loading} onRetry={retryAddress} />
         </TransferBlock>
     ) : (

@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { truncateDecimals } from '../dist/esm/truncateDecimals.js'
-import { displayUnits, formatDecimalAmount, formatUnits, mulDivUp, parseUnits, tryParseUnits } from '../dist/esm/units.js'
+import { displayUnits, divideDecimals, formatDecimalAmount, formatUnits, mulDivUp, parseUnits, tryParseUnits } from '../dist/esm/units.js'
+
+test('decimal division keeps the inputs exact and truncates to the output precision', () => {
+  assert.equal(divideDecimals('1.000000000000000000000001', '1e-24', 0), '1000000000000000000000001')
+  assert.equal(divideDecimals(1e-19, 3e-19, 6), '0.333333')
+  assert.equal(divideDecimals('1.9999', 2, 2), '0.99')
+  assert.equal(divideDecimals(0.29, 0.1, 6), '2.9')
+  assert.throws(() => divideDecimals(1, 0, 6), RangeError)
+})
 
 test('ceiling division works for signed products and divisors', () => {
   assert.equal(mulDivUp(-10n, 2n, 5n), -4n)

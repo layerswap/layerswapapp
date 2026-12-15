@@ -24,7 +24,7 @@ import { ICON_CLASSES_WARNING } from '../../Form/SecondaryComponents/validationE
 import ErrorDismissButton from '../../Form/SecondaryComponents/validationError/ErrorDismissButton';
 import { ErrorDisplay } from '../../Form/SecondaryComponents/validationError/ErrorDisplay';
 import WalletMessage from '../messages/Message';
-import { walletDisconnectedMessage } from '../messages/walletErrorMessage';
+import { missingAmountMessage, walletDisconnectedMessage } from '../messages/walletErrorMessage';
 import { NetworkSwitchError, networkSwitchFailureReason } from '../Wallet/Common/ensureSourceChain';
 import type { ActionData } from '../Wallet/Common/sharedTypes';
 import type { SwapStepTransactions } from '@/stores/swapTransactionStore';
@@ -128,6 +128,7 @@ export function ConnectWalletView({
 }
 export type SendTransactionViewProps = SubmitButtonProps & {
     showProgress?: boolean;
+    missingAmount?: boolean;
     flow?: ResolvedSwapFlow;
     errorMessage?: ReactNode;
     quote?: SwapQuote;
@@ -166,6 +167,7 @@ export type SendTransactionViewProps = SubmitButtonProps & {
 };
 export function getSendTransactionPresentation({
     showProgress: _showProgress,
+    missingAmount,
     flow,
     icon = <WalletIcon className="stroke-2 w-6 h-6" />,
     errorMessage,
@@ -248,6 +250,9 @@ export function getSendTransactionPresentation({
         && !hasError && !networkSwitch?.isError;
     if (observingSubmission) {
         return { walletProgress, controls: submissionMessage ?? null };
+    }
+    if (missingAmount && !loading && !submissionAccepted) {
+        return { walletProgress, controls: <WalletMessage status="error" header="Amount required" details={missingAmountMessage} /> };
     }
     if ((quoteIsLoading && !pendingSubmission) || loading || resolvingFlow || (confirmingSubmission && !pendingSubmission))
         return { walletProgress, controls: (

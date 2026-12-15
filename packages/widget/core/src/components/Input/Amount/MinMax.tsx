@@ -73,16 +73,12 @@ const MinMax = (props: MinMaxProps) => {
         isGasLoading && previousGas.current?.source === gasSource ? previousGas.current.data : undefined
     );
 
-    const gasAmount = previewGas?.maxFee ?? previewGas?.gas;
-    const gasReserve = previewGas?.reserve;
-
-    const native_currency = previewGas?.token || from?.token
-
-    const shouldPayGasWithTheToken = (native_currency?.symbol === fromCurrency?.symbol) || !native_currency
-
-    const maxAllowedAmount = useMemo(() => {
-        return resolveMaxAllowedAmount({ fromCurrency, limitsMaxAmount, walletBalance, gasAmount, gasReserve, native_currency, depositMethod: walletFlow ? 'wallet' : 'deposit_address' });
-    }, [fromCurrency, limitsMaxAmount, walletBalance, gasAmount, gasReserve, native_currency, walletFlow])
+    const feeToken = previewGas?.token ?? from?.token
+    const shouldPayGasWithTheToken = !feeToken || feeToken.symbol === fromCurrency.symbol
+    const maxAllowedAmount = resolveMaxAllowedAmount({
+        fromCurrency, limitsMaxAmount, walletBalance, gasData: previewGas, feeToken,
+        depositMethod: walletFlow ? 'wallet' : 'deposit_address',
+    })
 
     const toText = (units: bigint) => formatUnits(units, fromCurrency.decimals)
     const minValue = limitsMinAmount === undefined ? undefined : toText(limitsMinAmount);

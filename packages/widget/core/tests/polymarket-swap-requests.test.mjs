@@ -66,6 +66,8 @@ function apiHarness() {
         '@/lib/ErrorHandler': { ErrorHandler: error => assert.fail(String(error)) },
         '../widgetTelemetry': { startApiOperation: () => () => {} },
         '../atomicBatchActions': {},
+        '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
+        './json': loadSource('lib/apiClients/json.ts'),
     })
     return { client: new Client(), requests }
 }
@@ -160,6 +162,34 @@ for (const source of [polymarket, polygon]) {
         }
     })
 }
+
+test('a single base unit of a 24-decimal token survives quoting and swap creation', t => {
+    const amount = '0.000000000000000000000001'
+    const mapping = { ...plan.mapping, flatFee: '0', realDecimals: 24 }
+    registry.setExtendedRouteProviders([{ ...polymarketProvider, resolveActiveMapping: () => mapping }])
+    t.after(() => registry.setExtendedRouteProviders([polymarketProvider]))
+
+    const requests = []
+    const { useQuoteData } = feeHarness(requests)
+    function Probe({ sourceDecimals }) {
+        useQuoteData({
+            from: polymarket.name, fromCurrency: 'pUSD', sourceDecimals,
+            to: target.name, toCurrency: token.symbol, amount, depositMethod: 'wallet',
+        })
+        return null
+    }
+    renderToString(React.createElement(Probe, { sourceDecimals: 18 }))
+    assert.ok(!requests.some(url => url.startsWith('/quote?')))
+    renderToString(React.createElement(Probe, { sourceDecimals: 24 }))
+    const url = requests.find(url => url.startsWith('/quote?'))
+    assert.ok(url)
+    assert.equal(new URL(url, 'https://api.test').searchParams.get('amount'), amount)
+    const params = transforms.buildCreateSwapParamsForExtendedRoute({
+        plan: { mapping, realAmount: amount }, sourceDecimals: 24, destinationNetworkName: target.name,
+        destinationTokenSymbol: token.symbol, destinationAddress: destination, useFrontendSwap: false,
+    })
+    assert.equal(params.amount, amount)
+})
 
 test('an extended fee below one source unit blocks validation, quotes and swap creation', t => {
     const mapping = { ...plan.mapping, flatFee: '0.000001', realDecimals: 6 }

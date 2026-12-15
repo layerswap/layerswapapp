@@ -11,7 +11,7 @@ import { useSettingsState } from '@/context/settings'
 import { resolveExtendedRoutePlan } from '@/lib/extendedRoutes/registry'
 import { requiredDepositMethod } from '@layerswap/widget-types';
 import { type ApiLimits, resolveRouteLimits, transformQuoteForExtendedRoute } from '@/lib/extendedRoutes/transforms'
-import { isPositiveDecimal } from '@/lib/extendedRoutes/amounts'
+import { DEFAULT_REAL_DECIMALS, isPositiveDecimal } from '@/lib/extendedRoutes/amounts'
 import { LayerswapApiClient } from '@/lib/apiClients';
 import { useSelectedAccount } from '@/context/swapAccounts'
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore'
@@ -166,18 +166,19 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         dedupingInterval: 5000
     })
 
-    const hasQuoteParams = !invalidSourceFee && from && to && depositMethod && toCurrency && fromCurrency && debouncedAmount
-
     // Bridge mode fetches the backend quote for the truncated real amount (A - fee).
     const effectiveAmount = isBridge ? extendedPlan.realAmount : debouncedAmount
+    const hasValidAmount = isPositiveDecimal(debouncedAmount, sourceDecimals)
+        && (!extendedMapping || isPositiveDecimal(effectiveAmount, extendedMapping.realDecimals ?? DEFAULT_REAL_DECIMALS))
+    const hasQuoteParams = !invalidSourceFee && from && to && depositMethod && toCurrency && fromCurrency && hasValidAmount
 
-    const quoteURL = (hasQuoteParams && !isDebouncing && (!isBridge || (effectiveAmount && isPositiveDecimal(effectiveAmount))))
+    const quoteURL = (hasQuoteParams && !isDebouncing && effectiveAmount)
         ? buildQuoteUrl({
             sourceNetwork: effectiveFrom!,
             sourceToken: effectiveFromToken!,
             destinationNetwork: to!,
             destinationToken: toCurrency!,
-            amount: effectiveAmount || 0,
+            amount: effectiveAmount,
             refuel: !!refuel,
             useDepositAddress: effectiveUseDepositAddress,
             useFrontendSwap,
@@ -230,9 +231,8 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
     })
 
     const quoteData = quote?.data
-    const hasValidAmount = !!debouncedAmount && isPositiveDecimal(String(debouncedAmount))
     const isTransitioning = swrIsLoading || isDebouncing || amount !== debouncedAmount
-    const resolvedQuote = (quoteError || !hasQuoteParams || !hasValidAmount) ? undefined : quoteData
+    const resolvedQuote = (quoteError || !hasQuoteParams) ? undefined : quoteData
     if (!isTransitioning) lastSettledQuoteRef.current = resolvedQuote
     const suppressStale = isTransitioning && lastSettledQuoteRef.current === undefined
 

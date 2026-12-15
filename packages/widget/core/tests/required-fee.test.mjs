@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { amountPresets, loadSource } from './helpers/source.mjs'
-const { resolveGasBalanceBudget } = loadSource('lib/gases/resolveGasBalanceBudget.ts')
+const { getFeeEstimate, resolveGasBalanceBudget } = loadSource('lib/gases/resolveGasBalanceBudget.ts')
 const depositTransfer = loadSource('lib/gases/depositTransfer.ts', {
   '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
 })
@@ -46,6 +46,9 @@ test('Half settles on an affordable amount across a Bitcoin input boundary', asy
 })
 
 test('affordability covers total fees without buffering an absorbed remainder', () => {
+  assert.deepEqual(getFeeEstimate({ gas: 637n, requiredFee: 282n }), {
+    transactionFee: 637n, bufferedFee: 288n, margin: 6n,
+  })
   assert.equal(resolveGasBalanceBudget({ gas: 637n, requiredFee: 282n }), 637n)
   assert.equal(resolveGasBalanceBudget({ gas: 282n, requiredFee: 282n }), 288n, 'the buffer rounds up')
   assert.equal(resolveGasBalanceBudget({ gas: 100n, maxFee: 200n, reserve: 300n }), 504n)
@@ -76,6 +79,8 @@ test('a base-unit-only transfer retains its transaction for gas estimation', () 
     amount: 12345n, transaction: { recipientAddress: 'recipient', callData: '0xabc' },
   })
   assert.equal(depositTransfer.resolveDepositTransfer({ ...action, amount: 1, amount_in_base_units: '1.9' },
+    network, token, 'sender'), undefined)
+  assert.equal(depositTransfer.resolveDepositTransfer({ ...action, token: { ...token, decimals: 6 } },
     network, token, 'sender'), undefined)
 })
 

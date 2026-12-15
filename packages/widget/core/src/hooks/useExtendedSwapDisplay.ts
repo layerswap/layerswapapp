@@ -41,6 +41,7 @@ export function useExtendedSwapDisplay(swapId: string | undefined): ExtendedSwap
 
 export type ExtendedSwapData = {
     sourceProvider: string
+    sourceAmount: string
     /** Swap basic data with the source side re-pointed at the extended network/token
      * and `requested_amount` set to A (the amount that leaves the extended source). */
     swapBasicData: SwapBasicData & { refuel: boolean }
@@ -94,6 +95,6 @@ export function useExtendedSwapData(
             }
         }
 
-        return { swapBasicData, quote, sourceProvider: record.providerId }
+        return { swapBasicData, quote, sourceProvider: record.providerId, sourceAmount: record.sourceAmount }
     }, [display, base, backendQuote, sourceRoutes])
 }

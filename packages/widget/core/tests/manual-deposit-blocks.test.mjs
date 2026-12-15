@@ -75,10 +75,11 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@layerswap/utils/react': { useCopyClipboard: () => [false, () => { state.copies++ }] },
   '@layerswap/ui-kit/internal': { CopyButton: empty, ExtendedAddress: empty },
   '../Form/FeeDetails': { default: empty },
-  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, depositAmount, sourceSelector, amountCopy, loading }) => {
+  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, depositAmount, sourceSelector, amountCopy, qr, loading }) => {
     state.loading = loading
     state.depositAmount = depositAmount
     state.amountToCopy = amountCopy?.props?.toCopy
+    state.qrAddress = qr?.props?.depositAddress
     return createElement('section', null, 'Amount and quote', sourceSelector, depositAddress || 'Loading address')
   } },
   './QuoteUpdate': { handleLimitsUpdate: () => { if (state.decline) throw new Error('Declined network change') } },
@@ -138,6 +139,31 @@ test('manual copy uses the deposit action units and never falls back to the disp
   await render()
   assert.equal(state.amountToCopy, undefined)
   assert.equal(container.querySelector('button').disabled, false)
+})
+
+test('exchange instructions require positive exact units before exposing an address or reporting readiness', async () => {
+  state.swapDetails.source_exchange = { name: 'exchange' }
+  const action = { type: 'manual_transfer', to_address: 'exchange-address', amount: 1 }
+  for (const amount_in_base_units of [undefined, '1.1', '-1', '0']) {
+    state.actions = [{ ...action, amount_in_base_units }]
+    await render()
+    assert.equal(container.querySelector('button').textContent, 'Retry')
+    assert.match(container.querySelector('[role="alert"]').textContent, /deposit amount/i)
+    assert.doesNotMatch(container.textContent, /exchange-address/)
+    assert.equal(state.qrAddress, undefined)
+    assert.equal(state.amountToCopy, undefined)
+  }
+  assert.deepEqual(events.map(e => e.step), ['transfer_blocked'])
+  state.refresh = () => { state.actions = [{ ...action, amount_in_base_units: '1000000000000000001' }] }
+  await act(async () => state.retryAction())
+  await render()
+  assert.equal(state.retries, 1)
+  assert.equal(state.replacements.length, 0)
+  assert.equal(state.qrAddress, action.to_address)
+  assert.equal(state.amountToCopy, '1.000000000000000001')
+  assert.equal(events.at(-1).step, 'awaiting_user_deposit')
+  await act(async () => container.querySelector('button').click())
+  assert.equal(state.copies, 1)
 })
 
 test('manual instructions do not render or offer to copy the requested amount without exact units', () => {

@@ -76,18 +76,20 @@ beforeEach(async () => {
   await act(() => { updates.setSubmitedFormValues(values); updates.setSwapViewMounted(true) })
 })
 
-test('creation and retry use the exact API amount even when the draft rounds to the same number', async () => {
+test('polling cannot replace the reviewed input with a rounded display amount on retry', async () => {
   const exact = '0.040628320751147058'
-  state.createdSwap.data.swap.requested_amount = exact
-  const submitted = { ...values, amount: '0.040628320751147059', amountMode: 'fixed' }
+  state.createdSwap.data.swap.requested_amount = Number(exact)
+  const submitted = { ...values, amount: exact, amountMode: 'fixed' }
   await act(async () => {
     updates.setSubmitedFormValues(submitted)
     await updates.createSwap(submitted, {})
     updates.setSwapId('created')
   })
-  assert.equal(data.swapBasicData.requested_amount, exact)
+  assert.equal(data.swapBasicData.requested_amount, '0.04062832075114706')
+  assert.equal(data.walletAmount, exact)
   await act(() => updates.startFreshSwapAttempt())
   assert.equal(data.swapBasicData.requested_amount, exact)
+  assert.equal(data.walletAmount, exact)
 })
 
 test('a host-provided display amount is independent of the wallet action', async () => {
@@ -114,17 +116,41 @@ test('history and retries never borrow an amount or Max preset from another swap
   state.depositActions = { data: [{ type: 'transfer', step: 'deposit', amount_in_base_units: '1000000000000000000' }] }
   await act(() => updates.setSwapId('historical'))
   assert.equal(data.swapBasicData.requested_amount, '1')
+  assert.equal(data.walletAmount, '1')
   await act(() => updates.startFreshSwapAttempt())
   assert.equal(data.swapBasicData.requested_amount, '1')
   assert.equal(data.swapBasicData.amountMode, undefined)
 })
 
-test('a reloaded swap uses its original decimal without a native deposit action', async () => {
+test('a restored direct deposit can restart from the exact source units', async () => {
+  state.createdSwap.data.swap.requested_amount = 0.04062832075114706
+  state.depositActions = { data: [{ type: 'transfer', step: 'deposit', amount_in_base_units: '40628320751147058' }] }
+  await act(() => updates.setSwapId('created'))
+  assert.equal(data.walletAmount, '0.040628320751147058')
+  await act(() => updates.startFreshSwapAttempt())
+  assert.equal(data.swapBasicData.requested_amount, '0.040628320751147058')
+})
+
+test('a restored swap cannot use display amounts, unrelated assets or contract values for a replacement', async () => {
   const exact = '0.040628320751147058'
   state.createdSwap.data.swap.requested_amount = exact
-  state.depositActions = { data: [{ type: 'send_calls', calls: [{ value: '0x0' }] }] }
-  await act(() => updates.setSwapId('created'))
-  assert.equal(data.swapBasicData.requested_amount, exact)
+  state.createdSwap.data.swap.source_network = { ...network, type: 'evm' }
+  state.createdSwap.data.swap.source_token = { ...token, contract: '0xtoken' }
+  const transfer = { type: 'transfer', amount_in_base_units: '123' }
+  for (const action of [
+    { type: 'send_calls', calls: [{ value: '0x0' }] }, { type: 'sign' },
+    { ...transfer, step: 'approve' }, { ...transfer, step: 'publish' },
+    { ...transfer, call_data: '0xabcdef' },
+    { ...transfer, token: { symbol: 'OTHER', decimals: 18 } },
+    { ...transfer, token: { ...token, decimals: 6 } },
+    { ...transfer, network: { name: 'OTHER' } }, { ...transfer, amount_in_base_units: '0' },
+  ]) {
+    state.depositActions = { data: [action] }
+    await act(() => updates.setSwapId('created'))
+    await render()
+    assert.equal(data.swapBasicData.requested_amount, exact)
+    assert.equal(data.walletAmount, undefined)
+  }
 })
 
 test('later wallet actions do not rewrite the displayed amount', async () => {

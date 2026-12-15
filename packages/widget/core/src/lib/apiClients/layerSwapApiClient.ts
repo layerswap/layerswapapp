@@ -1,9 +1,12 @@
 import type { DecimalInput, GasWithToken } from '@layerswap/widget-types';
 import type { AmountMode } from '@/lib/amountPresets';
-import { SwapStatus, type Refuel } from '@layerswap/widget-types';
+import { NetworkType, SwapStatus, type Refuel } from '@layerswap/widget-types';
+import { tryParseUnits } from '@layerswap/utils/common';
+import { isDirectTransfer } from '@/helpers/depositActions';
 import AppSettings from "../AppSettings";
 import { v4 as uuidv4 } from 'uuid';
 import axios, { type Method } from "axios";
+import { jsonResponseConfig, type JsonReviver } from './json';
 import type { ApiResponse } from "@layerswap/widget-types";
 import { NetworkWithTokens, NetworkRoute, Network, Token } from "@layerswap/widget-types";
 import { Exchange } from "../../Models/Exchange";
@@ -17,6 +20,27 @@ const IGNORED_API_ERROR_CODES = [
     'GREATER_THAN_MAX_ERROR',
     'LESS_THAN_MIN_ERROR'
 ];
+
+const reviveSwap: JsonReviver = function (key, value, context) {
+    if (key === 'requested_amount' && this.id && typeof value === 'number') {
+        return context?.source ?? value
+    }
+
+    // Older Bitcoin transfers sent a zero placeholder alongside the exact BTC amount.
+    if (key !== 'amount' || this.network?.type !== NetworkType.Bitcoin) return value
+    if (this.amount_in_base_units !== '0' || !isDirectTransfer(this)) return value
+
+    const btc = typeof value === 'string' ? value : context?.source
+    const sats = tryParseUnits(btc, 8, 'exact')
+    if (sats) this.amount_in_base_units = sats.toString()
+    return value
+}
+
+const reviveLimits: JsonReviver = (key, value, context) => {
+    if (key !== 'min_amount' && key !== 'max_amount') return value
+    if (typeof value !== 'number' || !context?.source) return value
+    return String(value) === context.source ? value : context.source
+}
 
 export default class LayerSwapApiClient {
     static apiBaseEndpoint?: string = AppSettings.LayerswapApiUri;
@@ -102,8 +126,6 @@ export default class LayerSwapApiClient {
 
     private async request<T>(method: Method, endpoint: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
         const finishTelemetry = startApiOperation(method, endpoint)
-        const isLimits = endpoint.startsWith('/limits')
-        const isSwap = endpoint.startsWith('/swaps')
         try {
             const apiKey = LayerSwapApiClient.apiKey
             if (!apiKey) throw new Error('Api key is not provided')
@@ -113,13 +135,8 @@ export default class LayerSwapApiClient {
                 data: options.data,
                 signal: options.signal,
                 headers: { 'Content-Type': 'application/json', ...options.headers, 'X-LS-APIKEY': apiKey },
-                // Preserve the original display text and the exact route limits.
-                parseReviver: isSwap || isLimits ? function (key, value, context) {
-                    if (typeof value !== 'number' || !context?.source) return value
-                    if (key === 'requested_amount' && this.id) return context.source
-                    if (isLimits && (key === 'min_amount' || key === 'max_amount') && String(value) !== context.source) return context.source
-                    return value
-                } : undefined,
+                ...(endpoint.startsWith('/swaps') && await jsonResponseConfig(reviveSwap)),
+                ...(endpoint.startsWith('/limits') && await jsonResponseConfig(reviveLimits)),
             })
             finishTelemetry(response.data?.error ? 'failed' : 'succeeded', { http_status: response.status }, response.data?.data)
             return response.data

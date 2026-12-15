@@ -145,8 +145,8 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         if (!swapBasicData || walletBalanceAmount === undefined || !selectedSourceAccount?.address || fundingAmount === undefined
             || minAllowedAmount === undefined || maxAllowedAmount === undefined) return undefined;
         const maxAmount = resolveMaxAllowedAmount({
-            walletBalance, gasAmount: gasData?.maxFee ?? gasData?.requiredFee ?? gasData?.gas, gasReserve: gasData?.reserve,
-            fromCurrency: swapBasicData.source_token, native_currency: gasData?.token ?? source_network?.token,
+            walletBalance, gasData, fromCurrency: swapBasicData.source_token,
+            feeToken: gasData?.token ?? source_network?.token,
             limitsMaxAmount: maxAllowedAmount, depositMethod: 'wallet',
         });
         // Only offer a reduction that can satisfy the route.

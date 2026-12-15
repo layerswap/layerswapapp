@@ -85,6 +85,7 @@ function createWorkflow({
         rejectSigning: true,
         rejected: false,
         swapId,
+        walletAmount: '1',
         swapDetails: { id: swapId, metadata: {} },
         depositActionsResponse: actionsFor('expired'),
         onWalletPrompt: undefined,
@@ -401,6 +402,7 @@ function createWorkflow({
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/constants': {},
         '@/lib/balances/useBalance': { useBalance: address => { calls.balanceAddress = address; return {}; } },
         '@/lib/gases/depositTransfer': loadSource('../src/lib/gases/depositTransfer.ts', { '@/helpers/depositActions': depositActions }),
+        '@/lib/gases/resolveGasBalanceBudget': loadSource('../src/lib/gases/resolveGasBalanceBudget.ts'),
         '@/lib/gases/useSWRGas': { default: () => ({ gasData: state.gasData }) },
         '@/context/depositSettings': { useDepositSettings: () => state.depositSettings ?? {} },
         './depositExecution': execution,
@@ -1308,6 +1310,7 @@ for (const completes of [false, true]) {
 
 test('rejected signing retries on the same swap using refreshed typed data', async () => {
     const flow = createWorkflow()
+    flow.state.walletAmount = undefined
     await flow.render().button.props.onClick()
     assert.deepEqual(flow.calls.sign, ['fresh'])
     assert.equal(flow.state.rejected, true)
@@ -1324,9 +1327,30 @@ test('rejected signing retries on the same swap using refreshed typed data', asy
     assert.deepEqual(flow.calls.errors, [])
 })
 
+test('an expired restored workflow cannot replace a swap from its display amount alone', async () => {
+    const flow = createWorkflow()
+    flow.state.walletAmount = undefined
+    flow.render()
+    flow.state.apiActions = [{ step: 'publish', status: 'failed' }]
+    await flow.poll()
+    let creates = 0
+    flow.state.createSwap = async () => { creates++ }
+    const { button, viewProps } = flow.render()
+    assert.equal(viewProps.missingAmount, true)
+    assert.ok(!button, 'a retry without an amount cannot succeed')
+    const { controls } = flow.walletViews.getSendTransactionPresentation(viewProps)
+    assert.match(controls.props.details, /enter the amount/i)
+    await viewProps.handleClick()
+    assert.equal(creates, 0)
+    assert.equal(flow.state.swapId, swapId)
+    assert.equal(flow.calls.transfer.length, 0)
+})
+
 for (const hasSigned of [false, true]) {
     test(`an expired ${hasSigned ? 'signed token' : 'native token'} quote retries with a new swap`, async () => {
         const flow = createWorkflow()
+        flow.state.walletAmount = '0.040628320751147058'
+        flow.state.swapBasicData = { requested_amount: '0.04062832075114706' }
         flow.render()
         flow.state.apiActions = [
             ...(hasSigned ? [{ step: 'sign', status: 'completed' }] : []),
@@ -1338,7 +1362,7 @@ for (const hasSigned of [false, true]) {
         let creates = 0
         flow.state.createSwap = async values => {
             creates++
-            assert.equal(values.amount, '1', 'retain the requested amount')
+            assert.equal(values.amount, '0.040628320751147058', 'retain the reviewed form amount')
             assert.equal(values.from.name, 'BASE_MAINNET')
             assert.equal(signatures[swapId], undefined, 'discard the obsolete self-paid signature')
             flow.state.apiActions = [{ type: 'transfer', step: 'publish', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0xnew-deposit' }]

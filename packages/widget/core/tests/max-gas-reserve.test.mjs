@@ -123,10 +123,17 @@ test('Using max can be turned off during gas estimation without changing the amo
   assert.equal(formik.values.amount, '0.9796')
 })
 
+test('Max previews the required fee without buffering absorbed change', async () => {
+  await render()
+  await settle(state.requests[0], 0.03, { requiredFee: 0.01 })
+  await act(() => maxButton().click())
+  assert.equal(formik.values.amount, '0.9898')
+})
+
 test('Max uses the maximum fee and preserves the required native balance', async () => {
   state.balances[0].amount = units(20)
   await render()
-  await settle(state.requests[0], 0.01, { maxFee: 0.02, reserve: 10 })
+  await settle(state.requests[0], 0.01, { maxFee: 0.02, requiredFee: 0.005, reserve: 10 })
   await act(() => maxButton().click())
   assert.equal(formik.values.amount, '9.9796')
   assert.equal(maxButton().disabled, false, 'The selected Max preset can be turned off during gas estimation')
@@ -227,23 +234,23 @@ test('disconnecting the source wallet makes Max use route limits despite a cache
 })
 
 test('Max distinguishes a known zero fee from missing gas data', () => {
-  const input = { walletBalance: { amount: units(1) }, fromCurrency: token, native_currency: token, depositMethod: 'wallet' }
+  const input = { walletBalance: { amount: units(1) }, fromCurrency: token, feeToken: token, depositMethod: 'wallet' }
   assert.equal(resolveMaxAllowedAmount(input), undefined)
-  assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: 0n }), units(1))
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasData: { token, gas: 0n } }), units(1))
 })
 
 test('Max rejects negative provider fees and reserves instead of adding them to the balance', () => {
-  const input = { walletBalance: { amount: 100n }, limitsMaxAmount: 200n, fromCurrency: token, native_currency: token, depositMethod: 'wallet' }
-  assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: -10n }), undefined)
-  assert.equal(resolveMaxAllowedAmount({ ...input, gasAmount: 5n, gasReserve: -20n }), undefined)
+  const input = { walletBalance: { amount: 100n }, limitsMaxAmount: 200n, fromCurrency: token, feeToken: token, depositMethod: 'wallet' }
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasData: { token, gas: -10n } }), undefined)
+  assert.equal(resolveMaxAllowedAmount({ ...input, gasData: { token, gas: 5n, reserve: -20n } }), undefined)
 })
 
 test('Max keeps the native reserve (Solana rent-exempt minimum) on top of the fee', () => {
   const sol = { symbol: 'SOL', decimals: 9, price_in_usd: 100 }
-  const input = { walletBalance: { amount: 4_682_520n }, fromCurrency: sol, native_currency: sol, depositMethod: 'wallet', gasAmount: 5_000n }
+  const input = { walletBalance: { amount: 4_682_520n }, fromCurrency: sol, feeToken: sol, depositMethod: 'wallet', gasData: { token: sol, gas: 5_000n, reserve: 890_880n } }
   // Without the reserve this left 100 lamports behind and failed simulation.
-  assert.equal(resolveMaxAllowedAmount({ ...input, gasReserve: 890_880n }), 3_786_540n)
-  assert.equal(resolveMaxAllowedAmount({ ...input, walletBalance: { amount: 800_000n }, gasReserve: 890_880n }), 0n)
+  assert.equal(resolveMaxAllowedAmount(input), 3_786_540n)
+  assert.equal(resolveMaxAllowedAmount({ ...input, walletBalance: { amount: 800_000n } }), 0n)
 })
 
 test('selecting a new preset replaces the active selection', async () => {

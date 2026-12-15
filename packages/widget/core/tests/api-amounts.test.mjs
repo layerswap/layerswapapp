@@ -11,6 +11,9 @@ const hooks = registerHooks({
     if (specifier.endsWith('/AppSettings')) return {
       url: 'data:text/javascript,export default { LayerswapApiUri: "https://api.test", LayerswapApiKeys: { mainnet: "test" } }', shortCircuit: true,
     }
+    if (specifier === './json' && context.parentURL?.endsWith('?legacy')) {
+      return nextResolve('./json.js?legacy', context)
+    }
     if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
       return nextResolve(specifier + '.js', context)
     }
@@ -19,12 +22,54 @@ const hooks = registerHooks({
 })
 after(() => hooks.deregister())
 const { default: Client } = await import('../dist/esm/lib/apiClients/layerSwapApiClient.js')
+const { resolveDepositTransfer } = await import('../dist/esm/lib/gases/depositTransfer.js')
 
-function clientFor(data, status = 200) {
-  const client = new Client()
+function clientFor(data, status = 200, ApiClient = Client) {
+  const client = new ApiClient()
   client.http.defaults.adapter = async config => ({ config, data, status, headers: {} })
   return client
 }
+
+test('creation, polling and limits keep exact decimals without JSON reviver source text', async t => {
+  const parse = JSON.parse
+  t.mock.method(JSON, 'parse', (json, reviver) => parse(json, reviver && function (key, value) {
+    return reviver.call(this, key, value)
+  }))
+  const { default: LegacyClient } = await import('../dist/esm/lib/apiClients/layerSwapApiClient.js?legacy')
+  const exact = '0.040628320751147058'
+  const raw = `{"data":{"swap":{"requested_amount":${exact},"id":"id"},"quote":{"requested_amount":1.2}}}`
+  const client = clientFor(raw, 200, LegacyClient)
+  for (const response of [await client.CreateSwapAsync({}), await client.fetcher('/swaps/id?exclude_deposit_actions=true')]) {
+    assert.deepEqual(response.data.swap, { id: 'id', requested_amount: exact })
+    assert.equal(response.data.quote.requested_amount, 1.2)
+  }
+  const limits = clientFor('{"data":{"max_amount":0.999999999999999999,"min_amount":0.1000000000000000001}}', 200, LegacyClient)
+  const { data } = await limits.fetcher('/limits')
+  assert.equal(routeTransforms.resolveRouteLimits(data, 18).maxAmount, 999999999999999999n)
+  assert.equal(routeTransforms.resolveRouteLimits(data, 18).minAmount, 100000000000000001n)
+  const btc = clientFor('{"data":[{"type":"transfer","network":{"type":"bitcoin"},"amount_in_base_units":"0","amount":0.00009363}]}', 200, LegacyClient)
+  assert.equal(depositActionUnits((await btc.GetDepositActionsAsync('id')).data[0]), 9363n)
+  assert.equal(await clientFor('invalid', 200, LegacyClient).fetcher('/swaps/id'), 'invalid')
+})
+
+test('only legacy Bitcoin transfers with exact decimal text replace the zero placeholder', async () => {
+  const action = '{"type":"transfer","step":"deposit","amount":0.00009363,"amount_in_base_units":"0","network":{"type":"bitcoin","name":"BTC"},"to_address":"recipient"}'
+  const client = clientFor(`{"data":{"swap":{"id":"id","requested_amount":1},"deposit_actions":[${action}]}}`)
+  for (const { data } of [await client.CreateSwapAsync({}), await client.GetSwapAsync('id')]) {
+    const [transfer] = data.deposit_actions
+    assert.equal(depositActionUnits(transfer), 9363n)
+    assert.equal(resolveDepositTransfer(transfer, transfer.network, { symbol: 'BTC' }, 'sender').amount, 9363n)
+    assert.equal(transfer.amount, 0.00009363)
+  }
+  const actions = [
+    action, action.replace('0.00009363', '"9.363e-5"'), action.replace('"0"', '"9999"'),
+    action.replace('bitcoin', 'evm'), action.replace('bitcoin', 'other'),
+    action.replace('0.00009363', '0.000093630000000000001'), action.replace('0.00009363', '-1'),
+    action.replace('"amount_in_base_units":"0",', ''), action.replace('transfer', 'manual_transfer'), action.replace('deposit', 'approve'),
+  ]
+  const { data } = await clientFor(`{"data":[${actions.join(',')}]}`).GetDepositActionsAsync('id')
+  assert.deepEqual(data.map(a => a.amount_in_base_units), ['9363', '9363', '9999', '0', '0', '0', '0', undefined, '0', '0'])
+})
 
 test('creation, polling and history preserve the original swap decimal and numeric quote fields', async () => {
   const exact = '0.040628320751147058'
@@ -81,4 +126,10 @@ test('unrelated endpoints, HTTP errors and non-JSON bodies retain Axios defaults
   assert.deepEqual(await clientFor(raw).fetcher('/quote'), JSON.parse(raw))
   assert.deepEqual(await clientFor(raw, 400).fetcher('/limits'), JSON.parse(raw))
   assert.equal(await clientFor('invalid').fetcher('/swaps/id'), 'invalid')
+})
+
+test('response field rules apply only to the endpoint that owns them', async () => {
+  const raw = '{"id":"id","requested_amount":1,"min_amount":0.1000000000000000001}'
+  assert.deepEqual(await clientFor(raw).fetcher('/swaps/id'), { id: 'id', requested_amount: '1', min_amount: 0.1 })
+  assert.deepEqual(await clientFor(raw).fetcher('/limits'), { id: 'id', requested_amount: 1, min_amount: '0.1000000000000000001' })
 })

@@ -126,12 +126,12 @@ after(() => {
 
 test('USD conversion only truncates the final token amount, including prices below 1e-18', () => {
   const { usdToTokenAmount } = tokenAmounts
-  assert.equal(usdToTokenAmount(1, 1.234567891234567e-7, 6), '8100000.06561')
-  assert.equal(usdToTokenAmount(1, 1e-19, 6), '10000000000000000000')
-  assert.equal(usdToTokenAmount(1e-19, 3e-19, 6), '0.333333')
-  assert.equal(usdToTokenAmount(0.29, 0.1, 6), '2.9')
-  assert.equal(usdToTokenAmount(Infinity, 1, 6), '0')
-  assert.equal(usdToTokenAmount(1, Infinity, 6), '0')
+  assert.equal(usdToTokenAmount(1, 1.234567891234567e-7), '8100000.06561')
+  assert.equal(usdToTokenAmount(1, 1e-19), '10000000000000000000')
+  assert.equal(usdToTokenAmount(1e-19, 3e-19), '0.333333')
+  assert.equal(usdToTokenAmount(0.29, 0.1), '2.9')
+  assert.equal(usdToTokenAmount(Infinity, 1), '0')
+  assert.equal(usdToTokenAmount(1, Infinity), '0')
 })
 
 for (const [decimals, precision, expected] of [[0, 0, '3'], [2, 6, '3.33'], [6, 0, '3']]) {
@@ -910,7 +910,7 @@ for (const preserveAmount of [false, true]) {
         estimateGas: async () => ({ token: native, gas: ++reads === 1 && !preserveAmount ? 0.001 : 0.00101 }),
       })
       const spendable = maxHelpers.resolveMaxAllowedAmount({ walletBalance: { amount: units(1) },
-        gasAmount: units(0.00101), fromCurrency: native, native_currency: native,
+        gasData: { token: native, gas: units(0.00101) }, fromCurrency: native, feeToken: native,
         limitsMaxAmount: units(10), depositMethod: 'wallet' })
       assert.ok(units(result) <= spendable / (mode === 'half' ? 2n : 1n))
       assert.ok(reads <= 4)

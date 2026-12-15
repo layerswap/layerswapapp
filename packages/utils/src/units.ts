@@ -1,19 +1,35 @@
 type UnitRounding = 'down' | 'up' | 'exact'
 
-/** Convert to base units. Use 'exact' to reject fractions of a base unit. */
-export function parseUnits(value: number | string, decimals: number, rounding: UnitRounding = 'down'): bigint {
-    assertDecimals(decimals)
+function decimalParts(value: number | string) {
     const match = /^(\d*)(?:\.(\d*))?(?:e([+-]?\d{1,3}))?$/i.exec(String(value))
     if (!match || !(match[1] || match[2])) throw new Error(`Invalid decimal amount: ${value}`)
     const [, whole, fraction = '', exponent = '0'] = match
-    const digits = BigInt(whole + fraction)
-    const shift = decimals + Number(exponent) - fraction.length
+    return { digits: BigInt(whole + fraction), scale: fraction.length - Number(exponent) }
+}
+
+/** Convert to base units. Use 'exact' to reject fractions of a base unit. */
+export function parseUnits(value: number | string, decimals: number, rounding: UnitRounding = 'down'): bigint {
+    assertDecimals(decimals)
+    const { digits, scale: inputScale } = decimalParts(value)
+    const shift = decimals - inputScale
     if (shift >= 0) return digits * 10n ** BigInt(shift)
     const scale = 10n ** BigInt(-shift)
     if (rounding === 'exact' && digits % scale !== 0n) {
         throw new RangeError('Amount exceeds token precision')
     }
     return rounding === 'up' ? mulDivUp(digits, 1n, scale) : digits / scale
+}
+
+/** Divide non-negative decimals, truncating only the final result. */
+export function divideDecimals(value: number | string, divisor: number | string, decimals: number): string {
+    assertDecimals(decimals)
+    const a = decimalParts(value)
+    const b = decimalParts(divisor)
+    const shift = decimals + b.scale - a.scale
+    const units = shift >= 0
+        ? (a.digits * 10n ** BigInt(shift)) / b.digits
+        : a.digits / (b.digits * 10n ** BigInt(-shift))
+    return formatUnits(units, decimals)
 }
 
 /** Same as `parseUnits`, but returns undefined for a missing or invalid amount. */

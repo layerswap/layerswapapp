@@ -1,4 +1,4 @@
-import { formatDecimalAmount, parseUnits, tryParseUnits } from '@layerswap/utils'
+import { formatDecimalAmount, formatUnits, parseUnits, tryParseUnits } from '@layerswap/utils'
 import { SwapStatus, type Refuel, type Wallet } from '@layerswap/widget-types';
 import { Context, useCallback, useEffect, useState, createContext, useContext, useMemo, useRef } from 'react'
 import LayerSwapApiClient, { BackendTransactionStatus, CreateSwapParams, TransactionStatus, WithdrawType, GaslessAuthorizationResult, SwapResponse, DepositAction, SwapBasicData, SwapQuote, SwapDetails, TransactionType } from '@/lib/apiClients/layerSwapApiClient';
@@ -20,7 +20,7 @@ import { useSlippageStore } from '@/stores/slippageStore';
 import { useCallbacks } from './callbackProvider';
 import { Address } from '@/lib/address/Address';
 import { useDepositSignatureStore, useGaslessAuthorizationStore, useSwapTransactionStore } from '@/stores/swapTransactionStore';
-import { isDepositWorkflowComplete } from '@/helpers/depositActions';
+import { directDepositUnits, isDepositWorkflowComplete } from '@/helpers/depositActions';
 import { ResolvedSwapStatus, resolveSwapPhase } from '@/components/utils/resolveSwapPhase';
 import { isFrontendSwapQuote, resolveSwapFlow, type ResolvedSwapFlow } from '@/components/utils/resolveSwapFlow';
 import { useDepositSettings } from './depositSettings';
@@ -103,6 +103,8 @@ export type SwapContextData = {
     approvalTransaction?: ApprovalTransaction & { status?: string; notFound?: boolean },
     withdrawType: WithdrawType | undefined,
     swapBasicData: SwapBasicData & { refuel: boolean } | undefined,
+    /** Exact input for creating a wallet swap. Existing transactions use their action units. */
+    walletAmount?: string,
     quote: SwapQuote | undefined,
     quoteIsLoading: boolean,
     amountPresetLocked: boolean,
@@ -131,7 +133,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
 
     const presetPreparation = useRef(false)
     const [preparingPreset, setPreparingPreset] = useState(false)
-    const [presetSwapId, setPresetSwapId] = useState<string>()
+    const [walletSubmission, setWalletSubmission] = useState<{ id: string, amount: string }>()
     const [amountPresetRevision, setAmountPresetRevision] = useState(0)
     const [quoteIsLoading, setQuoteLoading] = useState<boolean>(false)
     const [withdrawType, setWithdrawType] = useState<WithdrawType>()
@@ -209,7 +211,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         if (!isDepositAddressFlow(values.depositMethod, values.fromExchange) && !values.amount)
             throw new Error("Form data is missing")
 
-        setPresetSwapId(undefined)
+        setWalletSubmission(undefined)
         setSwapBasicFormData({
             amountMode: values.amountMode,
             amountPresetSource: values.amountPresetSource,
@@ -229,7 +231,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         })
     }, [sourceRoutes, destinationRoutes])
 
-    const amountPresetLocked = preparingPreset || walletActionExecuting || (swapViewMounted && (!!swapId || !!presetSwapId))
+    const amountPresetLocked = preparingPreset || walletActionExecuting || (swapViewMounted && (!!swapId || !!walletSubmission))
     const syncAmountPresetDraft = useCallback((values: SwapFormValues) => {
         if (presetPreparation.current || walletActionInFlight.current || amountPresetLocked) return false
         if (!swapId) setSwapBasicFormData(current => {
@@ -299,12 +301,12 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             const displayed = extendedSwapData?.swapBasicData ?? baseSwapData
             // Retain local preset intent for an explicit fresh retry; the backend amount
             // and actions remain authoritative for this created swap.
-            return displayed && presetSwapId === swapId && isAmountPreset(swapBasicFormData?.amountMode)
+            return displayed && walletSubmission?.id === swapId && isAmountPreset(swapBasicFormData?.amountMode)
                 ? { ...displayed, amountMode: swapBasicFormData.amountMode, amountPresetSource: swapBasicFormData.amountPresetSource }
                 : displayed
         }
         return swapBasicFormData
-    }, [data, swapBasicFormData, swapId, baseSwapData, extendedSwapData, presetSwapId])
+    }, [data, swapBasicFormData, swapId, baseSwapData, extendedSwapData, walletSubmission])
 
     const swapDetails = useMemo(() => {
         if (swapId)
@@ -408,17 +410,28 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
     // deposit address renders without waiting for the separate fetch.
     const depositActionsResponse = depositActions?.data
         ?? (swapId && swapId === initialSwapData?.swap.id && initialSwapData?.deposit_actions?.length ? initialSwapData.deposit_actions : undefined)
+    const walletAmount = useMemo(() => {
+        if (!swapId) return swapBasicFormData?.requested_amount
+        if (!swapBasicData || swapDetails?.id !== swapId) return undefined
+        if (walletSubmission?.id === swapId) return walletSubmission.amount
+        if (extendedSwapData) return extendedSwapData.sourceAmount
+
+        const { source_network, source_token } = swapBasicData
+        const units = directDepositUnits(depositActionsResponse, source_network, source_token)
+        return units ? formatUnits(units, source_token.decimals) : undefined
+    }, [swapId, swapBasicFormData, swapBasicData, swapDetails?.id, walletSubmission, extendedSwapData, depositActionsResponse])
+
     const startFreshSwapAttempt = useCallback(() => {
-        // Preserve the displayed inputs before detaching the stale attempt. This also makes
-        // retry-after-reload safe when swapBasicFormData was never populated locally.
-        if (swapBasicData) setSwapBasicFormData(swapBasicData)
+        if (swapId && swapBasicData) {
+            setSwapBasicFormData({ ...swapBasicData, requested_amount: walletAmount ?? '' })
+        }
         // Adjust amount must not restore a cached Max calculated before the warning.
         setAmountPresetRevision(current => current + 1)
-        setPresetSwapId(undefined)
+        setWalletSubmission(undefined)
         setSwapError(null)
         setWalletExecution(undefined)
         setSwapId(undefined)
-    }, [swapBasicData])
+    }, [swapId, swapBasicData, walletAmount])
 
     // Cached or swap-scoped prefetched actions remain usable after a failed refresh.
     const missingDepositActions = !depositActionsResponse || (awaitsWalletDeposit && depositActionsResponse.length === 0)
@@ -629,6 +642,12 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                 useGasless,
                 onCreated: [
                     {
+                        name: 'walletSubmission',
+                        run: ({ swap }) => {
+                            if (depositMethod === 'wallet' && amount) setWalletSubmission({ id: swap.id, amount })
+                        },
+                    },
+                    {
                         name: 'swapTransactions.setKind',
                         run: response => recordSwapExecution(response.swap.id, { swapData: response.swap, depositActions: response.deposit_actions }),
                     },
@@ -728,10 +747,6 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                 // not silently increase what the user is about to send.
                 return createSwapRequest(values, query, partner)
             })
-            .then(created => {
-                setPresetSwapId(created.swap.id)
-                return created
-            })
             .finally(() => {
                 presetPreparation.current = false
                 setPreparingPreset(false)
@@ -777,6 +792,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         quoteError,
         refuel,
         swapBasicData,
+        walletAmount,
         swapDetails,
         swapId,
         walletExecutionStarted,
@@ -786,7 +802,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         flow,
         swapError,
         setSwapError
-    }), [gaslessAuthorization, inputTransactionStatus, withdrawType, depositAddressIsFromAccount, error, swapDetailsError, depositActionsResponse, depositActionsError, approvalTransaction, quote, quoteIsLoading, draftQuoteLoading, swapBasicFormData, amountPresetLocked, amountPresetRevision, quoteError, refuel, swapBasicData, swapDetails, swapId, walletExecutionStarted, walletActionFeedback, swapModalOpen, resolved, flow, swapError]);
+    }), [gaslessAuthorization, inputTransactionStatus, withdrawType, depositAddressIsFromAccount, error, swapDetailsError, depositActionsResponse, depositActionsError, approvalTransaction, quote, quoteIsLoading, draftQuoteLoading, swapBasicFormData, amountPresetLocked, amountPresetRevision, quoteError, refuel, swapBasicData, walletAmount, swapDetails, swapId, walletExecutionStarted, walletActionFeedback, swapModalOpen, resolved, flow, swapError]);
 
     return (
         <SwapDataStateContext.Provider value={stateValue}>

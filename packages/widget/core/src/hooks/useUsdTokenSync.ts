@@ -95,21 +95,16 @@ export function useUsdTokenSync({
     // --- Core conversion: USD -> token ---
 
     const computeAndSetTokenAmount = useCallback((preciseUsd: number) => {
-        let newAmount: string;
-        if (!sourceCurrencyPriceInUsd || sourceCurrencyPriceInUsd === 0 || preciseUsd <= 0) {
-            newAmount = '';
-        } else {
-            const displayPrecision = fromCurrency?.precision ?? 6;
-            const precision = Math.min(displayPrecision, fromCurrency?.decimals ?? displayPrecision);
-            newAmount = usdToTokenAmount(preciseUsd, sourceCurrencyPriceInUsd, precision);
-        }
+        const newAmount = sourceCurrencyPriceInUsd && preciseUsd > 0
+            ? usdToTokenAmount(preciseUsd, sourceCurrencyPriceInUsd, fromCurrency)
+            : '';
         // Only mark as internal if the value actually changes;
         // otherwise the sync effect won't fire and the flag stays stuck.
         if (newAmount !== (currentAmountRef.current || '')) {
             internalAmountChangeRef.current = true;
         }
         setFieldValue('amount', newAmount, true);
-    }, [sourceCurrencyPriceInUsd, fromCurrency?.precision, fromCurrency?.decimals, setFieldValue]);
+    }, [sourceCurrencyPriceInUsd, fromCurrency, setFieldValue]);
 
     // --- Sync effects ---
 

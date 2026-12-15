@@ -56,7 +56,7 @@ export function createSwapContext({ Client, getSwapId, getAccount, stores, swapT
         '@/lib/address/Address': { Address: { equals: (a, b) => a === b } },
         '@/stores': stores ?? emptyStores,
         '@/stores/swapTransactionStore': overrides['@/stores'] ?? stores ?? emptyStores,
-        '@/helpers/depositActions': { isDepositWorkflowComplete: () => false },
+        '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
         '@/components/utils/resolveSwapPhase': { resolveSwapPhase: () => resolved },
         '@/components/utils/resolveSwapFlow': { isFrontendSwapQuote, resolveSwapFlow },
         './depositSettings': { useDepositSettings: () => ({ isDepositFlow: false }) },

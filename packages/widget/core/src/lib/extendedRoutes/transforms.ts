@@ -3,7 +3,7 @@ import { CreateSwapParams, Quote } from "@/lib/apiClients/layerSwapApiClient";
 import { parseHmsString } from "@/components/utils/formatTime";
 import { ExtendedRoutePlan, ResolvedExtendedMapping, requiredDepositMethod } from "@layerswap/widget-types";
 import { baseUnitsToNumber, maxBigInt, parseUnits, tryParseUnits } from "@layerswap/utils";
-import { addDecimal, decimalToNumber, isPositiveDecimal } from "./amounts";
+import { addDecimal, decimalToNumber, DEFAULT_REAL_DECIMALS, isPositiveDecimal } from "./amounts";
 
 export type ApiLimits = {
     min_amount: DecimalInput
@@ -24,7 +24,7 @@ export type RouteLimits = {
 export function resolveRouteLimits(limits: ApiLimits | undefined, decimals: number | undefined, mapping?: ResolvedExtendedMapping): RouteLimits | undefined {
     if (!limits || decimals === undefined) return undefined
     // Round up before forwarding can truncate the minimum at the real token's precision.
-    const minDecimals = mapping ? Math.min(decimals, mapping.realDecimals ?? 6) : decimals
+    const minDecimals = mapping ? Math.min(decimals, mapping.realDecimals ?? DEFAULT_REAL_DECIMALS) : decimals
     const lowerBound = tryParseUnits(limits.min_amount, minDecimals, 'up')
     const max = tryParseUnits(limits.max_amount, decimals)
     if (lowerBound === undefined || max === undefined) return undefined
@@ -118,7 +118,9 @@ export function buildCreateSwapParamsForExtendedRoute({
         throw new Error('The route fee exceeds the source token precision.')
     }
     if (!plan.realAmount) throw new Error('Extended route amount is missing')
-    if (!isPositiveDecimal(plan.realAmount)) throw new Error('Extended route amount is invalid')
+    if (!isPositiveDecimal(plan.realAmount, plan.mapping.realDecimals ?? DEFAULT_REAL_DECIMALS)) {
+        throw new Error('Extended route amount is invalid')
+    }
 
     const { provider } = plan.mapping
 

@@ -1,6 +1,6 @@
 import { DecimalInput, NetworkRoute, NetworkWithTokens } from "@layerswap/widget-types";
 import { tryParseUnits } from "@layerswap/utils";
-import { addDecimal, subtractDecimal } from "./amounts";
+import { addDecimal, DEFAULT_REAL_DECIMALS, subtractDecimal } from "./amounts";
 import { ExtendedRouteFlags, ExtendedRoutePlan, ExtendedRouteProvider, ResolvedExtendedMapping, requiredDepositMethod } from "@layerswap/widget-types";
 import { realRoutePresent } from "@layerswap/widget-types";
 
@@ -58,7 +58,7 @@ export function getExtendedMapping(
             ? provider.resolveActiveMapping(networkName, tokenSymbol, toNetworkName, toTokenSymbol, availableRoutes)
             : provider.mappings[networkName]?.[tokenSymbol]
         if (!mapping) continue
-        const realDecimals = mapping.realDecimals ?? 6
+        const realDecimals = mapping.realDecimals ?? DEFAULT_REAL_DECIMALS
         if (tryParseUnits(mapping.flatFee, realDecimals, 'exact') === undefined
             || (mapping.minAmount !== undefined && tryParseUnits(mapping.minAmount, realDecimals, 'up') === undefined)) {
             return undefined

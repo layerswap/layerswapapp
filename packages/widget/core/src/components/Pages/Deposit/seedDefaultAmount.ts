@@ -16,8 +16,6 @@ export function seedDefaultAmount(
 ): string | undefined {
     const price = token?.price_in_usd;
     if (!token || defaultAmountUsd <= 0 || !price || price <= 0) return undefined;
-    const displayPrecision = token.precision ?? 6;
-    const precision = Math.min(displayPrecision, token.decimals ?? displayPrecision);
-    const amount = usdToTokenAmount(defaultAmountUsd, price, precision);
+    const amount = usdToTokenAmount(defaultAmountUsd, price, token);
     return amount === '0' ? undefined : amount;
 }

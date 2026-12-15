@@ -1,4 +1,5 @@
-import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from "@/lib/apiClients/layerSwapApiClient";
+import type { Network, Token } from '@layerswap/widget-types'
+import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from '@/lib/apiClients/layerSwapApiClient'
 
 export function getDepositAddressAction(
     network: { type?: string } | undefined,
@@ -15,10 +16,28 @@ export const isBatchTransferAction = (action: DepositAction): action is BatchTra
 export const isTransferAction = (action: DepositAction): action is TransferDepositAction =>
     action.type === 'transfer' || action.type === 'manual_transfer'
 
+export const isDirectTransfer = (action: DepositAction): action is TransferDepositAction =>
+    action.type === 'transfer' && (!action.step || action.step === 'deposit' || action.step === 'transfer')
+
 // An explicit zero is valid, including a contract call with no native value.
 export function depositActionUnits(action: TransferDepositAction): bigint | undefined {
     const units = action.amount_in_base_units
     return typeof units === 'string' && /^\d+$/.test(units) ? BigInt(units) : undefined
+}
+
+export function matchesDepositAsset(action: TransferDepositAction, network: Network, token: Token): boolean {
+    return (!action.network || action.network.name === network.name)
+        && (!action.token || (action.token.symbol === token.symbol && action.token.decimals === token.decimals))
+}
+
+// Only a standalone transfer gives us the original input. Contract calls can
+// carry a native value unrelated to the amount of tokens being spent.
+export function directDepositUnits(actions: DepositAction[] | undefined, network: Network, token: Token): bigint | undefined {
+    if (actions?.length !== 1) return undefined
+    const [action] = actions
+    if (!isDirectTransfer(action) || !matchesDepositAsset(action, network, token)) return undefined
+    if (network.type === 'evm' && token.contract && action.call_data) return undefined
+    return depositActionUnits(action)
 }
 
 export const isApprovalAction = (action: DepositAction): action is DepositAction & { step: 'approve' | 'approve_permit2' } =>

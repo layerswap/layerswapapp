@@ -1,4 +1,4 @@
-import { formatUnits, parseUnits } from "@layerswap/utils/common";
+import { divideDecimals } from "@layerswap/utils/common";
 
 /** Format token amounts with adaptive decimals by default.
  *  Explicit precision returns ungrouped amounts for form values. */
@@ -13,18 +13,10 @@ export function formatTokenAmount(value: number, precision?: number): string {
     return value.toLocaleString('en-US', { maximumFractionDigits: precision ?? maximumFractionDigits, useGrouping: precision === undefined, });
 }
 
-function decimalPlaces(value: number): number {
-    const [mantissa, exponent = '0'] = String(value).split('e');
-    const fraction = mantissa.split('.')[1] ?? '';
-    return Math.max(0, fraction.length - Number(exponent));
-}
-
-/** Preserve both inputs, including small prices in scientific notation, until the final division. */
-export function usdToTokenAmount(usd: number, priceInUsd: number, precision: number): string {
+export function usdToTokenAmount(usd: number, priceInUsd: number, token?: { precision?: number; decimals?: number }): string {
     if (!Number.isFinite(usd) || !Number.isFinite(priceInUsd) || usd <= 0 || priceInUsd <= 0) {
         return '0';
     }
-    const scale = Math.max(decimalPlaces(usd), decimalPlaces(priceInUsd));
-    const numerator = parseUnits(usd, scale) * 10n ** BigInt(precision);
-    return formatUnits(numerator / parseUnits(priceInUsd, scale), precision);
+    const precision = token?.precision ?? 6;
+    return divideDecimals(usd, priceInUsd, Math.min(precision, token?.decimals ?? precision));
 }

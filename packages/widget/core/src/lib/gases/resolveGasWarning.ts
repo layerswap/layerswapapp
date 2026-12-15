@@ -1,5 +1,5 @@
 import { NetworkType, type GasWithToken, type Network, type Token, type TokenBalance } from '@layerswap/widget-types'
-import { resolveGasBalanceBudget } from './resolveGasBalanceBudget'
+import { getFeeEstimate, resolveGasBalanceBudget } from './resolveGasBalanceBudget'
 
 interface GasWarningParams {
     network: Network | undefined
@@ -29,7 +29,7 @@ export function resolveGasWarning({
     if (balance == null) return { outOfGas: false }
 
     // An ERC-20 transfer can run short of native gas independently of the token amount.
-    const requiredFee = gasData.maxFee ?? gasData.gas
+    const { transactionFee: requiredFee } = getFeeEstimate(gasData)
     if (network.type === NetworkType.EVM && token.contract && gasData.token.symbol === native.symbol && requiredFee > balance) {
         return {
             outOfGas: false,
