@@ -83,7 +83,9 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
         refetchInterval: 15_000, refetchIntervalInBackground: false,
         refetchOnWindowFocus: "always", staleTime: 0, retry: 1,
     })
-    const canClaim = !!account && connection.status === "connected" && verification.isSuccess && balance.isSuccess && !balance.isFetching && balance.data > 0n && !phase && transaction?.status !== "pending"
+    const claimable = !!account && connection.status === "connected" && verification.isSuccess && balance.isSuccess && balance.data > 0n && !phase && transaction?.status !== "pending"
+    const canClaim = claimable && !balance.isFetching
+    const reloading = claimable && balance.isFetching
     const refresh = async () => {
         setProblem(null)
         if (!settings) return
@@ -141,7 +143,7 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
     }
 
     return {
-        connection, balance, verification, phase, canClaim, transaction, storageWarning,
+        connection, balance, verification, phase, canClaim, reloading, transaction, storageWarning,
         trackingError: receipt.isError ? "Confirmation is taking longer than expected. Check the transaction on BaseScan or retry checking." : null,
         retryTracking: () => receipt.refetch(),
         error: problem?.key === key ? problem.text : null,

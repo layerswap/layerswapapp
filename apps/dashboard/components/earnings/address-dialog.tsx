@@ -11,8 +11,8 @@ import { apiClient, type TrackedAddress, type TrackedAddressInput } from "@/lib/
 
 const LABEL_LIMIT = 32
 export type AddressAction = { kind: "add"; entry: null } | { kind: "edit" | "remove"; entry: TrackedAddress }
-export function AddressDialog({ action, onClose, onSaved }: {
-    action: AddressAction
+export function AddressDialog({ action, entries, onClose, onSaved }: {
+    action: AddressAction; entries: TrackedAddress[]
     onClose: () => void; onSaved: () => void
 }) {
     const { entry, kind } = action
@@ -49,7 +49,10 @@ export function AddressDialog({ action, onClose, onSaved }: {
                         <Input {...register("address", {
                             setValueAs: (value: string) => value.trim(),
                             required: "Enter an EVM address.",
-                            validate: value => isAddress(value) || "Enter a valid EVM address.",
+                            validate: {
+                                valid: value => isAddress(value) || "Enter a valid EVM address.",
+                                untracked: value => !entries.some(other => other.id !== entry?.id && other.address.toLowerCase() === value.toLowerCase()) || "This address is already tracked.",
+                            },
                         })} id="tracked-address" placeholder="0x…" autoComplete="off" spellCheck={false}
                             className="font-mono" aria-invalid={!!errors.address} aria-describedby={errors.address ? "tracked-address-error" : undefined} />
                         <div className="flex items-center justify-between gap-3 pt-3">

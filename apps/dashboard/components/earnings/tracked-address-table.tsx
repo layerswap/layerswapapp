@@ -29,7 +29,7 @@ export function TrackedAddressTable() {
     const { data, error, isLoading, isValidating, mutate } = useSWR("/tracked-addresses", () => apiClient.GetTrackedAddressesAsync())
     const entries = data?.data ?? []
     const pendingFees = usePendingFees(entries.map(entry => entry.address))
-    const problem = data?.error?.message || error?.response?.data?.error?.message || (error && "Couldn’t load your watchlist. Use Refresh to try again.")
+    const problem = !data?.data && (data?.error?.message || error?.response?.data?.error?.message || (error && "Couldn’t load your watchlist. Use Refresh to try again."))
     const [action, setAction] = useState<AddressAction | null>(null)
     const [claimBusy, setClaimBusy] = useState(false)
     const [touchInput, setTouchInput] = useState(false)
@@ -46,7 +46,7 @@ export function TrackedAddressTable() {
     const verification = useVaultVerification(client, settings)
     const fetchingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault] }) > 0
     const loadingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault], predicate: query => query.state.data === undefined }) > 0
-    const loading = isLoading || verification.isLoading || loadingBalances || status === "connecting" || status === "reconnecting"
+    const loading = isLoading || verification.isLoading || loadingBalances || status === "reconnecting"
     function refreshBalances() {
         void mutate()
         void pendingFees.mutate()
@@ -117,14 +117,14 @@ export function TrackedAddressTable() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>{entries.map(entry => <TrackedAddressRow key={entry.id} entry={entry} client={client} busy={claimBusy} onAction={setAction} onBusyChange={setClaimBusy}
-                            pendingAmount={pendingFees.error ? undefined : pendingFees.data?.[entry.address.toLowerCase()]} pendingLoading={pendingFees.isLoading} />)}</TableBody>
+                            pendingAmount={pendingFees.data?.[entry.address.toLowerCase()]} pendingLoading={pendingFees.isLoading} />)}</TableBody>
                     </Table>
                 ) : <p className="px-6 py-14 text-center text-sm text-muted-foreground">Add an EVM address to see its pending and claimable USDC.</p>}
             </LoadingFallback>
             <div className="flex justify-end border-t bg-muted/20 px-5 py-4">
                 <Button variant="outline" className="self-end sm:self-auto" onClick={() => setAction({ kind: "add", entry: null })} disabled={isLoading || !!problem || entries.length >= TRACKED_ADDRESS_LIMIT}><Icons.add />Add address</Button>
             </div>
-            {action && <AddressDialog action={action} onClose={() => setAction(null)} onSaved={() => { setAction(null); void mutate() }} />}
+            {action && <AddressDialog action={action} entries={entries} onClose={() => setAction(null)} onSaved={() => { setAction(null); void mutate() }} />}
             {entries.length > 0 && verification.isError && <p role="alert" className="border-t px-5 py-3 text-sm text-destructive">Couldn’t read balances on Base. Use Refresh to try again.</p>}
         </section>
     )
@@ -132,12 +132,12 @@ export function TrackedAddressTable() {
 
 function TrackedAddressRow({ entry, client, busy, onAction, onBusyChange, pendingAmount, pendingLoading }: {
     entry: TrackedAddress; client: PublicClient; busy: boolean
-    pendingAmount?: bigint; pendingLoading: boolean
+    pendingAmount?: bigint | null; pendingLoading: boolean
     onAction: (action: AddressAction) => void; onBusyChange: (busy: boolean) => void
 }) {
     const [open, setOpen] = useState(false)
     const state = useVaultatoryClaim(settings, client, entry.address as Address)
-    const { balance, verification, transaction, connection, phase, canClaim } = state
+    const { balance, verification, transaction, connection, phase, canClaim, reloading } = state
     const amount = !verification.isError && balance.isSuccess ? balance.data : undefined
     const connected = !!connection.address && connection.status === "connected"
     const showTransaction = !!transaction && (transaction.status === "pending" || !amount)
@@ -166,6 +166,7 @@ function TrackedAddressRow({ entry, client, busy, onAction, onBusyChange, pendin
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button type="button" size="sm" variant="outline" aria-disabled={!canOpen} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50" onClick={() => { if (canOpen) setOpen(true) }}>
+                                    {!showTransaction && reloading && <Icons.spinner className="size-4 animate-spin" aria-hidden="true" />}
                                     {showTransaction && (transaction.status === "pending" ? <Icons.spinner className="size-4 animate-spin" aria-hidden="true" /> : transaction.status === "confirmed" ? <Icons.check className="size-4" aria-hidden="true" /> : <Icons.warning className="size-4" aria-hidden="true" />)}
                                     {showTransaction ? "View transaction" : "Claim"}<span className="sr-only"> for {entry.label || entry.address}</span>
                                 </Button>

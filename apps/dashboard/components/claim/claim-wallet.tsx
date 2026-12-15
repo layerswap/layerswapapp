@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useConnect, useConnection, useConnections, useConnectors, useDisconnect, type Connector } from "wagmi"
 import { formatUnits, type Address, type PublicClient } from "viem"
 import { Button } from "@/components/ui/button"
 import { RefreshButton } from "@/components/ui/refresh-button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { ExtendedAddress } from "@/components/extended-address"
+import { Icons } from "@/components/icons"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
 import { BASE_CHAIN_ID, formatUsdc } from "@/lib/vaultatory/contract"
@@ -19,8 +20,9 @@ export function WalletPicker({ disabled = false, className }: { disabled?: boole
     const { mutate: disconnect, isPending: disconnecting, error: disconnectError, reset: resetDisconnect } = useDisconnect()
     const connectors = useConnectors()
     const [open, setOpen] = useState(false)
+    const attempt = useRef(0)
     const accounts = connections.flatMap(item => item.accounts)
-    const reconnecting = connection.status === "reconnecting" || connection.status === "connecting"
+    const reconnecting = connection.status === "reconnecting"
     const busy = disabled || connecting || disconnecting || reconnecting
     const available = connectors.filter(connector => !connections.some(item => item.connector.uid === connector.uid))
     const error = connectError || disconnectError
@@ -34,20 +36,21 @@ export function WalletPicker({ disabled = false, className }: { disabled?: boole
     async function connectWallet(connector: Connector) {
         // WalletConnect opens its own modal; release this dialog's focus trap first.
         if (connector.id === "walletConnect") setOpen(false)
-        try { await connect({ connector }); setOpen(false) }
-        catch { setOpen(true) }
+        const current = ++attempt.current
+        try { await connect({ connector }); if (current === attempt.current) setOpen(false) }
+        catch { if (current === attempt.current) setOpen(true) }
     }
 
     return (
         <Dialog open={open} onOpenChange={open => {
-            if (!open && (connecting || disconnecting)) return
+            attempt.current++
             setOpen(open)
             if (open) { reset(); resetDisconnect() }
         }}>
             {singleAddress
                 ? <ExtendedAddress address={singleAddress} renderTrigger={renderTrigger} />
                 : renderTrigger(accounts.length > 1 ? "Connected wallets" : "Connect wallet")}
-            <DialogContent showCloseButton={!connecting && !disconnecting}>
+            <DialogContent>
                 <DialogHeader>
                     <DialogTitle>{connections.length ? "Connected wallets" : "Connect wallet"}</DialogTitle>
                     <DialogDescription>{connections.length ? "Manage your connected wallets." : "Connect the wallet that receives your fee allocations."}</DialogDescription>
@@ -96,7 +99,7 @@ export function ClaimWallet({ client, ...props }: ClaimWalletProps) {
 }
 
 export function ClaimContent({ settings, state, recipient, embedded = false, onBusyChange }: Omit<ClaimWalletProps, "client"> & { state: ReturnType<typeof useVaultatoryClaim> }) {
-    const { connection, balance, verification, transaction, phase, canClaim } = state
+    const { connection, balance, verification, transaction, phase, canClaim, reloading } = state
     useEffect(() => {
         onBusyChange?.(!!phase)
         return () => onBusyChange?.(false)
@@ -143,6 +146,7 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
                             <Button className="h-11 w-full" disabled={!!phase} onClick={() => void state.switchToBase()}>{phase === "switching" ? "Switching network…" : "Switch to Base"}</Button>
                         ) : (
                             <Button className="h-11 w-full" disabled={!canClaim || wrongChain} onClick={() => void state.claim()}>
+                                {reloading && <Icons.spinner className="size-4 animate-spin" aria-hidden="true" />}
                                 {phase === "checking" ? "Checking claim…" : phase === "signing" ? "Confirm in wallet…" : pending ? "Claim pending…" : "Claim all"}
                             </Button>
                         )}
