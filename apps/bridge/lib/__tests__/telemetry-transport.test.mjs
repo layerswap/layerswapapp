@@ -14,6 +14,7 @@ function compile(name) {
         alias: {
             '@layerswap/utils': fileURLToPath(new URL('../../../../packages/utils/src/environment.ts', import.meta.url)),
             '@layerswap/telemetry/browser': fileURLToPath(new URL('../../../../packages/telemetry/src/browser.ts', import.meta.url)),
+            '@layerswap/telemetry/sanitize': fileURLToPath(new URL('../../../../packages/telemetry/src/sanitize.ts', import.meta.url)),
         },
     }).outputFiles[0].text
 }
@@ -22,29 +23,29 @@ const compiled = compile('../telemetry.ts')
 function browser({ env, pathname = '/app', storage = new Map() }) {
     const listeners = new Map()
     const requests = []
-    const addEventListener = (name, handler, options) => {
-        const capture = options === true || !!options?.capture
-        listeners.set(name, [...listeners.get(name) ?? [], { handler, capture }])
+    // Event path order: window capture, document capture, document bubble, window bubble.
+    const listen = (capturePhase, bubblePhase) => (name, handler, options) => {
+        const phase = options === true || options?.capture ? capturePhase : bubblePhase
+        listeners.set(name, [...listeners.get(name) ?? [], { handler, phase }])
     }
-    // At the target, capture listeners run before bubble listeners.
     const dispatch = (name, event = {}) => {
-        const registered = listeners.get(name) ?? []
-        for (const { handler } of [...registered.filter(l => l.capture), ...registered.filter(l => !l.capture)]) handler(event)
+        for (const { handler } of [...listeners.get(name) ?? []].sort((a, b) => a.phase - b.phase)) handler(event)
     }
+    const document = { visibilityState: 'visible', addEventListener: listen(1, 2) }
     const window = {
         location: { pathname },
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
         console: { error() {}, debug() {}, log() {}, info() {}, warn() {} },
-        addEventListener,
+        addEventListener: listen(0, 3),
     }
     const module = { exports: {} }
     vm.runInNewContext(compiled, {
-        module, require, Error, TextEncoder, clearTimeout() {}, setTimeout: () => 1, window,
-        document: { addEventListener },
+        module, require, Error, TextEncoder, performance, clearTimeout() {}, setTimeout: () => 1, window,
+        document,
         process: { env },
         fetch: async (url, { body, keepalive }) => requests.push({ url, body: JSON.parse(body), keepalive }),
     })
-    return { telemetry: module.exports, window, listeners, dispatch, requests }
+    return { telemetry: { ...module.exports.telemetry, ...module.exports }, window, document, listeners, dispatch, requests }
 }
 
 test('Axiom batches keep event-time context, preserve session identity and redact credentials', () => {
@@ -109,6 +110,45 @@ test('a queue that overflows while the page unloads still sends with keepalive',
     dispatch('pagehide')
     assert(requests.length >= 2)
     assert(requests.every(request => request.keepalive))
+})
+
+test('a metric reported by a later document listener on hide is sent with that hide', () => {
+    const { telemetry, document, dispatch, requests } = browser({ env: axiomEnv })
+    telemetry.initTelemetry()
+    document.addEventListener('visibilitychange', () => telemetry.captureMeasurement('cls', 0.1, 'web-vitals'))
+    document.visibilityState = 'hidden'
+    dispatch('visibilitychange')
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].keepalive, true)
+    assert.equal(requests[0].body.measurements[0].values.cls, 0.1)
+})
+
+test('text logged beside an error is kept and redacted', () => {
+    const { telemetry, window, dispatch, requests } = browser({ env: axiomEnv })
+    telemetry.initTelemetry()
+    window.console.error('Sender: Failed to send batch', new TypeError('Failed to fetch'), { api_key: 'sample-secret' })
+    window.console.error(new Error('logged alone'))
+    dispatch('pagehide')
+    const [withText, alone] = requests[0].body.exceptions
+    assert.equal(withText.value, 'Failed to fetch')
+    assert.equal(withText.context.console_message, 'Sender: Failed to send batch {"api_key":"[REDACTED]"}')
+    assert.equal('console_message' in alone.context, false)
+})
+
+test('an operation is reported once with its outcome, duration and route', () => {
+    const { telemetry, dispatch, requests } = browser({ env: axiomEnv })
+    telemetry.setTelemetryView('/[searchParam]')
+    const finish = telemetry.startOperation('search', { query_type: 'address' })
+    finish('failed', { http_status: 500 })
+    finish('succeeded')
+    dispatch('pagehide')
+    assert.equal(requests[0].body.events.length, 1)
+    const [{ name, attributes }] = requests[0].body.events
+    assert.equal(name, 'app_operation')
+    const { operation_id, duration_ms, ...rest } = attributes
+    assert.deepEqual(rest, { query_type: 'address', http_status: '500', operation: 'search', outcome: 'failed', route: '/[searchParam]' })
+    assert.ok(operation_id)
+    assert.match(duration_ms, /^\d+$/)
 })
 
 test('local telemetry uses the local collector and timeline previews install no handlers', () => {

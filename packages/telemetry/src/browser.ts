@@ -1,3 +1,4 @@
+import { createId } from './id'
 import { flattenContext, sanitizeValue, serializeConsoleArgs } from './sanitize'
 
 type Signal = 'events' | 'exceptions' | 'logs' | 'measurements'
@@ -5,12 +6,17 @@ type Attributes = Record<string, string>
 type Session = { id: string; attributes: Attributes }
 type Batch = { meta: string; signals: Partial<Record<Signal, string[]>> }
 
+export type OperationOutcome = 'succeeded' | 'failed' | 'rejected' | 'empty'
+export type Telemetry = ReturnType<typeof createTelemetry>
+
 export interface TelemetryOptions {
     app: string
     environment?: string
     /** Opt in to the bridge's local browser.jsonl logging during development. */
     localLogging?: boolean
     excludePath?: (pathname: string) => boolean
+    /** Maps a path to its route template, for apps whose paths contain user data. */
+    normalizePath?: (pathname: string) => string
 }
 
 export function createTelemetry(options: TelemetryOptions) {
@@ -44,12 +50,15 @@ export function createTelemetry(options: TelemetryOptions) {
         return options.excludePath?.(window.location.pathname) ?? false
     }
 
+    function pagePath(): string {
+        return options.normalizePath?.(window.location.pathname) ?? window.location.pathname
+    }
+
     function initTelemetry(): boolean {
         if (!endpoint || typeof window === 'undefined' || onExcludedPath()) return false
         if (session) return true
 
-        let id = globalThis.crypto?.randomUUID?.()
-            || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+        let id = createId()
         try {
             // Only the id survives reloads. Wallet and swap metadata belong to the page.
             id = window.sessionStorage.getItem(sessionStorageKey) || id
@@ -64,13 +73,21 @@ export function createTelemetry(options: TelemetryOptions) {
         window.addEventListener('unhandledrejection', event => {
             captureException(event.reason, { source: 'unhandledrejection' })
         })
-        document.addEventListener('visibilitychange', () => {
+        // On window, so it runs after document listeners: web-vitals reports CLS and INP from one.
+        window.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden') flush(true)
         })
         // Registered before other capture listeners, so events they queue on hide flush with keepalive.
         window.addEventListener('pagehide', () => { unloading = true }, { capture: true })
         window.addEventListener('pageshow', () => { unloading = false })
         window.addEventListener('pagehide', () => flush(true))
+
+        // Capture phase, so a handler that stops propagation cannot hide the click.
+        document.addEventListener('click', event => {
+            const element = event.target instanceof Element ? event.target.closest('[data-telemetry-action]') : null
+            const action = element?.getAttribute('data-telemetry-action')
+            if (action) captureInteraction(action)
+        }, { capture: true })
 
         const levels = LOCAL_LOGGING ? ['debug', 'log', 'info', 'warn', 'error'] as const : ['error'] as const
         for (const level of levels) {
@@ -80,7 +97,11 @@ export function createTelemetry(options: TelemetryOptions) {
                 try {
                     if (level === 'error' && !LOCAL_LOGGING) {
                         const error = args.find(arg => arg instanceof Error)
-                        captureException(error ?? serializeConsoleArgs(args), { source: 'console.error' })
+                        const details = error ? args.filter(arg => arg !== error) : []
+                        captureException(error ?? serializeConsoleArgs(args), {
+                            source: 'console.error',
+                            console_message: details.length ? serializeConsoleArgs(details) : undefined,
+                        })
                     } else {
                         enqueue('logs', { level, message: serializeConsoleArgs(args) })
                     }
@@ -114,8 +135,8 @@ export function createTelemetry(options: TelemetryOptions) {
         if (!initTelemetry()) return false
         try {
             const meta = JSON.stringify(sanitizeValue({
-                app: APP, session, view: { name: view || window.location.pathname },
-                page: { id: window.location.pathname, attributes: {
+                app: APP, session, view: { name: view || pagePath() },
+                page: { id: pagePath(), attributes: {
                     deployment_environment: process.env.NEXT_PUBLIC_TELEMETRY_DEPLOYMENT || 'unknown',
                 } },
             }))
@@ -169,9 +190,30 @@ export function createTelemetry(options: TelemetryOptions) {
         enqueue('measurements', { type: label, values: { [name]: value } })
     }
 
+    function captureInteraction(action: string, attributes?: Record<string, unknown>): boolean {
+        if (!initTelemetry()) return false
+        return captureEvent('app_interaction', { ...attributes, action, route: view || pagePath() })
+    }
+
+    /** Reports only completion, with the fields `widget_operation` uses. Later calls are ignored. */
+    function startOperation(operation: string, attributes?: Record<string, unknown>) {
+        const started = performance.now()
+        let finished = false
+        return (outcome: OperationOutcome, extra?: Record<string, unknown>): void => {
+            if (finished || !initTelemetry()) return
+            finished = true
+            captureEvent('app_operation', {
+                ...attributes, ...extra, operation, operation_id: createId(), outcome,
+                duration_ms: Math.round(performance.now() - started), route: view || pagePath(),
+            })
+        }
+    }
+
     return {
         initTelemetry,
         captureEvent,
+        captureInteraction,
+        startOperation,
         captureException,
         captureMeasurement,
         getSession: () => session!,

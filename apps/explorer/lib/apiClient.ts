@@ -1,9 +1,9 @@
 import type { ApiResponse } from "@layerswap/widget-types";
-import { LAYERSWAP_API_KEYS, LAYERSWAP_API_URL, resolveApiVersion } from "@layerswap/utils";
+import { LAYERSWAP_API_URL } from "@layerswap/utils";
+import { apiKey } from "./apiVersion";
+import { queryType, telemetry } from "./telemetry";
 
-const apiKey = process.env.NEXT_PUBLIC_API_KEY?.trim() || LAYERSWAP_API_KEYS.mainnet;
-// The explorer endpoint uses version=sandbox to return testnet records.
-export const explorerVersion = resolveApiVersion(apiKey, process.env.NEXT_PUBLIC_API_VERSION) === "testnet" ? "sandbox" : "prod";
+export { explorerVersion } from "./apiVersion";
 
 export class ApiClientError extends Error {
     public readonly response: { status: number; data: unknown };
@@ -16,7 +16,32 @@ export class ApiClientError extends Error {
     }
 }
 
+function startRequest(path: string) {
+    const url = new URL(path, LAYERSWAP_API_URL);
+    if (url.pathname === "/explorer") return telemetry.startOperation("recent_swaps");
+    if (url.pathname === "/explorer/analytics") return telemetry.startOperation("analytics", { period: url.searchParams.get("period") });
+    const search = url.pathname.split("/").at(-1);
+    return telemetry.startOperation("swap_search", { query_type: queryType(search), page: url.searchParams.get("page") });
+}
+
 async function fetcher<T>(path: string): Promise<ApiResponse<T>> {
+    const finish = startRequest(path);
+    try {
+        const result = await request<T>(path);
+        const count = Array.isArray(result?.data) ? result.data.length : undefined;
+        finish(count === 0 ? "empty" : "succeeded", { http_status: 200, result_count: count });
+        return result;
+    }
+    catch (error) {
+        const status = error instanceof ApiClientError ? error.response.status : undefined;
+        // The API answers a search without matches with an error.
+        const empty = error instanceof ApiClientError && error.message.toLowerCase() === "no swaps found";
+        finish(empty ? "empty" : "failed", { http_status: status, reason_code: empty ? undefined : status ? "http_error" : "network_error" });
+        throw error;
+    }
+}
+
+async function request<T>(path: string): Promise<ApiResponse<T>> {
     const response = await fetch(`${LAYERSWAP_API_URL}/api/v2${path}`, { headers: { "X-LS-APIKEY": apiKey }, });
     const data: unknown = await response.json().catch(() => undefined);
 

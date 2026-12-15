@@ -886,9 +886,15 @@ importers:
 
   packages/telemetry:
     devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.2.3
       next:
         specifier: 15.5.28
         version: 15.5.28(@types/node@24.10.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.2.3
       typescript:
         specifier: ^5.9.2
         version: 5.9.3

@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
-import { createJourneyId } from '../telemetry-swap-lifecycle.ts'
-import { createEngagementClock } from '../telemetry-engagement.ts'
+import { createEngagementClock } from '../../../../packages/telemetry/src/engagement.ts'
+import { createId } from '../../../../packages/telemetry/src/id.ts'
 
-const compiled = ts.transpileModule(readFileSync(new URL('../../components/TelemetryExperience.tsx', import.meta.url), 'utf8'), {
+const compiled = ts.transpileModule(readFileSync(new URL('../../../../packages/telemetry/src/react.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 
@@ -24,14 +24,15 @@ for (const crypto of [undefined, {}, { randomUUID: () => 'secure-page-view-id' }
                 window: { ...target, setInterval: () => 1 },
                 document: { ...target, visibilityState: 'hidden', hasFocus: () => false },
                 require: name => ({
-                    react: { useEffect: effect => effects.push(effect) },
-                    'next/router': { useRouter: () => ({ pathname: '/swap' }) },
-                    '../lib/telemetry': { captureEvent: (name, attributes) => records.push({ name, attributes }) },
-                    '../lib/telemetry-engagement': { createEngagementClock },
-                    '../lib/telemetry-swap-lifecycle': { createJourneyId },
+                    react: { useCallback: fn => fn, useEffect: effect => effects.push(effect) },
+                    'next/web-vitals': { useReportWebVitals() {} },
+                    './engagement': { createEngagementClock },
+                    './id': { createId },
                 })[name],
             })
-            exports.default()
+            exports.TelemetryExperience({ route: '/swap', telemetry: {
+                setTelemetryView() {}, captureEvent: (name, attributes) => records.push({ name, attributes }),
+            } })
             const cleanup = effects[0]()
             cleanup()
             assert.equal(records.length, 1)
@@ -78,14 +79,15 @@ test('final engagement is queued before the browser telemetry flush registered a
         window: { ...eventTarget(), setInterval: () => 1 },
         document,
         require: name => ({
-            react: { useEffect: effect => effects.push(effect) },
-            'next/router': { useRouter: () => ({ pathname: '/swap' }) },
-            '../lib/telemetry': { captureEvent: (name, attributes) => buffer.push(attributes) },
-            '../lib/telemetry-engagement': { createEngagementClock },
-            '../lib/telemetry-swap-lifecycle': { createJourneyId },
+            react: { useCallback: fn => fn, useEffect: effect => effects.push(effect) },
+            'next/web-vitals': { useReportWebVitals() {} },
+            './engagement': { createEngagementClock },
+            './id': { createId },
         })[name],
     })
-    exports.default()
+    exports.TelemetryExperience({ route: '/swap', telemetry: {
+        setTelemetryView() {}, captureEvent: (name, attributes) => buffer.push(attributes),
+    } })
     const cleanup = effects[0]()
     time = 10_000
     document.visibilityState = 'hidden'

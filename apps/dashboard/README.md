@@ -185,12 +185,12 @@ The backend repository's `docs/dashboard-authentication.md` covers secrets, reta
 
 ## Axiom telemetry
 
-Browser errors use the private `@layerswap/telemetry` workspace package.
+Browser telemetry uses the private `@layerswap/telemetry` workspace package.
 Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
 `AXIOM_DATASET` in this app's deployment environment before starting or building.
 `AXIOM_EDGE` optionally selects the US or EU endpoint. See the
 [shared telemetry setup](../../packages/telemetry/README.md).
 
-This app captures console errors, uncaught browser errors, and unhandled promise
-rejections. It does not automatically emit page views, engagement events, or local
-log files.
+The production dataset is `layerswap-dashboard-prod`. This app records browser errors, Web Vitals, page
+views, active time, API requests with their outcome and duration, sign-in, support
+chat and fee claims. It never records emails, sign-in codes, API keys or webhook URLs.

@@ -3,14 +3,14 @@ import { flattenContext } from './telemetry-sanitizer'
 import { getBridgeApiVersion } from './apiConfig'
 import { createSwapContextWriter, updateSessionContext } from './telemetry-session-context'
 
-const telemetry = createTelemetry({
+export const telemetry = createTelemetry({
     app: 'layerswap-frontend',
     environment: getBridgeApiVersion(),
     localLogging: true,
     excludePath: pathname => /(?:^|\/)timeline\/?$/.test(pathname),
 })
 
-export const { initTelemetry, captureEvent, captureException, captureMeasurement, setTelemetryView } = telemetry
+export const { initTelemetry, captureEvent, captureException } = telemetry
 
 const writeSwapContext = createSwapContextWriter(telemetry)
 

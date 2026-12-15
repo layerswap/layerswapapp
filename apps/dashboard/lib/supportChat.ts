@@ -1,4 +1,5 @@
 import type { Organization } from "@/lib/layerSwapApiClient"
+import { telemetry } from "@/lib/telemetry"
 
 export type SupportChatResult =
     | { ok: true; inviteHash: string }
@@ -26,6 +27,13 @@ function errorMessage(error: unknown): string | undefined {
  * caller learns about it from a 401. A network failure resolves as status 0.
  */
 export async function requestSupportChat(organization: Pick<Organization, "id" | "name">): Promise<SupportChatResult> {
+    const finish = telemetry.startOperation("support_chat", { organization_id: organization.id })
+    const result = await createSupportChat(organization)
+    finish(result.ok ? "succeeded" : "failed", result.ok ? undefined : { http_status: result.status || undefined, reason_code: result.status ? "http_error" : "network_error" })
+    return result
+}
+
+async function createSupportChat(organization: Pick<Organization, "id" | "name">): Promise<SupportChatResult> {
     try {
         const basePath = process.env.NEXT_PUBLIC_APP_BASE_PATH ?? ""
         const res = await fetch(`${basePath}/api/telegram/create-chat`, {

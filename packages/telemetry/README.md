@@ -13,10 +13,40 @@ The handler retains bridge's metadata format, validation, batch limits, and
 Axiom forwarding. App-specific query fields remain in the app's configuration.
 Explorer explicitly preserves its existing non-strict null checking because Next
 otherwise enables it automatically when App Router and Pages API routes coexist.
-Explorer, dashboard, and landing currently capture browser exceptions only.
-Landing also forwards widget errors while preserving its existing logger, skipping
+Landing forwards widget errors while preserving its existing logger, skipping
 wallet rejections and background diagnostics through `widget-errors`, the policy it
 shares with bridge.
+
+## What is recorded
+
+| Event | Source |
+|---|---|
+| exceptions | uncaught errors, unhandled rejections, `console.error` |
+| measurements | Web Vitals, from `TelemetryExperience` |
+| `browser_experience` | page views and active time, from `TelemetryExperience` |
+| `app_operation` | `telemetry.startOperation(name)`, reported once when it ends |
+| `app_interaction` | clicks on `data-telemetry-action="…"`, or `captureInteraction` |
+
+Pass `normalizePath` when paths contain user data, so only the route template is sent.
+Never put emails, keys, searched values or addresses in attributes.
+
+## Streams and dashboards
+
+Each app has its own Axiom dataset. Never point these apps at `layerswap-frontend-*`,
+which belongs to bridge and the widget.
+
+| App | Dataset |
+|---|---|
+| landing | `layerswap-landing-prod` |
+| dashboard | `layerswap-dashboard-prod` |
+| explorer | `layerswap-explorer-prod` |
+| previews and local testing | `layerswap-apps-dev` |
+
+`axiom/dashboards.mjs` defines the Axiom dashboards. Run it with `check` to test the
+queries and `publish` to create or update them. It needs a token with dashboard access;
+the apps need only an ingest token.
+
+## Setup
 
 Build with `pnpm --filter @layerswap/telemetry build`, or include the app's
 workspace dependencies in its build. Configure each app before starting/building:

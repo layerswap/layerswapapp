@@ -4,6 +4,7 @@ import { Icons } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { UserEmailForm } from "@/components/user-email-form"
 import { useTimerState } from "@/context/timer"
+import { telemetry } from "@/lib/telemetry"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
@@ -48,9 +49,11 @@ export function SignInForm() {
 
     async function request(action: "code" | "complete" | "cancel") {
         setBusy(true); setError("")
+        const finish = telemetry.startOperation({ code: "sign_in_code", complete: "sign_in", cancel: "sign_in_cancel" }[action], { method: session?.pending?.provider })
         try {
             const response = await fetch(`${endpoint}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, code }) })
             const data = await response.json().catch(() => ({}))
+            finish(response.ok ? "succeeded" : "failed", { http_status: response.status, reason_code: response.ok ? undefined : "http_error" })
             if (!response.ok) {
                 // The pending sign-in is gone, so go back to the provider buttons instead of asking for another code.
                 if (data.restart) { setSession(previous => previous ? { ...previous, pending: null } : previous); setSent(false); setCode("") }
@@ -60,6 +63,8 @@ export function SignInForm() {
             if (action === "complete") window.location.assign(data.return_url)
             if (action === "cancel") { setSession(previous => previous ? { ...previous, pending: null } : previous) }
         } catch (failure) {
+            // Ignored when the response above was already reported.
+            finish("failed", { reason_code: "network_error" })
             setError(failure instanceof Error ? failure.message : "Sign-in failed. Please try again.")
         } finally { setBusy(false) }
     }
@@ -94,7 +99,7 @@ export function SignInForm() {
         </div>}
         {!!session?.providers.length && <div className="mt-6 flex w-full flex-col gap-3">
             {session.providers.map(provider => <Button key={provider} asChild variant="outline" className="h-12 rounded-2xl">
-                <a href={`${endpoint}/${provider}/start${returnUrl}`}>
+                <a href={`${endpoint}/${provider}/start${returnUrl}`} data-telemetry-action={`sign_in_${provider}`}>
                     <ProviderIcon provider={provider} />
                     Continue with {providerNames[provider]}
                 </a>

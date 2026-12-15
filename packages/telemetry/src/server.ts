@@ -33,6 +33,12 @@ export function withBrowserMetadata(meta: Record<string, unknown>, headers: Inco
     }
 }
 
+/** Queryable columns for `browser_experience`, `app_interaction` and `app_operation`. */
+export const APP_QUERY_ATTRIBUTES = [
+    'step', 'route', 'action', 'operation', 'operation_id', 'outcome', 'reason_code',
+    'duration_ms', 'http_status', 'active_ms',
+] as const
+
 interface CollectorOptions {
     queryAttributes?: readonly string[]
     allowTraces?: boolean
