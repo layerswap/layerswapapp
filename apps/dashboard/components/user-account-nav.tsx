@@ -57,6 +57,9 @@ export function UserAccountNav() {
         <DropdownMenuItem asChild>
           <Link href="/organizations/list">Organizations</Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/earnings" onNavigate={event => { if (router.pathname === "/earnings") event.preventDefault() }}>Earnings</Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={(event) => {
             event.preventDefault()

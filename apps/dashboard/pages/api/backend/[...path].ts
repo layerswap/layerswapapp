@@ -5,11 +5,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader("Cache-Control", "private, no-store")
     try {
         const parts = req.query.path
-        if (!Array.isArray(parts) || parts[0] !== "organizations" || parts.some(p => !/^[A-Za-z0-9_-]+$/.test(p)))
+        if (!Array.isArray(parts) || parts.some(p => !/^[A-Za-z0-9_-]+$/.test(p)))
+            return res.status(404).json({ error: "Not found" })
+        const pendingFees = parts.length === 2 && parts[0] === "integrator-fees" && parts[1] === "pending"
+        if (!pendingFees && !["organizations", "tracked-addresses"].includes(parts[0]))
             return res.status(404).json({ error: "Not found" })
         const method = req.method || "GET"
+        if (pendingFees && method !== "GET") {
+            res.setHeader("Allow", "GET")
+            return res.status(405).end()
+        }
         if (!["GET", "POST", "PUT", "DELETE", "PATCH"].includes(method)) return res.status(405).end()
         if (method !== "GET" && !sameOrigin(req)) return res.status(403).json({ error: "Invalid origin" })
+        // Only the create-chat route should publish a permanent Telegram invite.
+        if (method === "PUT" && parts.length === 3 && parts[2].toLowerCase() === "telegram_group") {
+            return res.status(403).json({ error: "Use the support chat flow" })
+        }
         const token = sessionToken(req.cookies)
         if (!token) return res.status(401).json({ error: "Sign in required" })
         const url = new URL(dashboardApi() + "/api/" + parts.join("/"))

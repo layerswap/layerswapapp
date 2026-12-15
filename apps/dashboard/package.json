@@ -11,6 +11,7 @@
     "build-storybook": "storybook build",
     "analyze": "cross-env ANALYZE=true next build",
     "lint": "next lint",
+    "telegram:register-webhook": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/register-telegram-webhook.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit --incremental false"
   },
@@ -21,7 +22,6 @@
     "@hugeicons/core-free-icons": "^4.1.1",
     "@hugeicons/react": "^1.1.6",
     "@tanstack/react-query": "^5.104.0",
-    "@upstash/redis": "^1.38.0",
     "@walletconnect/ethereum-provider": "catalog:",
     "axios": "catalog:",
     "big-integer": "1.6.52",
