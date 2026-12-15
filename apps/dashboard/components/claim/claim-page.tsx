@@ -1,23 +1,22 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createConfig, http, WagmiProvider } from "wagmi"
+import { getPublicClient } from "wagmi/actions"
 import { walletConnect } from "wagmi/connectors"
-import { createPublicClient } from "viem"
 import { base } from "viem/chains"
-import { claimSettings, type ClaimSettings } from "@/lib/vaultatory/settings"
+import { claimSettings } from "@/lib/vaultatory/settings"
 import { ClaimShell } from "./claim-shell"
 import { ClaimWallet } from "./claim-wallet"
 
-// Config construction installs connector listeners. Share it across strict-mode
-// initializer calls and route remounts; this module is loaded only in the browser.
 let browserConfig: ReturnType<typeof createConfig> | undefined
-function getBrowserConfig(settings: ClaimSettings) {
+
+function getBrowserConfig() {
     if (browserConfig) return browserConfig
+    const settings = claimSettings
     browserConfig = createConfig({
         chains: [base],
-        // EIP-6963 discovers installed browser wallets alongside WalletConnect.
         multiInjectedProviderDiscovery: true,
-        connectors: [walletConnect({
+        connectors: settings?.projectId ? [walletConnect({
             projectId: settings.projectId,
             showQrModal: true,
             metadata: {
@@ -25,20 +24,19 @@ function getBrowserConfig(settings: ClaimSettings) {
                 url: window.location.origin,
                 icons: [`${window.location.origin}${process.env.NEXT_PUBLIC_APP_BASE_PATH || ""}/favicon/apple-touch-icon.png`],
             },
-        })],
-        transports: { [base.id]: http(settings.rpcUrl, { timeout: 15_000, retryCount: 1 }) },
+        })] : [],
+        transports: { [base.id]: http(settings?.rpcUrl, { timeout: 15_000, retryCount: 1 }) },
     })
     return browserConfig
 }
 
-function ConfiguredClaims({ settings }: { settings: ClaimSettings }) {
+export function ClaimProvider({ children }: { children: ReactNode }) {
     const [queryClient] = useState(() => new QueryClient())
-    const [client] = useState(() => createPublicClient({ transport: http(settings.rpcUrl, { timeout: 15_000, retryCount: 1 }) }))
-    const [config] = useState(() => getBrowserConfig(settings))
+    const [config] = useState(getBrowserConfig)
     return (
         <WagmiProvider config={config}>
             <QueryClientProvider client={queryClient}>
-                <ClaimWallet settings={settings} client={client} />
+                {children}
             </QueryClientProvider>
         </WagmiProvider>
     )
@@ -53,5 +51,5 @@ export default function ClaimPage() {
             </div>
         </ClaimShell>
     )
-    return <ConfiguredClaims settings={claimSettings} />
+    return <ClaimProvider><ClaimWallet settings={claimSettings} client={getPublicClient(getBrowserConfig())!} /></ClaimProvider>
 }

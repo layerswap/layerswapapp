@@ -2,6 +2,7 @@ import { siteConfig } from "@/config/site"
 import { UserType, useAuthState } from "@/context/auth"
 import { UserAccountNav } from "./user-account-nav"
 import Link from "next/link"
+import { useRouter } from "next/router"
 import { buttonVariants } from "./ui/button"
 import { cn } from "@/lib/utils"
 import Breadcrumb from "./breadcrumb"
@@ -11,6 +12,7 @@ import { TelegramChatTrigger } from "./telegram-chat-trigger"
 export function SiteHeader() {
 
   const { userType } = useAuthState()
+  const router = useRouter()
 
   const docsNav = siteConfig.mainNav?.find((item) => item.title === "Documentation")
   const otherNav = siteConfig.mainNav?.filter((item) => item.title !== "Documentation") ?? []
@@ -25,6 +27,9 @@ export function SiteHeader() {
           userType !== undefined &&
           <div className="flex shrink-0 items-center gap-3 sm:gap-6">
             <nav className="hidden md:flex items-center gap-6">
+              {userType === UserType.AuthenticatedUser && (
+                <Link href="/earnings" onNavigate={event => { if (router.pathname === "/earnings") event.preventDefault() }} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Earnings</Link>
+              )}
               {docsNav?.href && (
                 <Link
                   href={docsNav.href}
