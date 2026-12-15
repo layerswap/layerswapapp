@@ -131,7 +131,6 @@ const ChatPage = () => {
                                 {state.opened
                                     ? "We opened your private group with the Layerswap team in a new tab. If you don't see it, use the button below."
                                     : "Your private group with the Layerswap team is ready. Open it in Telegram to start the conversation."}
-                                {" If support isn't in the group yet, we'll invite them when you join."}
                             </p>
                             <a
                                 href={state.inviteUrl}

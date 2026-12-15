@@ -67,8 +67,9 @@ export function TelegramChatDialog({ open, onOpenChange }: TelegramChatDialogPro
                 <DialogHeader>
                     <DialogTitle>Chat with us on Telegram</DialogTitle>
                     <DialogDescription className="pt-2 text-sm leading-relaxed">
-                        We&apos;ll open an invite to your organization&apos;s private Telegram group.
-                        Once you join, we&apos;ll invite the Layerswap support team.
+                        We&apos;ll create a new private Telegram group just for you and the Layerswap
+                        team. You&apos;ll get an invite link that opens Telegram and
+                        drops you straight into the conversation.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter className="gap-2 sm:gap-2">
