@@ -38,6 +38,12 @@ export default function Breadcrumb() {
                         </Link>
                     </BreadcrumbLink>
                 </BreadcrumbItem>
+                {router.pathname === "/earnings" && (
+                    <>
+                        <BreadcrumbSeparator className="shrink-0" />
+                        <BreadcrumbItem><span className="font-medium text-foreground">Earnings</span></BreadcrumbItem>
+                    </>
+                )}
                 {organization && (
                     <>
                         <BreadcrumbSeparator className="shrink-0" />

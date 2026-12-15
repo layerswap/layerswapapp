@@ -29,7 +29,7 @@ export async function submitClaim({ client, wallet, vault, account, isCurrent, o
 }) {
     const checkWallet = async () => {
         const [addresses, chainId] = await Promise.all([wallet.getAddresses(), wallet.getChainId()])
-        if (!isCurrent() || chainId !== BASE_CHAIN_ID || !addresses[0] || !isAddressEqual(addresses[0], account)) {
+        if (!isCurrent() || chainId !== BASE_CHAIN_ID || !addresses.some(address => isAddressEqual(address, account))) {
             throw new ClaimError("wallet-changed", "Your wallet or network changed. Review the connected wallet and try again.")
         }
     }

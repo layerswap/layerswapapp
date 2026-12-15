@@ -22,11 +22,8 @@ export const vaultatoryAbi = parseAbi([
 export const decimalsAbi = parseAbi(["function decimals() view returns (uint8)"])
 
 export function formatUsdc(amount: bigint): string {
-    const units = 10n ** BigInt(USDC_DECIMALS)
-    const whole = (amount / units).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-    return `${whole}.${(amount % units).toString().padStart(USDC_DECIMALS, "0")}`
-}
-
-export function shortAddress(address: string): string {
-    return `${address.slice(0, 6)}…${address.slice(-4)}`
+    const cent = 10n ** BigInt(USDC_DECIMALS - 2)
+    if (amount > 0n && amount < cent) return "<0.01"
+    const roundedCents = (amount + cent / 2n) / cent
+    return `${(roundedCents / 100n).toLocaleString("en-US")}.${(roundedCents % 100n).toString().padStart(2, "0")}`
 }

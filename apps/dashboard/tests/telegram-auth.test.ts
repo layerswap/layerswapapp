@@ -2,11 +2,10 @@
 import type { NextApiRequest, NextApiResponse } from "next"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ telegram: vi.fn(), rate: vi.fn(async () => false) }))
+const mocks = vi.hoisted(() => ({ telegram: vi.fn() }))
 vi.mock("module", () => ({ createRequire: () => (name: string) => name === "telegram"
     ? { TelegramClient: mocks.telegram, Api: {} }
     : name === "telegram/sessions" ? { StringSession: class {} } : (value: string) => value }))
-vi.mock("@/lib/server/rateLimit", () => ({ rateLimitHit: mocks.rate }))
 import handler from "@/pages/api/telegram/create-chat"
 
 beforeEach(() => {
@@ -19,7 +18,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
-it.each([401, 403, 500, 200])("checks server session and membership before Telegram or limits (%s)", async status => {
+it.each([401, 403, 500, 200])("checks server session and membership before Telegram (%s)", async status => {
     // A successful HTTP response with the wrong organization must also be refused.
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ data: { id: 99, name: "Another tenant" } }), { status }))
     vi.stubGlobal("fetch", fetcher)
@@ -30,5 +29,5 @@ it.each([401, 403, 500, 200])("checks server session and membership before Teleg
     await handler(req, res as unknown as NextApiResponse)
     expect(res.statusCode).toBe(status === 401 ? 401 : status === 500 ? 503 : 403)
     expect(mocks.telegram).not.toHaveBeenCalled()
-    expect(mocks.rate).not.toHaveBeenCalled()
+    expect(fetcher).toHaveBeenCalledTimes(1)
 })

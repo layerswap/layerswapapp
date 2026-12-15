@@ -128,6 +128,20 @@ it.each([["auth", "logout"], ["organizations", "..", "auth"], ["https:", "attack
     expect(fetcher).not.toHaveBeenCalled()
 })
 
+it.each(["telegram_group", "TELEGRAM_GROUP"])("blocks browser-supplied invites through the %s proxy route", async route => {
+    const fetcher = vi.fn()
+    vi.stubGlobal("fetch", fetcher)
+    const res = response()
+    await backend(request({
+        method: "PUT",
+        query: { path: ["organizations", "42", route] },
+        headers: fromDashboard,
+        cookies: { dashboardSession: token },
+    }, JSON.stringify({ invite_hash: "+untrusted" })), res.api)
+    expect(res.result.statusCode).toBe(403)
+    expect(fetcher).not.toHaveBeenCalled()
+})
+
 it("blocks cross-origin organization writes", async () => {
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher)
     const res = response()

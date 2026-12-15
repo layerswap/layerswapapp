@@ -26,6 +26,105 @@ pnpm --filter @layerswap/dashboard build
 Dependencies use the root workspace catalog, install settings, and
 `pnpm-lock.yaml`; there is no separate dashboard install or lockfile.
 
+## Telegram support chats
+
+**Chat with us** reuses the organization's private invite. For new groups, the
+GramJS user account creates a supergroup with a dedicated bot as its only other
+member. The first human who joins, excluding the creator and support accounts,
+triggers the support invitations. Opening the link or requesting access does
+not trigger them. Anyone with the private link can join, so keep it private.
+New members can see earlier messages so support can read the first question.
+
+### Deployment
+
+The dashboard uses the existing organization GET and `PUT /api/organizations/{id}/telegram_group`.
+It reads the organization back after a write to confirm which invite was saved.
+A retry reuses an unconfirmed invite. If another invite won, the dashboard tries
+to remove the unused group. A lost Telegram creation response pauses new
+attempts for that organization for ten minutes.
+
+Run both Telegram routes in the same Node.js process per userbot session.
+The queue serializes access to GramJS within that process. Independent serverless
+instances can open overlapping sessions or create duplicate groups. Pending
+invites, cleanup retries and cooldowns live in memory and are lost on restart.
+Confirmed invites remain on the organization.
+
+### Webhook setup
+
+1. Keep the server's existing `TG_USERBOT_API_ID`, `TG_USERBOT_API_HASH` and
+   `TG_USERBOT_SESSION`. Set `TG_USERBOT_USER_ID` to the numeric user ID from
+   `(await client.getMe()).id.toString()` in the GramJS login process.
+   Verify this ID whenever rotating a session. Use the same account for pending
+   groups. Set `TG_SUPPORT_TEAM_USER_IDS` to comma-separated user IDs. The
+   first support account becomes an admin. Make sure the userbot can resolve
+   each account from contacts or a direct conversation and can add it to groups.
+2. Create a dedicated bot for this deployment with [BotFather](https://t.me/BotFather).
+   Use `/newbot`, then enable group membership with `/setjoingroups`. Set the
+   token as `TG_JOIN_BOT_TOKEN` and generate `TG_WEBHOOK_SECRET` with
+   `openssl rand -hex 32`. Keep both server-side.
+3. Expose `/api/telegram/webhook` under the dashboard base path over public
+   HTTPS. Run the following once from the repository root with the
+   same server variables and `NEXT_PUBLIC_APP_BASE_PATH` in the environment or
+   `apps/dashboard/.env.local`. Replace the example origin with the public
+   origin, without the base path or a trailing slash.
+
+   ```sh
+   pnpm --filter @layerswap/dashboard telegram:register-webhook https://app.example.com
+   ```
+
+   This replaces the bot's [webhook](https://core.telegram.org/bots/api#setwebhook)
+   and requests one `chat_member` delivery at a time. Repeat when the URL, bot token or
+   secret changes. Keep the same bot and userbot identities for pending groups.
+   Both creation and recovery require the exact registered host and base path.
+   Redirect aliases to the registered origin. Use a separate bot for previews.
+   A mismatch returns 503 and logs only the two hosts on the server.
+
+### Testing through an HTTPS tunnel
+
+Use a separate test bot to keep the production webhook unchanged. Configure the
+settings above in `apps/dashboard/.env.local`. Use a separate Telegram login
+session for testing. Run the dashboard and point your
+public HTTPS tunnel at `http://localhost:3000`, preserving the public host.
+
+```sh
+pnpm --filter @layerswap/dashboard dev --port 3000
+```
+
+From another terminal, register the public tunnel origin with the command above.
+For example, with `https://tunnel.example.com` and an empty
+`NEXT_PUBLIC_APP_BASE_PATH`, the callback is
+`https://tunnel.example.com/api/telegram/webhook`. Open the dashboard at that
+same public origin. An unsigned POST to the callback should return 403.
+
+**Development saves the invite on the configured DashboardAPI organization
+and invites real Telegram accounts.** Use a disposable test organization and
+test support accounts. Keep the tunnel and server running through the join.
+
+### Verification and recovery
+
+Use a staging organization with no saved invite. Open its invite and verify
+support receives nothing. Join from a separate Telegram account, send a
+message immediately and check that support receives one invitation per person
+and can see that message. Reopening the link should reuse the same group.
+
+DashboardAPI saves one permanent invite per organization. The webhook checks
+the Telegram secret and calls `getChatAdministrators` before queuing a userbot connection.
+It ignores groups without a listed owner and leaves confirmed foreign groups.
+If the owner conflicts with the configured ID but the bot has the support
+title, it logs the conflict and leaves the bot in place. Check the configured
+ID and arrange a fresh customer join after correcting it.
+
+For a matching owner, GramJS verifies the signed-in account ID before looking
+up the group in its conversations. The userbot must own the group and have
+promoted the dedicated bot to the `Support bot` admin role. Failed invites
+return 503 so Telegram can retry. Each attempt skips team members already
+present. After success, the dedicated bot leaves, so subsequent joins no
+longer trigger invitations. Telegram may require the creator to stay.
+Monitor the userbot's group
+limit, including groups where nobody joined. If retries stop, check the bot's
+`getWebhookInfo`, server logs and team privacy settings. After correcting the
+problem, a fresh customer join in the pending group triggers another attempt.
+
 ## Public fee claims
 
 `/claim` is accessible without a dashboard login. It reads the connected wallet's
