@@ -1,0 +1,34 @@
+{
+  "name": "@layerswap/telemetry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared browser telemetry and Axiom collection for Layerswap apps.",
+  "type": "commonjs",
+  "sideEffects": false,
+  "exports": {
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./sanitize": {
+      "types": "./dist/sanitize.d.ts",
+      "default": "./dist/sanitize.js"
+    },
+    "./config": "./config.cjs"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check:types": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "next": ">=15 <17"
+  },
+  "devDependencies": {
+    "next": "15.5.28",
+    "typescript": "^5.9.2"
+  }
+}

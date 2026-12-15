@@ -18,3 +18,15 @@ Open the URL printed by Next.js. Use the search box to look up a transfer, or vi
 The explorer uses `https://api.layerswap.io` and defaults to mainnet. For
 testnets, set `NEXT_PUBLIC_API_KEY` in `apps/explorer/.env.local` and restart the
 dev server. [Testnet setup](../../README.md#run-against-testnets)
+
+## Axiom telemetry
+
+Browser errors use the private `@layerswap/telemetry` workspace package.
+Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
+`AXIOM_DATASET` in this app's deployment environment before starting or building.
+`AXIOM_EDGE` optionally selects the US or EU endpoint. See the
+[shared telemetry setup](../../packages/telemetry/README.md).
+
+This app captures console errors, uncaught browser errors, and unhandled promise
+rejections. It does not automatically emit page views, engagement events, or local
+log files.

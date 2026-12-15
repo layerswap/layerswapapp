@@ -178,3 +178,15 @@ Configure `NEXT_PUBLIC_DASHBOARD_API` with the API origin and `NEXT_PUBLIC_APP_B
 The server validates OAuth state and PKCE and stores dashboard sessions in a host-only HttpOnly cookie scoped to the base path, so other apps on the same host never receive it. A sign-in in progress is held in `__Host-` cookies at the root path for up to 10 minutes, so subdomains can't plant them. Browser API calls pass through `/api/backend/organizations`; writes require an exact same-origin Origin header. Sessions expire after eight hours and logout revokes them in the backend; an expired session returns the user to the page they were on after signing in again. First GitHub links and non-Google-hosted mailboxes require email verification; returning linked accounts use their stable provider IDs. Users and organization memberships remain in the existing databases.
 
 The backend repository's `docs/dashboard-authentication.md` covers secrets, retained user/notification services, staging checks and coordinated rollout/rollback. Before release, run the dashboard checks above and the live provider/email staging checks in that document.
+
+## Axiom telemetry
+
+Browser errors use the private `@layerswap/telemetry` workspace package.
+Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
+`AXIOM_DATASET` in this app's deployment environment before starting or building.
+`AXIOM_EDGE` optionally selects the US or EU endpoint. See the
+[shared telemetry setup](../../packages/telemetry/README.md).
+
+This app captures console errors, uncaught browser errors, and unhandled promise
+rejections. It does not automatically emit page views, engagement events, or local
+log files.

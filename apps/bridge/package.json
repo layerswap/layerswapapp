@@ -44,7 +44,8 @@
     "swr": "catalog:",
     "viem": "catalog:",
     "wagmi": "catalog:",
-    "zustand": "catalog:"
+    "zustand": "catalog:",
+    "@layerswap/telemetry": "workspace:*"
   },
   "devDependencies": {
     "@layerswap/ui-kit": "workspace:^",

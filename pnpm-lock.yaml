@@ -163,6 +163,9 @@ importers:
 
   apps/bridge:
     dependencies:
+      '@layerswap/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@badrap/bar-of-progress':
         specifier: ^0.2.2
         version: 0.2.2
@@ -290,6 +293,9 @@ importers:
 
   apps/dashboard:
     dependencies:
+      '@layerswap/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@badrap/bar-of-progress':
         specifier: ^0.2.2
         version: 0.2.2
@@ -432,6 +438,9 @@ importers:
 
   apps/explorer:
     dependencies:
+      '@layerswap/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@layerswap/utils':
         specifier: workspace:^
         version: link:../../packages/utils
@@ -523,6 +532,9 @@ importers:
 
   apps/landing:
     dependencies:
+      '@layerswap/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@headlessui/react':
         specifier: ^2.1.1
         version: 2.2.9(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -871,6 +883,15 @@ importers:
       eslint:
         specifier: ^8.49.0
         version: 8.57.1
+
+  packages/telemetry:
+    devDependencies:
+      next:
+        specifier: 15.5.28
+        version: 15.5.28(@types/node@24.10.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
 
   packages/ui-kit:
     dependencies:

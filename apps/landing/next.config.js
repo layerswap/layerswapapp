@@ -1,3 +1,4 @@
+const { withTelemetry } = require('@layerswap/telemetry/config')
 const path = require('node:path')
 const workspaceRoot = path.resolve(__dirname, '../..')
 
@@ -117,6 +118,7 @@ const nextConfig = {
     minimumCacheTTL: 3600
   },
   transpilePackages: [
+    '@layerswap/telemetry',
     "@radix-ui/react-dismissable-layer",
     '@layerswap/wallet-imtbl-passport',
   ],
@@ -217,4 +219,4 @@ const nextConfig = {
   ]
 }
 
-module.exports = nextConfig
+module.exports = phase => withTelemetry(nextConfig, phase, process.env)

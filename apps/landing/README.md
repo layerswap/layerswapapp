@@ -70,3 +70,15 @@ remain the same.
 The unused business view, its exclusive components, and its persisted header
 switch have been removed. The personal homepage, deposit demo, and transfer
 guides remain separate routes.
+
+## Axiom telemetry
+
+Browser errors use the private `@layerswap/telemetry` workspace package.
+Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
+`AXIOM_DATASET` in this app's deployment environment before starting or building.
+`AXIOM_EDGE` optionally selects the US or EU endpoint. See the
+[shared telemetry setup](../../packages/telemetry/README.md).
+
+This app captures console errors, uncaught browser errors, and unhandled promise
+rejections. It does not automatically emit page views, engagement events, or local
+log files. Landing also reports widget callbacks and widget-loading failures.

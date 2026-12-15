@@ -1,8 +1,10 @@
 "use client"
 
 import { useEffect, useRef, useState } from 'react'
+import { defaultErrorLogger, type ErrorEventType } from '@layerswap/widget-types'
 import { mountWidget, mountDepositWidget, type WidgetProps, type DepositWidgetProps } from '@layerswap/widget-js'
 import WidgetLoadingState from './WidgetLoadingState'
+import { captureWidgetError, telemetry } from '@/lib/telemetry'
 
 type Props =
     | { kind: 'swap'; options: WidgetProps }
@@ -28,17 +30,28 @@ export default function RemoteWidget(props: Props) {
             if (disposed) return
             // Keep the CDN widget in its own React root and bundled runtime,
             // independent of the host application's React version.
+            const onError = props.options.callbacks?.onError ?? defaultErrorLogger
+            const callbacks = {
+                ...props.options.callbacks,
+                onError: (event: ErrorEventType) => {
+                    captureWidgetError(event)
+                    onError(event)
+                },
+            }
             const handle = props.kind === 'deposit'
-                ? await mountDepositWidget(target, props.options)
-                : await mountWidget(target, props.options)
+                ? await mountDepositWidget(target, { ...props.options, callbacks })
+                : await mountWidget(target, { ...props.options, callbacks })
             if (disposed) {
                 handle.destroy()
                 return
             }
             destroy = () => handle.destroy()
             setStatus('ready')
-        }).catch(() => {
-            if (!disposed) setStatus('failed')
+        }).catch(error => {
+            if (!disposed) {
+                telemetry.captureException(error, { source: 'widget-loader', kind: props.kind })
+                setStatus('failed')
+            }
         })
 
         return () => {
