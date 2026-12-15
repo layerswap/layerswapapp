@@ -65,7 +65,7 @@ export function TrackedAddressTable() {
             <div className="flex min-h-18 flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
                 <div className="flex items-center gap-1">
                     <h2 id="tracked-addresses-heading" className="font-medium">Tracked addresses
-                        {!isLoading && !problem && <span className="ml-3 text-sm font-normal tabular-nums text-muted-foreground">{entries.length} / {TRACKED_ADDRESS_LIMIT}</span>}
+                        {entries.length >= TRACKED_ADDRESS_LIMIT - 5 && <span className="ml-3 text-sm font-normal tabular-nums text-muted-foreground">{entries.length} / {TRACKED_ADDRESS_LIMIT}</span>}
                     </h2>
                     <Popover>
                         <PopoverTrigger asChild>
