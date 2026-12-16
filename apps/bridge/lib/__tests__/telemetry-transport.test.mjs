@@ -13,13 +13,13 @@ function compile(name) {
         bundle: true, platform: 'node', packages: 'external', write: false,
         alias: {
             '@layerswap/utils': fileURLToPath(new URL('../../../../packages/utils/src/environment.ts', import.meta.url)),
-            '@layerswap/telemetry/browser': fileURLToPath(new URL('../../../../packages/telemetry/src/browser.ts', import.meta.url)),
-            '@layerswap/telemetry/sanitize': fileURLToPath(new URL('../../../../packages/telemetry/src/sanitize.ts', import.meta.url)),
+            '@layerswap/telemetry': fileURLToPath(new URL('../../../../packages/telemetry/src', import.meta.url)),
         },
     }).outputFiles[0].text
 }
 const compiled = compile('../telemetry.ts')
 const explorer = compile('../../../explorer/lib/telemetry.ts')
+const landing = compile('../../../landing/src/lib/telemetry.ts')
 
 function browser({ env, pathname = '/app', storage = new Map(), source = compiled }) {
     const listeners = new Map()
@@ -159,6 +159,29 @@ test('searched values in URLs are removed from every part of an exception', () =
     ])
     assert.equal(exception.context.console_message, 'Failed to fetch RSC payload for https://layerswap.io/[searchParam]. Falling back to browser navigation. {"href":"/[searchParam]"}')
     assert.doesNotMatch(JSON.stringify(requests), /0xsearched/)
+})
+
+test('Landing keeps public routes but removes unknown paths and provider URLs from diagnostics', () => {
+    const { telemetry, window, dispatch, requests } = browser({
+        env: axiomEnv, source: landing, pathname: '/missing/private-identifier',
+    })
+    telemetry.setTelemetryView('/404')
+    telemetry.captureEvent('browser_experience', { step: 'page_viewed', route: '/404' })
+    const error = new Error('Cannot load https://provider.invalid/v2/private-key?other=private-query')
+    error.stack = 'at https://layerswap.io/missing/private-frame:10:2'
+    window.console.error('Loading /transfer/private-slug', error)
+
+    window.location.pathname = '/transfer/solana/'
+    telemetry.startOperation('widget_load')('succeeded')
+    dispatch('pagehide')
+
+    const [missing, guide] = requests.map(request => request.body)
+    assert.equal(missing.meta.page.id, '/[path]')
+    assert.equal(missing.exceptions[0].value, 'Cannot load https://provider.invalid/[path]')
+    assert.equal(missing.exceptions[0].context.console_message, 'Loading /[path]')
+    assert.equal(guide.meta.page.id, '/transfer/solana')
+    assert.equal(guide.events[0].attributes.route, '/transfer/solana')
+    assert.doesNotMatch(JSON.stringify(requests), /private-/)
 })
 
 test('an operation is reported once with its outcome, duration and the route it started on', () => {

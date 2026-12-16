@@ -1,9 +1,16 @@
 import type { ApiResponse } from "@layerswap/widget-types";
 import { LAYERSWAP_API_URL } from "@layerswap/utils";
-import { apiKey } from "./apiVersion";
+import { ANALYTICS_PERIODS } from "../models/Analytics";
+import { apiKey, explorerVersion } from "./apiVersion";
 import { queryType, telemetry } from "./telemetry";
 
-export { explorerVersion } from "./apiVersion";
+export { explorerVersion };
+
+export function buildSearchPath(searchParam: string, page: number): string {
+    // The route value is already decoded. Keep query delimiters inside the search segment.
+    const search = encodeURIComponent(searchParam);
+    return `/explorer/${search}?version=${explorerVersion}&page=${page}&statuses=Completed&statuses=PendingWithdrawal&statuses=PendingRefund&statuses=Refunded`;
+}
 
 export class ApiClientError extends Error {
     public readonly response: { status: number; data: unknown };
@@ -23,8 +30,11 @@ const reportedSearches = new Set<string>();
  * `first_outcome` marks the one the dashboard counts. Repeating a search later is not counted again.
  */
 function startSearch(path: string, url: URL) {
+    const pages = url.searchParams.getAll("page");
+    const page = pages.length === 1 && /^[1-9]\d*$/.test(pages[0]) ? pages[0] : undefined;
     const finish = telemetry.startOperation("swap_search", {
-        query_type: queryType(url.pathname.split("/").at(-1)), page: url.searchParams.get("page"),
+        query_type: queryType(url.pathname.split("/").at(-1)),
+        page,
     });
     return (...[outcome, extra]: Parameters<typeof finish>) => {
         const key = `${outcome} ${path}`;
@@ -38,7 +48,12 @@ function startSearch(path: string, url: URL) {
 function startRequest(path: string) {
     const url = new URL(path, LAYERSWAP_API_URL);
     if (url.pathname === "/explorer") return telemetry.startOperation("recent_swaps");
-    if (url.pathname === "/explorer/analytics") return telemetry.startOperation("analytics", { period: url.searchParams.get("period") });
+    if (url.pathname === "/explorer/analytics") {
+        const period = url.searchParams.get("period");
+        return telemetry.startOperation("analytics", {
+            period: ANALYTICS_PERIODS.find(value => value === period),
+        });
+    }
     return startSearch(path, url);
 }
 
