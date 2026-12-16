@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createEngagementClock } from '../telemetry-engagement.ts'
+import { createEngagementClock } from '../../../../packages/telemetry/src/engagement.ts'
 
 test('idle tabs contribute at most 30 seconds; flushes are disjoint', () => {
     let time = 0

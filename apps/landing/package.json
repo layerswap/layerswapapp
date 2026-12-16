@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@headlessui/react": "^2.1.1",
+    "@layerswap/telemetry": "workspace:*",
     "@layerswap/wallet-core": "workspace:^",
     "@layerswap/wallet-imtbl-passport": "workspace:^",
     "@layerswap/widget-js": "workspace:^",

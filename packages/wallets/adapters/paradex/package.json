@@ -57,6 +57,8 @@
     "@layerswap/wallet-core": "workspace:^",
     "@layerswap/utils": "workspace:^",
     "@layerswap/widget-types": "workspace:^",
+    "@wagmi/core": "catalog:",
+    "viem": "catalog:",
     "zustand": "catalog:"
   },
   "engines": {

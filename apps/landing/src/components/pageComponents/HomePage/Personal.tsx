@@ -43,6 +43,7 @@ const Personal = () => {
                         className="mt-6 flex justify-start gap-5 items-center sm:justify-center">
                         <Link
                             href="/app"
+                            data-telemetry-action="launch_app"
                             className="relative group overflow-hidden px-4 w-fit h-11 font-semibold rounded-xl flex space-x-1 items-center bg-primary hover:shadow-lg hover:shadow-primary-700/50 active:scale-90 transition duration-200 plausible-event-name=App+Launched"
                         >
                             <span >
@@ -56,6 +57,7 @@ const Personal = () => {
                         <Link
                             target="_blank"
                             href="https://docs.layerswap.io/home"
+                            data-telemetry-action="learn_more"
                             className="hover:opacity-70 transition-all font-semibold duration-200"
                         >
                             Learn more
@@ -64,7 +66,7 @@ const Personal = () => {
                 </div>
             </div>
             <div className="relative pt-10 overflow-hidden z-40 group">
-                <div onClick={() => router.push('/app')} className="mx-auto group-hover:cursor-pointer px-6">
+                <div data-telemetry-action="widget_preview" onClick={() => router.push('/app')} className="mx-auto group-hover:cursor-pointer px-6">
                     <Widget className="duration-200 transition-all" />
                 </div>
             </div>

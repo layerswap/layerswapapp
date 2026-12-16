@@ -5,7 +5,8 @@ import { getConnection, getConnections, getWalletClient, switchChain } from "wag
 import { isAddressEqual, type Address, type PublicClient } from "viem"
 import { claimedAmount, readClaimBalance, submitClaim, verifyVault } from "@/lib/vaultatory/client"
 import { BASE_CHAIN_ID, USDC_ADDRESS, formatUsdc } from "@/lib/vaultatory/contract"
-import { claimErrorMessage } from "@/lib/vaultatory/errors"
+import { claimErrorMessage, describeClaimError } from "@/lib/vaultatory/errors"
+import { telemetry } from "@/lib/telemetry"
 import { claimKey, clearPending, loadPending, savePending } from "@/lib/vaultatory/pending"
 import type { ClaimSettings } from "@/lib/vaultatory/settings"
 import { useClaimTransactionStore, type ClaimTransaction } from "@/stores/claimTransactionStore"
@@ -55,18 +56,25 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
         enabled: transaction?.status === "pending", staleTime: Infinity, retry: false,
         queryFn: async () => {
             const pending = transaction!
+            const finish = telemetry.startOperation("claim_confirmation", { transaction_hash: pending.hash })
             const receipt = await client.waitForTransactionReceipt({
                 hash: pending.hash, confirmations: 1, timeout: 120_000,
                 onReplaced: ({ reason, transaction: replacement }) => {
+                    if (reason === "cancelled") finish("rejected", { reason_code: "cancelled" })
                     updateTransaction({ ...pending, hash: replacement.hash, status: reason === "cancelled" ? "cancelled" : "pending" })
                 },
+            }).catch(error => {
+                finish("failed", { reason_code: "not_confirmed" })
+                throw error
             })
             const current = useClaimTransactionStore.getState().transactions[key] ?? pending
             if (current?.status !== "pending" || current.hash !== pending.hash) return null
             const amount = claimedAmount(receipt, pending.vault, pending.account)
+            const status = receipt.status === "reverted" ? "reverted" : amount === null ? "unverified" : "confirmed"
+            finish(status === "confirmed" ? "succeeded" : "failed", { reason_code: status === "confirmed" ? undefined : status })
             updateTransaction({
                 ...pending, hash: receipt.transactionHash,
-                status: receipt.status === "reverted" ? "reverted" : amount === null ? "unverified" : "confirmed",
+                status,
                 amount: amount ?? undefined,
             })
             if (receipt.status === "success" && amount !== null) toast({ title: "USDC claimed", description: `${formatUsdc(amount)} USDC sent on Base.` })
@@ -99,6 +107,7 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
         setPhase("checking")
         setProblem(null)
         const connectorId = connection.connector?.uid
+        const finish = telemetry.startOperation("claim_submit", { wallet: connection.connector?.name })
         try {
             const walletClient = await getWalletClient(config, { connector: connection.connector, account, chainId: BASE_CHAIN_ID })
             const hash = await submitClaim({
@@ -122,9 +131,12 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
                 },
                 onSigning: () => setPhase("signing"),
             })
+            finish("succeeded", { transaction_hash: hash })
             updateTransaction({ version: 1, chainId: BASE_CHAIN_ID, vault: settings.vault, token: USDC_ADDRESS, account, hash, status: "pending" })
         } catch (error) {
-            setProblem({ key, text: claimErrorMessage(error) })
+            const { reason, message } = describeClaimError(error)
+            finish(reason === "user_rejected" ? "rejected" : "failed", { reason_code: reason })
+            setProblem({ key, text: message })
             void balance.refetch()
         } finally {
             busy.current = false

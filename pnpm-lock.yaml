@@ -175,6 +175,9 @@ importers:
       '@flags-sdk/vercel':
         specifier: ^1.4.3
         version: 1.4.3(flags@4.2.0(next@15.5.28(@types/node@24.10.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(next@15.5.28(@types/node@24.10.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(ws@8.21.0(bufferutil@4.1.0)(utf-8-validate@5.0.10))
+      '@layerswap/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@layerswap/utils':
         specifier: workspace:^
         version: link:../../packages/utils
@@ -305,6 +308,9 @@ importers:
       '@hugeicons/react':
         specifier: ^1.1.6
         version: 1.1.6(react@19.2.3)
+      '@layerswap/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@tanstack/react-query':
         specifier: ^5.104.0
         version: 5.104.0(react@19.2.3)
@@ -432,6 +438,9 @@ importers:
 
   apps/explorer:
     dependencies:
+      '@layerswap/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@layerswap/utils':
         specifier: workspace:^
         version: link:../../packages/utils
@@ -526,6 +535,9 @@ importers:
       '@headlessui/react':
         specifier: ^2.1.1
         version: 2.2.9(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@layerswap/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@layerswap/wallet-core':
         specifier: workspace:^
         version: link:../../packages/wallets/core
@@ -872,6 +884,21 @@ importers:
         specifier: ^8.49.0
         version: 8.57.1
 
+  packages/telemetry:
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.2.3
+      next:
+        specifier: 15.5.28
+        version: 15.5.28(@types/node@24.10.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.2.3
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+
   packages/ui-kit:
     dependencies:
       '@layerswap/utils':
@@ -1067,15 +1094,27 @@ importers:
       '@tailwindcss/postcss':
         specifier: ^4.0.15
         version: 4.0.15
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.90.11(react@19.2.3)
       '@wagmi/connectors':
         specifier: 'catalog:'
         version: 5.7.7(@types/react@19.2.3)(@vercel/functions@3.7.5(ws@8.21.0(bufferutil@4.1.0)(utf-8-validate@5.0.10)))(@wagmi/core@2.16.4(@tanstack/query-core@5.90.16)(@types/react@19.2.3)(immer@11.1.15)(react@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.6.0(react@19.2.3))(viem@2.44.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.5)))(bufferutil@4.1.0)(react@19.2.3)(typescript@5.9.3)(utf-8-validate@5.0.10)(viem@2.44.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
       '@wagmi/core':
         specifier: 'catalog:'
         version: 2.16.4(@tanstack/query-core@5.90.16)(@types/react@19.2.3)(immer@11.1.15)(react@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.6.0(react@19.2.3))(viem@2.44.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.5))
+      react:
+        specifier: 'catalog:'
+        version: 19.2.3
       tailwindcss:
         specifier: ^4.0.15
         version: 4.0.15
+      viem:
+        specifier: 'catalog:'
+        version: 2.44.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.5)
+      wagmi:
+        specifier: 'catalog:'
+        version: 2.14.11(@tanstack/query-core@5.90.16)(@tanstack/react-query@5.90.11(react@19.2.3))(@types/react@19.2.3)(bufferutil@4.1.0)(immer@11.1.15)(react@19.2.3)(typescript@5.9.3)(utf-8-validate@5.0.10)(viem@2.44.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.5))(zod@4.6.5)
       zustand:
         specifier: 'catalog:'
         version: 4.5.7(@types/react@19.2.3)(immer@11.1.15)(react@19.2.3)
@@ -1157,6 +1196,12 @@ importers:
       '@layerswap/widget-types':
         specifier: workspace:^
         version: link:../../../widget/types
+      '@wagmi/core':
+        specifier: 'catalog:'
+        version: 2.16.4(@tanstack/query-core@5.90.16)(@types/react@19.2.3)(immer@11.1.15)(react@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.6.0(react@19.2.3))(viem@2.44.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.5))
+      viem:
+        specifier: 'catalog:'
+        version: 2.44.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.5)
       zustand:
         specifier: 'catalog:'
         version: 4.5.7(@types/react@19.2.3)(immer@11.1.15)(react@19.2.3)

@@ -1,6 +1,7 @@
 import Header from '@/components/Header'
 import './globals.css'
 import Footer from '@/components/Footer'
+import Telemetry from '@/components/Telemetry'
 import Script from 'next/script'
 
 const basePath = (process.env.NEXT_PUBLIC_APP_BASE_PATH || '').replace(/\/$/, '')
@@ -34,6 +35,7 @@ export default function RootLayout({
         <Header />
         {children}
         <Footer />
+        <Telemetry />
         <Script defer data-domain="layerswap.io" src="https://plausible.io/js/script.js" />
       </body>
     </html>
