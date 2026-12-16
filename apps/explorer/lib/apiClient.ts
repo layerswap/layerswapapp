@@ -16,12 +16,26 @@ export class ApiClientError extends Error {
     }
 }
 
+const reportedSearches = new Set<string>();
+
+/** SWR repeats a search that has no result yet, so report each outcome once per page load. */
+function startSearch(path: string, url: URL) {
+    const finish = telemetry.startOperation("swap_search", {
+        query_type: queryType(url.pathname.split("/").at(-1)), page: url.searchParams.get("page"),
+    });
+    return (...[outcome, extra]: Parameters<typeof finish>) => {
+        const key = `${outcome} ${path}`;
+        if (reportedSearches.has(key)) return;
+        reportedSearches.add(key);
+        finish(outcome, extra);
+    };
+}
+
 function startRequest(path: string) {
     const url = new URL(path, LAYERSWAP_API_URL);
     if (url.pathname === "/explorer") return telemetry.startOperation("recent_swaps");
     if (url.pathname === "/explorer/analytics") return telemetry.startOperation("analytics", { period: url.searchParams.get("period") });
-    const search = url.pathname.split("/").at(-1);
-    return telemetry.startOperation("swap_search", { query_type: queryType(search), page: url.searchParams.get("page") });
+    return startSearch(path, url);
 }
 
 async function fetcher<T>(path: string): Promise<ApiResponse<T>> {

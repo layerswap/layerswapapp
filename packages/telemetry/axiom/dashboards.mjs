@@ -1,7 +1,8 @@
 // Axiom dashboards for landing, dashboard and explorer.
 //   AXIOM_ADMIN_TOKEN=… node packages/telemetry/axiom/dashboards.mjs check [dataset]
-//   AXIOM_ADMIN_TOKEN=… node packages/telemetry/axiom/dashboards.mjs publish
-// `check` only runs the queries. `publish` creates the three dashboards, or updates them by uid.
+//   AXIOM_ADMIN_TOKEN=… node packages/telemetry/axiom/dashboards.mjs publish [uid]
+// `check` only runs the queries. `publish` creates or replaces whole dashboards, including any edits
+// made in Axiom. Pass a uid, such as layerswap-explorer, to publish only that one.
 // The bridge and widget streams (layerswap-frontend-*) are never read or changed here.
 const API = 'https://api.axiom.co/v2'
 const QUERY = 'https://us-east-1.aws.edge.axiom.co/v1/query/_apl?format=tabular'
@@ -12,6 +13,9 @@ const col = name => `ensure_field('${name}', typeof(string))`
 const base = `extend type=${col('type')}, name=${col('name')}, session=${col('session_id')}, route=${col('route')}, step=${col('step')}, action=${col('action')}, operation=${col('operation')}, outcome=${col('outcome')}, reason=${col('reason_code')}, http_status=${col('http_status')}, ms=toreal(${col('duration_ms')}), payload=parse_json(${col('payload_json')}), meta=parse_json(${col('meta_json')})`
 const operations = "where name == 'app_operation'"
 const operationStats = "calls=count(), failed=countif(outcome == 'failed'), ['failed %']=round(100.0 * countif(outcome == 'failed') / count(), 1), ['p50 ms']=percentile(ms, 50), ['p95 ms']=percentile(ms, 95)"
+
+// "Load more" requests further pages of the same search.
+const searches = `${operations} | where operation == 'swap_search' and tostring(payload.attributes.page) == '1'`
 
 const overview = [
     ['Sessions', 'Statistic', 'summarize dcount(session)'],
@@ -53,8 +57,8 @@ const dashboards = [
     },
     {
         uid: 'layerswap-explorer', name: 'Explorer', dataset: 'layerswap-explorer-prod', panels: [
-            ['Searches by input', 'Table', `${operations} | where operation == 'swap_search' | summarize searches=count(), ['no results %']=round(100.0 * countif(outcome == 'empty') / count(), 1), failed=countif(outcome == 'failed'), ['p95 ms']=percentile(ms, 95) by input=${col('query_type')}`],
-            ['Searches by outcome', 'TimeSeries', `${operations} | where operation == 'swap_search' | summarize count() by bin_auto(_time), outcome`],
+            ['Searches by input', 'Table', `${searches} | summarize searches=count(), ['no results %']=round(100.0 * countif(outcome == 'empty') / count(), 1), failed=countif(outcome == 'failed'), ['p95 ms']=percentile(ms, 95) by input=${col('query_type')}`],
+            ['Searches by outcome', 'TimeSeries', `${searches} | summarize count() by bin_auto(_time), outcome`],
             ['Analytics by period', 'Table', `${operations} | where operation == 'analytics' | summarize ${operationStats} by period=${col('period')}`],
             ['Submitted searches', 'Statistic', "where action == 'search_submitted' | summarize count()"],
         ],
@@ -100,7 +104,12 @@ if (!token || !['check', 'publish'].includes(command)) {
     console.error('Set AXIOM_ADMIN_TOKEN and pass check or publish.')
     process.exit(1)
 }
-for (const dashboard of dashboards) {
+const selected = command === 'publish' && override ? dashboards.filter(({ uid }) => uid === override) : dashboards
+if (!selected.length) {
+    console.error(`Unknown dashboard ${override}`)
+    process.exit(1)
+}
+for (const dashboard of selected) {
     const panels = allPanels(dashboard)
     if (command === 'check') {
         for (const [title, , query] of panels) {

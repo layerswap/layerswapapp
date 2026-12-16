@@ -1,11 +1,12 @@
 # Shared app telemetry
 
-Private workspace package extracted from bridge. It contains the existing browser
-capture, batching, sanitizer, Axiom handler, and release/deployment helpers.
+Private workspace package extracted from bridge. It contains the browser capture,
+batching, sanitizer, page view, active time and Web Vitals reporting, Axiom handler,
+and release/deployment helpers.
 
 Each app creates a browser client with its own app name and starts it in
-`instrumentation-client.ts`. Bridge keeps its swap, wallet, and engagement
-tracking, timeline exclusion, and local filesystem logger.
+`instrumentation-client.ts`. Bridge keeps its swap and wallet tracking,
+timeline exclusion, and local filesystem logger.
 
 All four apps use the same Pages API handler. Explorer keeps its App Router UI
 and uses `pages/api/axiom.ts` for telemetry, so no custom router adapter is needed.
@@ -45,8 +46,9 @@ which belongs to bridge and the widget.
 | previews and local testing | `layerswap-apps-dev` |
 
 `axiom/dashboards.mjs` defines the Axiom dashboards. Run it with `check` to test the
-queries and `publish` to create or update them. It needs a token with dashboard access;
-the apps need only an ingest token.
+queries and `publish` to create or replace them. Publishing overwrites edits made in
+Axiom; pass a uid, such as `layerswap-explorer`, to publish only that one. It needs a
+token with dashboard access; the apps need only an ingest token.
 
 ## Setup
 

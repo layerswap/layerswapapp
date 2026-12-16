@@ -5,6 +5,11 @@ on:
     branches: [dev, main]
     paths:
       - "apps/bridge/**"
+      # Their collectors and search reporting are tested in the bridge suite.
+      - "apps/landing/src/pages/api/axiom.ts"
+      - "apps/dashboard/pages/api/axiom.ts"
+      - "apps/explorer/pages/api/axiom.ts"
+      - "apps/explorer/lib/apiClient.ts"
       - "packages/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
