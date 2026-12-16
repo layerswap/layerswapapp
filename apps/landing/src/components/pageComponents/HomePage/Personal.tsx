@@ -11,7 +11,7 @@ const Personal = () => {
     const { networks } = useSettingsState()
 
     return (
-        <div className="relative isolate pt-5 sm:pt-10 2xl:pt-0 lg:overflow-hidden lg:h-screen lg:flex lg:flex-col lg:justify-center lg:items-center">
+        <main className="relative isolate flex flex-col justify-center py-12 sm:py-20 lg:min-h-[calc(100svh-88px)] lg:items-center overflow-hidden bg-linear-to-b from-secondary-900 to-secondary-500">
             <div className="mx-auto max-w-6xl px-6 lg:px-8">
                 <div className=" sm:text-center">
                     <motion.h1
@@ -70,7 +70,7 @@ const Personal = () => {
                     <Widget className="duration-200 transition-all" />
                 </div>
             </div>
-        </div>
+        </main>
     )
 }
 

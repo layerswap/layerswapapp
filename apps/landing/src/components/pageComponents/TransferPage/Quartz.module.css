@@ -1,0 +1,33 @@
+/* Tailark Quartz colour and radius names, mapped to the Layerswap site theme (Site.module.css). */
+.theme {
+    --color-background: #101522;
+    --color-foreground: #f5f5f7;
+    --color-card: #192131;
+    --color-card-foreground: #f5f5f7;
+    --color-muted: #252e40;
+    --color-muted-foreground: #aeb7c9;
+    --color-border: #2c3445;
+    --color-input: #2c3445;
+    --color-ring: #ff3272;
+    --color-illustration: var(--color-secondary-400);
+    --color-border-illustration: rgb(255 255 255 / 7%);
+    --color-primary-foreground: #fff;
+    --radius-lg: 8px;
+    --radius-xl: 14px;
+    --radius-2xl: 20px;
+    background: var(--color-background);
+    color: var(--color-foreground);
+}
+
+/* Tailark's base border colour. In the base layer so border utilities still win. */
+@layer base {
+    .theme *, .theme ::before, .theme ::after { border-color: var(--color-border); }
+}
+
+/* A solid 1px border around the embedded widget, painted on its p-px frame: the same on
+   every side, like the illustrations' appFrame (appUi.tsx). The widget's menu has an element
+   with the same id inside it, which must not get this fill. */
+.widgetFrame :global(:has(> #widget):not(#widget *)) {
+    border-radius: 25px;
+    background: var(--color-secondary-300);
+}

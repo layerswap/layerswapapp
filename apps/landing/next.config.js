@@ -137,7 +137,8 @@ const nextConfig = {
       destination: '/transfer/solana',
     },
     {
-      source: '/transfer/:slug((?:.*-)?sei(?:-.*)?)',
+      // Except the network's own page.
+      source: '/transfer/:slug((?!sei-bridge$)(?:.*-)?sei(?:-.*)?)',
       destination: '/transfer/sei',
     },
     {
@@ -145,7 +146,8 @@ const nextConfig = {
       destination: '/transfer/dai',
     },
     {
-      source: '/transfer/:slug((?:.*-)?(?:starknet|usdc)(?:-.*)?)',
+      // Except the network's own page.
+      source: '/transfer/:slug((?!starknet$)(?:.*-)?(?:starknet|usdc)(?:-.*)?)',
       destination: '/transfer/starknet_usdc',
     },
   ],

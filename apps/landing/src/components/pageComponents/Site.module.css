@@ -1,0 +1,84 @@
+@font-face {
+    font-family: 'Manrope';
+    src: url('/fonts/manrope-latin.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+}
+.theme {
+    --site-bg: #101522;
+    --site-surface: #192131;
+    --site-text: #f5f5f7;
+    --site-muted: #aeb7c9;
+    --site-line: #2c3445;
+    --site-pink: #ff3272;
+    color: var(--site-text);
+    font-family: 'Manrope', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--site-bg); }
+.shell > main { flex: 1; }
+.shell > footer { margin-top: auto; }
+.theme :is(a, button, summary, input):focus-visible { outline: 2px solid var(--site-pink); outline-offset: 5px; }
+.container { width: min(1200px, calc(100% - 80px)); margin-inline: auto; }
+.header { position: sticky; top: 0; z-index: 50; background: rgba(16, 21, 34, .94); backdrop-filter: blur(16px); border-bottom: 1px solid rgb(255 255 255 / 7%); }
+.headerInner { display: flex; align-items: center; justify-content: space-between; gap: 28px; min-height: 56px; width: min(1360px, calc(100% - 64px)); margin-inline: auto; }
+.logo { display: inline-flex; flex: 0 0 auto; align-items: center; }
+.logo svg { width: 182px; height: auto; }
+.header .logo svg, .mobileTop .logo svg { width: auto; height: 32px; }
+.desktopNav { display: flex; align-items: center; gap: 28px; }
+.navLink, .guideTrigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 7px; min-height: 44px; font-size: 14px; font-weight: 500; color: var(--site-muted); white-space: nowrap; }
+.navLink:hover, .navLink[aria-current='page'], .guideTrigger:hover, .guideTrigger[data-state='open'] { color: var(--site-text); }
+.guideTrigger[data-state='open'] svg { transform: rotate(180deg); }
+/* The Layerswap app's primary button. */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 12px 16px; border-radius: 12px; background: rgb(var(--ls-colors-primary-500, 204, 45, 93)); color: rgb(var(--ls-colors-buttonTextColor, 228, 229, 240)); font-size: 16px; font-weight: 500; line-height: 1.5; text-align: center; transition: filter .2s ease-in-out; }
+.button:hover { filter: brightness(1.25); }
+/* Sized for the 56px header, like the dev branch Launch App (semibold, rounded). */
+.headerCta { min-height: 36px; padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; line-height: 24px; }
+.button svg, .textLink svg { flex-shrink: 0; }
+/* The Layerswap app's secondary button. */
+.outlineButton { background: rgb(var(--ls-colors-secondary-300, 40, 50, 71)); color: rgb(var(--ls-colors-primary-text, 225, 227, 230)); }
+.textLink { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; font-weight: 600; }
+.textLink:hover { color: #ff94b0; }
+/* The Layerswap app's menu button on phones (ui-kit IconButton). */
+.menuButton { display: none; flex-shrink: 0; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; background: rgb(var(--ls-colors-secondary-500, 23, 31, 49)); color: rgb(var(--ls-colors-secondary-text, 163, 173, 194)); }
+.menuButton:hover { color: rgb(var(--ls-colors-primary-text, 225, 227, 230)); }
+.mobileDialog { position: relative; z-index: 80; }
+.backdrop { position: fixed; inset: 0; background: #050810b8; backdrop-filter: blur(8px); }
+.mobileTop .menuButton { display: flex; }
+.footer { background: var(--site-bg); border-top: 1px solid var(--site-line); }
+.footerGrid { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); padding-block: 76px 62px; }
+.footerBrand { padding-right: 50px; }
+.footerBrand .logo { margin-left: -12px; }
+.footerBrand p { max-width: 240px; margin-top: 18px; color: var(--site-muted); font-size: 14px; line-height: 1.8; }
+.socials { display: flex; align-items: center; gap: 10px; margin-top: 28px; }
+.socials a { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--site-line); border-radius: 50%; color: var(--site-muted); }
+.socials a:hover { color: var(--site-text); border-color: #657084; }
+.socials svg { width: 17px; height: 17px; }
+.footerColumn { padding-left: 36px; border-left: 1px solid var(--site-line); }
+.footerColumn h3 { margin: 10px 0 20px; font-size: 17px; font-weight: 500; }
+.footerColumn a { display: inline-flex; align-items: center; min-height: 40px; color: var(--site-muted); font-size: 13px; }
+.footerColumn a:hover, .footerBottom a:hover { color: var(--site-text); }
+.footerBottom { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 25px 30px; border-top: 1px solid var(--site-line); color: var(--site-muted); font-size: 12px; line-height: 1.8; }
+.footerBottom > div { display: flex; flex-wrap: wrap; gap: 24px; }
+/* The full nav (logo, links, Launch app) needs about 810px; below that, the menu button. */
+@media (max-width: 820px) {
+    .desktopNav, .headerCta { display: none; }
+    .menuButton { display: flex; }
+}
+@media (max-width: 760px) {
+    .container { width: calc(100% - 40px); }
+    .headerInner { width: calc(100% - 32px); }
+    .logo svg { width: 160px; }
+    .footerGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 45px 35px; gap: 32px 16px; }
+    .footerBrand { grid-column: 1 / -1; padding-right: 0; }
+    .footerBrand p { max-width: 290px; }
+    .footerColumn { border-left: 0; padding-left: 0; }
+    .footerColumn h3 { font-size: 15px; }
+    .footerColumn a { font-size: 12px; }
+    .footerBottom { align-items: flex-start; flex-direction: column; gap: 15px; }
+}
+@media (max-width: 380px) { .footerGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) {
+    .theme *, .theme *::before, .theme *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
