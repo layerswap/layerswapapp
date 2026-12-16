@@ -1025,3 +1025,14 @@ for (const exit of ['manual mode', 'widget unmount']) {
     }
   })
 }
+
+test('confirmation keeps a reviewed Starknet Max until the signing cap no longer fits', async () => {
+  const strk = { symbol: 'STRK', decimals: 18 }
+  const confirm = (type, maxFee) => calculatePreset({
+    network: { type, token: strk }, token: strk, balance: { amount: 100 }, limit: 1000,
+    preserveAmount: true, probeAmount: '99.898', estimateGas: async () => ({ token: strk, gas: 0.025, maxFee }),
+  })
+  assert.equal(await confirm('starknet', 0.101), '99.898')
+  assert.ok(Number(await confirm('starknet', 0.103)) < 99.897)
+  assert.ok(Number(await confirm('evm', 0.101)) < 99.898)
+})

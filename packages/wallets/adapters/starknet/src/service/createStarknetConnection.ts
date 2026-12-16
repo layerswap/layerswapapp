@@ -32,6 +32,7 @@ export function createStarknetConnection<Network extends LayerswapNetwork = Laye
             return {
                 connectedWallets: state.connectedWallets,
                 activeWalletAddress: state.activeWalletAddress,
+                activeConnectorId: state.activeConnectorId,
                 connectors: state.connectors,
                 ready: state.ready,
                 networks,

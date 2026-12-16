@@ -1,6 +1,7 @@
 import { NetworkType, LayerswapNetwork, type Wallet } from '@layerswap/widget-types';
 import { TransferProvider, TransferProps } from "@layerswap/widget-types";
 import { toTransferError } from "./toTransferError"
+import { matchesSelectedAccount } from "../service/starknetWalletEvents"
 
 export function createStarknetTransfer(): TransferProvider {
     return {
@@ -13,6 +14,9 @@ export function createStarknetTransfer(): TransferProvider {
 
             if (!wallet?.metadata?.starknetAccount) {
                 throw new Error("Starknet account not found in wallet metadata")
+            }
+            if (!await matchesSelectedAccount(wallet.metadata.starknetAccount, wallet.address)) {
+                throw new Error('The selected Starknet wallet account changed.')
             }
 
             try {

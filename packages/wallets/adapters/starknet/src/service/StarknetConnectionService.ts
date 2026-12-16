@@ -6,6 +6,8 @@ import { name as PROVIDER_NAME, id as PROVIDER_ID } from '../constants'
 import { resolveStarknetWalletIcon } from '../utils'
 import { starknetConnectorManager } from './starknetConnectorManager'
 import { useStarknetStore } from './starknetStore'
+import { isCurrentStarknetAccount, observeWalletProvider, registerWallet, toStarknetChainHex } from './starknetWalletEvents'
+import type { WalletAccount } from 'starknet-rpc'
 
 const connectorsConfigs = [
     {
@@ -45,17 +47,6 @@ const connectorsConfigs = [
     },
 ]
 
-type ResolveStarknetWalletProps = {
-    name: string
-    connector: Connector
-    network: StarknetNetwork | undefined
-    disconnectWallets: () => Promise<void>
-    address: string
-    withdrawalSupportedNetworks: string[]
-    autofillSupportedNetworks?: string[]
-    asSourceSupportedNetworks?: string[]
-}
-
 type StarknetNetwork = {
     id: string
     displayName: string
@@ -84,47 +75,107 @@ function assertSecureRpcUrl(url: string | undefined): asserts url is string {
     }
 }
 
-export async function resolveStarknetWallet(props: ResolveStarknetWalletProps): Promise<Wallet | null> {
-    const { name, connector, network, disconnectWallets, address, withdrawalSupportedNetworks, autofillSupportedNetworks, asSourceSupportedNetworks } = props
+async function disconnectConnector(connector: Connector, address: string): Promise<void> {
+    const store = useStarknetStore.getState()
+    const current = store.connectedWallets.find(w => w.metadata?.connectorId === connector.id)
+    if (current && current.address !== address) return
+
+    store.removeConnector(connector.id)
     try {
-        const walletChain = network?.chainId
-        assertSecureRpcUrl(network?.rpcUrl)
-        const { RpcProvider, WalletAccount } = await import('starknet-rpc')
-        const rpcProvider = await RpcProvider.create({ nodeUrl: network!.rpcUrl })
+        await connector.disconnect()
+    } catch (error) {
+        console.error('[Starknet] Failed to disconnect wallet:', error instanceof Error ? error.message : String(error))
+    }
+}
 
-        const walletProvider = (connector as any).wallet
-        const walletAccount = new WalletAccount({ provider: rpcProvider, walletProvider, address })
+async function connectStarknetWallet(
+    connector: Connector,
+    network: StarknetNetwork,
+    supportedNetworks: string[],
+    restoreAddress?: string,
+): Promise<Wallet | undefined> {
+    let events: ReturnType<typeof observeWalletProvider> | undefined
+    try {
+        assertSecureRpcUrl(network.rpcUrl)
+        const { RpcProvider, WalletAccount, wallet } = await import('starknet-rpc')
+        const rpcProvider = await RpcProvider.create({ nodeUrl: network.rpcUrl, resourceBoundsOverhead: false })
 
-        const accounts = await walletAccount.requestAccounts(true)
-        const account = accounts?.[0]
+        // StarknetKit exposes the extension through a getter on its connectors.
+        const { wallet: walletProvider } = connector as Connector & { wallet: WalletAccount['walletProvider'] }
+        // Events during either read invalidate the snapshot, even before a wallet is in the store.
+        events = observeWalletProvider(walletProvider)
+        events.pending++
+        const revision = events.revision
+        const [account] = await wallet.requestAccounts(walletProvider, true)
+        if (!account || events.revision !== revision) return undefined
+        const expectedChain = restoreAddress && toStarknetChainHex(network.chainId)
+        const restoredChain = expectedChain && await wallet.requestChainId(walletProvider)
+        if (events.revision !== revision) return undefined
+
+        // A manual connection or disconnect may have finished during the silent request.
+        if (starknetConnectorManager.getConnector(connector.id) !== connector) return undefined
+        const store = useStarknetStore.getState()
+        if (restoreAddress && (store.starknetAccounts?.[connector.id] !== restoreAddress
+            || store.connectedWallets.some(w => w.metadata?.connectorId === connector.id))) {
+            return undefined
+        }
+        if (expectedChain && toStarknetChainHex(restoredChain) !== expectedChain) {
+            store.removeConnector(connector.id)
+            return undefined
+        }
 
         const configuredName = connectorsConfigs.find(c => c.id === connector.id)?.name
         const connectorName = configuredName ?? connector.name
 
-        const wallet: Wallet = {
-            id: connectorName,
-            displayName: `${connectorName} - Starknet`,
-            version: getWalletVersion(walletProvider),
-            address: account,
-            addresses: [account],
-            chainId: walletChain || '',
-            icon: walletIconResolver(address, resolveStarknetWalletIcon({ icon: connector.icon })),
-            providerName: name,
-            metadata: {
-                starknetAccount: walletAccount,
-            },
-            isActive: true,
-            withdrawalSupportedNetworks,
-            disconnect: () => disconnectWallets(),
-            networkIcon: network?.icon,
-            autofillSupportedNetworks,
-            asSourceSupportedNetworks,
+        const version = getWalletVersion(walletProvider)
+        const icon = resolveStarknetWalletIcon({ icon: connector.icon })
+
+        // WalletAccount registers permanent listeners in its constructor. The service
+        // owns the extension events so every sender can have a fresh Cairo cache.
+        const requestsOnly: WalletAccount['walletProvider'] = {
+            id: connector.id, name: connectorName, icon: icon ?? '', version: version ?? '',
+            request: walletProvider.request.bind(walletProvider),
+            on() {}, off() {},
+        }
+        function buildWallet(address: string): Wallet {
+            const starknetAccount = new WalletAccount({ provider: rpcProvider, walletProvider: requestsOnly, address })
+            starknetAccount.walletProvider = walletProvider
+            registerWallet(starknetAccount, buildWallet)
+            return {
+                id: connectorName,
+                displayName: `${connectorName} - Starknet`,
+                version,
+                address,
+                addresses: [address],
+                chainId: network.chainId ?? '',
+                icon: walletIconResolver(address, icon),
+                providerName: PROVIDER_NAME,
+                metadata: { connectorId: connector.id, starknetAccount },
+                isActive: true,
+                withdrawalSupportedNetworks: supportedNetworks,
+                disconnect: async () => {
+                    if (isCurrentStarknetAccount(starknetAccount)) {
+                        await disconnectConnector(connector, address)
+                    }
+                },
+                networkIcon: network.icon,
+                autofillSupportedNetworks: supportedNetworks,
+                asSourceSupportedNetworks: supportedNetworks,
+            }
         }
 
-        return wallet
+        // Publish synchronously so listener cleanup never sees a half-connected wallet.
+        const connected = buildWallet(account)
+        store.connectWallet(connected, restoreAddress === undefined)
+        return connected
     } catch (e) {
         console.warn(`Failed to initialize wallet for ${connector.name}:`, e)
-        return null
+        return undefined
+    } finally {
+        if (events) {
+            events.pending--
+            events.cleanup()
+        }
     }
 }
 
@@ -138,22 +189,10 @@ function getWalletVersion(provider: unknown): string | undefined {
     }
 }
 
-function toStarknetChainHex(chainId: string | null | undefined): string | undefined {
-    if (!chainId) return undefined
-    if (chainId.startsWith('0x') || chainId.startsWith('0X')) return chainId.toLowerCase()
-    let hex = ''
-    for (let i = 0; i < chainId.length; i++) {
-        hex += chainId.charCodeAt(i).toString(16).padStart(2, '0')
-    }
-    return `0x${hex}`
-}
-
 export class StarknetConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<never, Network> {
     private _networks: Network[] = []
     private readonly _networksChanged = createNetworkNamesGate()
     private _restoreTimer: number | undefined
-    private _restoringStoredWallets = false
-    private _restoreAttempts = 0
     private readonly _maxRestoreAttempts = 20
 
     setNetworks(networks: Network[]): void {
@@ -180,93 +219,48 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
 
     private connectorIsAvailable(connector: Connector): boolean {
         try {
-            return typeof (connector as any).available !== 'function'
-                || Boolean((connector as any).available())
+            return typeof connector.available !== 'function' || connector.available()
         } catch {
             return false
         }
     }
 
-    private hasPendingStoredWallets(): boolean {
+    private pendingConnectorIds(): string[] {
         const state = useStarknetStore.getState()
-        const connectedAddresses = new Set(state.connectedWallets.map(wallet => wallet.address.toLowerCase()))
-        return Object.values(state.starknetAccounts || {}).some(address =>
-            !connectedAddresses.has(address.toLowerCase()),
-        )
-    }
-
-    /**
-     * Drops persisted Starknet accounts that we've repeatedly failed to
-     * resolve back to a connected wallet (e.g. the user switched accounts in
-     * the wallet, or the stored connector is no longer available). Without
-     * this they would stay "pending" forever and keep the retry loop alive.
-     */
-    private clearStalePendingWallets(): void {
-        const state = useStarknetStore.getState()
-        const connectedAddresses = new Set(state.connectedWallets.map(wallet => wallet.address.toLowerCase()))
-        const stale = Object.values(state.starknetAccounts || {}).filter(
-            address => !connectedAddresses.has(address.toLowerCase()),
-        )
-        for (const address of stale) state.removeAccount(address)
+        const connected = new Set(state.connectedWallets.map(wallet => wallet.metadata?.connectorId))
+        return Object.keys(state.starknetAccounts ?? {}).filter(id => !connected.has(id))
     }
 
     requestStoredWalletHydration(): void {
-        if (typeof window === 'undefined' || this._restoreTimer || this._restoringStoredWallets) return
+        if (typeof window === 'undefined' || this._restoreTimer !== undefined) return
 
-        // Fresh trigger (e.g. networks just changed): allow a new bounded run.
-        this._restoreAttempts = 0
+        let attempts = 0
+        const restore = async () => {
+            // Keep the timer id until the request settles to prevent overlapping runs.
+            const timer = this._restoreTimer
+            await this.hydrateStoredWallets()
+            if (this._restoreTimer !== timer) return
 
-        const attemptHydration = async (): Promise<void> => {
             this._restoreTimer = undefined
-            // Unconditional re-entrancy guard at the top: if a hydration is already
-            // in flight (e.g. a fresh setNetworks() scheduled another run), bail so
-            // we never run two hydrateStoredWallets() concurrently and duplicate entries.
-            if (this._restoringStoredWallets) return
-            if (!this.hasPendingStoredWallets()) {
-                this._restoreAttempts = 0
+            const pending = this.pendingConnectorIds()
+            if (!pending.length) return
+
+            attempts += 1
+            if (attempts >= this._maxRestoreAttempts) {
+                const store = useStarknetStore.getState()
+                for (const id of pending) store.removeConnector(id)
                 return
             }
-
-            if (this.getStarknetNetwork()) {
-                this._restoringStoredWallets = true
-                try {
-                    await this.hydrateStoredWallets()
-                } finally {
-                    this._restoringStoredWallets = false
-                }
-            }
-
-            if (!this.hasPendingStoredWallets()) {
-                this._restoreAttempts = 0
-                return
-            }
-
-            // Still pending after this attempt. Bound the retry so a stale or
-            // unresolvable persisted account can't wake the page every 500ms
-            // for its entire lifetime. After the cap, drop the stale entries.
-            this._restoreAttempts += 1
-            if (this._restoreAttempts >= this._maxRestoreAttempts) {
-                this.clearStalePendingWallets()
-                this._restoreAttempts = 0
-                return
-            }
-
-            this._restoreTimer = window.setTimeout(() => {
-                void attemptHydration()
-            }, 500)
+            this._restoreTimer = window.setTimeout(restore, 500)
         }
-
-        this._restoreTimer = window.setTimeout(() => {
-            void attemptHydration()
-        }, 0)
+        this._restoreTimer = window.setTimeout(restore, 0)
     }
 
     dispose(): void {
-        if (this._restoreTimer) {
+        if (this._restoreTimer !== undefined) {
             window.clearTimeout(this._restoreTimer)
             this._restoreTimer = undefined
         }
-        this._restoringStoredWallets = false
     }
 
     getAvailableConnectors(): InternalConnector[] {
@@ -275,14 +269,7 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
             const config = connectorsConfigs.find(c => c.id === connector.id)
             const displayName = config?.name ?? connector.name
             const realConnector = starknetConnectorManager.getConnector(connector.id)
-            let isInjectedAndAvailable = false
-            try {
-                isInjectedAndAvailable = !!config
-                    && typeof (realConnector as any)?.available === 'function'
-                    && (realConnector as any).available()
-            } catch {
-                isInjectedAndAvailable = false
-            }
+            const isInjectedAndAvailable = config && realConnector && this.connectorIsAvailable(realConnector)
             return {
                 name: displayName,
                 id: connector.id,
@@ -295,17 +282,6 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
         })
     }
 
-    async disconnectWallets(_connectorName?: string, address?: string): Promise<void> {
-        try {
-            await starknetConnectorManager.disconnectAll()
-            if (address) useStarknetStore.getState().removeAccount(address)
-        } catch (e) {
-            // Disconnect is best-effort — log but do not rethrow.
-            const msg = e instanceof Error ? e.message : String(e)
-            console.error(`[Starknet] Failed to disconnect wallet: ${msg}`)
-        }
-    }
-
     async connectWallet({ connector }: { connector: InternalConnector }): Promise<Wallet | undefined> {
         const starknetConnector = starknetConnectorManager.getConnector(connector.id)
         if (!starknetConnector) throw new Error('Connector not found')
@@ -315,89 +291,57 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
         const starknetNetwork = this.getStarknetNetwork()
         if (!starknetNetwork) throw new Error('Starknet network not found')
 
-        const walletChain = `0x${result?.chainId?.toString(16)}`
-        const expectedChain = toStarknetChainHex(String(starknetNetwork.chainId ?? ''))
-        const wrongChain = !!expectedChain && walletChain !== expectedChain
-        const networkDisplayName = starknetNetwork.displayName || starknetNetwork.id
-
-        if (result?.account && wrongChain) {
-            const wallet = (starknetConnector as any)?._wallet || (starknetConnector as any)?.wallet
-            if (wallet?.request) {
-                try {
-                    await wallet.request({
-                        type: 'wallet_switchStarknetChain',
-                        params: { chainId: expectedChain },
-                    })
-                    result = await starknetConnector.connect({})
-                } catch (switchError) {
-                    console.log('Chain switch failed:', switchError)
-                    await this.disconnectWallets(connector?.name, result?.account)
-                    throw new Error(`Failed to switch network. Please switch manually to ${networkDisplayName} in your wallet.`)
+        const expectedChain = toStarknetChainHex(starknetNetwork.chainId)
+        if (result?.account && expectedChain && toStarknetChainHex(result.chainId) !== expectedChain) {
+            const originalAddress = result.account
+            try {
+                await starknetConnector.request({
+                    type: 'wallet_switchStarknetChain',
+                    params: { chainId: expectedChain },
+                })
+                result = await starknetConnector.connect({})
+                if (toStarknetChainHex(result?.chainId) !== expectedChain) {
+                    throw new Error('Wallet stayed on the wrong network')
                 }
-            } else {
-                await this.disconnectWallets(connector?.name, result?.account)
-                throw new Error(`Please switch the network in your wallet to ${networkDisplayName} and connect again.`)
+            } catch {
+                await disconnectConnector(starknetConnector, originalAddress)
+                const name = starknetNetwork.displayName || starknetNetwork.id
+                throw new Error(`Please switch the network in your wallet to ${name} and connect again.`)
             }
         }
 
         if (!result?.account) return undefined
 
-        const store = useStarknetStore.getState()
-        const resolvedWallet = await resolveStarknetWallet({
-            name: PROVIDER_NAME,
-            connector: starknetConnector,
-            network: starknetNetwork,
-            disconnectWallets: () => this.disconnectWallets(starknetConnector.id, result?.account),
-            address: result.account,
-            withdrawalSupportedNetworks: this.getSupportedNetworks(),
-            autofillSupportedNetworks: this.getSupportedNetworks(),
-            asSourceSupportedNetworks: this.getSupportedNetworks(),
-        })
-
-        store.addAccount(starknetConnector.id, result.account)
-        if (resolvedWallet) {
-            store.connectWallet(resolvedWallet)
-            store.setActiveWallet(resolvedWallet.address)
-            return resolvedWallet
+        const connected = await connectStarknetWallet(starknetConnector, starknetNetwork, this.getSupportedNetworks())
+        if (!connected && starknetConnectorManager.getConnector(connector.id) === starknetConnector) {
+            useStarknetStore.getState().addAccount(starknetConnector.id, result.account)
         }
-        return undefined
+        return connected
     }
 
-    async switchAccount(_wallet: Wallet, address: string): Promise<void> {
-        useStarknetStore.getState().setActiveWallet(address)
+    async switchAccount(wallet: Wallet, address: string): Promise<void> {
+        useStarknetStore.getState().setActiveWallet(address, wallet.metadata?.connectorId)
     }
 
     async hydrateStoredWallets(): Promise<void> {
-        const store = useStarknetStore.getState()
-        const starknetAccounts = store.starknetAccounts || {}
-        if (Object.keys(starknetAccounts).length === 0) return
+        const network = this.getStarknetNetwork()
+        if (!network) return
 
-        const starknetNetwork = this.getStarknetNetwork()
-        if (!starknetNetwork) return
-        const connectors = starknetConnectorManager.getConnectors()
-
-        for (const connector of connectors) {
-            const address = starknetAccounts[connector.id]
-            if (!address || !this.connectorIsAvailable(connector)) continue
-            const wallet = await resolveStarknetWallet({
-                name: PROVIDER_NAME,
-                connector,
-                network: starknetNetwork,
-                disconnectWallets: () => starknetConnectorManager.disconnectAll().then(() => useStarknetStore.getState().removeAccount(address)),
-                withdrawalSupportedNetworks: this.getSupportedNetworks(),
-                autofillSupportedNetworks: this.getSupportedNetworks(),
-                asSourceSupportedNetworks: this.getSupportedNetworks(),
-                address,
-            })
-            if (wallet?.address) {
-                useStarknetStore.getState().connectWallet(wallet)
-            }
+        const supportedNetworks = this.getSupportedNetworks()
+        for (const id of this.pendingConnectorIds()) {
+            const connector = starknetConnectorManager.getConnector(id)
+            const address = useStarknetStore.getState().starknetAccounts?.[id]
+            if (!address || !connector || !this.connectorIsAvailable(connector)) continue
+            await connectStarknetWallet(connector, network, supportedNetworks, address)
         }
     }
 
     buildProvider(): WalletConnectionProvider {
-        const { connectedWallets, activeWalletAddress } = useStarknetStore.getState()
-        const activeWallet = connectedWallets.find(wallet => wallet.address === activeWalletAddress)
+        const { connectedWallets, activeWalletAddress, activeConnectorId, ready } = useStarknetStore.getState()
+        const supportedNetworks = this.getSupportedNetworks()
+        const activeWallet = connectedWallets.find(wallet => activeConnectorId
+            ? wallet.metadata?.connectorId === activeConnectorId
+            : wallet.address === activeWalletAddress)
 
         return {
             connectWallet: this.connectWallet.bind(this),
@@ -405,14 +349,14 @@ export class StarknetConnectionService<Network extends LayerswapNetwork = Layers
 
             connectedWallets,
             activeWallet,
-            withdrawalSupportedNetworks: this.getSupportedNetworks(),
-            autofillSupportedNetworks: this.getSupportedNetworks(),
-            asSourceSupportedNetworks: this.getSupportedNetworks(),
+            withdrawalSupportedNetworks: supportedNetworks,
+            autofillSupportedNetworks: supportedNetworks,
+            asSourceSupportedNetworks: supportedNetworks,
             availableConnectors: this.getAvailableConnectors(),
             name: PROVIDER_NAME,
             id: PROVIDER_ID,
             providerIcon: this.getProviderIcon(),
-            ready: useStarknetStore.getState().ready,
+            ready,
         }
     }
 
