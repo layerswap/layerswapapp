@@ -76,7 +76,9 @@ export function SignInForm() {
                     <InputOTPGroup>{[0, 1, 2, 3, 4, 5].map(index => <InputOTPSlot key={index} index={index} />)}</InputOTPGroup>
                 </InputOTP>
             </>}
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <div className="min-h-10">
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            </div>
             <Button type="submit" disabled={busy || sent && code.length !== 6}>{busy ? "Please wait…" : sent ? "Verify and sign in" : "Send verification code"}</Button>
             {sent && <Button type="button" variant="ghost" disabled={busy || started} onClick={() => void request("code")}>{started ? `Resend code (${secondsRemaining}s)` : "Resend code"}</Button>}
             <Button type="button" variant="ghost" disabled={busy} onClick={() => void request("cancel")}>Back to sign-in</Button>
