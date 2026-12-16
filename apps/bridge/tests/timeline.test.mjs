@@ -125,6 +125,7 @@ await build({
         'react-dom',
         'react-dom/*',
         'next/head',
+        'next/web-vitals',
     ],
     banner: {
         js: "import { createRequire as _createRequire } from 'node:module'; const require = _createRequire(import.meta.url);",
