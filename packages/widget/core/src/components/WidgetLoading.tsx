@@ -20,7 +20,9 @@ export const WidgetLoading: FC = () => {
                         <div className="invisible sm:visible absolute inset-0 rounded-[25px] sm:pb-4 bg-gradient-to-t from-secondary-800 to-secondary-300 pointer-events-none" />
                     </>
                 }
-                <div className="layerswap-styles w-full sm:pb-4 z-[1] mx-auto rounded-3xl md:shadow-lg relative bg-gradient-to-b from-secondary-700 to-secondary-700 ">
+                <div className={clsx("layerswap-styles w-full sm:pb-4 z-[1] mx-auto rounded-3xl md:shadow-lg relative bg-gradient-to-b from-secondary-700 to-secondary-700", {
+                    'max-sm:pb-3': !isFooterSticky,
+                })}>
                     <div className="flex h-full content-center items-center justify-center flex-col container mx-auto">
                         <div className="flex h-full flex-col w-wit">
                             <div className="w-full overflow-visible relative text-left">
@@ -88,7 +90,6 @@ export const WidgetLoading: FC = () => {
                                                             !AppSettings.ThemeData?.hidePoweredBy &&
                                                             <PoweredByFooter className={clsx({
                                                                 'mt-3 sm:!mb-0': isFooterSticky,
-                                                                'mb-3 sm:!mb-0': !isFooterSticky,
                                                             })} />
                                                         }
                                                     </div>
