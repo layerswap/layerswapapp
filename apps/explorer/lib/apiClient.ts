@@ -18,7 +18,10 @@ export class ApiClientError extends Error {
 
 const reportedSearches = new Set<string>();
 
-/** SWR repeats a search that has no result yet, so report each outcome once per page load. */
+/**
+ * SWR repeats a search that has no result yet, so report each outcome once per page load.
+ * `first_outcome` marks the one the dashboard counts. Repeating a search later is not counted again.
+ */
 function startSearch(path: string, url: URL) {
     const finish = telemetry.startOperation("swap_search", {
         query_type: queryType(url.pathname.split("/").at(-1)), page: url.searchParams.get("page"),
@@ -26,8 +29,9 @@ function startSearch(path: string, url: URL) {
     return (...[outcome, extra]: Parameters<typeof finish>) => {
         const key = `${outcome} ${path}`;
         if (reportedSearches.has(key)) return;
-        reportedSearches.add(key);
-        finish(outcome, extra);
+        const first_outcome = !reportedSearches.has(path);
+        reportedSearches.add(key).add(path);
+        finish(outcome, { ...extra, first_outcome });
     };
 }
 

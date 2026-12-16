@@ -1,5 +1,5 @@
 import { createId } from './id'
-import { flattenContext, sanitizeValue, serializeConsoleArgs } from './sanitize'
+import { flattenContext, redactUrls, sanitizeValue, serializeConsoleArgs } from './sanitize'
 
 type Signal = 'events' | 'exceptions' | 'logs' | 'measurements'
 type Attributes = Record<string, string>
@@ -15,7 +15,7 @@ export interface TelemetryOptions {
     /** Opt in to the bridge's local browser.jsonl logging during development. */
     localLogging?: boolean
     excludePath?: (pathname: string) => boolean
-    /** Maps a path to its route template, for apps whose paths contain user data. */
+    /** Maps a path to its route template, for apps whose paths contain user data. Also applied to URLs in errors. */
     normalizePath?: (pathname: string) => string
 }
 
@@ -52,6 +52,10 @@ export function createTelemetry(options: TelemetryOptions) {
 
     function pagePath(): string {
         return options.normalizePath?.(window.location.pathname) ?? window.location.pathname
+    }
+
+    function cleanText(text: string): string {
+        return options.normalizePath ? redactUrls(text, window.location.origin, options.normalizePath) : text
     }
 
     function initTelemetry(): boolean {
@@ -181,7 +185,10 @@ export function createTelemetry(options: TelemetryOptions) {
             const now = Date.now()
             if (DEDUPE_EXCEPTIONS && lastException?.key === key && now - lastException.at < DEDUPE_WINDOW_MS) return true
             lastException = { key, at: now }
-            return enqueue('exceptions', { type: name, value: message, stack, context: context && flattenContext(context) })
+            return enqueue('exceptions', {
+                type: name, value: cleanText(message), stack: stack && cleanText(stack),
+                context: context && Object.fromEntries(Object.entries(flattenContext(context)).map(([field, value]) => [field, cleanText(value)])),
+            })
         }
         catch { return false }
     }
@@ -197,6 +204,8 @@ export function createTelemetry(options: TelemetryOptions) {
 
     /** Reports only completion, with the fields `widget_operation` uses. Later calls are ignored. */
     function startOperation(operation: string, attributes?: Record<string, unknown>) {
+        // From the URL: a new page's first requests start before its view is set.
+        const route = typeof window === 'undefined' ? undefined : pagePath()
         const started = performance.now()
         let finished = false
         return (outcome: OperationOutcome, extra?: Record<string, unknown>): void => {
@@ -204,7 +213,7 @@ export function createTelemetry(options: TelemetryOptions) {
             finished = true
             captureEvent('app_operation', {
                 ...attributes, ...extra, operation, operation_id: createId(), outcome,
-                duration_ms: Math.round(performance.now() - started), route: view || pagePath(),
+                duration_ms: Math.round(performance.now() - started), route,
             })
         }
     }

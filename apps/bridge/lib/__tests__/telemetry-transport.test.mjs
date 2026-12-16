@@ -19,8 +19,9 @@ function compile(name) {
     }).outputFiles[0].text
 }
 const compiled = compile('../telemetry.ts')
+const explorer = compile('../../../explorer/lib/telemetry.ts')
 
-function browser({ env, pathname = '/app', storage = new Map() }) {
+function browser({ env, pathname = '/app', storage = new Map(), source = compiled }) {
     const listeners = new Map()
     const requests = []
     // Event path order: window capture, document capture, document bubble, window bubble.
@@ -33,14 +34,14 @@ function browser({ env, pathname = '/app', storage = new Map() }) {
     }
     const document = { visibilityState: 'visible', addEventListener: listen(1, 2) }
     const window = {
-        location: { pathname },
+        location: { pathname, origin: 'https://layerswap.io' },
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
         console: { error() {}, debug() {}, log() {}, info() {}, warn() {} },
         addEventListener: listen(0, 3),
     }
     const module = { exports: {} }
-    vm.runInNewContext(compiled, {
-        module, require, Error, TextEncoder, performance, clearTimeout() {}, setTimeout: () => 1, window,
+    vm.runInNewContext(source, {
+        module, require, Error, TextEncoder, URL, performance, clearTimeout() {}, setTimeout: () => 1, window,
         document,
         process: { env },
         fetch: async (url, { body, keepalive }) => requests.push({ url, body: JSON.parse(body), keepalive }),
@@ -136,10 +137,37 @@ test('text logged beside an error is kept and redacted', () => {
     assert.equal('console_message' in alone.context, false)
 })
 
-test('an operation is reported once with its outcome, duration and route', () => {
-    const { telemetry, dispatch, requests } = browser({ env: axiomEnv })
-    telemetry.setTelemetryView('/[searchParam]')
+test('searched values in URLs are removed from every part of an exception', () => {
+    const { telemetry, window, dispatch, requests } = browser({ env: axiomEnv, source: explorer })
+    telemetry.initTelemetry()
+    const error = new TypeError('Cannot open /0xsearched?tab=0xsearched or https://api.layerswap.io/api/v2/explorer/0xsearched?page=1 // //api.layerswap.io/explorer/0xsearched?tab=0xsearched#0xsearched')
+    error.stack = [
+        'TypeError: failed',
+        '    at open (https://layerswap.io/_next/static/chunks/app/page-1f.js?dpl=abc:1:2345)',
+        '    at https://plausible.io/js/script.js:3:7',
+        '    at https://layerswap.io/0xsearched:12:5',
+    ].join('\n')
+    window.console.error('Failed to fetch RSC payload for https://layerswap.io/0xsearched#0xsearched. Falling back to browser navigation.', error, { href: "/it's 0xsearched".replace(' ', '%20') })
+    dispatch('pagehide')
+
+    const [exception] = requests[0].body.exceptions
+    assert.equal(exception.value, 'Cannot open /[searchParam] or https://api.layerswap.io/[path] // https://api.layerswap.io/[path]')
+    assert.deepEqual(exception.stack.split('\n').slice(1), [
+        '    at open (https://layerswap.io/_next/static/chunks/app/page-1f.js:1:2345)',
+        '    at https://plausible.io/js/script.js:3:7',
+        '    at https://layerswap.io/[searchParam]',
+    ])
+    assert.equal(exception.context.console_message, 'Failed to fetch RSC payload for https://layerswap.io/[searchParam]. Falling back to browser navigation. {"href":"/[searchParam]"}')
+    assert.doesNotMatch(JSON.stringify(requests), /0xsearched/)
+})
+
+test('an operation is reported once with its outcome, duration and the route it started on', () => {
+    const { telemetry, window, dispatch, requests } = browser({ env: axiomEnv, source: explorer, pathname: '/0x1' })
+    // The URL has changed, but the new page has not set its view yet.
+    telemetry.setTelemetryView('/')
     const finish = telemetry.startOperation('search', { query_type: 'address' })
+    window.location.pathname = '/analytics'
+    telemetry.setTelemetryView('/analytics')
     finish('failed', { http_status: 500 })
     finish('succeeded')
     dispatch('pagehide')

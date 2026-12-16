@@ -118,3 +118,27 @@ test('Web Vitals keep the web-vitals type and lowercase keys existing queries us
     report({ name: 'LCP', value: 2500 })
     assert.deepEqual(measurements, [['lcp', 2500, 'web-vitals']])
 })
+
+test('a navigation key restarts the page view and is never sent', () => {
+    const effects = []
+    const records = []
+    const exports = {}
+    const target = { addEventListener() {}, removeEventListener() {} }
+    vm.runInNewContext(compiled, {
+        exports, performance, queueMicrotask: fn => fn(), clearInterval() {},
+        window: { ...target, setInterval: () => 1 },
+        document: { ...target, visibilityState: 'hidden', hasFocus: () => false },
+        require: name => ({
+            react: { useCallback: fn => fn, useEffect: (effect, deps) => effects.push({ effect, deps }) },
+            'next/web-vitals': { useReportWebVitals() {} },
+            './engagement': { createEngagementClock },
+            './id': { createId },
+        })[name],
+    })
+    const telemetry = { setTelemetryView() {}, captureEvent: (_name, attributes) => records.push(attributes) }
+    for (const navigationKey of ['/0x1', '/0x2']) exports.TelemetryExperience({ telemetry, route: '/[searchParam]', navigationKey })
+    assert.notDeepEqual([...effects[0].deps], [...effects[1].deps])
+    for (const { effect } of effects) effect()()
+    assert.notEqual(records[0].page_view_id, records[1].page_view_id)
+    assert.doesNotMatch(JSON.stringify(records), /0x/)
+})

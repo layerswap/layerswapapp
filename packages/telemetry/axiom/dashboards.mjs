@@ -14,8 +14,9 @@ const base = `extend type=${col('type')}, name=${col('name')}, session=${col('se
 const operations = "where name == 'app_operation'"
 const operationStats = "calls=count(), failed=countif(outcome == 'failed'), ['failed %']=round(100.0 * countif(outcome == 'failed') / count(), 1), ['p50 ms']=percentile(ms, 50), ['p95 ms']=percentile(ms, 95)"
 
-// "Load more" requests further pages of the same search.
-const searches = `${operations} | where operation == 'swap_search' and tostring(payload.attributes.page) == '1'`
+// First observed outcome of each unique search per page load. Retries and "Load more" pages are left out,
+// and so are records from before `first_outcome` existed.
+const searches = `${operations} | where operation == 'swap_search' and tostring(payload.attributes.page) == '1' and tostring(payload.attributes.first_outcome) == 'true'`
 
 const overview = [
     ['Sessions', 'Statistic', 'summarize dcount(session)'],
@@ -57,8 +58,8 @@ const dashboards = [
     },
     {
         uid: 'layerswap-explorer', name: 'Explorer', dataset: 'layerswap-explorer-prod', panels: [
-            ['Searches by input', 'Table', `${searches} | summarize searches=count(), ['no results %']=round(100.0 * countif(outcome == 'empty') / count(), 1), failed=countif(outcome == 'failed'), ['p95 ms']=percentile(ms, 95) by input=${col('query_type')}`],
-            ['Searches by outcome', 'TimeSeries', `${searches} | summarize count() by bin_auto(_time), outcome`],
+            ['First search outcome by input', 'Table', `${searches} | summarize searches=count(), ['no results %']=round(100.0 * countif(outcome == 'empty') / count(), 1), failed=countif(outcome == 'failed'), ['p95 ms']=percentile(ms, 95) by input=${col('query_type')}`],
+            ['First search outcomes over time', 'TimeSeries', `${searches} | summarize count() by bin_auto(_time), outcome`],
             ['Analytics by period', 'Table', `${operations} | where operation == 'analytics' | summarize ${operationStats} by period=${col('period')}`],
             ['Submitted searches', 'Statistic', "where action == 'search_submitted' | summarize count()"],
         ],

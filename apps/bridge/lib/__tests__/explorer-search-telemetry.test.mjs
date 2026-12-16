@@ -9,7 +9,7 @@ const compiled = buildSync({
     bundle: true, platform: 'node', packages: 'external', external: ['./apiVersion', './telemetry'], write: false,
 }).outputFiles[0].text
 
-test('retries of one search report each outcome once', async () => {
+test('retries of one search report each outcome once and mark the first', async () => {
     const reported = []
     const loaded = { exports: {} }
     let respond
@@ -20,7 +20,7 @@ test('retries of one search report each outcome once', async () => {
             './apiVersion': { apiKey: 'key', explorerVersion: 'mainnet' },
             './telemetry': {
                 queryType: () => 'hash',
-                telemetry: { startOperation: (_operation, { page }) => outcome => reported.push(`${outcome} page ${page}`) },
+                telemetry: { startOperation: (_operation, { page }) => (outcome, { first_outcome }) => reported.push(`${outcome} page ${page}${first_outcome ? ' first' : ''}`) },
             },
         })[name],
     })
@@ -37,5 +37,30 @@ test('retries of one search report each outcome once', async () => {
     await search()
     respond = noMatch
     await search(2)
-    assert.deepEqual(reported, ['empty page 1', 'failed page 1', 'succeeded page 1', 'empty page 2'])
+    assert.deepEqual(reported, ['empty page 1 first', 'failed page 1', 'succeeded page 1', 'empty page 2 first'])
+})
+
+test('each search result is its own page view under the shared route template', () => {
+    const component = buildSync({
+        entryPoints: [fileURLToPath(new URL('../../../explorer/components/Telemetry.tsx', import.meta.url))],
+        bundle: true, platform: 'node', packages: 'external', external: ['@/lib/telemetry'], jsx: 'automatic', write: false,
+    }).outputFiles[0].text
+    const loaded = { exports: {} }
+    let pathname
+    vm.runInNewContext(component, {
+        module: loaded,
+        require: name => ({
+            'react/jsx-runtime': { jsx: (_type, props) => props },
+            'next/navigation': { usePathname: () => pathname },
+            '@layerswap/telemetry/react': {},
+            '@/lib/telemetry': { explorerRoute: () => '/[searchParam]' },
+        })[name],
+    })
+    const keys = ['/0x1', '/0x2'].map(path => {
+        pathname = path
+        const { route, navigationKey } = loaded.exports.default()
+        assert.equal(route, '/[searchParam]')
+        return navigationKey
+    })
+    assert.notEqual(keys[0], keys[1])
 })

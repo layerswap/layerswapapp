@@ -115,6 +115,34 @@ function redactSensitiveText(value: string): string {
         )
 }
 
+const ABSOLUTE_URL = /\b(?:https?|wss?):\/\/[^\s"<>`]+/gi
+const RELATIVE_URL = /(^|[\s"'`(=,])(\/+[^\s"<>`/][^\s"<>`]*)/g
+
+/**
+ * Reduces URLs inside free text to what is safe to report. Pages of this app become their route
+ * template, script and style URLs keep their path and position, and other URLs keep only their origin.
+ */
+export function redactUrls(text: string, origin: string, normalizePath: (pathname: string) => string): string {
+    const redact = (match: string): string => {
+        const tail = /[).,;:']*$/.exec(match)![0]
+        const link = match.slice(0, match.length - tail.length)
+        const position = /(?::\d+){1,2}$/.exec(link)?.[0] ?? ''
+        try {
+            const prefix = (url: URL) => /^\/(?!\/)/.test(link) ? '' : url.origin
+            const file = new URL(link.slice(0, link.length - position.length), origin)
+            if (/\.(?:m?js|css)$/.test(file.pathname) && (file.origin !== origin || file.pathname.includes('/_next/'))) {
+                return `${prefix(file)}${file.pathname}${position}${tail}`
+            }
+            const url = new URL(link, origin)
+            return `${prefix(url)}${url.origin === origin ? normalizePath(url.pathname) : '/[path]'}${tail}`
+        }
+        catch { return `[url]${tail}` }
+    }
+    return text
+        .replace(ABSOLUTE_URL, redact)
+        .replace(RELATIVE_URL, (_match, before: string, path: string) => before + redact(path))
+}
+
 /**
  * Console arguments are redacted as structured values before they are flattened into a single message.
  */

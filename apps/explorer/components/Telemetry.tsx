@@ -5,5 +5,6 @@ import { usePathname } from "next/navigation";
 import { explorerRoute, telemetry } from "@/lib/telemetry";
 
 export default function Telemetry() {
-    return <TelemetryExperience telemetry={telemetry} route={explorerRoute(usePathname() ?? "/")} />
+    const pathname = usePathname() ?? "/";
+    return <TelemetryExperience telemetry={telemetry} route={explorerRoute(pathname)} navigationKey={pathname} />
 }

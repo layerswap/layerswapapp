@@ -8,10 +8,12 @@ interface Props {
     telemetry: Pick<Telemetry, 'captureEvent' | 'captureMeasurement' | 'setTelemetryView'>
     /** Route template, for example `/swap/[swapId]`. */
     route: string
+    /** Starts a new page view when it changes on the same route. Never sent. */
+    navigationKey?: string
 }
 
 /** Page views, active time and Web Vitals. Mount once, above the pages. Renders no UI. */
-export function TelemetryExperience({ telemetry, route }: Props) {
+export function TelemetryExperience({ telemetry, route, navigationKey }: Props) {
     // The hook subscribes again whenever the callback identity changes.
     useReportWebVitals(useCallback(({ name, value }: { name: string; value: number }) => {
         telemetry.captureMeasurement(name.toLowerCase(), value, 'web-vitals')
@@ -58,6 +60,6 @@ export function TelemetryExperience({ telemetry, route }: Props) {
             window.removeEventListener('pageshow', visibility)
             for (const name of ['pointerdown', 'keydown', 'scroll']) document.removeEventListener(name, activity, true)
         }
-    }, [telemetry, route])
+    }, [telemetry, route, navigationKey])
     return null
 }

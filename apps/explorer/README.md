@@ -29,4 +29,9 @@ Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
 
 The production dataset is `layerswap-explorer-prod`. This app records browser errors, Web Vitals, page
 views, active time, API requests with their outcome and duration, and submitted
-searches. It records the type of a search, never the value.
+searches. It records the type of a search, never the value. URLs in error text are
+reduced to their route template.
+
+The dashboard's search panels count the first observed outcome of each unique search
+per page load. Retries do not count, and neither does repeating a search (A, B, then A)
+without reloading; "Submitted searches" counts every submission.

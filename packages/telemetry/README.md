@@ -31,6 +31,12 @@ shares with bridge.
 | `app_interaction` | clicks on `data-telemetry-action="…"`, or `captureInteraction` |
 
 Pass `normalizePath` when paths contain user data, so only the route template is sent.
+Return a placeholder such as `/[path]` for paths it does not recognize.
+It also applies to URLs inside error messages, stacks and console text: this app's pages
+become their template, scripts and styles keep their path and line numbers, and other
+URLs keep only their origin. Query strings and fragments are dropped from all of them.
+Pass `navigationKey` to `TelemetryExperience` when different pages share one template.
+An operation's `route` is the page where it started.
 Never put emails, keys, searched values or addresses in attributes.
 
 ## Streams and dashboards

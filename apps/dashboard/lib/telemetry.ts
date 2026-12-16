@@ -3,11 +3,15 @@ import { SessionExpiredError } from './Errors/SessionExpiredError'
 
 const basePath = process.env.NEXT_PUBLIC_APP_BASE_PATH || ''
 
-/** Organization and app names are part of the path, so report the route template. */
+const staticRoutes = new Set(['/', '/404', '/auth', '/chat', '/claim', '/earnings', '/organizations', '/organizations/list'])
+const appPages = ['settings', 'webhooks', 'widget']
+
+/** Organization and app names are part of the path, so report the route template, or `/[path]` for a path it does not know. */
 export function dashboardRoute(pathname: string): string {
     const path = (basePath && pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname).replace(/\/$/, '') || '/'
+    if (staticRoutes.has(path)) return path
     const [, root, organization, app, ...rest] = path.split('/')
-    if (root !== 'organizations' || !organization || organization === 'list') return path
+    if (root !== 'organizations' || !organization || rest.length > 1 || (rest[0] && !appPages.includes(rest[0]))) return '/[path]'
     return ['/organizations/[organization]', app && (app === 'settings' ? app : '[app]'), ...rest].filter(Boolean).join('/')
 }
 
