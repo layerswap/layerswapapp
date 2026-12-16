@@ -42,6 +42,8 @@ export const APP_QUERY_ATTRIBUTES = [
 interface CollectorOptions {
     queryAttributes?: readonly string[]
     allowTraces?: boolean
+    /** Largest body sent to Axiom for one request. Metadata is copied onto every record. */
+    maxOutputBytes?: number
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -53,6 +55,7 @@ function queryString(value: unknown): string | undefined {
 }
 
 export function createAxiomHandler(options: CollectorOptions = {}) {
+    const maxOutputBytes = options.maxOutputBytes ?? MAX_BATCH_BYTES
     return async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
         res.setHeader('Cache-Control', 'no-store')
         if (req.method !== 'POST') {
@@ -127,7 +130,7 @@ export function createAxiomHandler(options: CollectorOptions = {}) {
                 payload_json: JSON.stringify(payload), meta_json: metaJson,
             })
             outputBytes += Buffer.byteLength(record, 'utf8') + 1
-            if (outputBytes > MAX_BATCH_BYTES) return false
+            if (outputBytes > maxOutputBytes) return false
             records.push(record)
             return true
         }

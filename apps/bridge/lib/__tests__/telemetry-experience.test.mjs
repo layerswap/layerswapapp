@@ -98,3 +98,23 @@ test('final engagement is queued before the browser telemetry flush registered a
     cleanup()
     assert.equal(document.count('visibilitychange'), 1)
 })
+
+test('Web Vitals keep the web-vitals type and lowercase keys existing queries use', () => {
+    const measurements = []
+    const exports = {}
+    let report
+    vm.runInNewContext(compiled, {
+        exports,
+        require: name => ({
+            react: { useCallback: fn => fn, useEffect() {} },
+            'next/web-vitals': { useReportWebVitals: fn => { report = fn } },
+            './engagement': { createEngagementClock },
+            './id': { createId },
+        })[name],
+    })
+    exports.TelemetryExperience({ route: '/swap', telemetry: {
+        captureMeasurement: (...args) => measurements.push(args),
+    } })
+    report({ name: 'LCP', value: 2500 })
+    assert.deepEqual(measurements, [['lcp', 2500, 'web-vitals']])
+})

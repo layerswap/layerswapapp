@@ -11,6 +11,8 @@ All four apps use the same Pages API handler. Explorer keeps its App Router UI
 and uses `pages/api/axiom.ts` for telemetry, so no custom router adapter is needed.
 The handler retains bridge's metadata format, validation, batch limits, and
 Axiom forwarding. App-specific query fields remain in the app's configuration.
+Landing, dashboard and explorer accept 64 KB per request and forward at most 1 MB;
+bridge keeps 5 MB for both because it also accepts traces and older clients.
 Explorer explicitly preserves its existing non-strict null checking because Next
 otherwise enables it automatically when App Router and Pages API routes coexist.
 Landing forwards widget errors while preserving its existing logger, skipping

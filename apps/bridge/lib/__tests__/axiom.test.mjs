@@ -5,14 +5,15 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { buildSync } from 'esbuild'
 
-const compiled = buildSync({
-    entryPoints: [fileURLToPath(new URL('../../pages/api/axiom.ts', import.meta.url))],
+const compile = route => buildSync({
+    entryPoints: [fileURLToPath(new URL(route, import.meta.url))],
     bundle: true, platform: 'node', packages: 'external', write: false,
     alias: { '@layerswap/telemetry/server': fileURLToPath(new URL('../../../../packages/telemetry/src/server.ts', import.meta.url)) },
 }).outputFiles[0].text
-function harness(fetch, env = {}) {
+const compiled = compile('../../pages/api/axiom.ts')
+function harness(fetch, env = {}, source = compiled) {
     const module = { exports: {} }
-    vm.runInNewContext(compiled, { module, require: createRequire(import.meta.url), URL, AbortSignal, console: { error() {} },
+    vm.runInNewContext(source, { module, require: createRequire(import.meta.url), URL, AbortSignal, console: { error() {} },
         process: { env: { AXIOM_TOKEN: 'secret', AXIOM_DATASET: 'frontend', ...env } }, fetch })
     return async (body, overrides = {}) => {
         const res = { setHeader() {}, status(code) { this.statusCode = code; return this }, end() {}, json(body) { this.body = body } }
@@ -175,3 +176,24 @@ test('browser same-origin telemetry survives a reverse proxy host rewrite', asyn
     assert.equal((await post(batch, { headers: { ...headers, 'sec-fetch-site': 'same-site' } })).statusCode, 403)
     assert.equal((await post(batch, { headers: { ...headers, 'sec-fetch-site': undefined } })).statusCode, 403)
 })
+
+for (const [app, route] of [
+    ['landing', '../../../landing/src/pages/api/axiom.ts'],
+    ['dashboard', '../../../dashboard/pages/api/axiom.ts'],
+    ['explorer', '../../../explorer/pages/api/axiom.ts'],
+]) {
+    test(`${app} accepts a full client batch but not metadata repeated past the output limit`, async () => {
+        const forwarded = []
+        const post = harness(async (_url, options) => {
+            const records = JSON.parse(options.body)
+            forwarded.push(records.length)
+            return Response.json({ ingested: records.length, failed: 0 })
+        }, {}, compile(route))
+        const measurement = { type: 'web-vitals', values: { cls: 0.1 }, timestamp: '2026-10-26T12:00:00Z' }
+        const full = Math.floor(48 * 1024 / (JSON.stringify(measurement).length + 1))
+
+        assert.equal((await post({ ...batch, events: undefined, measurements: Array(full).fill(measurement) })).statusCode, 204)
+        assert.equal((await post({ meta: { padding: 'a'.repeat(60 * 1024) }, events: Array(20).fill({}) })).statusCode, 413)
+        assert.deepEqual(forwarded, [full])
+    })
+}

@@ -62,7 +62,7 @@ test('Axiom batches keep event-time context, preserve session identity and redac
     telemetry.captureEvent('swap_lifecycle', { step: 'swap_created', api_key: 'sample-secret' })
     telemetry.setSwapContext({ swap_id: 'swap-b' })
     dispatch('error', { error: new Error('Bearer sample-secret') })
-    telemetry.captureMeasurement('LCP', 300, 'web-vital')
+    telemetry.captureMeasurement('lcp', 300, 'web-vitals')
     dispatch('pagehide')
 
     assert.equal(requests.length, 2)
@@ -76,7 +76,8 @@ test('Axiom batches keep event-time context, preserve session identity and redac
     assert.equal(second.meta.session.attributes.journey_id, undefined)
     assert.equal(first.meta.session.id, second.meta.session.id)
     assert.equal(second.exceptions[0].value, 'Bearer [REDACTED]')
-    assert.equal(second.measurements[0].values.LCP, 300)
+    assert.equal(second.measurements[0].type, 'web-vitals')
+    assert.equal(second.measurements[0].values.lcp, 300)
     assert.doesNotMatch(JSON.stringify(requests), /sample-secret/)
 
     const reloaded = browser({ env, storage })
