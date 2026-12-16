@@ -7,19 +7,19 @@ catalog:
   '@tanstack/react-query': 5.90.11
   '@types/react': 19.2.3
   '@types/react-dom': 19.2.3
-  '@wagmi/connectors': 5.7.7
-  '@wagmi/core': 2.16.4
-  '@walletconnect/ethereum-provider': 2.21.8
-  '@walletconnect/universal-provider': 2.21.8
-  '@walletconnect/types': 2.21.8
-  '@walletconnect/utils': 2.21.8
+  '@wagmi/connectors': 6.2.0
+  '@wagmi/core': 2.22.1
+  '@walletconnect/ethereum-provider': 2.26.1
+  '@walletconnect/universal-provider': 2.26.1
+  '@walletconnect/types': 2.26.1
+  '@walletconnect/utils': 2.26.1
   axios: 1.20.0
   react: 19.2.3
   react-dom: 19.2.3
-  rimraf: ^5.0.0
+  rimraf: ^6.1.4
   swr: ^2.2.5
   viem: ^2.31.0
-  wagmi: 2.14.11
+  wagmi: 2.19.5
   zustand: ^4.5.7
   starknet: ^8.5.2
 

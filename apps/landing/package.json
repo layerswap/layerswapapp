@@ -30,7 +30,7 @@
     "lodash.isequal": "4.5.0",
     "lucide-react": "0.373.0",
     "motion": "^10.16.4",
-    "next": "15.5.9",
+    "next": "15.5.29",
     "posthog-js": "1.299.0",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -50,7 +50,7 @@
     "@types/styled-components": "^5.1.26",
     "autoprefixer": "10.4.22",
     "eslint": "8.57.1",
-    "eslint-config-next": "15.5.9",
+    "eslint-config-next": "15.5.29",
     "postcss": "^8.4.21",
     "tailwindcss": "4.1.17",
     "typescript": "5.0.4"

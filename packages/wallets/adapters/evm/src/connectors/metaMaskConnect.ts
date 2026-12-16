@@ -54,7 +54,11 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
             name: 'MetaMask',
             type: 'metaMask',
             rdns: ['io.metamask', 'io.metamask.mobile'],
-            async connect({ chainId, isReconnecting }: { chainId?: number; isReconnecting?: boolean } = {}) {
+            async connect({ chainId, isReconnecting, withCapabilities }: {
+                chainId?: number
+                isReconnecting?: boolean
+                withCapabilities?: boolean
+            } = {}) {
                 if (chainId && !config.chains.some(chain => chain.id === chainId)) throw new ChainNotConfiguredError()
                 const client = await getClient()
                 let accounts = client.accounts.map(address => getAddress(address))
@@ -67,7 +71,17 @@ export function metaMaskConnect(parameters: MetaMaskConnectParameters) {
                 }
                 if (!accounts.length) throw new Error('MetaMask session is no longer connected')
                 if (chainId && await connector.getChainId() !== chainId) await connector.switchChain({ chainId })
-                return { accounts, chainId: await connector.getChainId() }
+                // Connect EVM returns addresses without capabilities. Match Wagmi's
+                // requested shape without advertising unsupported capabilities.
+                const connectedAccounts = withCapabilities
+                    ? accounts.map(address => ({ address, capabilities: {} }))
+                    : accounts
+                return {
+                    // Match Wagmi's connector implementation pattern for its
+                    // conditional account return type (verified for both modes).
+                    accounts: connectedAccounts as never,
+                    chainId: await connector.getChainId(),
+                }
             },
             async disconnect() {
                 // Wagmi can call disconnect before the first connect. Do not load the SDK

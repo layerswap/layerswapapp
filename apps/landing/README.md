@@ -22,8 +22,10 @@ Copy the existing deployment values when moving hosting to this workspace.
 
 Dependencies use the root catalog, install settings, and `pnpm-lock.yaml`.
 The host keeps the shared React 19 catalog. Non-catalog application dependencies
-are pinned to the standalone landing lockfile versions except Framer Motion and
-Radix Select. Framer Motion 12.34.5 matches the shared UI kit and widget core and
+are pinned to the standalone landing lockfile versions except Framer Motion,
+Radix Select, and Next.js. Next.js and its ESLint configuration use the patched
+15.5.29 release shared by the workspace's Next 15 apps.
+Framer Motion 12.34.5 matches the shared UI kit and widget core and
 supports React 19 directly. Radix Select uses the existing workspace version
 2.2.6: version 1.2.2 emits removed-ref API errors when opened with React 19.
 

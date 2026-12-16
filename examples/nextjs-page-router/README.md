@@ -6,7 +6,7 @@ This example demonstrates how to integrate the [Layerswap Widget](https://github
 
 ### Prerequisites
 
-- Node.js >= 22.12.0
+- Node.js 24.22.1 or later in the 24.x release line
 - Yarn 1.22.22 or later
 
 ### Installation
