@@ -62,7 +62,6 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@/context/asyncModal': { useAsyncModal: () => ({}) },
   '@/context/settings': { useInitialSettings: () => ({}) },
   '@/context/swap': { useSwapDataState: () => state, useSwapDataUpdate: () => ({
-    mutateSwap: async () => { state.swapRetries++; await state.refreshSwap?.() },
     mutateDepositActions: async () => { state.retries++; if (state.mutate) return state.mutate(); await state.refresh?.() },
     createSwap: async values => { state.replacements.push(values); return { swap: { id: 'replacement' } } },
     setSwapId(id) { state.swapId = id },
@@ -75,8 +74,7 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@layerswap/utils/react': { useCopyClipboard: () => [false, () => { state.copies++ }] },
   '@layerswap/ui-kit/internal': { CopyButton: empty, ExtendedAddress: empty },
   '../Form/FeeDetails': { default: empty },
-  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, depositAmount, sourceSelector, amountCopy, qr, loading }) => {
-    state.loading = loading
+  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, depositAmount, sourceSelector, amountCopy, qr }) => {
     state.depositAmount = depositAmount
     state.amountToCopy = amountCopy?.props?.toCopy
     state.qrAddress = qr?.props?.depositAddress
@@ -107,9 +105,6 @@ beforeEach(() => {
   state.decline = false
   state.swapId = 'manual-swap'
   state.swapDetails = { ...swapBasicData, id: state.swapId }
-  state.swapDetailsError = undefined
-  state.swapRetries = 0
-  state.refreshSwap = undefined
   Object.assign(state, { actions: undefined, depositActionsError: undefined, active: true, retries: 0, copies: 0, refresh: undefined, mutate: undefined, retryAction: undefined, realSWR: false })
   events.length = 0
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
@@ -181,84 +176,6 @@ test('manual instructions do not render or offer to copy the requested amount wi
   }))
   assert.doesNotMatch(instructions(undefined), /987\.654|Copy amount|Choose network/)
   assert.match(instructions('1'), /Choose network/)
-})
-
-for (const first of ['action', 'details']) {
-  test(`exchange network change waits for matching instructions when ${first} arrives first`, async () => {
-    const oldDecimals = first === 'action' ? 6 : 18
-    const oldToken = { symbol: 'USDT', decimals: oldDecimals }
-    const token = { symbol: 'USDT', decimals: oldDecimals === 6 ? 18 : 6 }
-    const network = { name: 'new-network', type: 'evm' }
-    state.swapDetails.source_token = oldToken
-    state.swapDetails.source_exchange = { name: 'exchange' }
-    state.actions = [{ type: 'manual_transfer', to_address: 'old-address', amount_in_base_units: String(10n ** BigInt(oldDecimals)) }]
-    await render()
-    await act(async () => state.selectSource(network, token))
-    assert.equal(state.replacements[0].amount, '1')
-    assert.equal(state.swapId, 'replacement')
-
-    const details = { ...state.swapDetails, id: state.swapId, source_network: network, source_token: token }
-    const action = { type: 'manual_transfer', to_address: 'new-address', network, amount_in_base_units: String(10n ** BigInt(token.decimals)) }
-    state.actions = first === 'action' ? [action] : undefined
-    state.swapDetails = first === 'details' ? details : undefined
-    await render()
-    assert.equal(state.loading, true)
-    assert.equal(state.depositAmount, undefined)
-    assert.equal(state.amountToCopy, undefined)
-    assert.doesNotMatch(container.textContent, /new-address|old-address/)
-    assert.equal(container.querySelector('button').disabled, true)
-
-    state.swapDetails = details
-    state.actions = [action]
-    await render()
-    assert.equal(state.loading, false)
-    assert.equal(state.amountToCopy, '1')
-    assert.match(container.textContent, /new-address/)
-  })
-}
-
-test('retrying a failed replacement fetch keeps its address hidden until matching details arrive', async () => {
-  const network = { name: 'replacement-network' }
-  const token = { symbol: 'ETH', decimals: 6 }
-  state.actions = [{ type: 'manual_transfer', to_address: 'old-address', amount_in_base_units: '1000000000000000000' }]
-  await render()
-  await act(async () => state.selectSource(network, token))
-  state.swapDetails = undefined
-  state.swapDetailsError = 'Could not load swap details'
-  state.actions = [{ type: 'manual_transfer', network, token, to_address: 'new-address', amount_in_base_units: '1000000' }]
-  await render()
-  assert.match(container.querySelector('[role="alert"]').textContent, /Could not load swap details/)
-  assert.equal(container.querySelector('button').textContent, 'Retry')
-  assert.doesNotMatch(container.textContent, /new-address|old-address/)
-  assert.equal(events.at(-1).reasonCode, 'swap_error')
-
-  const pending = Promise.withResolvers()
-  state.refreshSwap = () => pending.promise
-  const retry = state.retryAction
-  let request
-  await act(async () => {
-    request = retry()
-    await retry()
-  })
-  assert.equal(state.swapRetries, 1)
-  assert.equal(container.querySelector('button').disabled, true)
-  assert.doesNotMatch(container.textContent, /new-address|old-address/)
-  await act(async () => { pending.resolve(); await request })
-  assert.equal(container.querySelector('button').disabled, false)
-
-  state.refreshSwap = () => {
-    state.swapDetailsError = undefined
-    state.swapDetails = { ...swapBasicData, id: state.swapId, source_network: network, source_token: token }
-  }
-  await act(async () => state.retryAction())
-  await render()
-  assert.equal(state.swapId, 'replacement')
-  assert.equal(state.replacements.length, 1)
-  assert.equal(state.swapRetries, 2)
-  assert.equal(state.retries, 0, 'the current action is already cached')
-  assert.equal(state.amountToCopy, '1')
-  assert.match(container.textContent, /new-address/)
-  assert.equal(events.at(-1).step, 'awaiting_user_deposit')
 })
 
 test('a stale swap or conflicting action metadata cannot supply instructions', async () => {

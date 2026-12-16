@@ -68,6 +68,14 @@ export function displayUnits(value: bigint, decimals: number, precision = decima
     return fraction ? `${grouped}.${fraction}` : grouped
 }
 
+/** Convert unsigned units for APIs that require a JS number. */
+export function toSafeNumber(units: bigint): number {
+    if (units < 0n || units > Number.MAX_SAFE_INTEGER) {
+        throw new RangeError('Amount must be a non-negative safe integer')
+    }
+    return Number(units)
+}
+
 /** Approximate number for analytics and USD estimates. */
 export function baseUnitsToNumber(value: bigint, decimals: number): number {
     const result = Number(formatUnits(value, decimals))

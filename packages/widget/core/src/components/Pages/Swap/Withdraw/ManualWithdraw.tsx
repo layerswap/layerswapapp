@@ -67,12 +67,20 @@ export function useManualWithdrawController({
     isQuoteLoading,
 }: Props, active = true) {
     const { wallets } = useWallet();
-    const { createSwap, setSwapId, mutateSwap, mutateDepositActions } = useSwapDataUpdate();
-    const { swapId, swapDetails, swapDetailsError, depositActionsError } = useSwapDataState();
+    const { createSwap, setSwapId, mutateDepositActions } = useSwapDataUpdate();
+    const { swapId, swapDetails, depositActionsError } = useSwapDataState();
     const retryingAddress = useRef(false);
     const [isRetryingAddress, setIsRetryingAddress] = useState(false);
     const { onSwapLifecycle } = useCallbacks();
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const [selectedFrom, setSelectedFrom] = useState<{
+        network: Network | null;
+        token: Token | null;
+    }>({
+        network: swapBasicData?.source_network ?? null,
+        token: swapBasicData?.source_token ?? null,
+    });
+
     const [loading, setLoading] = useState(false);
     const { getConfirmation } = useAsyncModal();
 
@@ -87,6 +95,7 @@ export function useManualWithdrawController({
         setShowQR(false);
         setIsPopoverOpen(false);
         setCopiedAddress(undefined);
+        setSelectedFrom({ network: swapBasicData.source_network, token: swapBasicData.source_token });
     }, [active]);
     const initialSettings = useInitialSettings();
     // Actions are keyed by swap ID, but the form can still describe the previous
@@ -157,15 +166,15 @@ export function useManualWithdrawController({
 
     const swapValues = useMemo<SwapFormValues>(() => ({
         amount: depositAmount,
-        from: swapBasicData.source_network as NetworkRoute,
+        from: (selectedFrom.network ?? source_network) as NetworkRoute,
         to: swapBasicData.destination_network as NetworkRoute,
-        fromAsset: swapBasicData.source_token,
+        fromAsset: selectedFrom.token ?? source_token,
         toAsset: swapBasicData.destination_token,
         refuel: !!refuel,
         destination_address: swapBasicData.destination_address,
         fromExchange: swapBasicData.source_exchange,
         depositMethod: 'deposit_address',
-    }), [swapBasicData, refuel, depositAmount]);
+    }), [swapBasicData, refuel, depositAmount, selectedFrom, source_network, source_token]);
 
     const handleClick = async (network: Network, token: Token) => {
         if (depositAmount === undefined) return;
@@ -192,6 +201,7 @@ export function useManualWithdrawController({
             if (!swapId) throw new Error('Swap ID is undefined');
 
             setSwapId(swapId);
+            setSelectedFrom({ network, token });
             setIsPopoverOpen(false);
         } catch (e) {
             console.error('Swap creation error:', e);
@@ -217,8 +227,7 @@ export function useManualWithdrawController({
     const instructionError = missingExchangeAmount
         ? 'The deposit amount is unavailable. Please try again.'
         : getDepositAddressError(depositAddress, depositActions, depositActionsError);
-    const recoveryError = hasCurrentSwap ? instructionError : swapDetailsError;
-    const waitingForInstructions = !depositAddress && !recoveryError;
+    const recoveryError = hasCurrentSwap ? instructionError : undefined;
     const retryAddress = async () => {
         // The ref guards repeated invocations before the retrying state commits.
         if (retryingAddress.current) {
@@ -227,19 +236,15 @@ export function useManualWithdrawController({
         retryingAddress.current = true;
         setIsRetryingAddress(true);
         try {
-            // Retry the failed read for this ID, keeping any usable action cached.
-            if (hasCurrentSwap) {
-                await mutateDepositActions();
-            } else {
-                await mutateSwap();
-            }
+            // Bound mutate revalidates this swap; fetch errors stay in SWR state.
+            await mutateDepositActions();
         } finally {
             retryingAddress.current = false;
             setIsRetryingAddress(false);
         }
     };
     const footer = recoveryError ? (
-        <TransferBlock reasonCode={hasCurrentSwap ? "deposit_actions_unavailable" : "swap_error"} path="ManualWithdraw"
+        <TransferBlock reasonCode="deposit_actions_unavailable" path="ManualWithdraw"
             stage="input_transfer" reason={recoveryError}>
             <DepositAddressRecoveryView message={recoveryError} title={missingExchangeAmount ? "Couldn't load deposit instructions" : undefined}
                 isRetrying={isRetryingAddress || loading} onRetry={retryAddress} />
@@ -249,20 +254,16 @@ export function useManualWithdrawController({
             copied={copied && copiedAddress === depositAddress} onCopy={handleCopy} />
     );
 
-    // The previous form's network and quote are unsafe to show on a failed switch.
-    if (!hasCurrentSwap && recoveryError) {
-        return { controls: null, footer };
-    }
     return { controls: (
             <ManualInstructionsView
                 swapBasicData={swapBasicData}
                 quote={quote}
-                loading={loading || exchangeSourceNetworksLoading || waitingForInstructions}
+                loading={loading || exchangeSourceNetworksLoading}
                 depositAddress={depositAddress}
                 depositAmount={depositAmount}
                 sourceSelector={
                     <ManualSourceSelectorView
-                        network={source_network}
+                        network={selectedFrom.network ?? source_network}
                         withdrawalNetworks={withdrawalNetworks}
                         isPopoverOpen={isPopoverOpen}
                         setIsPopoverOpen={setIsPopoverOpen}

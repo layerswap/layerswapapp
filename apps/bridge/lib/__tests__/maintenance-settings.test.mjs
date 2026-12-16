@@ -202,8 +202,9 @@ test('aborting getSettings cancels every backend request without reporting error
     })
     const { default: ApiClient } = load('../../packages/widget/core/src/lib/apiClients/layerSwapApiClient.ts', {
         '../AppSettings': { default: { LayerswapApiUri: 'https://backend.invalid', LayerswapApiKeys: { mainnet: 'mainnet' } } },
-        axios: { default: { create: () => axios.create({ adapter }) } },
+        '../axiosInterceptor': { InitializeAuthInstance: () => axios.create(), InitializeUnauthInstance: () => axios.create({ adapter }) },
         'uuid': { v4: () => 'test-id' },
+        '../Errors/AuthRefreshFailedError': { AuthRefreshFailedError: class extends Error {} },
         '@layerswap/widget-types': { EmptyApiResponse: class {} },
         '@/lib/ErrorHandler': { ErrorHandler: error => reported.push(error) },
         '../widgetTelemetry': { startApiOperation: () => () => {} },

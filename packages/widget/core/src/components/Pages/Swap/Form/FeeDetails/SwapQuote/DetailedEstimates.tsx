@@ -1,3 +1,4 @@
+import { baseUnitsToNumber, formatUnits, tryParseUnits } from '@layerswap/utils';
 import { GasFeeView } from './GasFeeView';
 import { DetailedEstimatesView } from './DetailedEstimatesView';
 import { ExtendedAddress } from '@layerswap/ui-kit/internal';
@@ -10,9 +11,8 @@ import { QuoteReward, SwapQuote } from '@/lib/apiClients/layerSwapApiClient';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import useSWRNftBalance from '@/lib/nft/useSWRNftBalance';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
-import { baseUnitsToNumber, formatUnits, tryParseUnits } from '@layerswap/utils';
-import { FC } from 'react';
-import type { SwapValues } from '..';
+import { FC, useMemo } from 'react';
+import { SwapValues } from '..';
 import { Slippage } from '../Slippage';
 
 type DetailedEstimatesProps = {
@@ -75,47 +75,6 @@ export const DetailedEstimates: FC<DetailedEstimatesProps> = ({
     );
 };
 
-export function useQuoteGas(values: SwapValues, quote: SwapQuote | undefined, enabled: boolean) {
-    const network = values.fromExchange ? undefined : values.from;
-    const account = useSelectedAccount('from', network?.name);
-    const { wallets } = useWallet(network, 'withdrawal');
-    const wallet = wallets.find(w => w.id === account?.id);
-
-    // Both fee rows use the withdrawal controller's estimate, including while it loads.
-    const draftAmount = !values.gasEstimate && network && account?.address && values.fromAsset
-        ? tryParseUnits(values.amount, values.fromAsset.decimals ?? 18)
-        : undefined;
-    const hasDraft = draftAmount !== undefined && draftAmount > 0n;
-    const draftGas = useSWRGas(
-        account?.address,
-        network,
-        values.fromAsset,
-        draftAmount,
-        wallet,
-        { enabled: enabled && hasDraft },
-    );
-    // A compact row can finish collapsing with its cached fee. An incomplete draft cannot.
-    const { gasData, isGasLoading } = values.gasEstimate ?? (
-        hasDraft ? draftGas : { gasData: undefined, isGasLoading: false }
-    );
-    const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
-    const gasFeeInUsd = gasData && gasTokenPriceInUsd
-        ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd
-        : null;
-    const gaslessEnabled = useGaslessPreferenceStore(s => s.gaslessEnabled);
-    const isGaslessCapable = isGaslessCapableRoute({
-        depositMethod: values.depositMethod,
-        supportsGaslessDeposit: values.fromAsset?.supports_gasless_deposit,
-        sourceTokenContract: values.fromAsset?.contract,
-        gaslessStandard: values.fromAsset?.gasless_standard,
-        sourceIsSupported: !!network && wallet?.asSourceSupportedNetworks?.includes(network.name),
-        sourceAddress: account?.address,
-    });
-    const isGasless = values.gasEstimate?.isGasless ?? (isGaslessCapable && gaslessEnabled);
-    const isPreliminary = values.gasEstimate?.isPreliminary ?? hasDraft;
-    return { gasData, gasFeeInUsd, isGasLoading, isGasless, isPreliminary, isGaslessCapable, gaslessEnabled };
-}
-
 export const GasFee = ({
     values,
     quote,
@@ -125,13 +84,65 @@ export const GasFee = ({
     quote: SwapQuote | undefined;
     enabled?: boolean;
 }) => {
-    const { gasData, ...fee } = useQuoteGas(values, quote, enabled);
-    const setGaslessEnabled = useGaslessPreferenceStore(s => s.setGaslessEnabled);
+    const isCEX = !!values.fromExchange;
+    const sourceAccountNetwork = !isCEX ? values.from : undefined;
+    const { provider } = useWallet(
+        sourceAccountNetwork,
+        'withdrawal',
+    );
+
+    const selectedSourceAccount = useSelectedAccount('from', sourceAccountNetwork?.name);
+    const wallet = useMemo(
+        () =>
+            provider?.connectedWallets?.find(
+                (w) => w.id === selectedSourceAccount?.id,
+            ),
+        [provider?.connectedWallets, selectedSourceAccount],
+    );
+
+    const amount = values.gasAmount ?? (values.fromAsset && tryParseUnits(values.amount, values.fromAsset.decimals, 'exact'));
+    const { gasData: estimate, isGasLoading } = useSWRGas(
+        selectedSourceAccount?.address,
+        sourceAccountNetwork,
+        values.fromAsset,
+        amount,
+        wallet,
+        { enabled: enabled && values.gasAmount !== null },
+    );
+    const gasData = values.gasAmount === null ? undefined : estimate;
+    const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
+    const gasFeeInUsd =
+        gasData?.gas && gasTokenPriceInUsd
+            ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd
+            : null;
+    const gas = gasData && formatUnits(gasData.gas, gasData.token.decimals);
+    const gasCurrencyName = gasData?.token?.asset;
+
+    const gaslessEnabled = useGaslessPreferenceStore((s) => s.gaslessEnabled);
+    const setGaslessEnabled = useGaslessPreferenceStore(
+        (s) => s.setGaslessEnabled,
+    );
+
+    // Paymaster covers source-chain gas on the gasless route.
+    const sourceIsSupported = !!wallet?.asSourceSupportedNetworks?.some(
+        (n) => n === values.from?.name,
+    );
+    const isGaslessCapable = isGaslessCapableRoute({
+        depositMethod: values.depositMethod,
+        supportsGaslessDeposit: values.fromAsset?.supports_gasless_deposit,
+        sourceTokenContract: values.fromAsset?.contract,
+        gaslessStandard: values.fromAsset?.gasless_standard,
+        sourceIsSupported,
+        sourceAddress: selectedSourceAccount?.address,
+    });
     return (
         <GasFeeView
-            {...fee}
-            gas={gasData && formatUnits(gasData.gas, gasData.token.decimals)}
-            gasCurrencyName={gasData?.token.asset}
+            gasFeeInUsd={gasFeeInUsd}
+            gas={gas}
+            gasCurrencyName={gasCurrencyName}
+            isGasLoading={isGasLoading}
+            isGaslessCapable={isGaslessCapable}
+            gaslessEnabled={gaslessEnabled}
             setGaslessEnabled={setGaslessEnabled}
         />
     );

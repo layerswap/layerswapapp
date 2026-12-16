@@ -104,10 +104,15 @@ export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryP
 }
 
 
-export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, refuel: boolean, settings: LayerSwapAppSettings, type: 'cross-chain' | 'exchange' | 'deposit-address'): SwapFormValues {
+export function generateSwapInitialValuesFromSwap(
+    swapResponse: Omit<SwapBasicData, 'requested_amount'>,
+    refuel: boolean,
+    settings: LayerSwapAppSettings,
+    type: 'cross-chain' | 'exchange' | 'deposit-address',
+    amount: string | undefined,
+): SwapFormValues {
     const {
         destination_address,
-        requested_amount,
         source_network,
         destination_network,
         source_token,
@@ -116,7 +121,7 @@ export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, r
         use_deposit_address
     } = swapResponse
 
-    const { sourceRoutes, destinationRoutes } = settings || {}
+    const { sourceRoutes, destinationRoutes } = settings
 
     const from = sourceRoutes.find(l => l.name === source_network.name);
     const to = destinationRoutes.find(l => l.name === destination_network.name);
@@ -127,7 +132,7 @@ export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, r
     const result: SwapFormValues = {
         from,
         to,
-        amount: requested_amount,
+        amount,
         // A form remount can reuse an open review draft. Restore its intent as
         // well as its amount so the controller can keep that draft synchronized.
         // Created swaps remain protected by the swap provider's execution lock.

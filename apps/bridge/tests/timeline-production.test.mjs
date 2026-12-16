@@ -133,7 +133,7 @@ const sections = loadSource(`${withdraw}Presentation/Page2Sections.tsx`, {
     './WalletExecutionTransition': transition,
 });
 const network = { name: 'BASE_MAINNET', type: 'evm' };
-const token = { symbol: 'USDC', contract: '0xtoken', supports_gasless_deposit: true, gasless_standard: 'eip3009' };
+const token = { symbol: 'USDC', decimals: 18, contract: '0xtoken', supports_gasless_deposit: true, gasless_standard: 'eip3009' };
 const wallet = { id: 'wallet', address: '0xsource', isActive: true, asSourceSupportedNetworks: [network.name] };
 const account = { id: wallet.id, address: wallet.address, provider: {} };
 const walletRequests = loadSource('../../../wallets/core/src/lib/walletConnect/walletRequestStore.ts');
@@ -540,21 +540,21 @@ test('compact quote controls retain their nodes and cached values without gas or
             '../Form/FeeDetails/SwapQuote': { default: SwapQuote },
             './Presentation/QuoteAvailabilityView': { QuoteAvailabilityView: childrenOnly },
         });
-        const review = gasEstimate => React.createElement(SWRConfig, { value: config }, React.createElement(SwapQuoteDetails, {
+        const review = gasAmount => React.createElement(SWRConfig, { value: config }, React.createElement(SwapQuoteDetails, {
             swapBasicData: { source_network: network, source_token: token, requested_amount: '3', destination_network: network },
             quote: { source_network: network },
-            gasEstimate,
+            gasAmount,
         }));
-        const beforeReview = requests.length;
-        await act(async () => root.render(review({ gasData: { gas: 2n * 10n ** 16n, token: { asset: 'ETH', decimals: 18 } }, isGasLoading: false })));
+        const exact = 10n ** 18n + 1n;
+        await act(async () => root.render(review(exact)));
         await act(async () => container.querySelector('[data-page2-quote-disclosure]').click());
-        assert.equal(container.querySelector('[data-gas]').textContent, '0.02');
-        assert.equal(container.querySelector('[data-details]').textContent, '2');
-        await act(async () => root.render(review({ gasData: undefined, isGasLoading: true })));
+        assert.equal(requests.at(-1).amount, exact);
+        const beforeRefreshAction = requests.length;
+        await act(async () => root.render(review(undefined)));
         await tick(60_000);
+        assert.equal(requests.length, beforeRefreshAction, 'no fallback to the display amount or wallet balance');
         assert.equal(container.querySelector('[data-gas]').textContent, '');
         assert.equal(container.querySelector('[data-details]').textContent, '');
-        assert.equal(requests.length, beforeReview, 'neither fee row estimates from the display amount or balance');
     } finally {
         await act(() => root.unmount());
         t.mock.timers.reset();

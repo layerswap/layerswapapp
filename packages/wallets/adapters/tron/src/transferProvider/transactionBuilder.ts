@@ -1,4 +1,5 @@
 import { LayerswapToken } from "@layerswap/widget-types";
+import { toSafeNumber } from '@layerswap/utils/common';
 import { TronWeb } from 'tronweb';
 // @ts-ignore
 import { ContractParamter, Transaction, TransferContract } from 'tronweb/lib/esm/types';
@@ -17,13 +18,13 @@ export const buildInitialTransaction = async (props: BuildIniitialTransactionPro
 
     // native token
     if (!token.contract)
-        return await tronWeb.transactionBuilder.sendTrx(depositAddress, Number(amount), issuerAddress)
+        return await tronWeb.transactionBuilder.sendTrx(depositAddress, toSafeNumber(amount), issuerAddress)
 
     return (await tronWeb.transactionBuilder.triggerSmartContract(
         token.contract,
         "transfer(address,uint256)",
         {
-            feeLimit: Number(gas) || 100000000,
+            feeLimit: gas ? toSafeNumber(gas) : 100000000,
         },
         [{ type: 'address', value: depositAddress }, { type: 'uint256', value: amount.toString() }],
         issuerAddress

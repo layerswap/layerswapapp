@@ -192,7 +192,9 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         return () => setApprovalWait(current => current === transaction ? undefined : current)
     }, [])
 
-    const quoteArgs = useMemo(() => transformSwapDataToQuoteArgs(swapBasicFormData, !!swapBasicFormData?.refuel), [swapBasicFormData]);
+    const quoteArgs = useMemo(() => transformSwapDataToQuoteArgs(
+        swapBasicFormData, !!swapBasicFormData?.refuel, swapBasicFormData?.requested_amount,
+    ), [swapBasicFormData]);
 
     // Deposit address flow doesn't use limits — min/max come from the detailed quote there
     const { quote: formDataQuote, quoteError: formDataQuoteError, isQuoteLoading: draftQuoteLoading } = useQuoteData(quoteArgs, { refreshInterval: swapId ? 0 : undefined, skipLimits: isDepositAddressSwap(swapBasicFormData) });

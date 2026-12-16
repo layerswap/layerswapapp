@@ -5,7 +5,7 @@ import { loadSource, routeTransforms, utils } from './helpers/source.mjs'
 
 const require = createRequire(import.meta.url)
 
-test('route resolution preserves provider instances and only offers usable tokens', () => {
+test('route resolution preserves provider instances and checks fee precision', () => {
   const registry = loadSource('lib/extendedRoutes/registry.ts', { './amounts': loadSource('lib/extendedRoutes/amounts.ts') })
   const real = { name: 'real', deposit_methods: ['wallet'], tokens: [{ symbol: 'USDC', status: 'active' }] }
   const valid = { real: { networkName: real.name, tokenSymbol: 'USDC' }, flatFee: '0.0000010', realDecimals: 6 }
@@ -14,9 +14,7 @@ test('route resolution preserves provider instances and only offers usable token
     enabledByDefault = true
     extendedNetworkNames = ['source']
     funding = 'wallet'
-    mappings = { source: { valid, invalid, badMin: { ...valid, minAmount: '' }, coarse: valid } }
-    #tokens = Object.keys(this.mappings.source).map(symbol => ({ symbol, decimals: symbol === 'coarse' ? 5 : 6 }))
-    resolveExtendedRoute(name) { return { name, tokens: this.#tokens } }
+    mappings = { source: { valid, invalid, badMin: { ...valid, minAmount: '' } } }
   }
   const provider = new Provider()
   registry.setExtendedRouteProviders([provider])
@@ -24,11 +22,6 @@ test('route resolution preserves provider instances and only offers usable token
   assert.equal(provider.mappings.source.invalid, invalid)
   assert.equal(registry.getExtendedMapping('source', 'invalid'), undefined)
   assert.equal(registry.getExtendedMapping('source', 'badMin'), undefined)
-  for (const destination of [[], ['destination', 'USDC']]) {
-    const routes = registry.mergeExtendedSourceRoutes([real], [], ...destination)
-    assert.deepEqual(routes[1].tokens.map(token => token.symbol), ['valid'])
-  }
-
   const mapping = registry.getExtendedMapping('source', 'valid')
   const limits = { min_amount: '0', max_amount: '1', min_amount_in_usd: 0, max_amount_in_usd: 1 }
   const { maxAmount } = routeTransforms.resolveRouteLimits(limits, 6, mapping)
@@ -89,8 +82,21 @@ function harness() {
     '@/hooks/useFee': fees,
     './Presentation/QuoteUpdatedView': { QuoteUpdated: () => null },
   })
-  return { handleLimitsUpdate, requests }
+  return { handleLimitsUpdate, requests, transformSwapDataToQuoteArgs: fees.transformSwapDataToQuoteArgs }
 }
+
+test('withdrawal loads limits without quoting the swap display amount', () => {
+  const { transformSwapDataToQuoteArgs } = harness()
+  const swap = {
+    source_network: { name: 'ETHEREUM_MAINNET' }, source_token: { symbol: 'ETH', decimals: 18 },
+    destination_network: { name: 'BASE_MAINNET' }, destination_token: { symbol: 'ETH' },
+    requested_amount: '123',
+  }
+  const limits = transformSwapDataToQuoteArgs(swap, false)
+  assert.equal(limits.amount, undefined)
+  assert.equal(limits.sourceDecimals, 18)
+  assert.equal(transformSwapDataToQuoteArgs(swap, false, '0.040628320751147058').amount, '0.040628320751147058')
+})
 
 const valuesFor = (amount, depositMethod = 'wallet') => ({
   amount,

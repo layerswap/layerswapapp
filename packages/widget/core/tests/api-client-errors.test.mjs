@@ -32,7 +32,7 @@ test('settings and swaps use the current API key on the same client', async () =
   const client = new LayerSwapApiClient()
   const requests = []
   const originalKey = LayerSwapApiClient.apiKey
-  client.http.defaults.adapter = async config => {
+  client._unauthInterceptor.defaults.adapter = client._authInterceptor.defaults.adapter = async config => {
     requests.push(config)
     return { config, data: {}, status: 200, headers: {} }
   }
@@ -53,7 +53,7 @@ test('a missing transaction stays retryable without reporting the expected 404',
   const reported = []
   setErrorLogger(event => reported.push(event))
   const client = new LayerSwapApiClient()
-  client.http.defaults.adapter = async config => {
+  client._unauthInterceptor.defaults.adapter = async config => {
     throw new AxiosError('Not indexed', 'ERR_BAD_REQUEST', config, {}, { status: 404, data: {} })
   }
   await assert.rejects(client.GetTransactionStatus('network', 'id'), /Not indexed/)
@@ -63,7 +63,7 @@ test('a missing transaction stays retryable without reporting the expected 404',
 /** A client whose transport fails the way axios does: the error carries config, request and response. */
 function failingClient() {
   const client = new LayerSwapApiClient()
-  client.http.defaults.adapter = async config => {
+  client._authInterceptor.defaults.adapter = async config => {
     const request = { url: config.url, headers: config.headers, xhr: 'XMLHttpRequest' }
     throw new AxiosError('Request failed with status code 500', 'ERR_BAD_RESPONSE', config, request, {
       status: 500, statusText: 'Internal Server Error', headers: {}, config,
@@ -112,7 +112,7 @@ test('cancelling a status fetch aborts its HTTP transport without reporting a ho
   const client = new LayerSwapApiClient()
   const controller = new AbortController()
   const started = Promise.withResolvers()
-  client.http.defaults.adapter = config => new Promise((_, reject) => {
+  client._authInterceptor.defaults.adapter = config => new Promise((_, reject) => {
     started.resolve(config)
     if (!config.signal) {
       reject(new Error('The HTTP request must receive its cancellation signal'))

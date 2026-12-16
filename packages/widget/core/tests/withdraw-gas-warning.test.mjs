@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode } from 'react'
-import { gasUnits, loadSource, units } from './helpers/source.mjs'
+import { gasUnits, units } from './helpers/source.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://widget.example' })
 const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true }
@@ -92,7 +92,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
 
 const { state } = await import(mockUrl)
 const { createRoot } = await import('react-dom/client')
-const { default: Withdraw, useWithdrawBalance } = await import('../dist/esm/components/Pages/Swap/Withdraw/Withdraw.js')
+const { default: Withdraw } = await import('../dist/esm/components/Pages/Swap/Withdraw/Withdraw.js')
 const { useSwapTransactionStore } = await import('../dist/esm/stores/swapTransactionStore.js')
 const { useExtendedRoutesStore } = await import('../dist/esm/stores/extendedRoutesStore.js')
 const { useGaslessPreferenceStore } = await import('../dist/esm/stores/gaslessPreferenceStore.js')
@@ -277,27 +277,6 @@ for (const [providerId, symbol] of [['hyperliquid', 'USDC'], ['polymarket', 'pUS
     assert.equal(state.gasRequests.at(-1)[3], 10_000_001n)
   })
 }
-
-test('the fee panel receives the action estimate and clears it while waiting for refreshed units', async () => {
-  let estimate
-  function Review() {
-    estimate = useWithdrawBalance().gasEstimate
-    return null
-  }
-  state.swapId = 'confirmed'
-  state.swap.requested_amount = '1'
-  state.actions = [{ type: 'transfer', to_address: 'recipient', call_data: '0x1234', amount_in_base_units: '1000000000000000001' }]
-  await act(() => root.render(createElement(Review)))
-  const request = state.gasRequests.at(-1)
-  assert.equal(request[3], 1000000000000000001n)
-  assert.deepEqual(request[5].transaction, { recipientAddress: 'recipient', callData: '0x1234' })
-  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
-  assert.equal(estimate.isPreliminary, false)
-  state.actions = []
-  await act(() => root.render(createElement(Review)))
-  assert.equal(state.gasRequests.at(-1)[5].enabled, false)
-  assert.equal(estimate.gasData, undefined)
-})
 
 test('the warning and adjustment request the current deposit action payload', async () => {
   state.actions = [{ type: 'transfer', to_address: 'recipient', amount: 0.95, amount_in_base_units: '950000000000000001', call_data: '0x1234', network, token }]
@@ -694,50 +673,6 @@ function setGaslessTokenDeposit() {
   state.gasData = { gas: 0.00001, maxFee: 0.00006, token }
 }
 
-test('the fee row follows the draft preference until the created swap has its own workflow', async () => {
-  const passthrough = ({ children }) => children
-  const { GasFeeView } = loadSource('components/Pages/Swap/Form/FeeDetails/SwapQuote/GasFeeView.tsx', {
-    '@/components/Buttons/toggleButton': { default: ({ ariaLabel, onChange, value }) =>
-      createElement('button', { 'aria-label': ariaLabel, onClick: () => onChange(!value) }) },
-    '@layerswap/ui-kit/internal': { Tooltip: passthrough, TooltipTrigger: passthrough, TooltipContent: () => null },
-    '../GaslessBadge': { default: () => 'Gasless' },
-    '../../../Withdraw/Presentation/QuoteEstimateRows': { RowWrapper: ({ title, children }) => [title, children] },
-  })
-  const { GasFee } = loadSource('components/Pages/Swap/Form/FeeDetails/SwapQuote/DetailedEstimates.tsx', {
-    './GasFeeView': { GasFeeView }, './DetailedEstimatesView': {}, '@layerswap/ui-kit/internal': {}, '../Slippage': {},
-    '@/context/swapAccounts': await import(mockUrl), '@/hooks/useWallet': await import(walletUrl),
-    '@/helpers/gasless': await import('../dist/esm/helpers/gasless.js'),
-    '@/helpers/tokenHelper': { resolveTokenUsdPrice: () => 3000 },
-    '@/lib/address/Address': {}, '@/lib/nft/useSWRNftBalance': {},
-    '@/lib/gases/useSWRGas': { default: () => ({}) },
-    '@/stores/gaslessPreferenceStore': { useGaslessPreferenceStore },
-  })
-  function FeeRow() {
-    const { gasEstimate } = useWithdrawBalance()
-    return createElement(GasFee, { values: { gasEstimate, from: network, fromAsset: state.swap.source_token, depositMethod: 'wallet' } })
-  }
-  const renderFee = () => act(() => root.render(createElement(FeeRow)))
-  setGaslessTokenDeposit()
-  await renderFee()
-  assert.match(container.textContent, /Gasless/)
-  await act(() => container.querySelector('button').click())
-  assert.match(container.textContent, /Estimated gas fee.*\$0\.03/)
-  await act(() => container.querySelector('button').click())
-  state.swapId = 'restored'
-  await renderFee()
-  assert.doesNotMatch(container.textContent, /Gasless/)
-  const signature = { type: 'sign', step: 'sign', status: 'action_required', signing_standard: 'eip3009' }
-  state.actions = [signature, { step: 'publish', status: 'pending' }]
-  await renderFee()
-  assert.doesNotMatch(container.textContent, /Gasless/)
-  assert.match(container.textContent, /Estimated gas fee.*\$0\.03/)
-  assert.ok(container.querySelector('[aria-label="Gasless preference for new swaps"]'))
-  state.actions = [signature]
-  await act(() => useGaslessPreferenceStore.getState().setGaslessEnabled(false))
-  assert.match(container.textContent, /Gasless/)
-  assert.doesNotMatch(container.textContent, /\$0\.03/)
-})
-
 test('a gasless draft with zero native funds has no gas warning until standard transfer is selected', async () => {
   setGaslessTokenDeposit()
   await render()
@@ -803,18 +738,7 @@ test('a self-paid approval batch checks gas before a single transfer value exist
   state.balances[1].amount = 0.00006
   await render()
   assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)
-  let estimate
-  function Review() {
-    estimate = useWithdrawBalance().gasEstimate
-    return null
-  }
-  state.gasLoading = true
-  await act(() => root.render(createElement(Review)))
-  assert.equal(estimate.isGasLoading, true)
-  state.gasLoading = false
-  await act(() => root.render(createElement(Review)))
-  assert.equal(estimate.isPreliminary, true)
-  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
+
 })
 
 test('a restored ERC-20 publication checks gas without comparing native call value to token funds', async () => {

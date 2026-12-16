@@ -23,6 +23,6 @@
 - `SwapFormValues.amountPresetBalance` is now an optional `bigint` in base units.
 - `onFormChange` omits the internal `amountPresetBalance` and `amountPresetGas` fields so the payload stays JSON-serializable.
 
-`@layerswap/utils` adds `tryParseUnits`, `formatDecimalAmount`, `displayUnits`, `mulDivUp`, `minBigInt` and `maxBigInt`. Pass `'exact'` as the third argument to `parseUnits` or `tryParseUnits` to reject fractions of a base unit. `parseUnits` and `formatUnits` now reject invalid token decimals, and `truncateDecimals` no longer drops a unit from values such as 4.35.
+`@layerswap/utils` adds `tryParseUnits`, `formatDecimalAmount`, `displayUnits`, `divideDecimals`, `mulDivUp`, `minBigInt` and `maxBigInt`. Pass `'exact'` as the third argument to `parseUnits` or `tryParseUnits` to reject fractions of a base unit. For SDKs that require a number, `toSafeNumber` rejects negative amounts and values above `Number.MAX_SAFE_INTEGER`. `parseUnits` and `formatUnits` now reject invalid token decimals, and `truncateDecimals` no longer drops a unit from values such as 4.35.
 
 Keep the exact amount after a swap is created, so sending a full balance no longer shows a false insufficient balance warning.

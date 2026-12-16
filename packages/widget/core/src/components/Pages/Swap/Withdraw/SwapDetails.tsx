@@ -154,7 +154,7 @@ const SwapDetails: FC<Props> = ({
                         quote={
                             !swapBasicData.use_deposit_address && (
                                 <SwapQuoteDetails
-                                    gasEstimate={model.gasEstimate}
+                                    gasAmount={model.gasAmount}
                                     swapBasicData={swapBasicData}
                                     sourceAddress={sourceAddress}
                                     quote={quote}

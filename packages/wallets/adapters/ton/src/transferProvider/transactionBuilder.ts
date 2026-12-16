@@ -4,7 +4,8 @@ import { LayerswapToken } from "@layerswap/widget-types";
 import { createTonClient } from '../client';
 
 export const transactionBuilder = async (amount: bigint, token: LayerswapToken, depositAddress: string, sourceAddress: string, callData: string, apiKey?: string) => {
-    const parsedCallData = JSON.parse(callData)
+    if (amount <= 0n) throw new Error('Transfer amount must be positive')
+    const { comment } = JSON.parse(callData)
 
     if (token.contract) {
         const destinationAddress = Address.parse(depositAddress);
@@ -12,13 +13,13 @@ export const transactionBuilder = async (amount: bigint, token: LayerswapToken, 
 
         const forwardPayload = beginCell()
             .storeUint(0, 32) // 0 opcode means we have a comment
-            .storeStringTail(parsedCallData.comment)
+            .storeStringTail(comment)
             .endCell();
 
         const body = beginCell()
             .storeUint(0x0f8a7ea5, 32) // opcode for jetton transfer
             .storeUint(0, 64) // query id
-            .storeCoins(parsedCallData.amount) // jetton amount
+            .storeCoins(amount)
             .storeAddress(destinationAddress) // TON wallet destination address
             .storeAddress(destinationAddress) // response excess destination
             .storeBit(0) // no custom payload
@@ -46,7 +47,7 @@ export const transactionBuilder = async (amount: bigint, token: LayerswapToken, 
     } else {
         const body = beginCell()
             .storeUint(0, 32) // write 32 zero bits to indicate that a text comment will follow
-            .storeStringTail(parsedCallData.comment) // write our text comment
+            .storeStringTail(comment)
             .endCell();
 
         const tx = {

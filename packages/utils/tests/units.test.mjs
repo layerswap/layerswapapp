@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { truncateDecimals } from '../dist/esm/truncateDecimals.js'
-import { displayUnits, divideDecimals, formatDecimalAmount, formatUnits, mulDivUp, parseUnits, tryParseUnits } from '../dist/esm/units.js'
+import { displayUnits, divideDecimals, formatDecimalAmount, formatUnits, mulDivUp, parseUnits, toSafeNumber, tryParseUnits } from '../dist/esm/units.js'
+
+test('unsigned units convert to numbers only within the safe integer range', () => {
+  const max = BigInt(Number.MAX_SAFE_INTEGER)
+  assert.equal(toSafeNumber(0n), 0)
+  assert.equal(toSafeNumber(max), Number.MAX_SAFE_INTEGER)
+  assert.throws(() => toSafeNumber(max + 1n), RangeError)
+  assert.throws(() => toSafeNumber(-1n), RangeError)
+})
 
 test('decimal division keeps the inputs exact and truncates to the output precision', () => {
   assert.equal(divideDecimals('1.000000000000000000000001', '1e-24', 0), '1000000000000000000000001')

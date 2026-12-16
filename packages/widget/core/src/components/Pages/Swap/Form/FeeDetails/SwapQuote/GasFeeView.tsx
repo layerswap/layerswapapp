@@ -12,8 +12,6 @@ export type GasFeePresentation = {
     gas?: string;
     gasCurrencyName?: string;
     isGasLoading?: boolean;
-    isPreliminary?: boolean;
-    isGasless?: boolean;
     isGaslessCapable?: boolean;
     gaslessEnabled?: boolean;
 };
@@ -23,12 +21,11 @@ export function GasFeeView({
     gas,
     gasCurrencyName,
     isGasLoading,
-    isPreliminary,
     isGaslessCapable,
     gaslessEnabled = false,
-    isGasless = isGaslessCapable && gaslessEnabled,
     setGaslessEnabled = () => {},
 }: GasFeePresentation & { setGaslessEnabled?: (value: boolean) => void }) {
+    const isGaslessActive = isGaslessCapable && gaslessEnabled;
     const displayGasFeeInUsd =
         gasFeeInUsd != null
             ? gasFeeInUsd < 0.01
@@ -36,21 +33,21 @@ export function GasFeeView({
                 : `$${gasFeeInUsd.toFixed(2)}`
             : null;
     const gaslessToggleHint = gaslessEnabled
-        ? 'Turn off gasless for new swaps to pay the network fee yourself.'
-        : 'Turn on gasless for new swaps to have the network fee covered.';
+        ? 'Turn off to send a standard transaction and pay the network fee yourself.'
+        : 'Turn on to skip the network fee — gas is covered for you.';
 
     // A fresh estimate clears the fee; keep the row visible with its loading bar.
-    if (!isGasLoading && !isGasless && !isGaslessCapable && !gasFeeInUsd) {
+    if (!isGasLoading && !isGaslessCapable && !gasFeeInUsd) {
         return null;
     }
 
     return (
-        <RowWrapper title={isPreliminary && !isGasless ? 'Estimated gas fee' : 'Gas Fee'}>
+        <RowWrapper title="Gas Fee">
             <div className="flex items-center gap-2">
-                {isGasless ? (
-                    <GaslessBadge />
-                ) : isGasLoading ? (
+                {isGasLoading ? (
                     <LoadingBar />
+                ) : isGaslessActive ? (
+                    <GaslessBadge />
                 ) : (
                     <Tooltip>
                         <TooltipTrigger asChild>
@@ -71,7 +68,7 @@ export function GasFeeView({
                                 <ToggleButton
                                     value={gaslessEnabled}
                                     onChange={setGaslessEnabled}
-                                    ariaLabel={isGasless === gaslessEnabled ? 'Gasless transfer' : 'Gasless preference for new swaps'}
+                                    ariaLabel="Gasless transfer"
                                 />
                             </div>
                         </TooltipTrigger>

@@ -1,7 +1,6 @@
 import { type Refuel } from '@layerswap/widget-types';
 import { FC } from 'react';
 import { SwapBasicData, SwapQuote } from '@/lib/apiClients/layerSwapApiClient';
-import type { GasEstimate } from '@/lib/gases/useSWRGas';
 import type { SwapValues } from '../Form/FeeDetails';
 import SwapQuoteComp from '../Form/FeeDetails/SwapQuote';
 import { QuoteError } from '@/hooks/useFee';
@@ -11,7 +10,7 @@ import { QuoteAvailabilityView } from './Presentation/QuoteAvailabilityView';
 type Props = {
     swapBasicData: SwapBasicData | undefined;
     sourceAddress?: string;
-    gasEstimate?: GasEstimate;
+    gasAmount?: bigint;
     quote: SwapQuote | undefined;
     quoteError: QuoteError | undefined;
     refuel: Refuel | undefined;
@@ -23,7 +22,7 @@ type Props = {
 export const SwapQuoteDetails: FC<Props> = ({
     swapBasicData: swapData,
     sourceAddress,
-    gasEstimate,
+    gasAmount,
     quote,
     refuel,
     quoteIsLoading,
@@ -41,7 +40,7 @@ export const SwapQuoteDetails: FC<Props> = ({
     } = swapData || {};
 
     const values: SwapValues = {
-        gasEstimate,
+        gasAmount: gasAmount ?? null,
         from: source_network,
         to: destination_network,
         fromAsset: source_token,

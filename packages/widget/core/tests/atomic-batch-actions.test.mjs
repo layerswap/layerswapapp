@@ -23,7 +23,7 @@ const clone = value => structuredClone(value)
 
 function clientFor(actions) {
     const client = new Client(), requests = []
-    client.http.defaults.adapter = async config => {
+    client._authInterceptor.defaults.adapter = async config => {
         const url = new URL(config.url)
         requests.push({ path: url.pathname, query: url.searchParams, method: config.method, body: config.data && JSON.parse(config.data) })
         assert.ok(!url.pathname.endsWith('/next_action'), 'the removed endpoint must never be requested')

@@ -16,7 +16,6 @@ import { ProviderWithdrawalControls } from './WithdrawalProviders/ProviderWallet
 import { useConnectWalletController } from './Wallet/Common/buttons';
 import { ConnectWalletView } from './Presentation/WalletActionsView';
 import type { WalletProgressData } from './Presentation/walletProgress';
-import type { GasEstimate } from '@/lib/gases/useSWRGas';
 import type { Partner } from '@/Models';
 
 type Model = {
@@ -24,7 +23,7 @@ type Model = {
     footer?: ReactNode | null;
     actionKey?: string;
     walletProgress?: WalletProgressData;
-    gasEstimate?: GasEstimate;
+    gasAmount?: bigint;
 };
 type Props = {
     swapBasicData: SwapBasicData;
@@ -96,7 +95,7 @@ function WalletController(props: Props) {
         controls: null,
         footer,
         walletProgress: model.walletProgress,
-        gasEstimate: balance.gasEstimate,
+        gasAmount: balance.gasAmount,
         actionKey: unsupported
             ? model.actionKey
             : balanceBlocked
@@ -138,7 +137,7 @@ function ProviderController({ definition, ...props }: Props & { definition: Wall
     const network = props.swapBasicData.source_network;
     return props.children({
         controls: null,
-        gasEstimate: balance.gasEstimate,
+        gasAmount: balance.gasAmount,
         actionKey: balance.blocked ? balance.actionKey : definition.id,
         footer: !active ? null : balance.blocked ? (
             balance.warning

@@ -44,16 +44,14 @@ const AWAITING_WALLET_ACTION: ObservedLifecycleEvent = {
 }
 
 export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: SwapFormValues) => void) {
-    const { swapBasicData, swapDetails, swapId, flow, amountPresetLocked, depositActionsResponse, refuel, quoteIsLoading } =
+    const { swapBasicData, swapDetails, swapId, amountPresetLocked, depositActionsResponse, refuel, quoteIsLoading } =
         useSwapDataState();
     const { startFreshSwapAttempt, canAdjustAmount } = useSwapDataUpdate();
     const hasSubmittedTransfer = useHasSubmittedTransfer();
     const draftGasless = useIsGaslessActive(swapBasicData);
     // Created swaps follow their execution plan even if the draft preference changed.
     const gaslessWorkflow = isGaslessDepositWorkflow(depositActionsResponse);
-    const isGaslessExecution = swapId
-        ? (gaslessWorkflow ?? flow?.kind === 'gasless-deposit')
-        : draftGasless;
+    const isGaslessExecution = gaslessWorkflow ?? draftGasless;
 
     const { networks, sourceRoutes, destinationRoutes } = useSettingsState();
     const source_network =
@@ -107,7 +105,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const checkPreliminaryGas = isErc20 && gaslessWorkflow === false
         && (action?.type === 'sign' || action?.type === 'send_calls');
     const estimateGas = active && !livePreset && (transferAmount !== undefined || checkPreliminaryGas);
-    const { gasData: estimatedGas, isGasLoading } = useSWRGas(
+    const { gasData: estimatedGas } = useSWRGas(
         active ? selectedSourceAccount?.address : undefined,
         source_network,
         swapBasicData?.source_token,
@@ -281,15 +279,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         actionKey = 'transfer';
         warning = <GasWarningView adjustButton={showAdjustAmount && <AdjustAmountButton compact onEditAmount={handleEditAmount} isLoading={quoteIsLoading} />} />;
     }
-    return {
-        warning, actionKey, blocked,
-        gasEstimate: {
-            gasData,
-            isGasLoading: livePreset ? !!swapBasicData?.amountPresetPending : estimateGas && isGasLoading,
-            isPreliminary: !gasTransaction,
-            isGasless: swapId ? isGaslessExecution : undefined,
-        },
-    };
+    return { warning, actionKey, blocked, gasAmount: transferAmount };
 }
 
 const Withdraw: FC<{

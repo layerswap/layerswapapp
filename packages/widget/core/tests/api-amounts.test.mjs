@@ -26,7 +26,7 @@ const { resolveDepositTransfer } = await import('../dist/esm/lib/gases/depositTr
 
 function clientFor(data, status = 200, ApiClient = Client) {
   const client = new ApiClient()
-  client.http.defaults.adapter = async config => ({ config, data, status, headers: {} })
+  client._authInterceptor.defaults.adapter = async config => ({ config, data, status, headers: {} })
   return client
 }
 
