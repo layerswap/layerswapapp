@@ -31,10 +31,11 @@ type FooterProps = {
     children?: ReactNode;
     sticky?: boolean
     showPoweredBy?: boolean
+    inlineBottomSpacing?: boolean
     backgroundStyle?: CSSProperties
 }
 
-export const WidgetFooterView = ({ children, hidden, sticky = true, backgroundStyle, showPoweredBy }: FooterProps) => {
+export const WidgetFooterView = ({ children, hidden, sticky = true, backgroundStyle, inlineBottomSpacing }: Omit<FooterProps, 'showPoweredBy'>) => {
     let [footerRef, { height }] = useMeasure();
 
     return (
@@ -73,7 +74,7 @@ export const WidgetFooterView = ({ children, hidden, sticky = true, backgroundSt
                     </>
                     :
                     <div
-                        className={clsx('space-y-3 w-full', { 'max-sm:pb-3': showPoweredBy })}
+                        className={clsx('space-y-3 w-full', { 'max-sm:pb-3': inlineBottomSpacing })}
                     >
                         {children}
                     </div>
@@ -82,12 +83,12 @@ export const WidgetFooterView = ({ children, hidden, sticky = true, backgroundSt
     )
 }
 
-const Footer = ({ children, hidden, sticky, showPoweredBy }: FooterProps) => {
+const Footer = ({ children, hidden, sticky, showPoweredBy, inlineBottomSpacing = showPoweredBy }: FooterProps) => {
     const isFooterSticky = (AppSettings.ThemeData?.enablePortal && AppSettings.ThemeData?.enablePortal == true) ?? false
     const isPoweredByVisible = !AppSettings.ThemeData?.hidePoweredBy && showPoweredBy
 
     return (
-        <WidgetFooterView backgroundStyle={AppSettings.ThemeData?.cardBackgroundStyle} hidden={hidden} sticky={isFooterSticky ? sticky : false} showPoweredBy={showPoweredBy}>
+        <WidgetFooterView backgroundStyle={AppSettings.ThemeData?.cardBackgroundStyle} hidden={hidden} sticky={isFooterSticky ? sticky : false} inlineBottomSpacing={inlineBottomSpacing}>
             {children}
             {
                 isPoweredByVisible &&
