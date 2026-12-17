@@ -11,7 +11,7 @@ const Personal = () => {
     const { networks } = useSettingsState()
 
     return (
-        <main className="relative isolate flex flex-col justify-center py-12 sm:py-20 lg:min-h-[calc(100svh-88px)] lg:items-center overflow-hidden bg-linear-to-b from-secondary-900 to-secondary-500">
+        <main className="relative isolate flex flex-col justify-center py-12 sm:py-20 lg:min-h-[calc(100svh-57px)] lg:items-center overflow-hidden bg-linear-to-b from-secondary-900 to-secondary-500">
             <div className="mx-auto max-w-6xl px-6 lg:px-8">
                 <div className=" sm:text-center">
                     <motion.h1
@@ -42,7 +42,6 @@ const Personal = () => {
                         exit={{ y: -10, opacity: 0 }}
                         className="mt-6 flex justify-start gap-5 items-center sm:justify-center">
                         <Link
-                            id="hero-launch-app"
                             href="/app"
                             data-telemetry-action="launch_app"
                             className="relative group overflow-hidden px-4 w-fit h-11 font-semibold rounded-xl flex space-x-1 items-center bg-primary hover:shadow-lg hover:shadow-primary-700/50 active:scale-90 transition duration-200 plausible-event-name=App+Launched"
