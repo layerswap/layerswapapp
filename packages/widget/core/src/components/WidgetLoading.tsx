@@ -33,7 +33,8 @@ export const WidgetLoading: FC = () => {
                                                 <div className="flex flex-col">
                                                     <div className="w-full grid grid-cols-5 px-4 pb-2 mt-2">
                                                         {
-                                                            !AppSettings.ThemeData?.header?.hideTabs && <div className="col-start-1 justify-self-start self-center flex items-center w-[76px] h-[40px] bg-secondary-500 rounded-lg p-1.5">
+                                                            !AppSettings.ThemeData?.header?.hideTabs && <div className="col-start-1 col-span-2 justify-self-start self-center flex items-center w-[112px] h-[40px] bg-secondary-500 rounded-lg p-1.5">
+                                                                <div className="w-7 h-7 bg-secondary-300 rounded-md mr-2" />
                                                                 <div className="w-7 h-7 bg-secondary-300 rounded-md mr-2" />
                                                                 <div className="w-7 h-7 bg-secondary-300 rounded-md" />
                                                             </div>
@@ -51,7 +52,7 @@ export const WidgetLoading: FC = () => {
                                                             }
                                                         </div>
                                                     </div>
-                                                    <div className="px-4 h-full grow flex flex-col flex-1 justify-between w-full gap-3">
+                                                    <div className="px-4 h-full grow flex flex-col flex-1 justify-between w-full gap-2">
                                                         <div className="flex-col relative flex justify-between gap-2 w-full leading-4">
                                                             <div className="flex flex-col bg-secondary-500 rounded-2xl p-4 pb-[15px] space-y-[27px] w-[438px] max-sm:w-full h-[156px] group animate-pulse">
                                                                 <div className="grid grid-cols-9 gap-2 items-center h-7">
