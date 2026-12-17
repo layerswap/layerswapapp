@@ -1,10 +1,9 @@
-import { LayerswapConnect, fromViemChain, useLayerswapConnect } from "@layerswap/ui-kit"
+import { LayerswapConnect, fromViemChain } from "@layerswap/ui-kit"
 import { isMobile } from "@layerswap/utils"
 import { createEVMProvider, createHiddenWalletConnectConnector } from "@layerswap/wallet-evm/base"
 import { base } from "viem/chains"
 import { createConfig, http, useAccount, useConnectors, type Config, type CreateConnectorFn } from "wagmi"
 import { injected, walletConnect } from "wagmi/connectors"
-import { cn } from "@/lib/utils"
 import { claimSettings } from "@/lib/vaultatory/settings"
 import { walletTheme } from "./wallet-theme"
 
@@ -52,7 +51,6 @@ export function getClaimWallets() {
 
 export function ClaimConnect({ disabled }: { disabled: boolean }) {
     const { isReconnecting } = useAccount()
-    const { wallets } = useLayerswapConnect()
     const connectors = useConnectors()
     if (!connectors.length) {
         return <span role="status" className="text-sm text-muted-foreground">No browser wallet detected</span>
@@ -61,12 +59,7 @@ export function ClaimConnect({ disabled }: { disabled: boolean }) {
     return (
         <fieldset
             disabled={disabled || isReconnecting}
-            className={cn(
-                "text-sm disabled:opacity-50",
-                // Only the single-wallet trigger has its icon in the normal layout.
-                wallets.length === 1 ? "w-fit" : "w-52",
-                wallets.length > 1 && "[&_button]:pl-17! [&_button]:pr-1!",
-            )}
+            className="w-fit whitespace-nowrap text-sm disabled:opacity-50"
         >
             <LayerswapConnect
                 mode="modal"
