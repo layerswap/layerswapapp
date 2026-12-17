@@ -11,16 +11,33 @@ import { useClaimTransactionStore } from "@/stores/claimTransactionStore"
 import { ClaimWallet } from "@/components/claim/claim-wallet"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
+type TestWallet = {
+    accounts: Hex[]
+    chainId: number
+    connector: { id: string; uid: string }
+}
+
 const mocks = vi.hoisted(() => ({
-    connection: { address: "0x2222222222222222222222222222222222222222", chainId: 8453, status: "connected", connector: { uid: "browser" } } as { address?: `0x${string}`; chainId?: number; status: string; connector: { uid: string } },
+    connection: {
+        address: undefined as Hex | undefined,
+        chainId: 8453,
+        status: "disconnected",
+        connector: { id: "injected", uid: "browser" },
+    },
+    otherWallets: [] as TestWallet[],
     verify: vi.fn(), balance: vi.fn(), submit: vi.fn(), wallet: vi.fn(), switchChain: vi.fn(), connect: vi.fn(),
 }))
 function connectedWallets() {
     const { address, chainId, connector } = mocks.connection
-    return address ? [{ accounts: [address], chainId, connector }] : []
+    const active = address ? [{ accounts: [address], chainId, connector }] : []
+    return [...active, ...mocks.otherWallets]
 }
-vi.mock("wagmi", () => ({
-    useConfig: () => ({}), useAccount: () => mocks.connection, useConnections: connectedWallets,
+vi.mock("@layerswap/wallet-evm/base", () => ({
+    getEvmConfig: () => ({}),
+    useEvmStore: (select: (state: unknown) => unknown) => select({
+        wagmiAccount: { ...mocks.connection, connectorId: mocks.connection.connector.id },
+        connections: connectedWallets(),
+    }),
 }))
 vi.mock("@layerswap/ui-kit", () => ({ useLayerswapConnect: () => ({ connect: mocks.connect, isMounted: true }) }))
 vi.mock("@/components/claim/claim-connect", () => ({ ClaimConnect: () => null }))
@@ -63,7 +80,8 @@ function successfulReceipt(amount = 50_000_001n): TransactionReceipt {
 beforeEach(() => {
     useClaimTransactionStore.setState({ transactions: {} })
     vi.clearAllMocks()
-    mocks.connection = { address: account, chainId: BASE_CHAIN_ID, status: "connected", connector: { uid: "browser" } }
+    mocks.connection = { address: account, chainId: BASE_CHAIN_ID, status: "connected", connector: { id: "injected", uid: "browser" } }
+    mocks.otherWallets = []
     mocks.verify.mockReset().mockResolvedValue(true)
     mocks.balance.mockReset().mockResolvedValue(125_500_000n)
     mocks.submit.mockReset().mockResolvedValue(hash)
@@ -72,6 +90,24 @@ beforeEach(() => {
 })
 
 describe("claim lifecycle", () => {
+    it("reads a tracked balance before its wallet connects and uses that wallet for the claim", async () => {
+        const { client, wrapper } = setup()
+        const { result, rerender } = renderHook(() => useVaultatoryClaim(settings, client, other), { wrapper })
+        await waitFor(() => expect(result.current.balance.isSuccess).toBe(true))
+        expect(mocks.balance).toHaveBeenCalledWith(client, vault, other)
+        expect(result.current.canClaim).toBe(false)
+
+        const connector = { id: "walletConnect", uid: "mobile" }
+        mocks.otherWallets = [{ accounts: [other], chainId: BASE_CHAIN_ID, connector }]
+        rerender()
+        expect(result.current.canClaim).toBe(true)
+        await act(() => result.current.claim())
+        expect(mocks.wallet).toHaveBeenCalledWith(expect.anything(), { connector, account: other, chainId: BASE_CHAIN_ID })
+        const [claim] = mocks.submit.mock.calls[0]
+        expect(claim.isCurrent()).toBe(true)
+        mocks.otherWallets = []
+        expect(claim.isCurrent()).toBe(false)
+    })
     it("prevents duplicates while preparing, signing, and pending", async () => {
         const signing = deferred<Hex>()
         mocks.submit.mockReturnValue(signing.promise)

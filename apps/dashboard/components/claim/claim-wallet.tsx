@@ -1,6 +1,5 @@
 import { useEffect } from "react"
 import { useLayerswapConnect } from "@layerswap/ui-kit"
-import { useAccount } from "wagmi"
 import { formatUnits, type Address, type PublicClient } from "viem"
 import { Button } from "@/components/ui/button"
 import { RefreshButton } from "@/components/ui/refresh-button"
@@ -16,9 +15,8 @@ import { ClaimShell } from "./claim-shell"
 
 function ConnectWalletButton({ disabled }: { disabled: boolean }) {
     const { connect, isMounted } = useLayerswapConnect()
-    const { isReconnecting } = useAccount()
     return (
-        <Button className="h-11 w-full" disabled={disabled || isReconnecting || !isMounted} onClick={() => void connect()}>
+        <Button className="h-11 w-full" disabled={disabled || !isMounted} onClick={() => void connect()}>
             Connect wallet
         </Button>
     )
@@ -41,6 +39,7 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
         return () => onBusyChange?.(false)
     }, [phase, onBusyChange])
     const account = connection.address
+    const isReconnecting = connection.status === "reconnecting"
     const target = recipient ?? account
     const pending = transaction?.status === "pending"
     const wrongChain = !!account && connection.chainId !== BASE_CHAIN_ID
@@ -77,7 +76,7 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
                     )}
                     <div className="mt-6 space-y-3">
                         {!account ? (
-                            <ConnectWalletButton disabled={verification.isError} />
+                            <ConnectWalletButton disabled={verification.isError || isReconnecting} />
                         ) : wrongChain && !pending ? (
                             <Button className="h-11 w-full" disabled={!!phase} onClick={() => void state.switchToBase()}>{phase === "switching" ? "Switching network…" : "Switch to Base"}</Button>
                         ) : (
@@ -125,5 +124,5 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
     )
     return embedded
         ? <><div className="mx-5">{feedback}</div>{content}</>
-        : <ClaimShell wallet={<ClaimConnect disabled={!!phase} />}>{content}{feedback}</ClaimShell>
+        : <ClaimShell wallet={<ClaimConnect disabled={!!phase || isReconnecting} />}>{content}{feedback}</ClaimShell>
 }
