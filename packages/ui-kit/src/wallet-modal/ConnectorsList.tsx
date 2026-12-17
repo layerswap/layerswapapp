@@ -168,7 +168,8 @@ export const ConnectorsList: FC<ConnectorsListProps> = ({
                 selectedProviderNames={selectedProviderNames}
                 setSearchValue={setSearchValue}
                 showProviderPicker={
-                    !selectedProvider || selectedProvider.isSelectedFromFilter === true
+                    filteredProviders.length > 1
+                    && (!selectedProvider || selectedProvider.isSelectedFromFilter === true)
                 }
                 showSourcesLoadingTail={showSourcesLoadingTail}
                 enablePortal={enablePortal}

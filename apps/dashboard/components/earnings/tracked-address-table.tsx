@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import useSWR from "swr"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
-import { useConnection, usePublicClient } from "wagmi"
+import { useAccount, usePublicClient } from "wagmi"
 import { formatUnits, type Address, type PublicClient } from "viem"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { LinkSquare02Icon } from "@hugeicons/core-free-icons"
@@ -16,7 +16,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { LoadingFallback } from "@/components/ui/loading-fallback"
 import { Icons } from "@/components/icons"
-import { ClaimContent, WalletPicker } from "@/components/claim/claim-wallet"
+import { ClaimConnect } from "@/components/claim/claim-connect"
+import { ClaimContent } from "@/components/claim/claim-wallet"
 import { useVaultVerification, useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
 import { usePendingFees } from "@/hooks/usePendingFees"
 import { apiClient, TRACKED_ADDRESS_LIMIT, type TrackedAddress } from "@/lib/layerSwapApiClient"
@@ -40,7 +41,7 @@ export function TrackedAddressTable() {
         media.addEventListener("change", update)
         return () => media.removeEventListener("change", update)
     }, [])
-    const { status } = useConnection()
+    const { status } = useAccount()
     const client = usePublicClient({ chainId: BASE_CHAIN_ID })!
     const queryClient = useQueryClient()
     const verification = useVaultVerification(client, settings)
@@ -82,7 +83,7 @@ export function TrackedAddressTable() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     {(entries.length > 0 || problem) && <RefreshButton size="default" refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={refreshBalances} />}
-                    {settings && <WalletPicker disabled={loading || claimBusy} />}
+                    {settings && <ClaimConnect disabled={loading || claimBusy} />}
                 </div>
             </div>
             <LoadingFallback isLoading={isLoading} className="h-56">

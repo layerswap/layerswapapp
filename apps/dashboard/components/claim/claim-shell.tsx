@@ -22,7 +22,7 @@ export function ClaimShell({ children, wallet }: { children: ReactNode; wallet?:
                     <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
                         <Link href="/claim" prefetch={false} className="flex items-center gap-2 font-semibold rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
                             <LayerswapMark className="size-7" aria-hidden="true" />
-                            <span>Layerswap</span>
+                            <span className="max-[420px]:sr-only">Layerswap</span>
                         </Link>
                         <div className="flex items-center gap-3">{wallet}<ThemeToggle /></div>
                     </div>
