@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import dynamic from 'next/dynamic'
@@ -33,6 +33,17 @@ export default function Header() {
     // focused for you, as in the Layerswap app's popovers; from the keyboard, Radix's menu focus stays.
     const guidesFromKeyboard = useRef(false)
     const { pathname } = useRouter()
+    // The home page's hero has its own Launch App button, so the header's shows only once that one is
+    // scrolled out of view. Hidden, it keeps its space and the links beside it do not move.
+    const [heroLaunchInView, setHeroLaunchInView] = useState(pathname === '/')
+    useEffect(() => {
+        const heroLaunch = document.getElementById('hero-launch-app')
+        if (!heroLaunch) return
+        // Behind the 56px sticky header counts as out of view.
+        const observer = new IntersectionObserver(([entry]) => setHeroLaunchInView(entry.isIntersecting), { rootMargin: '-56px 0px 0px' })
+        observer.observe(heroLaunch)
+        return () => observer.disconnect()
+    }, [])
     const closeMenu = () => {
         setMobileOpen(false)
         // The mobile menu dialog puts focus back on the menu button when it closes: take it off again.
@@ -69,7 +80,7 @@ export default function Header() {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </nav>
-                <Link href="/app" data-telemetry-action="launch_app" className={`${styles.button} ${styles.headerCta} plausible-event-name=App+Launched`}>Launch app <ArrowUpRight size={16} aria-hidden="true" /></Link>
+                <Link href="/app" data-telemetry-action="launch_app" className={`${styles.button} ${styles.headerCta} ${heroLaunchInView ? 'invisible' : ''} plausible-event-name=App+Launched`}>Launch app <ArrowUpRight size={16} aria-hidden="true" /></Link>
                 <button ref={menuButton} type="button" className={styles.menuButton} onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}><Menu size={24} /></button>
             </div>
         </header>
