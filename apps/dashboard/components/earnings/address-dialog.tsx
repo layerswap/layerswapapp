@@ -11,8 +11,8 @@ import { apiClient, type TrackedAddress, type TrackedAddressInput } from "@/lib/
 
 const LABEL_LIMIT = 32
 export type AddressAction = { kind: "add"; entry: null } | { kind: "edit" | "remove"; entry: TrackedAddress }
-export function AddressDialog({ action, onClose, onSaved }: {
-    action: AddressAction
+export function AddressDialog({ action, entries, onClose, onSaved }: {
+    action: AddressAction; entries: TrackedAddress[]
     onClose: () => void; onSaved: () => void
 }) {
     const { entry, kind } = action
@@ -22,6 +22,10 @@ export function AddressDialog({ action, onClose, onSaved }: {
     })
     const labelLength = watch("label")?.length ?? 0
     const problem = errors.address?.message ?? errors.label?.message
+    function validateAddress(value: string) {
+        if (!isAddress(value)) return "Enter a valid EVM address."
+        if (entries.some(other => other.id !== entry?.id && other.address.toLowerCase() === value.toLowerCase())) return "This address is already tracked."
+    }
     const { execute: save, loading } = useApiCall(
         (input: TrackedAddressInput) => action.kind === "remove"
             ? apiClient.DeleteTrackedAddressAsync(action.entry.id)
@@ -49,7 +53,7 @@ export function AddressDialog({ action, onClose, onSaved }: {
                         <Input {...register("address", {
                             setValueAs: (value: string) => value.trim(),
                             required: "Enter an EVM address.",
-                            validate: value => isAddress(value) || "Enter a valid EVM address.",
+                            validate: validateAddress,
                         })} id="tracked-address" placeholder="0x…" autoComplete="off" spellCheck={false}
                             className="font-mono" aria-invalid={!!errors.address} aria-describedby={errors.address ? "tracked-address-error" : undefined} />
                         <div className="flex items-center justify-between gap-3 pt-3">

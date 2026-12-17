@@ -1,8 +1,10 @@
 "use client"
 
 import { useEffect, useRef, useState } from 'react'
+import { defaultErrorLogger, type ErrorEventType, type WidgetTelemetryEvent } from '@layerswap/widget-types'
 import { mountWidget, mountDepositWidget, type WidgetProps, type DepositWidgetProps } from '@layerswap/widget-js'
 import WidgetLoadingState from './WidgetLoadingState'
+import { captureWidgetError, captureWidgetTelemetry, telemetry } from '@/lib/telemetry'
 
 type Props =
     | { kind: 'swap'; options: WidgetProps }
@@ -24,21 +26,40 @@ export default function RemoteWidget(props: Props) {
         let destroy: (() => void) | undefined
         setStatus('loading')
 
+        let finishLoad: ReturnType<typeof telemetry.startOperation> | undefined
         pendingMount = pendingMount.then(async () => {
             if (disposed) return
+            finishLoad = telemetry.startOperation('widget_load', { kind: props.kind })
             // Keep the CDN widget in its own React root and bundled runtime,
             // independent of the host application's React version.
+            const onError = props.options.callbacks?.onError ?? defaultErrorLogger
+            const callbacks = {
+                ...props.options.callbacks,
+                onError: (event: ErrorEventType) => {
+                    captureWidgetError(event)
+                    onError(event)
+                },
+                onTelemetry: (event: WidgetTelemetryEvent) => {
+                    captureWidgetTelemetry(event)
+                    props.options.callbacks?.onTelemetry?.(event)
+                },
+            }
             const handle = props.kind === 'deposit'
-                ? await mountDepositWidget(target, props.options)
-                : await mountWidget(target, props.options)
+                ? await mountDepositWidget(target, { ...props.options, callbacks })
+                : await mountWidget(target, { ...props.options, callbacks })
             if (disposed) {
                 handle.destroy()
                 return
             }
             destroy = () => handle.destroy()
+            finishLoad('succeeded')
             setStatus('ready')
-        }).catch(() => {
-            if (!disposed) setStatus('failed')
+        }).catch(error => {
+            if (!disposed) {
+                finishLoad?.('failed')
+                telemetry.captureException(error, { source: 'widget-loader', kind: props.kind })
+                setStatus('failed')
+            }
         })
 
         return () => {

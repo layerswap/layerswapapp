@@ -3,6 +3,7 @@ import { AxiosInstance, Method } from "axios";
 import InitializeInstance from "./axiosInterceptor";
 
 import { SessionExpiredError } from "./Errors/SessionExpiredError";
+import { describeEndpoint, trackRequest } from "./telemetry";
 
 // The backend route already cleared the session cookie with its 401, so only the page has to move.
 // Every expired request navigates to the same URL, so a page's parallel requests end up in one sign-in.
@@ -100,10 +101,9 @@ export default class LayerSwapApiClient {
 
     private async AuthenticatedRequest<T>(method: Method, endpoint: string, data?: unknown, header?: Record<string, string>): Promise<T> {
         let uri = (process.env.NEXT_PUBLIC_APP_BASE_PATH || "") + "/api/backend" + endpoint;
-        return await this._authInterceptor(uri, { method: method, data: data, headers: { ...(header ? header : {}) } })
-            .then(res => {
-                return res?.data;
-            })
+        const { operation, ...ids } = describeEndpoint(method, endpoint);
+        return await trackRequest<T>(operation, ids, () =>
+            this._authInterceptor(uri, { method: method, data: data, headers: { ...(header ? header : {}) } }).then(res => res?.data))
             .catch(reason => {
                 // Left pending while the browser leaves, so callers do not show errors for a sign-in redirect.
                 if (reason instanceof SessionExpiredError && redirectToSignIn()) return new Promise<T>(() => { });

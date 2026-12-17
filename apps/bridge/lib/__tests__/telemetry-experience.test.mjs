@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
-import { createJourneyId } from '../telemetry-swap-lifecycle.ts'
-import { createEngagementClock } from '../telemetry-engagement.ts'
+import { createEngagementClock } from '../../../../packages/telemetry/src/engagement.ts'
+import { createId } from '../../../../packages/telemetry/src/id.ts'
 
-const compiled = ts.transpileModule(readFileSync(new URL('../../components/TelemetryExperience.tsx', import.meta.url), 'utf8'), {
+const compiled = ts.transpileModule(readFileSync(new URL('../../../../packages/telemetry/src/react.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 
@@ -24,14 +24,15 @@ for (const crypto of [undefined, {}, { randomUUID: () => 'secure-page-view-id' }
                 window: { ...target, setInterval: () => 1 },
                 document: { ...target, visibilityState: 'hidden', hasFocus: () => false },
                 require: name => ({
-                    react: { useEffect: effect => effects.push(effect) },
-                    'next/router': { useRouter: () => ({ pathname: '/swap' }) },
-                    '../lib/telemetry': { captureEvent: (name, attributes) => records.push({ name, attributes }) },
-                    '../lib/telemetry-engagement': { createEngagementClock },
-                    '../lib/telemetry-swap-lifecycle': { createJourneyId },
+                    react: { useCallback: fn => fn, useEffect: effect => effects.push(effect) },
+                    'next/web-vitals': { useReportWebVitals() {} },
+                    './engagement': { createEngagementClock },
+                    './id': { createId },
                 })[name],
             })
-            exports.default()
+            exports.TelemetryExperience({ route: '/swap', telemetry: {
+                setTelemetryView() {}, captureEvent: (name, attributes) => records.push({ name, attributes }),
+            } })
             const cleanup = effects[0]()
             cleanup()
             assert.equal(records.length, 1)
@@ -78,14 +79,15 @@ test('final engagement is queued before the browser telemetry flush registered a
         window: { ...eventTarget(), setInterval: () => 1 },
         document,
         require: name => ({
-            react: { useEffect: effect => effects.push(effect) },
-            'next/router': { useRouter: () => ({ pathname: '/swap' }) },
-            '../lib/telemetry': { captureEvent: (name, attributes) => buffer.push(attributes) },
-            '../lib/telemetry-engagement': { createEngagementClock },
-            '../lib/telemetry-swap-lifecycle': { createJourneyId },
+            react: { useCallback: fn => fn, useEffect: effect => effects.push(effect) },
+            'next/web-vitals': { useReportWebVitals() {} },
+            './engagement': { createEngagementClock },
+            './id': { createId },
         })[name],
     })
-    exports.default()
+    exports.TelemetryExperience({ route: '/swap', telemetry: {
+        setTelemetryView() {}, captureEvent: (name, attributes) => buffer.push(attributes),
+    } })
     const cleanup = effects[0]()
     time = 10_000
     document.visibilityState = 'hidden'
@@ -95,4 +97,48 @@ test('final engagement is queued before the browser telemetry flush registered a
     assert.equal(buffer.length, 0)
     cleanup()
     assert.equal(document.count('visibilitychange'), 1)
+})
+
+test('Web Vitals keep the web-vitals type and lowercase keys existing queries use', () => {
+    const measurements = []
+    const exports = {}
+    let report
+    vm.runInNewContext(compiled, {
+        exports,
+        require: name => ({
+            react: { useCallback: fn => fn, useEffect() {} },
+            'next/web-vitals': { useReportWebVitals: fn => { report = fn } },
+            './engagement': { createEngagementClock },
+            './id': { createId },
+        })[name],
+    })
+    exports.TelemetryExperience({ route: '/swap', telemetry: {
+        captureMeasurement: (...args) => measurements.push(args),
+    } })
+    report({ name: 'LCP', value: 2500 })
+    assert.deepEqual(measurements, [['lcp', 2500, 'web-vitals']])
+})
+
+test('a navigation key restarts the page view and is never sent', () => {
+    const effects = []
+    const records = []
+    const exports = {}
+    const target = { addEventListener() {}, removeEventListener() {} }
+    vm.runInNewContext(compiled, {
+        exports, performance, queueMicrotask: fn => fn(), clearInterval() {},
+        window: { ...target, setInterval: () => 1 },
+        document: { ...target, visibilityState: 'hidden', hasFocus: () => false },
+        require: name => ({
+            react: { useCallback: fn => fn, useEffect: (effect, deps) => effects.push({ effect, deps }) },
+            'next/web-vitals': { useReportWebVitals() {} },
+            './engagement': { createEngagementClock },
+            './id': { createId },
+        })[name],
+    })
+    const telemetry = { setTelemetryView() {}, captureEvent: (_name, attributes) => records.push(attributes) }
+    for (const navigationKey of ['/0x1', '/0x2']) exports.TelemetryExperience({ telemetry, route: '/[searchParam]', navigationKey })
+    assert.notDeepEqual([...effects[0].deps], [...effects[1].deps])
+    for (const { effect } of effects) effect()()
+    assert.notEqual(records[0].page_view_id, records[1].page_view_id)
+    assert.doesNotMatch(JSON.stringify(records), /0x/)
 })

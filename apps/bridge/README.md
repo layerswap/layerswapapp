@@ -22,6 +22,10 @@ Pages can choose their wrapper with Next.js's `getLayout` convention. The defaul
 
 ## Axiom browser telemetry
 
+The shared implementation lives in the private
+[`@layerswap/telemetry` package](../../packages/telemetry/README.md).
+Swap and wallet tracking remain in bridge.
+
 Set these server-side environment variables before starting the dev server or
 building a deployment. Use an ingest-only token for the dataset.
 

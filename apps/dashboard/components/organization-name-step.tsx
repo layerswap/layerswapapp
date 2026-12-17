@@ -89,11 +89,13 @@ export function OrganizationNameStep({ email, onCreated }: OrganizationNameStepP
                 aria-describedby={error ? "organization-name-error" : undefined}
                 className="mt-6 h-12 rounded-2xl px-4 text-base"
             />
-            {error && (
-                <p id="organization-name-error" role="alert" className="mt-2 w-full px-1 text-left text-xs text-destructive">
-                    {error}
-                </p>
-            )}
+            <div className="min-h-10 w-full pt-2">
+                {error && (
+                    <p id="organization-name-error" role="alert" className="px-1 text-left text-xs text-destructive">
+                        {error}
+                    </p>
+                )}
+            </div>
             <Button
                 type="submit"
                 size="lg"

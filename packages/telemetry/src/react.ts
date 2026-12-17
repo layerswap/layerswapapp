@@ -1,21 +1,34 @@
-import { useEffect } from 'react'
-import { useRouter } from 'next/router'
-import { captureEvent } from '../lib/telemetry'
-import { createEngagementClock } from '../lib/telemetry-engagement'
-import { createJourneyId } from '../lib/telemetry-swap-lifecycle'
+import { useCallback, useEffect } from 'react'
+import { useReportWebVitals } from 'next/web-vitals'
+import type { Telemetry } from './browser'
+import { createEngagementClock } from './engagement'
+import { createId } from './id'
 
-export default function TelemetryExperience() {
-    const { pathname } = useRouter()
+interface Props {
+    telemetry: Pick<Telemetry, 'captureEvent' | 'captureMeasurement' | 'setTelemetryView'>
+    /** Route template, for example `/swap/[swapId]`. */
+    route: string
+    /** Starts a new page view when it changes on the same route. Never sent. */
+    navigationKey?: string
+}
+
+/** Page views, active time and Web Vitals. Mount once, above the pages. Renders no UI. */
+export function TelemetryExperience({ telemetry, route, navigationKey }: Props) {
+    // The hook subscribes again whenever the callback identity changes.
+    useReportWebVitals(useCallback(({ name, value }: { name: string; value: number }) => {
+        telemetry.captureMeasurement(name.toLowerCase(), value, 'web-vitals')
+    }, [telemetry]))
+
     useEffect(() => {
+        telemetry.setTelemetryView(route)
         let disposed = false
-        const pageViewId = createJourneyId()
         const clock = createEngagementClock(() => performance.now())
         let sequence = 0
         let started = false
-        const context = { page_view_id: pageViewId, route: pathname }
+        const context = { page_view_id: createId(), route }
         const flush = () => {
             const activeMs = clock.flush()
-            if (started && activeMs > 0) captureEvent('browser_experience', { ...context, step: 'engagement', active_ms: activeMs, sequence: ++sequence })
+            if (started && activeMs > 0) telemetry.captureEvent('browser_experience', { ...context, step: 'engagement', active_ms: activeMs, sequence: ++sequence })
         }
         const visibility = () => { clock.visibility(document.visibilityState === 'visible' && document.hasFocus()); flush() }
         const activity = () => clock.activity()
@@ -25,7 +38,7 @@ export default function TelemetryExperience() {
         queueMicrotask(() => {
             if (!disposed) {
                 started = true
-                captureEvent('browser_experience', { ...context, step: 'page_viewed' })
+                telemetry.captureEvent('browser_experience', { ...context, step: 'page_viewed' })
             }
         })
         const interval = window.setInterval(flush, 60_000)
@@ -47,6 +60,6 @@ export default function TelemetryExperience() {
             window.removeEventListener('pageshow', visibility)
             for (const name of ['pointerdown', 'keydown', 'scroll']) document.removeEventListener(name, activity, true)
         }
-    }, [pathname])
+    }, [telemetry, route, navigationKey])
     return null
 }
