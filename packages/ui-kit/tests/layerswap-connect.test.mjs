@@ -68,9 +68,17 @@ const connectors = ['Wallet A', 'Wallet B'].map(name => ({
     type: 'injected',
 }))
 
-function walletProvider({ onNetworks = () => {}, connectWallet, availableConnectors = [], connectedWallets = [] } = {}) {
+function walletProvider({
+    name = 'EVM',
+    hideFromList = false,
+    onNetworks = () => {},
+    connectWallet,
+    availableConnectors = [],
+    connectedWallets = [],
+} = {}) {
+    const id = name.toLowerCase()
     return {
-        id: 'evm',
+        id,
         createConnection({ networks }) {
             let chains = networks
             return createMemoizedConnectionStore({
@@ -78,8 +86,9 @@ function walletProvider({ onNetworks = () => {}, connectWallet, availableConnect
                 buildSnapshot: ({ chains }) => {
                     onNetworks(chains)
                     return {
-                        id: 'evm',
-                        name: 'EVM',
+                        id,
+                        name,
+                        hideFromList,
                         ready: true,
                         availableConnectors,
                         connectWallet,
@@ -126,6 +135,24 @@ function trackConnection(actions) {
     })
     return result
 }
+
+test('the filter appears only for multiple visible providers', async t => {
+    const evm = walletProvider({ availableConnectors: connectors })
+    const hidden = walletProvider({ name: 'Hidden', hideFromList: true })
+    const unmount = await mount(t, createElement(LayerswapConnect, {
+        mode: 'modal', chains: [CHAIN], walletProviders: [evm, hidden], open: true,
+    }))
+    const dialog = document.querySelector('[role="dialog"]')
+    assert.match(dialog.textContent, /Wallet A/)
+    assert.match(dialog.textContent, /Wallet B/)
+    assert.equal(dialog.querySelector('button[aria-label="Filter by provider"]'), null)
+    await unmount()
+
+    await mount(t, createElement(LayerswapConnect, {
+        mode: 'modal', chains: [CHAIN], walletProviders: [evm, walletProvider({ name: 'Other' })], open: true,
+    }))
+    assert.ok(document.querySelector('button[aria-label="Filter by provider"]'))
+})
 
 test('a subscribing host can recreate chains and onOpenChange, and real chain updates reach the provider', async t => {
     const networkReads = []

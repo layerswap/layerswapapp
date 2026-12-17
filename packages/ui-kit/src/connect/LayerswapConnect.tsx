@@ -7,6 +7,7 @@ import type { WalletProviderEntry } from "@layerswap/wallet-core/types"
 import type { Wallet, WidgetConfig } from "@layerswap/widget-types"
 import { WalletModalProvider, useConnectModal } from "../wallet-modal/WalletModalProvider"
 import { ConnectorsList } from "../wallet-modal/ConnectorsList"
+import LayerSwapLogoSmall from "../icons/LayerSwapLogoSmall"
 import { WalletListAdaptersProvider, useWalletListAdapters, type WalletListAdapters } from "../lib/adapters"
 import { PortalContainerProvider, type PortalContainers } from "../lib/portal"
 import { ResponsiveModal } from "../modal/ResponsiveModal"
@@ -188,7 +189,15 @@ const ConnectRoot = forwardRef<LayerswapConnectHandle, ConnectRootProps>(functio
     })
     const onBack = subView ? flow.goBack : flow.cancel
     const transitionKey = connectTransitionKey(view, !!flow.selectedMultiChainConnector, !!flow.selectedConnector)
-    const connectors = <ConnectorsList providers={providers} onFinish={flow.onFinish} bleedScrollbar={false} />
+    const connectors = (
+        <ConnectorsList
+            providers={providers}
+            onFinish={flow.onFinish}
+            bleedScrollbar={false}
+            hideSingleProviderFilter
+            brandMark={<LayerSwapLogoSmall className="w-11 h-auto fill-primary-logoColor" />}
+        />
+    )
 
     if (mode === "inline") {
         return (

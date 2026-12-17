@@ -20,6 +20,7 @@ export type ConnectorsListProps = {
     brandMark?: ReactNode
     enablePortal?: boolean
     bleedScrollbar?: boolean
+    hideSingleProviderFilter?: boolean
 }
 
 const DEFAULT_BRAND_MARK = <LayerSwapLogoSmall className="w-11 h-auto" />
@@ -30,6 +31,7 @@ export const ConnectorsList: FC<ConnectorsListProps> = ({
     brandMark = DEFAULT_BRAND_MARK,
     enablePortal,
     bleedScrollbar,
+    hideSingleProviderFilter = false,
 }) => {
     const rootRef = useRef<HTMLDivElement>(null)
     const {
@@ -168,7 +170,8 @@ export const ConnectorsList: FC<ConnectorsListProps> = ({
                 selectedProviderNames={selectedProviderNames}
                 setSearchValue={setSearchValue}
                 showProviderPicker={
-                    !selectedProvider || selectedProvider.isSelectedFromFilter === true
+                    (!hideSingleProviderFilter || filteredProviders.length > 1)
+                    && (!selectedProvider || selectedProvider.isSelectedFromFilter === true)
                 }
                 showSourcesLoadingTail={showSourcesLoadingTail}
                 enablePortal={enablePortal}
