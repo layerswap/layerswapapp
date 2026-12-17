@@ -141,6 +141,7 @@
 }
 
 .layerswap-styles {
+    --ls-search-icon-color: currentColor;
     font-family: var(--font-sans);
 }
 

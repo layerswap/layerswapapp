@@ -1,4 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react"
+import clsx from "clsx"
 import type { Wallet } from "@layerswap/widget-types"
 import WalletIcon from "../icons/WalletIcon"
 import WalletIconView from "../wallet-modal/WalletIconView"
@@ -30,7 +31,10 @@ type ConnectedWalletsTriggerViewProps = Omit<ButtonHTMLAttributes<HTMLButtonElem
 export const ConnectedWalletsTriggerView = forwardRef<HTMLButtonElement, ConnectedWalletsTriggerViewProps>(function ConnectedWalletsTriggerView({ wallets, label, inlineIcon, ...buttonProps }, ref) {
     const wallet = wallets[0]
     return (
-        <button ref={ref} {...buttonProps} type="button" className="py-3 px-4 bg-secondary-500 flex items-center w-full rounded-xl space-x-1 disabled:text-secondary-text/40 disabled:bg-primary-900 disabled:cursor-not-allowed relative font-semibold transform border border-secondary-500 hover:bg-secondary-400 transition duration-200 ease-in-out outline-hidden">
+        <button ref={ref} {...buttonProps} type="button" className={clsx(
+            "py-3 px-4 bg-secondary-500 flex items-center w-full rounded-xl disabled:text-secondary-text/40 disabled:bg-primary-900 disabled:cursor-not-allowed relative font-semibold transform border border-secondary-500 hover:bg-secondary-400 transition duration-200 ease-in-out outline-hidden",
+            inlineIcon ? "gap-2" : "space-x-1",
+        )}>
             {
                 wallets.length === 1 ?
                     <div className="flex gap-4 items-start text-primary-text">
@@ -40,12 +44,14 @@ export const ConnectedWalletsTriggerView = forwardRef<HTMLButtonElement, Connect
                         )}
                     </div>
                     :
-                    <div className="flex items-center justify-center gap-2 w-full">
-                        <div className={inlineIcon ? "shrink-0" : "absolute left-2.5"}>
+                    <>
+                        <div className="flex justify-center w-full">
+                            Connected wallets
+                        </div>
+                        <div className={inlineIcon ? "order-first shrink-0" : "place-items-end absolute left-2.5"}>
                             <WalletsIcons wallets={wallets} />
                         </div>
-                        <span>Connected wallets</span>
-                    </div>
+                    </>
             }
         </button>
     )
