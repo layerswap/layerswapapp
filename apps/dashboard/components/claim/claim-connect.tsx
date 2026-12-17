@@ -1,16 +1,14 @@
-import { LayerswapConnect, THEME_COLORS, fromViemChain, useLayerswapConnect } from "@layerswap/ui-kit"
+import { LayerswapConnect, fromViemChain, useLayerswapConnect } from "@layerswap/ui-kit"
 import { isMobile } from "@layerswap/utils"
 import { createEVMProvider, createHiddenWalletConnectConnector } from "@layerswap/wallet-evm/base"
-import { useTheme } from "next-themes"
 import { base } from "viem/chains"
 import { createConfig, http, useAccount, useConnectors, type Config, type CreateConnectorFn } from "wagmi"
 import { injected, walletConnect } from "wagmi/connectors"
 import { cn } from "@/lib/utils"
 import { claimSettings } from "@/lib/vaultatory/settings"
+import { walletTheme } from "./wallet-theme"
 
 const chains = [fromViemChain(base)]
-const lightTheme = { ...THEME_COLORS.light, primary: { ...THEME_COLORS.light.primary!, DEFAULT: "20, 71, 230" } }
-const darkTheme = { ...THEME_COLORS.default, primary: { ...THEME_COLORS.default.primary!, DEFAULT: "142, 197, 255" } }
 
 function createClaimWallets() {
     const projectId = claimSettings?.projectId
@@ -53,7 +51,6 @@ export function getClaimWallets() {
 }
 
 export function ClaimConnect({ disabled }: { disabled: boolean }) {
-    const { resolvedTheme } = useTheme()
     const { isReconnecting } = useAccount()
     const { wallets } = useLayerswapConnect()
     const connectors = useConnectors()
@@ -75,7 +72,7 @@ export function ClaimConnect({ disabled }: { disabled: boolean }) {
                 appName="Layerswap"
                 chains={chains}
                 walletProviders={getClaimWallets().walletProviders}
-                theme={resolvedTheme === "light" ? lightTheme : darkTheme}
+                theme={walletTheme}
             />
         </fieldset>
     )

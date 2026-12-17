@@ -22,7 +22,7 @@ export type ConnectorsListProps = {
     bleedScrollbar?: boolean
 }
 
-const DEFAULT_BRAND_MARK = <LayerSwapLogoSmall className="w-11 h-auto" />
+const DEFAULT_BRAND_MARK = <LayerSwapLogoSmall className="w-11 h-auto fill-primary-logoColor" />
 
 export const ConnectorsList: FC<ConnectorsListProps> = ({
     providers,
