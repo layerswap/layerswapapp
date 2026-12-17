@@ -59,6 +59,7 @@ it("shares the Layerswap Connect session with Base claims without a WalletConnec
     fireEvent.click(connect)
     expect(await screen.findByRole("dialog", { name: "Connect wallet" })).toBeVisible()
     const theme = getComputedStyle(document.documentElement)
+    expect(theme.getPropertyValue("--ls-border-radius-xl")).toBe("24px")
     expect(theme.getPropertyValue("--ls-colors-secondary-700")).toContain("var(--popover)")
     expect(theme.getPropertyValue("--ls-colors-secondary-500")).toContain("var(--muted)")
     expect(theme.getPropertyValue("--ls-colors-primary-text")).toContain("var(--popover-foreground)")

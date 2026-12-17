@@ -7,6 +7,7 @@ function channels(token: string) {
 }
 
 export const walletTheme: ThemeData = {
+    borderRadius: "extraLarge",
     logo: channels("foreground"),
     buttonTextColor: channels("primary-foreground"),
     tertiary: channels("muted-foreground"),
