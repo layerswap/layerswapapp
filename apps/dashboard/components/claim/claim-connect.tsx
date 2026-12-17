@@ -62,8 +62,9 @@ export function ClaimConnect({ disabled }: { disabled: boolean }) {
         <fieldset
             disabled={disabled || isReconnecting}
             className={cn(
-                "w-52 text-sm disabled:opacity-50",
-                // Leave room for the stacked wallet icons in the narrow header.
+                "text-sm disabled:opacity-50",
+                // Only the single-wallet trigger has its icon in the normal layout.
+                wallets.length === 1 ? "w-fit" : "w-52",
                 wallets.length > 1 && "[&_button]:pl-17! [&_button]:pr-1!",
             )}
         >

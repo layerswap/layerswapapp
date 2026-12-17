@@ -81,7 +81,7 @@ export function ConnectorsBrowser({
                     searchQuery={searchValue || ""}
                     setSearchQuery={setSearchValue}
                     placeholder="Search through 500+ wallets..."
-                    containerClassName="w-full mb-0!"
+                    containerClassName="w-full mb-0! overflow-hidden"
                 />
                 {showProviderPicker && (
                     <ProviderPicker
