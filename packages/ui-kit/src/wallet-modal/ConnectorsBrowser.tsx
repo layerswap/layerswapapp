@@ -82,6 +82,7 @@ export function ConnectorsBrowser({
                     setSearchQuery={setSearchValue}
                     placeholder="Search through 500+ wallets..."
                     containerClassName="w-full mb-0!"
+                    className="bg-transparent!"
                 />
                 {showProviderPicker && (
                     <ProviderPicker
@@ -122,6 +123,11 @@ export function ConnectorsBrowser({
                                 )
                             })}
                         </div>
+                        {!connectors.length && !showLoadingTail && !registryError && (
+                            <p role="status" className="py-4 text-center text-sm text-secondary-text">
+                                {searchValue ? "No matching wallets" : "No other wallets available"}
+                            </p>
+                        )}
                         {showLoadingTail && (
                             <div
                                 ref={loadMoreTriggerRef}

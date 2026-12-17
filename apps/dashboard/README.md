@@ -7,13 +7,13 @@ Use the workspace's Node.js 24 and pnpm 10.20.0. From the repository root:
 
 ```sh
 pnpm install
-pnpm --filter @layerswap/telemetry build
+pnpm --filter @layerswap/dashboard^... build
 cp apps/dashboard/.env.example apps/dashboard/.env.local
 pnpm --filter @layerswap/dashboard dev --port 3001
 ```
 
-The telemetry build is required once per clone, and again when `packages/telemetry`
-changes; the dev server, typecheck and production build all import its output.
+Build the dashboard’s workspace dependencies once per clone and again when the
+shared telemetry, wallet or UI packages change.
 
 The example environment serves the app at `http://localhost:3001/dashboard`.
 Use `apps/dashboard/.env` or `.env.local` for local configuration. Without
@@ -134,7 +134,8 @@ problem, a fresh customer join in the pending group triggers another attempt.
 `/claim` is accessible without a dashboard login. It reads the connected wallet's
 Vaultatory allocation on Base and sends `unlockAll(USDC, connectedWallet)` from
 that wallet. Organization membership and the flag admitting new integrator fees
-do not affect claims. Wallet libraries load only on the claim route.
+do not affect claims. The claim and earnings routes use Layerswap Connect with
+the same Base wallet configuration. Other routes do not load the wallet libraries.
 
 Configure these **public, build-time** variables before building:
 
@@ -142,10 +143,10 @@ Configure these **public, build-time** variables before building:
 | --- | --- |
 | `NEXT_PUBLIC_VAULTATORY_ADDRESS` | The vault registered on Base for this deployment. Copy the actual registration; do not use a predicted CREATE2 address. |
 | `NEXT_PUBLIC_BASE_RPC_URL` | A browser-accessible HTTPS Base RPC endpoint. Use origin restrictions and quotas for any public provider key. Local HTTP is accepted for loopback testing. |
-| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | A WalletConnect project with the deployed dashboard origin allowed. |
+| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Optional. Enables mobile and QR connections. Allow the deployed dashboard origin in the WalletConnect project. |
 
-All three are required. Missing or invalid configuration shows an unavailable
-page. Reads also verify RPC chain ID 8453, the approved Vaultatory runtime hash,
+Claims require the vault address and RPC URL. Browser wallets work without
+a WalletConnect project ID. Reads also verify RPC chain ID 8453, the approved Vaultatory runtime hash,
 and canonical Base USDC's six decimals. Verification failures prevent claims.
 Different environments can use different registered vaults on Base; this page
 does not follow the dashboard's mainnet/testnet statistics selector.

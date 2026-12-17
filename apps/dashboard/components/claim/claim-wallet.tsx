@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react"
-import { useConnect, useConnection, useConnections, useConnectors, useDisconnect, type Connector } from "wagmi"
+import { useEffect } from "react"
+import { useLayerswapConnect } from "@layerswap/ui-kit"
+import { useAccount } from "wagmi"
 import { formatUnits, type Address, type PublicClient } from "viem"
 import { Button } from "@/components/ui/button"
 import { RefreshButton } from "@/components/ui/refresh-button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { ExtendedAddress } from "@/components/extended-address"
 import { Icons } from "@/components/icons"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -11,77 +11,16 @@ import { useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
 import { BASE_CHAIN_ID, formatUsdc } from "@/lib/vaultatory/contract"
 import { claimErrorMessage } from "@/lib/vaultatory/errors"
 import type { ClaimSettings } from "@/lib/vaultatory/settings"
+import { ClaimConnect } from "./claim-connect"
 import { ClaimShell } from "./claim-shell"
 
-export function WalletPicker({ disabled = false, className }: { disabled?: boolean; className?: string }) {
-    const connection = useConnection()
-    const connections = useConnections()
-    const { mutateAsync: connect, isPending: connecting, error: connectError, reset } = useConnect()
-    const { mutate: disconnect, isPending: disconnecting, error: disconnectError, reset: resetDisconnect } = useDisconnect()
-    const connectors = useConnectors()
-    const [open, setOpen] = useState(false)
-    const accounts = connections.flatMap(item => item.accounts)
-    const reconnecting = connection.status === "reconnecting"
-    const busy = disabled || connecting || disconnecting || reconnecting
-    const available = connectors.filter(connector => !connections.some(item => item.connector.uid === connector.uid))
-    const error = connectError || disconnectError
-    const singleAddress = accounts.length === 1 ? accounts[0] : undefined
-    const renderTrigger = (label: string) => (
-        <DialogTrigger asChild>
-            <Button className={className} disabled={disabled || reconnecting} aria-label={singleAddress}>{label}</Button>
-        </DialogTrigger>
-    )
-
-    async function connectWallet(connector: Connector) {
-        // WalletConnect opens its own modal; release this dialog's focus trap first.
-        if (connector.id === "walletConnect") setOpen(false)
-        try { await connect({ connector }); setOpen(false) }
-        catch { if (connector.id === "walletConnect") setOpen(true) }
-    }
-
+function ConnectWalletButton({ disabled }: { disabled: boolean }) {
+    const { connect, isMounted } = useLayerswapConnect()
+    const { isReconnecting } = useAccount()
     return (
-        <Dialog open={open} onOpenChange={open => {
-            setOpen(open)
-            if (open) { reset(); resetDisconnect() }
-        }}>
-            {singleAddress
-                ? <ExtendedAddress address={singleAddress} renderTrigger={renderTrigger} />
-                : renderTrigger(accounts.length > 1 ? "Connected wallets" : "Connect wallet")}
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{connections.length ? "Connected wallets" : "Connect wallet"}</DialogTitle>
-                    <DialogDescription>{connections.length ? "Manage your connected wallets." : "Connect the wallet that receives your fee allocations."}</DialogDescription>
-                </DialogHeader>
-                {connections.length > 0 && (
-                    <div className="max-h-72 divide-y overflow-y-auto">
-                        {connections.map(item => (
-                            <div key={item.connector.uid} className="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0">
-                                <div className="min-w-0 space-y-1">
-                                    <p className="truncate font-medium">{item.connector.name}</p>
-                                    <ul className="space-y-2" aria-label={`${item.connector.name} addresses`}>
-                                        {item.accounts.map(address => <li key={address} className="text-sm text-muted-foreground"><ExtendedAddress address={address} /></li>)}
-                                    </ul>
-                                </div>
-                                <Button variant="destructive" size="sm" disabled={busy} aria-label={`Disconnect ${item.connector.name}`} onClick={() => disconnect({ connector: item.connector })}>Disconnect</Button>
-                            </div>
-                        ))}
-                    </div>
-                )}
-                {(available.length > 0 || connections.length === 0) && (
-                    <div className="grid gap-2">
-                        {connections.length > 0 && <h3 className="text-sm text-muted-foreground">Connect another wallet</h3>}
-                        {available.map(connector => (
-                            <Button key={connector.uid} variant="outline" className="h-12 justify-start px-4" disabled={busy} onClick={() => void connectWallet(connector)}>
-                                {connector.name}{connector.id === "walletConnect" ? " · Mobile or QR code" : ""}
-                            </Button>
-                        ))}
-                        {available.length === 0 && <p className="text-sm leading-6 text-muted-foreground">No browser wallet detected. Open this page in your wallet’s browser or use a browser with a wallet installed to claim.</p>}
-                    </div>
-                )}
-                {connecting && <p role="status" className="text-sm text-muted-foreground">Continue in your wallet…</p>}
-                {error && <p role="alert" className="text-sm text-destructive">{claimErrorMessage(error)}</p>}
-            </DialogContent>
-        </Dialog>
+        <Button className="h-11 w-full" disabled={disabled || isReconnecting || !isMounted} onClick={() => void connect()}>
+            Connect wallet
+        </Button>
     )
 }
 
@@ -138,7 +77,7 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
                     )}
                     <div className="mt-6 space-y-3">
                         {!account ? (
-                            <WalletPicker className="h-11 w-full" disabled={verification.isError} />
+                            <ConnectWalletButton disabled={verification.isError} />
                         ) : wrongChain && !pending ? (
                             <Button className="h-11 w-full" disabled={!!phase} onClick={() => void state.switchToBase()}>{phase === "switching" ? "Switching network…" : "Switch to Base"}</Button>
                         ) : (
@@ -186,5 +125,5 @@ export function ClaimContent({ settings, state, recipient, embedded = false, onB
     )
     return embedded
         ? <><div className="mx-5">{feedback}</div>{content}</>
-        : <ClaimShell wallet={<WalletPicker disabled={!!phase} />}>{content}{feedback}</ClaimShell>
+        : <ClaimShell wallet={<ClaimConnect disabled={!!phase} />}>{content}{feedback}</ClaimShell>
 }

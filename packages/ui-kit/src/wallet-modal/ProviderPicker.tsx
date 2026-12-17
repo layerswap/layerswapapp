@@ -28,6 +28,7 @@ export const ProviderPicker: FC<{ providers: WalletConnectionProvider[], selecte
         <div ref={rootRef}>
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger
+                    aria-label="Filter by provider"
                     className={clsx('p-2 border border-secondary-500 rounded-lg bg-secondary-600 hover:brightness-125  relative overflow-visible z-50', {
                         'bg-secondary-300! brightness-125': selectedProviderNames.length > 0,
                     })}

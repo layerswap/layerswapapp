@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useConfig, useConnection, useConnections } from "wagmi"
-import { getConnection, getConnections, getWalletClient, switchChain } from "wagmi/actions"
+import { useAccount, useConfig, useConnections } from "wagmi"
+import { getAccount, getConnections, getWalletClient, switchChain } from "wagmi/actions"
 import { isAddressEqual, type Address, type PublicClient } from "viem"
 import { claimedAmount, readClaimBalance, submitClaim, verifyVault } from "@/lib/vaultatory/client"
 import { BASE_CHAIN_ID, USDC_ADDRESS, formatUsdc } from "@/lib/vaultatory/contract"
@@ -14,7 +14,7 @@ import { toast } from "@/components/ui/use-toast"
 
 export function useVaultatoryClaim(settings: ClaimSettings | null, client: PublicClient, recipient?: Address) {
     const config = useConfig()
-    const defaultConnection = useConnection()
+    const defaultConnection = useAccount()
     const connections = useConnections()
     const wallet = recipient ? connections.find(item => item.accounts.some(address => isAddressEqual(address, recipient))) : undefined
     const connection = recipient ? {
@@ -113,7 +113,7 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
             const hash = await submitClaim({
                 client, wallet: walletClient, vault: settings.vault, account,
                 isCurrent: () => {
-                    const activeConnection = getConnection(config)
+                    const activeConnection = getAccount(config)
                     const claimConnection = getConnections(config).find(item => item.connector.uid === connectorId)
                     if (!mounted.current || activeConnection.status !== "connected") {
                         return false
