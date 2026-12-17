@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 import useSWR from "swr"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
-import { useAccount, usePublicClient } from "wagmi"
-import { formatUnits, type Address, type PublicClient } from "viem"
+import { useEvmStore } from "@layerswap/wallet-evm/base"
+import { formatUnits, type Address } from "viem"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { LinkSquare02Icon } from "@hugeicons/core-free-icons"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,7 @@ import { ClaimContent } from "@/components/claim/claim-wallet"
 import { useVaultVerification, useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
 import { usePendingFees } from "@/hooks/usePendingFees"
 import { apiClient, TRACKED_ADDRESS_LIMIT, type TrackedAddress } from "@/lib/layerSwapApiClient"
+import { claimPublicClient } from "@/lib/vaultatory/client"
 import { BASE_CHAIN_ID, formatUsdc } from "@/lib/vaultatory/contract"
 import { claimSettings as settings } from "@/lib/vaultatory/settings"
 import { AddressDialog, type AddressAction } from "./address-dialog"
@@ -41,13 +42,12 @@ export function TrackedAddressTable() {
         media.addEventListener("change", update)
         return () => media.removeEventListener("change", update)
     }, [])
-    const { status } = useAccount()
-    const client = usePublicClient({ chainId: BASE_CHAIN_ID })!
+    const isReconnecting = useEvmStore(state => state.wagmiAccount.status === "reconnecting")
     const queryClient = useQueryClient()
-    const verification = useVaultVerification(client, settings)
+    const verification = useVaultVerification(claimPublicClient, settings)
     const fetchingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault] }) > 0
     const loadingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault], predicate: query => query.state.data === undefined }) > 0
-    const loading = isLoading || verification.isLoading || loadingBalances || status === "reconnecting"
+    const loading = isLoading || verification.isLoading || loadingBalances || isReconnecting
     function refreshBalances() {
         void mutate()
         void pendingFees.mutate()
@@ -117,7 +117,7 @@ export function TrackedAddressTable() {
                                 <TableHead className="w-60 pr-5 text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
-                        <TableBody>{entries.map(entry => <TrackedAddressRow key={entry.id} entry={entry} client={client} busy={claimBusy} onAction={setAction} onBusyChange={setClaimBusy}
+                        <TableBody>{entries.map(entry => <TrackedAddressRow key={entry.id} entry={entry} busy={claimBusy} onAction={setAction} onBusyChange={setClaimBusy}
                             pendingAmount={pendingFees.data?.[entry.address.toLowerCase()]} pendingLoading={pendingFees.isLoading && !pendingFees.error} />)}</TableBody>
                     </Table>
                 ) : <p className="px-6 py-14 text-center text-sm text-muted-foreground">Add an EVM address to see its pending and claimable USDC.</p>}
@@ -131,13 +131,13 @@ export function TrackedAddressTable() {
     )
 }
 
-function TrackedAddressRow({ entry, client, busy, onAction, onBusyChange, pendingAmount, pendingLoading }: {
-    entry: TrackedAddress; client: PublicClient; busy: boolean
+function TrackedAddressRow({ entry, busy, onAction, onBusyChange, pendingAmount, pendingLoading }: {
+    entry: TrackedAddress; busy: boolean
     pendingAmount?: bigint | null; pendingLoading: boolean
     onAction: (action: AddressAction) => void; onBusyChange: (busy: boolean) => void
 }) {
     const [open, setOpen] = useState(false)
-    const state = useVaultatoryClaim(settings, client, entry.address as Address)
+    const state = useVaultatoryClaim(settings, claimPublicClient, entry.address as Address)
     const { balance, verification, transaction, connection, phase, canClaim, reloading } = state
     const amount = !verification.isError && balance.isSuccess ? balance.data : undefined
     const connected = !!connection.address && connection.status === "connected"

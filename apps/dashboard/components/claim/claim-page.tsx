@@ -1,22 +1,13 @@
 import { useState, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { WagmiProvider } from "wagmi"
-import { getPublicClient } from "wagmi/actions"
+import { claimPublicClient } from "@/lib/vaultatory/client"
 import { claimSettings } from "@/lib/vaultatory/settings"
-import { getClaimWallets } from "./claim-connect"
 import { ClaimShell } from "./claim-shell"
 import { ClaimWallet } from "./claim-wallet"
 
 export function ClaimProvider({ children }: { children: ReactNode }) {
     const [queryClient] = useState(() => new QueryClient())
-    const { config } = getClaimWallets()
-    return (
-        <WagmiProvider config={config}>
-            <QueryClientProvider client={queryClient}>
-                {children}
-            </QueryClientProvider>
-        </WagmiProvider>
-    )
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }
 
 export default function ClaimPage() {
@@ -28,5 +19,5 @@ export default function ClaimPage() {
             </div>
         </ClaimShell>
     )
-    return <ClaimProvider><ClaimWallet settings={claimSettings} client={getPublicClient(getClaimWallets().config)!} /></ClaimProvider>
+    return <ClaimProvider><ClaimWallet settings={claimSettings} client={claimPublicClient} /></ClaimProvider>
 }

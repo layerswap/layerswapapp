@@ -143,10 +143,11 @@ Configure these **public, build-time** variables before building:
 | --- | --- |
 | `NEXT_PUBLIC_VAULTATORY_ADDRESS` | The vault registered on Base for this deployment. Copy the actual registration; do not use a predicted CREATE2 address. |
 | `NEXT_PUBLIC_BASE_RPC_URL` | A browser-accessible HTTPS Base RPC endpoint. Use origin restrictions and quotas for any public provider key. Local HTTP is accepted for loopback testing. |
-| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Optional. Enables mobile and QR connections. Allow the deployed dashboard origin in the WalletConnect project. |
+| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Optional. Overrides Layerswap’s default WalletConnect project for mobile and QR connections. Allow the deployed dashboard origin in the selected project. |
 
-Claims require the vault address and RPC URL. Browser wallets work without
-a WalletConnect project ID. Reads also verify RPC chain ID 8453, the approved Vaultatory runtime hash,
+Claims require the vault address and RPC URL. Layerswap Connect manages wallet
+discovery and reconnection. Public reads use the configured Base RPC even before
+a wallet connects. Reads also verify RPC chain ID 8453, the approved Vaultatory runtime hash,
 and canonical Base USDC's six decimals. Verification failures prevent claims.
 Different environments can use different registered vaults on Base; this page
 does not follow the dashboard's mainnet/testnet statistics selector.

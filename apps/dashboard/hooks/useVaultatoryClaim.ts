@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useAccount, useConfig, useConnections } from "wagmi"
+import { getEvmConfig, useEvmStore } from "@layerswap/wallet-evm/base"
 import { getAccount, getConnections, getWalletClient, switchChain } from "wagmi/actions"
 import { isAddressEqual, type Address, type PublicClient } from "viem"
 import { claimedAmount, readClaimBalance, submitClaim, verifyVault } from "@/lib/vaultatory/client"
@@ -12,17 +12,26 @@ import type { ClaimSettings } from "@/lib/vaultatory/settings"
 import { useClaimTransactionStore, type ClaimTransaction } from "@/stores/claimTransactionStore"
 import { toast } from "@/components/ui/use-toast"
 
-export function useVaultatoryClaim(settings: ClaimSettings | null, client: PublicClient, recipient?: Address) {
-    const config = useConfig()
-    const defaultConnection = useAccount()
-    const connections = useConnections()
-    const wallet = recipient ? connections.find(item => item.accounts.some(address => isAddressEqual(address, recipient))) : undefined
-    const connection = recipient ? {
-        address: wallet && recipient,
+function useClaimConnection(recipient?: Address) {
+    const status = useEvmStore(state => state.wagmiAccount.status)
+    const wallet = useEvmStore(({ connections, wagmiAccount }) => {
+        if (recipient) {
+            return connections.find(item => item.accounts.some(address => isAddressEqual(address, recipient)))
+        }
+        return connections.find(item =>
+            item.connector.id === wagmiAccount.connectorId && item.accounts[0] === wagmiAccount.address
+        )
+    })
+    return {
+        address: wallet && (recipient ?? wallet.accounts[0]),
         chainId: wallet?.chainId,
         connector: wallet?.connector,
-        status: wallet ? defaultConnection.status : "disconnected",
-    } : defaultConnection
+        status: recipient && !wallet ? "disconnected" : status,
+    }
+}
+
+export function useVaultatoryClaim(settings: ClaimSettings | null, client: PublicClient, recipient?: Address) {
+    const connection = useClaimConnection(recipient)
     const account = connection.address
     const balanceAccount = recipient ?? account
     const vault = settings?.vault
@@ -109,6 +118,7 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
         const connectorId = connection.connector?.uid
         const finish = telemetry.startOperation("claim_submit", { wallet: connection.connector?.name })
         try {
+            const config = getEvmConfig()
             const walletClient = await getWalletClient(config, { connector: connection.connector, account, chainId: BASE_CHAIN_ID })
             const hash = await submitClaim({
                 client, wallet: walletClient, vault: settings.vault, account,
@@ -149,7 +159,7 @@ export function useVaultatoryClaim(settings: ClaimSettings | null, client: Publi
         busy.current = true
         setPhase("switching")
         setProblem(null)
-        try { await switchChain(config, { connector: connection.connector, chainId: BASE_CHAIN_ID }) }
+        try { await switchChain(getEvmConfig(), { connector: connection.connector, chainId: BASE_CHAIN_ID }) }
         catch (error) { setProblem({ key, text: claimErrorMessage(error) }) }
         finally { busy.current = false; setPhase(null) }
     }
