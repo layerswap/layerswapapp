@@ -14,7 +14,7 @@ export const WidgetLoading: FC = () => {
                 {
                     AppSettings.ThemeData?.enableWideVersion &&
                     <>
-                        <div className="absolute left-0 top-24 -translate-x-[100%] z-20 w-12 h-22 rounded-l-xl">
+                        <div className="absolute left-0 top-24 -translate-x-[100%] z-20 w-12 h-32 rounded-l-xl">
                             <div className="flex flex-col bg-secondary-400 h-full p-1.5 sm:p-2 w-full space-y-2 animate-pulse rounded-l-xl" />
                         </div>
                         <div className="invisible sm:visible absolute inset-0 rounded-[25px] sm:pb-4 bg-gradient-to-t from-secondary-800 to-secondary-300 pointer-events-none" />
@@ -33,7 +33,10 @@ export const WidgetLoading: FC = () => {
                                                 <div className="flex flex-col">
                                                     <div className="w-full grid grid-cols-5 px-4 pb-2 mt-2">
                                                         {
-                                                            !AppSettings.ThemeData?.header?.hideTabs && <div className="col-start-1 justify-self-start self-center flex items-center w-[76px] h-[40px] bg-secondary-500 rounded-lg p-1.5">
+                                                            !AppSettings.ThemeData?.header?.hideTabs && <div className={clsx("col-start-1 col-span-2 justify-self-start self-center flex items-center w-[112px] h-[40px] bg-secondary-500 rounded-lg p-1.5", {
+                                                                'sm:hidden': AppSettings.ThemeData?.enableWideVersion,
+                                                            })}>
+                                                                <div className="w-7 h-7 bg-secondary-300 rounded-md mr-2" />
                                                                 <div className="w-7 h-7 bg-secondary-300 rounded-md mr-2" />
                                                                 <div className="w-7 h-7 bg-secondary-300 rounded-md" />
                                                             </div>
@@ -51,7 +54,7 @@ export const WidgetLoading: FC = () => {
                                                             }
                                                         </div>
                                                     </div>
-                                                    <div className="px-4 h-full grow flex flex-col flex-1 justify-between w-full gap-3">
+                                                    <div className="px-4 h-full grow flex flex-col flex-1 justify-between w-full gap-2">
                                                         <div className="flex-col relative flex justify-between gap-2 w-full leading-4">
                                                             <div className="flex flex-col bg-secondary-500 rounded-2xl p-4 pb-[15px] space-y-[27px] w-[438px] max-sm:w-full h-[156px] group animate-pulse">
                                                                 <div className="grid grid-cols-9 gap-2 items-center h-7">
@@ -83,15 +86,15 @@ export const WidgetLoading: FC = () => {
                                                                 </div>
                                                             </div>
                                                         </div>
-                                                        <div className="">
+                                                        <div className="space-y-3 w-full">
                                                             <div className="w-full h-12 bg-primary animate-pulse rounded-xl py-3 px-2 md:px-3" />
+                                                            {
+                                                                !AppSettings.ThemeData?.hidePoweredBy &&
+                                                                <PoweredByFooter className={clsx({
+                                                                    'mt-3 sm:!mb-0': isFooterSticky,
+                                                                })} />
+                                                            }
                                                         </div>
-                                                        {
-                                                            !AppSettings.ThemeData?.hidePoweredBy &&
-                                                            <PoweredByFooter className={clsx({
-                                                                'mt-3 sm:!mb-0': isFooterSticky,
-                                                            })} />
-                                                        }
                                                     </div>
                                                 </div>
                                             </div>
