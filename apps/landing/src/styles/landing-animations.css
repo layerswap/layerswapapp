@@ -43,7 +43,7 @@
 }
 
 @keyframes preview-letter {
-  from { opacity: 0; transform: translateY(50px); }
+  from { opacity: 0; }
 }
 
 @keyframes deposit-back-card {

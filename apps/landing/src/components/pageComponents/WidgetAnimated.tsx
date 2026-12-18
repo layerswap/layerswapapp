@@ -200,7 +200,7 @@ function PreviewLetters({ text, shortenOnMobile = false }: { text: string; short
     const spans = letters.map((letter, index) => (
         <span
             key={index}
-            className={clsx('preview-letter whitespace-pre', truncate && index > 7 ? 'hidden sm:inline-block' : 'inline-block')}
+            className={clsx('preview-letter', truncate && index > 7 && 'hidden sm:inline')}
             style={{ animationDelay: `${index * 80}ms` }}
         >
             {truncate && index === 7 ? (
