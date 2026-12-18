@@ -1,23 +1,22 @@
-export type BridgeNetwork = {
+export type BridgeFAQ = { question: string; answer: string; requiresDirection?: 'to' | 'from' }
+export type BridgeSection = { title: string; paragraphs: string[]; requiresDirection?: 'to' | 'from' }
+
+type BridgeNetwork = {
     slug: string
     name: string
-    appName: string
     networkId: string
     description: string
     introduction: string
     walletNote: string
-    sections: { title: string; paragraphs: string[] }[]
-    faqs: { question: string; answer: string }[]
+    sections: BridgeSection[]
+    faqs: BridgeFAQ[]
     resources: { label: string; href: string }[]
 }
 
-// Publish a network only after reviewing its content and mainnet app identifier.
-// Guide content, internal links, and sitemap entries share this registry.
 export const bridgeNetworks: BridgeNetwork[] = [
     {
         slug: 'starknet',
         name: 'Starknet',
-        appName: 'Starknet',
         networkId: 'STARKNET_MAINNET',
         description: 'Bridge to and from Starknet with Layerswap. Learn how to fund your Starknet wallet, choose your token, and check fees before starting a transfer.',
         introduction: 'Move assets to or from Starknet with Layerswap. Choose a supported source network or exchange, select the token you want to receive, and send funds to your Starknet wallet.',
@@ -25,6 +24,7 @@ export const bridgeNetworks: BridgeNetwork[] = [
         sections: [
             {
                 title: 'Bridge from Ethereum to Starknet',
+                requiresDirection: 'to',
                 paragraphs: [
                     'To move funds from Ethereum to Starknet, open Layerswap with Starknet selected as the destination. Choose Ethereum as the source, then select your source token, destination token, and amount. The app shows which combinations are currently available.',
                     'Enter your Starknet receiving address and review the amount you will receive before following the deposit instructions. You can also choose another supported source network or exchange in the same flow.',
@@ -48,10 +48,12 @@ export const bridgeNetworks: BridgeNetwork[] = [
         faqs: [
             {
                 question: 'How do I bridge to Starknet with Layerswap?',
+                requiresDirection: 'to',
                 answer: 'Open Layerswap with Starknet as the destination. Select your source network or exchange, token, and amount. Enter your Starknet address, review the quote, and follow the deposit instructions in the app.',
             },
             {
                 question: 'Can I bridge from Starknet to another network?',
+                requiresDirection: 'from',
                 answer: 'Yes. Select Starknet as the source and choose a supported destination in Layerswap. The available tokens and routes can differ from transfers into Starknet, so check the quote for your direction.',
             },
             {
@@ -64,6 +66,7 @@ export const bridgeNetworks: BridgeNetwork[] = [
             },
             {
                 question: 'How long does bridging to Starknet take?',
+                requiresDirection: 'to',
                 answer: 'Use the estimate shown for your route in the app. Completion depends on the source deposit, network confirmations, and route availability; exchange withdrawals can add processing time.',
             },
         ],
@@ -76,7 +79,6 @@ export const bridgeNetworks: BridgeNetwork[] = [
     {
         slug: 'fuel',
         name: 'Fuel',
-        appName: 'Fuel Ignition',
         networkId: 'FUEL_MAINNET',
         description: 'Bridge to and from Fuel Ignition with Layerswap. Learn how to fund your Fuel wallet, select a route, and review transfer fees and the amount received.',
         introduction: 'Bring assets to Fuel Ignition or move them to another supported network with Layerswap. Start with Fuel selected, then choose your token, amount, and receiving wallet.',
@@ -84,6 +86,7 @@ export const bridgeNetworks: BridgeNetwork[] = [
         sections: [
             {
                 title: 'Bridge from Ethereum to Fuel Ignition',
+                requiresDirection: 'to',
                 paragraphs: [
                     'Open Layerswap with Fuel Ignition as the destination and choose Ethereum as the source. Select an available token and enter the amount to see the quote. Other supported source networks are available in the same selector.',
                     'Use the receiving address from your Fuel wallet. Review the destination token and amount, then follow the instructions to send your deposit on the selected source network.',
@@ -100,13 +103,14 @@ export const bridgeNetworks: BridgeNetwork[] = [
                 title: 'Layerswap and the native Fuel bridge',
                 paragraphs: [
                     'Fuel’s native bridge connects Ethereum and Fuel Ignition. Layerswap offers transfers across its supported networks, and Fuel links to Layerswap from its bridge and getting-started guide.',
-                    'The native bridge and Layerswap have different transfer processes. For a transfer out of Fuel, select Fuel as the source in Layerswap and review the available destination, quote, and estimate before sending funds.',
+                    'The native bridge and Layerswap have different transfer processes. Check the available transfer directions, tokens, quote, and estimate in Layerswap before sending funds.',
                 ],
             },
         ],
         faqs: [
             {
                 question: 'How do I bridge to Fuel with Layerswap?',
+                requiresDirection: 'to',
                 answer: 'Choose Fuel Ignition as the destination in Layerswap. Select the source network, token, and amount, then enter your Fuel receiving address. Review the quote and follow the deposit instructions to complete the transfer.',
             },
             {
@@ -115,6 +119,7 @@ export const bridgeNetworks: BridgeNetwork[] = [
             },
             {
                 question: 'Can I bridge from Fuel back to Ethereum?',
+                requiresDirection: 'from',
                 answer: 'Select Fuel Ignition as the source and Ethereum as the destination in Layerswap to check available tokens and the current quote. You can also select another supported destination network.',
             },
             {
@@ -123,6 +128,7 @@ export const bridgeNetworks: BridgeNetwork[] = [
             },
             {
                 question: 'What are the fees and transfer time for bridging to Fuel?',
+                requiresDirection: 'to',
                 answer: 'Fees and transfer estimates depend on the route, token, and amount. Review the quote in Layerswap and any source-network transaction fee before starting. Availability and completion times can change with network conditions.',
             },
         ],

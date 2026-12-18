@@ -4,16 +4,16 @@ import { shouldCaptureWidgetTelemetry } from '@layerswap/telemetry/widget-events
 import type { ErrorEventType, WidgetTelemetryEvent } from '@layerswap/widget-types'
 
 const publicRoutes = new Set([
-    '/', '/404', '/deposit', '/help', '/imtblRedirect', '/integration',
-    '/transfer/dai', '/transfer/fuel', '/transfer/sei', '/transfer/solana',
-    '/transfer/starknet', '/transfer/starknet_usdc', '/transfer/ton',
+    '/', '/404', '/deposit', '/help', '/imtblRedirect', '/networks',
+    '/transfer/dai', '/transfer/sei', '/transfer/starknet_usdc',
 ])
 
 export const telemetry = createTelemetry({
     app: 'layerswap-landing',
     normalizePath(pathname) {
         const path = pathname.replace(/\/$/, '') || '/'
-        return publicRoutes.has(path) ? path : '/[path]'
+        if (publicRoutes.has(path)) return path
+        return /^\/transfer\/[^/]+$/.test(path) ? '/transfer/[network]' : '/[path]'
     },
 })
 

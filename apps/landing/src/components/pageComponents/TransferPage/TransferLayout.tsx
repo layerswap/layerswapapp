@@ -3,9 +3,15 @@ import Header from '@/components/pageComponents/Header'
 import Head from 'next/head'
 import TransferFooter from './TransferFooter'
 
-type Props = { children: React.ReactNode, canonicalUrl: string, metadata: { title: string, description: string } }
+type Props = {
+    children: React.ReactNode,
+    canonicalUrl: string,
+    metadata: { title: string, description: string },
+    contentClassName?: string,
+    footer?: React.ReactNode,
+}
 
-const TransferLayout: FC<Props> = ({ children, canonicalUrl, metadata }) => {
+const TransferLayout: FC<Props> = ({ children, canonicalUrl, metadata, contentClassName = '', footer = <TransferFooter /> }) => {
     return (
         <>
             <Head>
@@ -36,13 +42,13 @@ const TransferLayout: FC<Props> = ({ children, canonicalUrl, metadata }) => {
                 <meta name="twitter:description" content={metadata?.description ?? "Layerswap Labs is an industry-leading blockchain company building innovative solutions for cross-chain asset transfers."} />
                 <meta name="twitter:image" content="https://layerswap.io/opengraphtw.jpg" />
             </Head>
-            <div className={"min-h-screen flex flex-col justify-between bg-secondary-600 text-primary-text"}>
+            <div className="flex min-h-screen flex-col text-primary-text antialiased bg-secondary-700 [&>footer]:mt-auto [&>main]:flex-1">
 
                 <Header />
-                <div className='styled-scroll'>
+                <div className={`styled-scroll ${contentClassName}`}>
                     {children}
                 </div>
-                <TransferFooter />
+                {footer}
             </div>
         </>
 
