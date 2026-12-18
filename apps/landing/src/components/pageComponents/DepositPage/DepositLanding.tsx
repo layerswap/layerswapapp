@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Lock, Gauge, Boxes, Fingerprint, Palette, TrendingUp } from 'lucide-react'
+import useDepositReveal from '@/hooks/useDepositReveal'
 import LayerswapLogo from '../LayerswapLogo'
 import HeroMagentaGraphic from '../HeroMagentaGraphic'
 import DepositWidget from './DepositWidget'
@@ -24,30 +24,10 @@ const SOURCE_CHIPS = ['Ethereum', 'Base', 'Arbitrum', 'Solana', 'Binance', 'Coin
 const HIGHLIGHT_SOURCES = ['Hyperliquid', 'Polymarket']
 
 const DepositLanding = () => {
-    const main = useRef<HTMLElement>(null)
-
-    useEffect(() => {
-        if (!main.current || !('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            return
-        }
-
-        // Only stage sections that are still below the fold. The server HTML stays readable without JS.
-        const observer = new IntersectionObserver(entries => {
-            for (const entry of entries) {
-                if (!entry.isIntersecting && entry.boundingClientRect.top > 0) {
-                    entry.target.setAttribute('data-deposit-reveal', 'pending')
-                } else {
-                    entry.target.setAttribute('data-deposit-reveal', 'visible')
-                    observer.unobserve(entry.target)
-                }
-            }
-        })
-        main.current.querySelectorAll('[data-deposit-reveal]').forEach(section => observer.observe(section))
-        return () => observer.disconnect()
-    }, [])
+    const mainRef = useDepositReveal()
 
     return (
-        <main ref={main} className="relative isolate overflow-hidden">
+        <main ref={mainRef} className="relative isolate overflow-hidden">
             <Hero />
             <WhatItIs />
             <LiveDemo />
