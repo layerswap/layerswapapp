@@ -4,7 +4,7 @@ import { shouldCaptureWidgetTelemetry } from '@layerswap/telemetry/widget-events
 import type { ErrorEventType, WidgetTelemetryEvent } from '@layerswap/widget-types'
 
 const publicRoutes = new Set([
-    '/', '/404', '/deposit', '/help', '/imtblRedirect', '/integration', '/networks',
+    '/', '/404', '/deposit', '/help', '/imtblRedirect', '/networks',
     '/transfer/dai', '/transfer/sei', '/transfer/starknet_usdc',
 ])
 
