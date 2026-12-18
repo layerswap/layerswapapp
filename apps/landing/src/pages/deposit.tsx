@@ -12,7 +12,7 @@ export default function DepositDemo({ settings, apiKey }: InferGetServerSideProp
   if (!settings) return <MaintananceContent />
 
   return (
-    <Layout settings={settings as any}>
+    <Layout settings={settings}>
       <Head>
         <title>Layerswap Deposit Widget — Accept deposits from any chain</title>
         <meta

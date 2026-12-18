@@ -102,11 +102,11 @@ type ConnectTriggerViewProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "ch
  */
 export const ConnectTriggerView = forwardRef<HTMLButtonElement, ConnectTriggerViewProps>(function ConnectTriggerView({ wallets, label, ...buttonProps }, ref) {
     if (wallets.length > 0) {
-        return <ConnectedWalletsTriggerView {...buttonProps} ref={ref} wallets={wallets} label={label} />
+        return <ConnectedWalletsTriggerView {...buttonProps} ref={ref} wallets={wallets} label={label} inlineIcon />
     }
     return (
         <button {...buttonProps} ref={ref} type="button" className="w-full">
-            <ConnectWalletCtaView />
+            <ConnectWalletCtaView inlineIcon />
         </button>
     )
 })
