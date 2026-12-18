@@ -1,5 +1,4 @@
 import axios, { AxiosInstance, Method } from "axios";
-import { Exchange } from "@/models/Exchange";
 import { ApiResponse, EmptyApiResponse } from "@/models/ApiResponse";
 import AppSettings from "./AppSettings";
 import { InitializeUnauthInstance } from "./axiosInterceptor"
@@ -20,10 +19,6 @@ export default class LayerSwapApiClient {
 
     async GetRoutesAsync(direction: 'sources' | 'destinations'): Promise<ApiResponse<NetworkWithTokens[]>> {
         return await this.UnauthenticatedRequest<ApiResponse<NetworkWithTokens[]>>("GET", `/${direction}?include_unmatched=true&include_swaps=true&include_unavailable=true`)
-    }
-
-    async GetSourceExchangesAsync(): Promise<ApiResponse<Exchange[]>> {
-        return await this.UnauthenticatedRequest<ApiResponse<Exchange[]>>("GET", `/source_exchanges`);
     }
 
     async GetLSNetworksAsync(): Promise<ApiResponse<NetworkWithTokens[]>> {

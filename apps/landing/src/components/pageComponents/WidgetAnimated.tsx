@@ -1,9 +1,8 @@
 import { motion, useCycle } from "framer-motion"
 import { ArrowUpDown, ChevronDown } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { NetworkWithTokens, Token } from "@/models/Network"
+import type { PreviewRoute, PreviewToken } from "@/lib/getSettings"
 import { useSettingsState } from "@/context/settings"
-import { Exchange } from "@/models/Exchange"
 import NumberFlow from "@number-flow/react";
 import clsx from "clsx"
 import { ImageWithFallback } from "./ImageWithFallback"
@@ -132,7 +131,14 @@ const Widget = ({ className }: { className?: string }) => {
     )
 }
 
-const RoutePicker = ({ randomRoute, randomToken, direction, amount }: { randomRoute: NetworkWithTokens | Exchange, randomToken: Token, direction: 'from' | 'to', amount: number }) => {
+type RoutePickerProps = {
+    randomRoute: PreviewRoute
+    randomToken: PreviewToken
+    direction: 'from' | 'to'
+    amount: number
+}
+
+const RoutePicker = ({ randomRoute, randomToken, direction, amount }: RoutePickerProps) => {
     const amountInUsd = useMemo(() => {
         if (!randomToken || !amount || amount <= 0) return 0
         return amount * (randomToken?.price_in_usd || 0)
