@@ -70,14 +70,19 @@ try {
             assert.match(response.headers.get('cache-control'), /no-store/, `${name}: no cached outage`)
             assert.equal(response.headers.get('retry-after'), '60', `${name}: retry hint`)
             assert.ok(!html.includes('Send from'), `${name}: widget is not rendered`)
-        } else {
+        } else if (path === '/') {
             assert.ok(html.includes('Send from'), `${name}: widget rendered`)
         }
         console.log(`PASS: ${name}`)
         return html
     }
 
-    await check('healthy API', {}, false)
+    for (const [path, action] of [['/', 'launch_app'], ['/deposit', 'chat_with_us']]) {
+        const html = await check(`healthy API on ${path}`, {}, false, path)
+        const hero = html.match(/<h1\b[\s\S]*?<\/a>/)?.[0]
+        assert.ok(hero?.includes(`data-telemetry-action="${action}"`), `${path}: heading and primary link in server HTML`)
+        assert.doesNotMatch(hero, /style="[^"]*opacity:\s*0(?:[;"\s])/i, `${path}: hero visible before hydration`)
+    }
     const previewTokens = Array.from({ length: 6 }, (_, index) => ({
         ...token, symbol: `TOKEN_${index}`, decimals: index, price_in_usd: index * 10,
     }))

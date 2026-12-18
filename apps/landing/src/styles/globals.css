@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './landing-animations.css';
 @config '../../tailwind.config.js';
 
 /*
