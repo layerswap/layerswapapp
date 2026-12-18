@@ -15,8 +15,6 @@ export type PreviewSettings = {
     destinationRoutes: PreviewRoute[]
 }
 
-// Next.js embeds the entire props object in the HTML. Keep all preview choices
-// in API order, but only serialize the fields the animated widget displays.
 function toPreviewRoute(route: NetworkWithTokens): PreviewRoute {
     return {
         name: route.name,
