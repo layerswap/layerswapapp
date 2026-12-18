@@ -1,4 +1,5 @@
 import { isAmountPreset } from '@/lib/amountPresets';
+import { Address } from '@/lib/address/Address';
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Form, FormikHelpers, useFormikContext } from "formik";
 import { Partner } from "@/Models/Partner";
@@ -49,7 +50,11 @@ const NetworkForm: FC<Props> = ({ partner }) => {
 
     const selectedSourceAccount = useSelectedAccount("from", source?.name);
 
-    const { providers, wallets } = useWallet();
+    const { providers, wallets, getProvider } = useWallet();
+    const address = values.destination_address;
+    const connectedDestination = !!(destination && address && getProvider(destination, 'autofill')?.connectedWallets?.some(
+        wallet => !wallet.isNotAvailable && wallet.addresses.some(a => Address.equals(a, address, destination))
+    ));
     const quoteArgs = useMemo(() => transformFormValuesToQuoteArgs(values), [values]);
     const { swapId } = useSwapDataState()
     const quoteRefreshInterval = !!swapId ? 0 : undefined;
@@ -73,10 +78,11 @@ const NetworkForm: FC<Props> = ({ partner }) => {
     const shouldShowSlippage = autoSlippageWouldWork && !isTestingAutoSlippage;
 
     useEffect(() => {
-        if (!source || !toAsset || !destination?.refuel_asset || toAsset.symbol === destination.refuel_asset) {
+        if (!connectedDestination || !source || !toAsset || !destination?.refuel_asset || toAsset.symbol === destination.refuel_asset) {
+            setOpenRefuelModal(false);
             setFieldValue('refuel', false, true);
         }
-    }, [toAsset, destination, source, fromAsset]);
+    }, [toAsset, destination, source, fromAsset, connectedDestination]);
 
     const shouldConnectWallet = (source && source?.deposit_methods?.includes('wallet') && depositMethod !== 'deposit_address' && !selectedSourceAccount) || (!source && !wallets.length && depositMethod !== 'deposit_address');
 
@@ -115,7 +121,7 @@ const NetworkForm: FC<Props> = ({ partner }) => {
                         </div>
                         <div>
                             {
-                                destination?.refuel_asset && toAsset && toAsset.symbol !== destination.refuel_asset && !initialSettings.hideRefuel &&
+                                connectedDestination && destination?.refuel_asset && toAsset && toAsset.symbol !== destination.refuel_asset && !initialSettings.hideRefuel &&
                                 <RefuelToggle
                                     quote={quote}
                                     onButtonClick={() => setOpenRefuelModal(true)}
@@ -148,11 +154,11 @@ const NetworkForm: FC<Props> = ({ partner }) => {
                         partner={partner}
                     />
                 </Widget.Footer >
-                <RefuelModal
+                {connectedDestination && <RefuelModal
                     openModal={openRefuelModal}
                     setOpenModal={setOpenRefuelModal}
                     fee={quote}
-                />
+                />}
             </Form>
         </>
     );
