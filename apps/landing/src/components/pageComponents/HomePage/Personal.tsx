@@ -8,7 +8,7 @@ import { useSettingsState } from "@/context/settings"
 
 const Personal = () => {
     const router = useRouter()
-    const { networks } = useSettingsState()
+    const { networkCount } = useSettingsState()
 
     return (
         <div className="relative isolate pt-5 sm:pt-10 2xl:pt-0 lg:overflow-hidden lg:h-screen lg:flex lg:flex-col lg:justify-center lg:items-center">
@@ -34,7 +34,7 @@ const Personal = () => {
                         animate={{ y: 0, opacity: 1, transition: { duration: 0.6, delay: 0.35 } }}
                         exit={{ y: -10, opacity: 0 }}
                         className="mt-3 xl:mt-4 2xl:mt-6 text-base xl:text-xl max-w-lg sm:mx-auto leading-6 2xl:leading-8 text-secondary-text">
-                        <span>Swap any token across</span> <span>{networks.length}</span> <span>chains</span>
+                        <span>Swap any token across</span> <span>{networkCount}</span> <span>chains</span>
                     </motion.p>
                     <motion.div
                         initial={{ y: 10, opacity: 0 }}
