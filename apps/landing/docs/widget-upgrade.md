@@ -15,7 +15,7 @@ Updated September 16, 2026 using the [official quickstart](https://docs.layerswa
 - Transfer guides use `mountWidget`; the deposit demo uses `mountDepositWidget`, both through the shared `RemoteWidget` React adapter. Their existing host layouts, network presets, and the demo's Solana USDC destination and recipient are preserved.
 - Shared configuration and wallet defaults have stable references. Transfer-specific configuration is memoized. TON settings and configured Immutable Passport credentials are forwarded through `walletDefaults`.
 - The old bundled widget, wallet aggregate, unused wallet peers, CSS imports, and associated transpilation workarounds are removed. The deposit widget now fetches its own settings through the CDN implementation; the obsolete SDK-specific SSR settings encoder is removed.
-- Loading and failure states occupy the widget container. “Try again” remounts the loader, allowing it to retry a failed CDN resolution. Pending mounts are serialized and torn down on route changes, so only one widget is mounted per page, including Strict Mode effect replay.
+- Loading and failure states occupy the widget container. After a startup `ChunkLoadError`, “Try again” reloads the page to clear failed shared imports cached by Module Federation. Other failures, including a failed manifest fetch, retry in place. Pending mounts are serialized and torn down on route changes, so only one widget is mounted per page, including Strict Mode effect replay.
 - The deposit frame permits its grid and flex children to shrink, keeping the card inside narrow mobile viewports without changing the layout.
 - `/imtblRedirect` uses the standalone `imtblPassportLoginCallback` from `@layerswap/wallet-imtbl-passport` 2.1.0. Its `@layerswap/wallet-core` and Zustand peers remain installed. The callback is guarded against missing configuration and duplicate Strict Mode effect execution.
 
@@ -36,6 +36,8 @@ pnpm --filter @layerswap/landing exec node scripts/check-seo.mjs
 ```
 
 Verified locally: frozen lockfile installation, production build, all nine SEO sitemap targets, and no-JavaScript rendering and FAQ interactions on all seven transfer guides. Starknet and Fuel retain the existing desktop/mobile layout, selected network, and token picker. Browser checks also cover the wallet picker, live deposit card at 1440px, 390px, and 320px with no card clipping, loader retry after a blocked CDN request, and rapid client navigation while a mount is pending. No runtime or hydration exceptions occurred in those checks. No wallets were connected and no transfers were submitted.
+
+To check retry behavior on `/transfer/starknet`, block one startup script under `cdn.layerswap.io/widget/assets/` before loading the page. Unblock it and click “Try again”. Verify that the page reloads once, requests the script again, and shows the form. Repeat with `cdn.layerswap.io/widget/v1/manifest.json` blocked instead. The form should recover without a page reload.
 
 The original standalone verification could not run lint because `eslint-config-next` was missing; the workspace app now declares it. The Immutable callback's missing-credentials state was checked locally; the OAuth round trip requires a configured deployment.
 
