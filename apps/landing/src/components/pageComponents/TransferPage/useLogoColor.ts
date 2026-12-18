@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react'
 
-// Lightest the colour has to be (HSL lightness) to read as text on the dark cards.
 const minLightness = 0.68
 const size = 24
 const hues = 24
 const cache = new Map<string, Promise<string | null>>()
 
-// The main colour of a logo, or null for a black, white or grey one. The pixels are grouped by hue, the more
-// colourful ones counting for more, and the biggest group is averaged.
 function mainColor(pixels: Uint8ClampedArray): string | null {
     const groups = Array.from({ length: hues }, () => ({ weight: 0, r: 0, g: 0, b: 0 }))
     let visible = 0
@@ -25,8 +22,7 @@ function mainColor(pixels: Uint8ClampedArray): string | null {
         group.b += b * chroma
     }
     const main = groups.reduce((a, b) => b.weight > a.weight ? b : a)
-    // Less than about 3% of the logo in full colour is not its colour.
-    if (main.weight < visible * 255 * 0.03) return null
+    if (main.weight < visible * 255 * 0.005) return null
     const [r, g, b] = [main.r, main.g, main.b].map(sum => sum / main.weight / 255)
     const max = Math.max(r, g, b), min = Math.min(r, g, b), chroma = max - min
     const lightness = (max + min) / 2
@@ -37,7 +33,6 @@ function mainColor(pixels: Uint8ClampedArray): string | null {
 
 async function readColor(logo: string): Promise<string | null> {
     const image = new Image()
-    // The logo CDN allows reading its images from any site.
     image.crossOrigin = 'anonymous'
     image.src = logo
     await image.decode()
@@ -49,8 +44,6 @@ async function readColor(logo: string): Promise<string | null> {
     return mainColor(context.getImageData(0, 0, size, size).data)
 }
 
-/** A network's own colour, read from its logo in the browser and light enough for text on a dark card. Null until it
-    is read, and when the logo has no colour or cannot be read. */
 export default function useLogoColor(logo: string | null): string | null {
     const [color, setColor] = useState<string | null>(null)
     useEffect(() => {

@@ -1,10 +1,9 @@
 export type BridgeFAQ = { question: string; answer: string; requiresDirection?: 'to' | 'from' }
 export type BridgeSection = { title: string; paragraphs: string[]; requiresDirection?: 'to' | 'from' }
 
-export type BridgeNetwork = {
+type BridgeNetwork = {
     slug: string
     name: string
-    appName: string
     networkId: string
     description: string
     introduction: string
@@ -14,13 +13,10 @@ export type BridgeNetwork = {
     resources: { label: string; href: string }[]
 }
 
-// Optional reviewed copy for selected networks. The API catalogue controls publication;
-// adding a network here is never required to generate its page.
 export const bridgeNetworks: BridgeNetwork[] = [
     {
         slug: 'starknet',
         name: 'Starknet',
-        appName: 'Starknet',
         networkId: 'STARKNET_MAINNET',
         description: 'Bridge to and from Starknet with Layerswap. Learn how to fund your Starknet wallet, choose your token, and check fees before starting a transfer.',
         introduction: 'Move assets to or from Starknet with Layerswap. Choose a supported source network or exchange, select the token you want to receive, and send funds to your Starknet wallet.',
@@ -83,7 +79,6 @@ export const bridgeNetworks: BridgeNetwork[] = [
     {
         slug: 'fuel',
         name: 'Fuel',
-        appName: 'Fuel Ignition',
         networkId: 'FUEL_MAINNET',
         description: 'Bridge to and from Fuel Ignition with Layerswap. Learn how to fund your Fuel wallet, select a route, and review transfer fees and the amount received.',
         introduction: 'Bring assets to Fuel Ignition or move them to another supported network with Layerswap. Start with Fuel selected, then choose your token, amount, and receiving wallet.',

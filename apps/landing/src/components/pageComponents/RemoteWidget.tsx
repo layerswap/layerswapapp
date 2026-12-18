@@ -71,9 +71,11 @@ export default function RemoteWidget(props: Props) {
 
     return (
         <>
-            <div ref={container} aria-busy={status === 'loading'} />
+            <div ref={container} className="peer" aria-busy={status === 'loading'} />
             {status !== 'ready' && (
-                <WidgetLoadingState failed={status === 'failed'} onRetry={() => setAttempt(value => value + 1)} />
+                <div className="peer-has-[.layerswap-styles]:hidden">
+                    <WidgetLoadingState kind={props.kind} failed={status === 'failed'} onRetry={() => setAttempt(value => value + 1)} />
+                </div>
             )}
         </>
     )

@@ -6,7 +6,6 @@ import { ArrowUpRight, ChevronDown, Menu } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { bridgeNetworkLinks } from '@/content/bridgeNetworks'
 import LayerswapLogo from './LayerswapLogo'
-import styles from './Site.module.css'
 
 const MobileNavigation = dynamic(() => import('./MobileNavigation'), { ssr: false })
 
@@ -29,49 +28,40 @@ const transferPages = [
 export default function Header() {
     const [mobileOpen, setMobileOpen] = useState(false)
     const menuButton = useRef<HTMLButtonElement>(null)
-    // Whether the guides menu was opened from the keyboard. Opened with a mouse or touch, nothing is
-    // focused for you, as in the Layerswap app's popovers; from the keyboard, Radix's menu focus stays.
     const guidesFromKeyboard = useRef(false)
     const { pathname } = useRouter()
     const closeMenu = () => {
         setMobileOpen(false)
-        // The mobile menu dialog puts focus back on the menu button when it closes: take it off again.
         requestAnimationFrame(() => { if (document.activeElement === menuButton.current) menuButton.current?.blur() })
     }
     const noMouseAutoFocus = (event: Event) => { if (!guidesFromKeyboard.current) event.preventDefault() }
     return <>
-        <header className={`${styles.theme} ${styles.header}`}>
-            <div className={styles.headerInner}>
-                <Link href="/" aria-label="Layerswap home" className={styles.logo}><LayerswapLogo /></Link>
-                <nav className={styles.desktopNav} aria-label="Main navigation">
-                    {navigation.map(item => <Link key={item.href} href={item.href} data-telemetry-action={item.action} className={styles.navLink}
+        <header className="sticky top-0 z-50 border-b border-white/7 bg-secondary-700/94 backdrop-blur-lg">
+            <div className="mx-auto flex min-h-14 w-full max-w-356 items-center justify-between gap-7 px-4 md:px-8">
+                <Link href="/" aria-label="Layerswap home" className="shrink-0"><LayerswapLogo className="h-8 w-auto" /></Link>
+                <nav className="flex items-center gap-7 max-[821px]:hidden" aria-label="Main navigation">
+                    {navigation.map(item => <Link key={item.href} href={item.href} data-telemetry-action={item.action} className="inline-flex min-h-11 items-center gap-1.75 whitespace-nowrap text-sm font-medium text-secondary-text hover:text-primary-text aria-[current=page]:text-primary-text"
                         target={item.external ? '_blank' : undefined} rel={item.external ? 'noreferrer' : undefined}
                         aria-current={pathname.replace(/\/$/, '') === item.href.replace(/\/$/, '') ? 'page' : undefined}>
                         {item.name}
                     </Link>)}
-                    {/* Non-modal, so the page still scrolls and takes clicks while the menu is open. No focus moves
-                        on open or close with a mouse: not into the menu, and not back to the trigger after a click. */}
                     <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger className={styles.guideTrigger}
+                        <DropdownMenuTrigger className="group inline-flex min-h-11 items-center gap-1.75 whitespace-nowrap text-sm font-medium text-secondary-text hover:text-primary-text data-[state=open]:text-primary-text"
                             onPointerDown={() => { guidesFromKeyboard.current = false }} onKeyDown={() => { guidesFromKeyboard.current = true }}>
-                            User Guides <ChevronDown size={15} aria-hidden="true" />
+                            User Guides <ChevronDown size={15} className="group-data-[state=open]:rotate-180" aria-hidden="true" />
                         </DropdownMenuTrigger>
-                        {/* onOpenAutoFocus is not in the content's types but Radix passes it on to its focus scope. */}
-                        {/* The app's popover (ui-kit shadcn/popover.tsx) with plain text links. Hidden with its button, which
-                            the menu button replaces at 820px, so that it is not left open on a window made narrower. */}
                         <DropdownMenuContent align="center" sideOffset={12} collisionPadding={16}
-                            className={`${styles.theme} flex max-[821px]:hidden max-h-(--radix-dropdown-menu-content-available-height) flex-col gap-2 overflow-y-auto rounded-3xl bg-secondary-600 p-3 shadow-sm ring-1 ring-primary-text/10`}
+                            className="flex antialiased max-[821px]:hidden max-h-(--radix-dropdown-menu-content-available-height) flex-col gap-2 overflow-y-auto rounded-3xl bg-secondary-600 p-3 shadow-sm ring-1 ring-primary-text/10"
                             onCloseAutoFocus={noMouseAutoFocus} {...{ onOpenAutoFocus: noMouseAutoFocus }}>
                             {transferPages.map(({ href, name }) => <DropdownMenuItem key={href} asChild
-                                className="whitespace-nowrap rounded-xl bg-transparent py-1.5 pl-2 pr-3 text-sm text-secondary-text transition-none focus:bg-secondary-500 focus:text-primary-text focus-visible:outline-none!">
+                                className="whitespace-nowrap rounded-xl bg-transparent py-1.5 pl-2 pr-3 text-sm text-secondary-text transition-none focus:bg-secondary-500 focus:text-primary-text">
                                 <Link href={href} data-telemetry-action="nav_guide">{name}</Link>
                             </DropdownMenuItem>)}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </nav>
-                {/* Not on the home page: its hero has the same button. */}
-                {pathname === '/' ? null : <Link href="/app" data-telemetry-action="launch_app" className={`${styles.button} ${styles.headerCta} plausible-event-name=App+Launched`}>Launch app <ArrowUpRight size={16} aria-hidden="true" /></Link>}
-                <button ref={menuButton} type="button" className={styles.menuButton} onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}><Menu size={24} /></button>
+                {pathname === '/' ? null : <Link href="/app" data-telemetry-action="launch_app" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-semibold text-primary-buttonTextColor transition-[filter] duration-200 hover:brightness-125 max-[821px]:hidden plausible-event-name=App+Launched">Launch app <ArrowUpRight size={16} aria-hidden="true" /></Link>}
+                <button ref={menuButton} type="button" className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-500 text-secondary-text hover:text-primary-text max-[821px]:flex" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}><Menu size={24} /></button>
             </div>
         </header>
         {mobileOpen ? <MobileNavigation onClose={closeMenu} navigation={navigation} transferPages={transferPages} /> : null}

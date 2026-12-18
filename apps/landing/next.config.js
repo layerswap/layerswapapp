@@ -125,10 +125,6 @@ const nextConfig = {
   ],
   rewrites: async () => [
     {
-      source: '/transfer/:slug((?:.*-)?zksync(?:-.*)?)',
-      destination: '/transfer/zksync',
-    },
-    {
       source: '/transfer/:slug((?:.*-)?ton(?:-.*)?)',
       destination: '/transfer/ton',
     },

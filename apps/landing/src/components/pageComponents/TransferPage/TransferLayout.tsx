@@ -2,7 +2,6 @@ import { FC } from "react"
 import Header from '@/components/pageComponents/Header'
 import Head from 'next/head'
 import TransferFooter from './TransferFooter'
-import site from '../Site.module.css'
 
 type Props = {
     children: React.ReactNode,
@@ -43,7 +42,7 @@ const TransferLayout: FC<Props> = ({ children, canonicalUrl, metadata, contentCl
                 <meta name="twitter:description" content={metadata?.description ?? "Layerswap Labs is an industry-leading blockchain company building innovative solutions for cross-chain asset transfers."} />
                 <meta name="twitter:image" content="https://layerswap.io/opengraphtw.jpg" />
             </Head>
-            <div className={`${site.theme} ${site.shell}`}>
+            <div className="flex min-h-screen flex-col text-primary-text antialiased bg-secondary-700 [&>footer]:mt-auto [&>main]:flex-1">
 
                 <Header />
                 <div className={`styled-scroll ${contentClassName}`}>

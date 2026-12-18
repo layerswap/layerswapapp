@@ -11,7 +11,6 @@ type Editorial = {
     resources?: { label: string; href: string }[]
 }
 
-// These enrich selected pages; every other network works without an entry.
 const editorial: Record<string, Editorial> = {
     ...Object.fromEntries(bridgeNetworks.map(network => [network.networkId, network])),
     SOLANA_MAINNET: {
@@ -61,8 +60,6 @@ export function networkPageContent(network: NetworkPage) {
         { question: `What does a ${name} bridge transfer cost?`, answer: 'Fees depend on the route, tokens, and amount. Review the current quote and amount received in the widget before proceeding, along with any transaction or withdrawal fee charged by the service you send from.' },
         { question: `How long does bridging ${direction} ${name} take?`, answer: 'Use the estimate shown for your selected route in the widget. Completion depends on the source deposit, network confirmations, and current route availability.' },
     ]
-    // Directional editorial copy must match availability even if its question
-    // differs from the generated one (e.g. "to" vs "from").
     const isAvailable = ({ requiresDirection }: { requiresDirection?: 'to' | 'from' }) => (
         !requiresDirection || (requiresDirection === 'to' ? network.canReceive : network.canSend)
     )
@@ -72,13 +69,10 @@ export function networkPageContent(network: NetworkPage) {
         name,
         direction,
         title: `${name} Bridge | How to Bridge ${direction} ${name} | Layerswap`,
-        // Reviewed overviews describe both directions; use current-data copy
-        // when only one direction (or neither) is available.
         description: !available ? `Explore ${name} bridge tokens and guides on Layerswap. Transfers are currently unavailable; check back for availability.`
             : (bidirectional && copy.description) || `Bridge ${direction} ${name} with Layerswap. Explore supported tokens, check transfer availability, and review your route, fees, and receiving amount before sending.`,
         introduction: !available ? `Transfers to and from ${name} are currently unavailable. Check back for availability before sending funds.`
             : (bidirectional && copy.introduction) || `Use Layerswap to move supported assets ${direction} ${name}. Choose your tokens and amount, then review the available route and quote in the bridge widget.`,
-        // A network's own reviewed overview, shown in its guide section.
         overview: (available && bidirectional && copy.introduction) || null,
         walletNote,
         sections: (copy.sections || []).filter(isAvailable),
