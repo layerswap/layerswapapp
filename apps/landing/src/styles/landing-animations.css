@@ -1,0 +1,55 @@
+@media (prefers-reduced-motion: no-preference) {
+  /* Hold the first frame during each delay. Without animation the HTML stays visible. */
+  .hero-rise {
+    animation: hero-rise 600ms ease-out backwards;
+    animation-delay: var(--rise-delay, 0ms);
+  }
+
+  .preview-enter {
+    animation: preview-enter 800ms cubic-bezier(0, 0.71, 0.2, 1.01) 300ms backwards;
+  }
+
+  .preview-letter {
+    animation: preview-letter 300ms ease-out backwards;
+  }
+
+  .deposit-back-card {
+    animation: deposit-back-card 1s cubic-bezier(0.16, 1, 0.3, 1) 200ms backwards;
+  }
+
+  .deposit-front-card {
+    animation: deposit-front-card 1s cubic-bezier(0.16, 1, 0.3, 1) 400ms backwards;
+  }
+
+  [data-deposit-reveal="pending"]:not(:focus-within) {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  [data-deposit-reveal="visible"] {
+    transition: opacity 600ms ease-out, transform 600ms ease-out;
+  }
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise-distance, 10px));
+  }
+}
+
+@keyframes preview-enter {
+  from { opacity: 0; transform: scale(0.5); }
+}
+
+@keyframes preview-letter {
+  from { opacity: 0; }
+}
+
+@keyframes deposit-back-card {
+  from { opacity: 0; translate: -10px -10px; scale: 0.85; }
+}
+
+@keyframes deposit-front-card {
+  from { opacity: 0; translate: 10px 10px; scale: 0.9; }
+}

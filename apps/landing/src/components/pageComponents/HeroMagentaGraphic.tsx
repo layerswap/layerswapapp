@@ -1,19 +1,6 @@
-import { motion } from 'framer-motion';
-import { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Wallet, QrCode, Info } from 'lucide-react';
 
 const HeroMagentaGraphic = ({ className }: { className?: string }) => {
-  // The back card is hidden below `sm`, so on mobile the front card must drop
-  // its stacking offset and sit centered on its own.
-  const [stacked, setStacked] = useState(true);
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 640px)');
-    const apply = () => setStacked(mq.matches);
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, []);
-
   return (
     <div className={`relative w-full max-w-[500px] lg:max-w-[560px] aspect-[3/4] sm:aspect-[4/5] lg:aspect-[4/5] rounded-[32px] overflow-hidden shadow-2xl flex items-center justify-center ${className || ''}`}>
       
@@ -25,11 +12,8 @@ const HeroMagentaGraphic = ({ className }: { className?: string }) => {
       </div>
 
       {/* Widget Screenshot 2: Deposit Options (BACK card) */}
-      <motion.div 
-        initial={{ opacity: 0, x: -10, y: -10, scale: 0.85 }}
-        animate={{ opacity: 0.6, x: -35, y: -15, scale: 0.88 }}
-        transition={{ delay: 0.2, duration: 1, ease: [0.16, 1, 0.3, 1] }}
-        className="absolute z-10 w-[350px] bg-[#131823] rounded-[24px] shadow-2xl pb-4 font-sans text-white hidden sm:block"
+      <div
+        className="deposit-back-card -translate-x-[35px] -translate-y-[15px] scale-[0.88] opacity-60 absolute z-10 w-[350px] bg-[#131823] rounded-[24px] shadow-2xl pb-4 font-sans text-white hidden sm:block"
       >
          <div className="p-5 pb-3">
             <div className="text-[18px] font-semibold tracking-tight text-white mb-6">Deposit</div>
@@ -102,14 +86,11 @@ const HeroMagentaGraphic = ({ className }: { className?: string }) => {
                 <ChevronRight className="w-4 h-4 text-[#8C9BB3]" />
             </div>
          </div>
-      </motion.div>
+      </div>
 
       {/* Widget Screenshot 1: Token List (FRONT card) */}
-      <motion.div
-        initial={{ opacity: 0, x: 10, y: 10, scale: 0.9 }}
-        animate={{ opacity: 1, x: stacked ? 25 : 0, y: stacked ? 35 : 0, scale: stacked ? 0.95 : 1 }}
-        transition={{ delay: 0.4, duration: 1, ease: [0.16, 1, 0.3, 1] }}
-        className="absolute z-20 w-[300px] sm:w-[350px] bg-[#131823] rounded-[24px] shadow-[0_30px_80px_-15px_rgba(0,0,0,1)] pb-4 font-sans text-white"
+      <div
+        className="deposit-front-card sm:translate-x-[25px] sm:translate-y-[35px] sm:scale-95 absolute z-20 w-[300px] sm:w-[350px] bg-[#131823] rounded-[24px] shadow-[0_30px_80px_-15px_rgba(0,0,0,1)] pb-4 font-sans text-white"
       >
         <div className="flex items-center gap-2 mb-2 text-[16px] font-semibold p-5 pb-4 text-white">
            <ChevronLeft className="w-5 h-5 text-[#8C9BB3] -ml-1 cursor-pointer hover:text-white transition-colors" /> Deposit
@@ -201,7 +182,7 @@ const HeroMagentaGraphic = ({ className }: { className?: string }) => {
           </div>
           
         </div>
-      </motion.div>
+      </div>
 
     </div>
   )
