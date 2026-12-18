@@ -1,19 +1,16 @@
 import { FC } from "react"
 import Head from 'next/head'
-import { LayerswapSettings } from "@/models/LayerswapSettings";
-import { LayerswapAppSettings } from "@/models/LayerswapAppSettings";
+import type { PreviewSettings } from "@/lib/getSettings"
 import { SettingsProvider } from "@/context/settings";
 import AppWrapper from "./AppWrapper";
 
 type Props = {
     children?: React.ReactNode
     hideFooter?: boolean
-    settings?: LayerswapSettings;
+    settings: PreviewSettings
 };
 
 const Layout: FC<Props> = ({ children, settings, hideFooter }) => {
-    let appSettings = new LayerswapAppSettings(settings)
-
     return (
         <>
             <Head>
@@ -44,7 +41,7 @@ const Layout: FC<Props> = ({ children, settings, hideFooter }) => {
                 <meta name="twitter:description" content="Layerswap Labs is an industry-leading blockchain company building innovative solutions for cross-chain asset transfers." />
                 <meta name="twitter:image" content="https://layerswap.io/opengraphtw.jpg" />
             </Head>
-            <SettingsProvider data={appSettings}>
+            <SettingsProvider data={settings}>
                 <AppWrapper hideFooter={hideFooter}>
                     {children}
                 </AppWrapper>

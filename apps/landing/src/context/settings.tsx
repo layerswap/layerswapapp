@@ -1,9 +1,9 @@
-import { LayerswapAppSettings } from '@/models/LayerswapAppSettings';
-import React, { Context, FC } from 'react'
+import type { PreviewSettings } from '@/lib/getSettings'
+import React, { FC } from 'react'
 
-export const SettingsStateContext = React.createContext<LayerswapAppSettings | null>(null);
+const SettingsStateContext = React.createContext<PreviewSettings | null>(null)
 
-export const SettingsProvider: FC<{ data: LayerswapAppSettings, children?: React.ReactNode }> = ({ children, data }) => {
+export const SettingsProvider: FC<{ data: PreviewSettings, children?: React.ReactNode }> = ({ children, data }) => {
   return (
     <SettingsStateContext.Provider value={data}>
       {children}
@@ -12,9 +12,9 @@ export const SettingsProvider: FC<{ data: LayerswapAppSettings, children?: React
 }
 
 export function useSettingsState() {
-  const data = React.useContext<LayerswapAppSettings>(SettingsStateContext as Context<LayerswapAppSettings>);
+  const data = React.useContext(SettingsStateContext)
 
-  if (data === undefined) {
+  if (!data) {
     throw new Error('useSettingsState must be used within a SettingsProvider');
   }
 
