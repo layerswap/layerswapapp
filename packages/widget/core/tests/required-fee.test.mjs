@@ -62,6 +62,23 @@ test('a required fee cannot hide an unaffordable actual fee', async () => {
   }), /fees are changing/)
 })
 
+test('confirmation keeps a reviewed Bitcoin amount only while its full fee and reserve fit', async () => {
+  const confirm = gas => amountPresets.calculatePresetAmount({
+    network, token, balance: { amount: 10000 / unit }, limit: 1,
+    probeAmount: '0.00009363', preserveAmount: true,
+    estimateGas: async () => ({ token, gas, requiredFee: 282 / unit, reserve: 100 / unit }),
+  })
+  assert.equal(await confirm(537 / unit), '0.00009363')
+  await assert.rejects(confirm(638 / unit), /fees are changing/)
+})
+
+test('a gas floor retains the required fee without buffering an absorbed remainder', () => {
+  const gas = { token, gas: 637 / unit, requiredFee: 282 / unit }
+  const effective = amountPresets.withGasFloor(gas, { token, gas: 100 / unit, reserve: 50 / unit })
+  assert.equal(effective.requiredFee, gas.requiredFee)
+  assert.equal(resolveGasBalanceBudget(effective), 687 / unit)
+})
+
 test('deposit transfer preserves recipient, memo and amount on any network', () => {
   const action = { type: 'transfer', step: 'transfer', amount: 0.00009363, to_address: 'recipient',
     from_address: 'sender', call_data: '22911311;', amount_in_base_units: '0', network, token }
