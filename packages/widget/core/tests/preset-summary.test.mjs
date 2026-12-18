@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { loadSource, rounding } from './helpers/source.mjs'
+import { loadSource, utils } from './helpers/source.mjs'
 
 const SummaryView = loadSource('components/Pages/Swap/Withdraw/Presentation/SummaryView.tsx', {
-    '@layerswap/utils': rounding,
+    '@layerswap/utils': utils,
     'lucide-react': { ArrowDown: () => null, Fuel: () => null },
     '@/components/Common/NumFlowWithFallback': {
         default: ({ value, prefix = '', suffix = '' }) => createElement('span', { 'data-value': value }, `${prefix}${value}${suffix}`),

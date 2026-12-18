@@ -19,7 +19,7 @@ export function createSvmTransfer(): TransferProvider {
             }
             const signTransaction = signer.signTransaction.bind(signer)
 
-            const { Connection, LAMPORTS_PER_SOL } = await import("@solana/web3.js")
+            const { Connection } = await import("@solana/web3.js")
             const connection = new Connection(params.network.node_url, "confirmed")
 
             try {
@@ -29,7 +29,6 @@ export function createSvmTransfer(): TransferProvider {
                     params,
                     transaction,
                     connection,
-                    LAMPORTS_PER_SOL,
                 )
 
                 const signature = await configureAndSendCurrentTransaction(
@@ -54,11 +53,9 @@ const validateTransferBalances = async (
     params: TransferProps,
     transaction: Transaction,
     connection: Connection,
-    lamportsPerSol: number,
 ) => {
     const { amount, balances, network, token } = params
-    const feeInLamports = await transaction.getEstimatedFee(connection)
-    const feeInSol = (feeInLamports || 0) / lamportsPerSol
+    const feeInLamports = BigInt(await transaction.getEstimatedFee(connection) ?? 0)
 
     const nativeTokenBalance = balances?.find(
         balance => balance.token === network.token?.symbol
@@ -71,16 +68,16 @@ const validateTransferBalances = async (
     if (
         network.token
         && (
-            Number(nativeTokenBalance) < feeInSol
-            || Number.isNaN(Number(nativeTokenBalance))
+            nativeTokenBalance === undefined
+            || nativeTokenBalance < feeInLamports
         )
     ) {
         insufficientTokens.push(network.token.symbol)
     }
     if (
         network.token?.symbol !== token.symbol
-        && amount
-        && Number(selectedTokenBalance) < amount
+        && selectedTokenBalance !== undefined
+        && selectedTokenBalance < amount
     ) {
         insufficientTokens.push(token.symbol)
     }

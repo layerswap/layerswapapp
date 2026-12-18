@@ -6,6 +6,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
 import ts from 'typescript';
+import { utils, widgetTypes } from './helpers/utils.mjs';
 
 const req = createRequire(import.meta.url);
 const core = new URL('../../../packages/widget/core/src/', import.meta.url);
@@ -34,6 +35,8 @@ function loadSource(path, imports = {}) {
             if (name === '@layerswap/wallet-core/errors') return { normalizeWalletErrorCode: () => 'unknown' };
             if (name.endsWith('/TransferBlock')) return { TransferBlock: ({ children }) => React.createElement(React.Fragment, null, children) };
             if (name === '@/hooks/useHasSubmittedTransfer') return { useHasSubmittedTransfer: () => false };
+            if (name === '@layerswap/utils' || name === '@layerswap/utils/common') return utils;
+            if (name === '@layerswap/widget-types') return widgetTypes;
             throw new Error(`Unexpected dependency: ${name} at ${path}`);
         },
         module,
@@ -105,6 +108,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
     };
     const account = { id: wallet.id, address: wallet.address, provider: {} };
     const state = {
+        walletAmount: '0.95',
         swapBasicData: {
             source_network: network,
             source_token: token,
@@ -119,7 +123,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
     const action = {
         type: 'transfer',
         to_address: 'deposit',
-        amount: 0.95,
+        amount_in_base_units: '950000000000000000',
         call_data: '0x',
         network,
         token,
@@ -143,7 +147,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
                         requests.push(args);
                         return args.recipientAddress
                             ? pendingGas
-                            : Promise.resolve({ gas: 0.1, token });
+                            : Promise.resolve({ gas: 10n ** 17n, token });
                     },
                 }),
             },
@@ -154,9 +158,8 @@ test('exact gas loading preserves the pending wallet request and its execution l
         },
     });
     const budget = loadSource('lib/gases/resolveGasBalanceBudget.ts');
-    const { default: useOutOfGas } = loadSource('lib/gases/useOutOfGas.ts', {
+    const { resolveGasWarning } = loadSource('lib/gases/resolveGasWarning.ts', {
         '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
-        './useSWRGas': { default: realGasHook },
         './resolveGasBalanceBudget': budget,
     });
     const swapHooks = {
@@ -229,7 +232,8 @@ test('exact gas loading preserves the pending wallet request and its execution l
                     {
                         network: network.name,
                         token: token.symbol,
-                        amount: 1,
+                        amount: 10n ** 18n,
+                        decimals: 18,
                         isNativeCurrency: true,
                     },
                 ],
@@ -237,6 +241,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
             }),
         },
         '@/lib/gases/useSWRGas': { default: realGasHook },
+        '@/lib/gases/resolveGasBalanceBudget': budget,
         '@/hooks/useTransferBlocked': { useTransferBlocked: noop },
         '@/lib/swapLifecycle': { lifecycleContextFromSwap: () => ({}) },
     };
@@ -291,7 +296,6 @@ test('exact gas loading preserves the pending wallet request and its execution l
                 useGaslessPreferenceStore,
             },
             '@/stores/swapTransactionStore': stores,
-            '@layerswap/utils': { sleep: noop },
             '../../Presentation/WalletActionsView': {
                 SendTransactionView: (props) => {
                     view = props;
@@ -340,26 +344,22 @@ test('exact gas loading preserves the pending wallet request and its execution l
             '@layerswap/ui-kit/internal': hydrated,
         },
     );
-    const decimals = loadSource('../../../utils/src/truncateDecimals.ts');
     const { default: Withdraw } = loadSource(base + 'Withdraw.tsx', {
         ...imports,
-        '@layerswap/utils': decimals,
+        '@/stores/extendedRoutesStore': { useExtendedRoutesStore: noop },
         '@/components/Widget/Index': { Widget: { Footer: childrenOnly } },
         '@/helpers/swapFlow': { isDepositAddressSwap: () => false },
         '@/hooks/useFee': {
             transformSwapDataToQuoteArgs: noop,
             useQuoteData: () => ({
-                minAllowedAmount: 0.001,
-                maxAllowedAmount: 10,
+                minAllowedAmount: 10n ** 15n,
+                maxAllowedAmount: 10n ** 19n,
             }),
         },
-        '@/lib/gases/useOutOfGas': { default: useOutOfGas },
+        '@/lib/gases/resolveGasWarning': { resolveGasWarning },
         '@/components/Input/Amount/helpers': loadSource(
             'components/Input/Amount/helpers.ts',
-            {
-                '@layerswap/utils': decimals,
-                '@/lib/gases/resolveGasBalanceBudget': budget,
-            },
+            { '@/lib/gases/resolveGasBalanceBudget': budget },
         ),
         '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
         '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
@@ -440,7 +440,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
         );
 
         await act(async () => {
-            exactEstimate.resolve({ gas: 0.1, token });
+            exactEstimate.resolve({ gas: 10n ** 17n, token });
             await exactEstimate.promise;
         });
         await waitForExit();

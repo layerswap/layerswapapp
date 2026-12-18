@@ -50,7 +50,7 @@ for (const [type, account] of Object.entries(accounts)) {
     await withUtxos(account.output, [6000, 7000], async () => {
       const params = {
         userAddress: account.address, publicKey: publicKey.toString('hex'), depositAddress,
-        amount: 9000, memo: '15d994f;', version: 'mainnet', feeRate: 3,
+        amount: 9000n, memo: '15d994f;', version: 'mainnet', feeRate: 3,
       }
       const { psbt, inputsToSign, fee } = await transactionBuilder(params)
       assert.equal(psbt.inputCount, 2)
@@ -76,7 +76,7 @@ for (const [type, account] of Object.entries(accounts)) {
 test('fee probes without a public key size every account type exactly', async () => {
   for (const [type, account] of Object.entries(accounts)) {
     await withUtxos(account.output, [20000], async () => {
-      const params = { userAddress: account.address, depositAddress, amount: 9000, memo: '15d994f;', version: 'mainnet', feeRate: 1 }
+      const params = { userAddress: account.address, depositAddress, amount: 9000n, memo: '15d994f;', version: 'mainnet', feeRate: 1 }
       const { fee } = await estimateBitcoinFees(params)
       const exact = await buildPsbt({ ...params, publicKey: publicKey.toString('hex') })
       assert.equal(fee, exact.fee, type)
@@ -90,7 +90,7 @@ test('Legacy accounts with an uncompressed key are sized for the full key', asyn
   await withUtxos(account.output, [6000, 7000], async () => {
     const { psbt, fee } = await buildPsbt({
       userAddress: account.address, publicKey: uncompressed.toString('hex'), depositAddress,
-      amount: 9000, memo: '15d994f;', version: 'mainnet', feeRate: 3,
+      amount: 9000n, memo: '15d994f;', version: 'mainnet', feeRate: 3,
     })
     psbt.signAllInputs(signer('p2pkh', uncompressed))
     psbt.finalizeAllInputs()
@@ -128,7 +128,7 @@ test('coin selection stays fast for wallets with many small UTXOs', async () => 
     const account = accounts[type]
     await withUtxos(account.output, Array.from({ length: 1000 }, () => 600), async () => {
       const started = performance.now()
-      const { fee } = await estimateBitcoinFees({ userAddress: account.address, depositAddress, amount: 900000, memo: '', version: 'mainnet', feeRate: 1 })
+      const { fee } = await estimateBitcoinFees({ userAddress: account.address, depositAddress, amount: 900000n, memo: '', version: 'mainnet', feeRate: 1 })
       assert.ok(fee > 0n)
       assert.ok(performance.now() - started < 2000, `${type}: ${Math.round(performance.now() - started)} ms`)
     })
@@ -138,7 +138,7 @@ test('coin selection stays fast for wallets with many small UTXOs', async () => 
 test('Nested SegWit signing requires the matching account public key', async () => {
   const account = accounts['p2sh-p2wpkh']
   await withUtxos(account.output, [20000], async () => {
-    const params = { userAddress: account.address, depositAddress, amount: 9000, memo: '15d994f;', version: 'mainnet', feeRate: 1 }
+    const params = { userAddress: account.address, depositAddress, amount: 9000n, memo: '15d994f;', version: 'mainnet', feeRate: 1 }
     await assert.rejects(buildPsbt(params), /public key required/)
     const otherKey = Buffer.from(ecc.pointFromScalar(Buffer.alloc(32, 8), true)).toString('hex')
     await assert.rejects(buildPsbt({ ...params, publicKey: otherKey }), /does not match/)
@@ -149,7 +149,7 @@ test('Taproot keys that do not match the address leave the internal key to the w
   const account = accounts.p2tr
   await withUtxos(account.output, [20000], async () => {
     const otherKey = Buffer.from(ecc.pointFromScalar(Buffer.alloc(32, 8), true)).toString('hex')
-    const { psbt } = await buildPsbt({ userAddress: account.address, publicKey: otherKey, depositAddress, amount: 9000, memo: '', version: 'mainnet', feeRate: 1 })
+    const { psbt } = await buildPsbt({ userAddress: account.address, publicKey: otherKey, depositAddress, amount: 9000n, memo: '', version: 'mainnet', feeRate: 1 })
     assert.equal(psbt.data.inputs[0].tapInternalKey, undefined)
   })
 })
@@ -158,7 +158,7 @@ test('script-hash multisig and other unsupported accounts are rejected clearly',
   const p2wsh = payments.p2wsh({ redeem: payments.p2pk({ pubkey: publicKey, network }), network })
   await withUtxos(p2wsh.output, [20000], async () => {
     await assert.rejects(
-      buildPsbt({ userAddress: p2wsh.address, depositAddress, amount: 9000, memo: '', version: 'mainnet', feeRate: 1 }),
+      buildPsbt({ userAddress: p2wsh.address, depositAddress, amount: 9000n, memo: '', version: 'mainnet', feeRate: 1 }),
       /Unsupported Bitcoin address type/,
     )
   })

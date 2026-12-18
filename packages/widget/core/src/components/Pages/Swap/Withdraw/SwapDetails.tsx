@@ -15,6 +15,7 @@ import type { JSX } from 'react';
 import { FC, useCallback, useEffect } from 'react';
 import { lifecycleContextFromSwap } from '@/lib/swapLifecycle';
 import { RetryView } from './Presentation/RetryView';
+import { missingAmountMessage } from './messages/walletErrorMessage';
 import { Page2Controller } from './Page2Controller';
 import { useProcessingController } from './Processing/Processing';
 import { getProcessingProgress } from './Presentation/ProcessingView';
@@ -41,7 +42,6 @@ const SwapDetails: FC<Props> = ({
         swapDetails,
         flow,
         refuel,
-        depositActionsResponse,
         quote,
         quoteIsLoading,
         quoteError,
@@ -63,6 +63,7 @@ const SwapDetails: FC<Props> = ({
         failureReason,
         canRetry,
         retry,
+        missingAmount,
         gaslessFailureMessage,
         canSwitchToStandard,
         switchToStandard,
@@ -115,7 +116,7 @@ const SwapDetails: FC<Props> = ({
                 {(model) => (
                     <Page2Body
                         walletProgress={model.walletProgress}
-                        inputFailureMessage={gaslessFailureMessage}
+                        inputFailureMessage={missingAmount ? missingAmountMessage : gaslessFailureMessage}
                         controls={model.controls}
                         footer={
                             resolved.showWithdrawScreen ? (
@@ -153,6 +154,7 @@ const SwapDetails: FC<Props> = ({
                         quote={
                             !swapBasicData.use_deposit_address && (
                                 <SwapQuoteDetails
+                                    gasAmount={model.gasAmount}
                                     swapBasicData={swapBasicData}
                                     sourceAddress={sourceAddress}
                                     quote={quote}

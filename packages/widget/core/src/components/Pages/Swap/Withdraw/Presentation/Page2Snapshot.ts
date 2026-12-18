@@ -91,8 +91,7 @@ export type Page2LoadedSnapshot = {
     };
     quoteUpdate?: {
         isBelowMin: boolean;
-        minAllowedAmount: number;
-        maxAllowedAmount: number;
+        limit: string;
     };
     balanceWarning?:
         | { kind: 'balance'; amount: number; refreshing?: boolean }

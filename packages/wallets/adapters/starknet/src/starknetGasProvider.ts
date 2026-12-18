@@ -1,14 +1,13 @@
-import { isTestnetApi, formatUnits } from "@layerswap/utils";
+import { isTestnetApi } from "@layerswap/utils";
 import { CallData, cairo, type Call } from "starknet";
 import type { EstimateFeeResponseOverhead } from "starknet-rpc";
 import { GasProvider, GasProps } from "@layerswap/widget-types";
-import { utils } from "ethers";
 import { isStarknetNetwork } from "./constants";
 
 export class StarknetGasProvider implements GasProvider {
     supportsNetwork = isStarknetNetwork
 
-    getGas = async ({ network, token, wallet, amount }: GasProps) => {
+    getGas = async ({ network, token, wallet, amount = 100000n }: GasProps) => {
 
         const testnetWatchdog = '0x0423074c4bf903478daaa719bb3b1539d23af07db07101d263c78d75e5e6e0a3'
         const mainnetWatchdog = '0x022993789c33e54e0d296fc266a9c9a2e9dcabe2e48941f5fa1bd5692ac4a8c4'
@@ -21,19 +20,12 @@ export class StarknetGasProvider implements GasProvider {
 
         if (!token || !network.token || !token.contract || !starknetWalletAccount) return
 
-        // GasProps.amount is in token units, while Cairo expects base units.
-        const amountText = amount?.toString();
-        const amt = amountText == null ? 100000n : utils.parseUnits(
-            amountText.includes('e') ? Number(amount).toFixed(token.decimals) : amountText,
-            token.decimals,
-        ).toBigInt();
-
         const transferCall: Call = {
             contractAddress: token.contract.toLowerCase(),
             entrypoint: "transfer",
             calldata: CallData.compile({
                 recipient,
-                amount: cairo.uint256(amt),
+                amount: cairo.uint256(amount),
             })
         };
 
@@ -50,8 +42,7 @@ export class StarknetGasProvider implements GasProvider {
             throw new Error(`Couldn't get fee estimation for the transfer. Response: ${JSON.stringify(resp)}`);
         };
 
-        const feeInWei = resp.overall_fee.toString();
-        const gas = Number(formatUnits(BigInt(feeInWei), network.token.decimals))
+        const gas = BigInt(resp.overall_fee)
 
         return { gas, token: network.token }
 

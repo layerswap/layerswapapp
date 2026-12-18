@@ -17,7 +17,7 @@ import useSuggestionsLimit from "@/hooks/useSuggestionsLimit";
 import useWallet from "@/hooks/useWallet";
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 
-const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, className?: string, minAllowedAmount?: number, maxAllowedAmount?: number, quote?: SwapQuote, quoteTokenPrices?: QuoteTokenPrices, hideBalance?: boolean, onTriggerClick?: () => void }> = ({ direction, isExchange = false, className, minAllowedAmount, maxAllowedAmount, quote, quoteTokenPrices, hideBalance = false, onTriggerClick }) => {
+const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, className?: string, minAllowedAmount?: bigint, maxAllowedAmount?: bigint, quote?: SwapQuote, quoteTokenPrices?: QuoteTokenPrices, hideBalance?: boolean, onTriggerClick?: () => void }> = ({ direction, isExchange = false, className, minAllowedAmount, maxAllowedAmount, quote, quoteTokenPrices, hideBalance = false, onTriggerClick }) => {
     const {
         values,
         setFieldValue,

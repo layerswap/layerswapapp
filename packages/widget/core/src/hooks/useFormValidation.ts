@@ -3,13 +3,14 @@ import { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues';
 import { QuoteError } from './useFee';
 import { Address } from '@/lib/address/Address';
 import { floorUsd } from '@/components/utils/formatUsdAmount';
+import { formatUnits, tryParseUnits } from '@layerswap/utils';
 import { isDepositAddressFlow } from '@/helpers/swapFlow';
 import { minimumAmountMessage } from '@/lib/amountMessages';
 
 interface Params {
     values: SwapFormValues;
-    minAllowedAmount: number | undefined,
-    maxAllowedAmount: number | undefined,
+    minAllowedAmount: bigint | undefined,
+    maxAllowedAmount: bigint | undefined,
     minAllowedAmountInUsd: number | undefined,
     maxAllowedAmountInUsd: number | undefined,
     isUsdMode: boolean,
@@ -34,7 +35,7 @@ export const FORM_VALIDATION_ERROR_CODES = {
 
 
 export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isUsdMode, sourceAddress, sameAccountNetwork, quoteError, noExchangeWithdrawalRoute }: Params): { message: string; code?: string } {
-    let amount = values.amount ? Number(values.amount) : undefined;
+    const token = values.fromAsset;
 
     // Deposit address flow without exchange: no amount or exchange required
     const depositAddressFlow = isDepositAddressFlow(values.depositMethod, values.fromExchange);
@@ -56,21 +57,30 @@ export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmou
     }
     if (!depositAddressFlow) {
         if (isAmountPreset(values.amountMode) && values.amountPresetError) return { message: values.amountPresetError };
-        if (amount === undefined || amount === 0 || isNaN(Number(amount))) {
-            return { message: 'Enter an amount' };
-        }
-        if (amount < 0) {
+        const amountText = String(values.amount ?? '');
+        if (amountText.startsWith('-')) {
             return { message: "Can't be negative" };
         }
-        if (maxAllowedAmount != undefined && amount > maxAllowedAmount) {
+        // URL values and amounts retained across token changes can bypass the input's precision limit.
+        const amount = tryParseUnits(amountText, token?.decimals ?? 18, 'exact');
+        if (token && amount === undefined && amountText && tryParseUnits(amountText, token.decimals) !== undefined) {
+            return {
+                code: FORM_VALIDATION_ERROR_CODES.INVALID_AMOUNT,
+                message: `Use at most ${token.decimals} decimal places`,
+            };
+        }
+        if (!amount) {
+            return { message: 'Enter an amount' };
+        }
+        if (token && maxAllowedAmount !== undefined && amount > maxAllowedAmount) {
             // In USD mode, floor the USD limit so the displayed max stays within the actual limit
-            const displayAmount = isUsdMode && maxAllowedAmountInUsd != undefined ? `$${floorUsd(maxAllowedAmountInUsd)}` : maxAllowedAmount;
+            const displayAmount = isUsdMode && maxAllowedAmountInUsd != undefined ? `$${floorUsd(maxAllowedAmountInUsd)}` : formatUnits(maxAllowedAmount, token.decimals);
             return { code: FORM_VALIDATION_ERROR_CODES.MAX_AMOUNT_ERROR, message: `Max amount is ${displayAmount}` };
         }
-        if (minAllowedAmount != undefined && amount < minAllowedAmount) {
-            return { code: FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR, message: minimumAmountMessage(minAllowedAmount, values.fromAsset, minAllowedAmountInUsd, isUsdMode) };
+        if (token && minAllowedAmount !== undefined && amount < minAllowedAmount) {
+            return { code: FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR, message: minimumAmountMessage(minAllowedAmount, token, minAllowedAmountInUsd, isUsdMode) };
         }
-        if (!/^[0-9]*[.,]?[0-9]*$/i.test(values.amount ?? '')) {
+        if (!/^[0-9]*[.,]?[0-9]*$/i.test(amountText)) {
             return { message: 'Invalid amount', code: FORM_VALIDATION_ERROR_CODES.INVALID_AMOUNT };
         }
     }

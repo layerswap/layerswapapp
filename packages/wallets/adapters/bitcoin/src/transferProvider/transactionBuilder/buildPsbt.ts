@@ -54,7 +54,7 @@ async function planTransaction({
   const changeScript = address.toOutputScript(userAddress, network)
   const inputType = requireBitcoinInputType(changeScript)
   const accountKey = publicKey ? hexToBytes(publicKey) : undefined
-  if (BigInt(amount) < dustThreshold(depositScript)) throw new Error('Bitcoin amount is below the dust limit')
+  if (amount < dustThreshold(depositScript)) throw new Error('Bitcoin amount is below the dust limit')
   const data = new TextEncoder().encode(memo || '')
   if (data.length > 80) throw new Error('Memo too long; max 80 bytes')
 
@@ -64,7 +64,7 @@ async function planTransaction({
   const rawTxMap = await fetchAllRawTxs(utxos, version)
   const sorted = utxos.slice().sort((a, b) => a.value - b.value)
   const outputs = [
-    { script: depositScript, value: BigInt(amount) },
+    { script: depositScript, value: amount },
     { script: script.compile([opcodes.OP_RETURN, data]), value: 0n },
   ]
   const outputScripts = outputs.map(output => output.script)
@@ -83,10 +83,10 @@ async function planTransaction({
     total += output.value
     inputs.push({ utxo, output, previous })
     const feeWithoutChange = feeFor(inputs.length, outputScripts)
-    if (total < BigInt(amount) + feeWithoutChange) continue
+    if (total < amount + feeWithoutChange) continue
 
     const feeWithChange = feeFor(inputs.length, [...outputScripts, changeScript])
-    const change = total - BigInt(amount) - feeWithChange
+    const change = total - amount - feeWithChange
     const includeChange = change >= dustThreshold(changeScript)
     const finalOutputs = includeChange ? [...outputs, { script: changeScript, value: change }] : outputs
     const fee = total - finalOutputs.reduce((sum, item) => sum + item.value, 0n)

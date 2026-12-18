@@ -45,7 +45,6 @@ const fixtureUrl = moduleUrl(`
   export const Loader2 = () => null
   export const ErrorDisplay = () => null
   export const ICON_CLASSES_WARNING = ''
-  export const sleep = () => Promise.resolve()
   export const WalletMessageDetails = ({ children }) => children
   export const useAsyncModal = () => ({})
   export const useContractAddressStore = () => ({})
@@ -73,7 +72,9 @@ const formUrl = moduleUrl(`
   import { createElement, Fragment } from ${JSON.stringify(import.meta.resolve('react'))}
   import { Formik } from ${JSON.stringify(import.meta.resolve('formik'))}
   export default ({ initialValues, onSubmit, children }) => createElement(Formik, { initialValues, onSubmit },
-    props => createElement(Fragment, null, createElement('output', { id: 'amount' }, String(props.values.amount)), children(props)))
+    props => createElement(Fragment, null, createElement('output', {
+      id: 'amount', 'data-type': typeof props.values.amount,
+    }, String(props.values.amount)), children(props)))
 `)
 const drawerUrl = moduleUrl(`
   import { state } from ${JSON.stringify(fixtureUrl)}
@@ -99,9 +100,6 @@ const formFixtures = ['/context/asyncModal', '/stores/contractAddressStore', '/h
   '/lib/generateSwapInitialValues', '/Common/Sceletons', '/Input/Address/ContractAddressNote',
   '/Input/Address/UrlAddressNote', '/validationError/ContractAddressValidationCache']
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
-  if (context.parentURL?.endsWith('/Presentation/walletProgress.js') && specifier === '@layerswap/utils') {
-    return nextResolve(specifier, context)
-  }
   if (specifier.endsWith('/AppSettings')) return { url: settingsUrl, shortCircuit: true }
   if (specifier.endsWith('/context/swap') && ['/TransferBlock.js', '/useSwapRetry.js', '/useResolvedSwapStatus.js', '/useDepositActionPolling.js'].some(path => context.parentURL?.endsWith(path))) {
     return { url: fixtureUrl, shortCircuit: true }
@@ -116,7 +114,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
     if (specifier.endsWith('/Buttons/submitButton')) return { url: buttonUrl, shortCircuit: true }
     if (specifier.endsWith('/hooks/useWallet')) return { url: moduleUrl(`import { state } from ${JSON.stringify(fixtureUrl)}; export default () => ({ wallets:[state.wallet], getProvider() {} })`), shortCircuit: true }
     if (specifier.endsWith('/lib/gases/useSWRGas')) return { url: moduleUrl('export default () => ({})'), shortCircuit: true }
-    if (fixtures.some(s => specifier.endsWith(s)) || ['@layerswap/utils', '@layerswap/ui-kit/internal', 'lucide-react'].includes(specifier)) return { url: fixtureUrl, shortCircuit: true }
+    if (fixtures.some(s => specifier.endsWith(s)) || ['@layerswap/ui-kit/internal', 'lucide-react'].includes(specifier)) return { url: fixtureUrl, shortCircuit: true }
   }
   if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
     const file = new URL(specifier + '.js', context.parentURL)
@@ -170,7 +168,7 @@ function DepositActionsSchedule() {
 }
 
 const basic = { requested_amount: '1', source_network: { name: 'A' }, destination_network: { name: 'B' },
-  source_token: { symbol: 'X', contract: '0xtoken', supports_gasless_deposit: true, gasless_standard: 'eip3009' }, destination_token: { symbol: 'Y' }, destination_address: 'destination', use_deposit_address: false }
+  source_token: { symbol: 'X', decimals: 18, contract: '0xtoken', supports_gasless_deposit: true, gasless_standard: 'eip3009' }, destination_token: { symbol: 'Y' }, destination_address: 'destination', use_deposit_address: false }
 let container, root, errors, lifecycle, swrConfig
 beforeEach(() => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
@@ -184,7 +182,7 @@ beforeEach(() => {
   useDepositSignatureStore.setState({ signatures: {} })
   useGaslessAuthorizationStore.setState({ authorizations: {} })
   swrConfig = { provider: () => new Map(), revalidateOnFocus: false, revalidateOnReconnect: false, isVisible: () => true }
-  state.swap = { swapId: 'swap-1', swapDetails: { ...basic, id: 'swap-1', status: 'user_transfer_pending', transactions: [] },
+  state.swap = { swapId: 'swap-1', walletAmount: '1', swapDetails: { ...basic, id: 'swap-1', status: 'user_transfer_pending', transactions: [] },
     depositActionsResponse: [{ type: 'sign', step: 'sign', status: 'action_required', typed_data: { message: { validBefore: '9999999999' } } }], setSwapError() {} }
   registerWidgetErrorLogger()
 })
@@ -245,6 +243,18 @@ async function failSignOnlyAuthorization(t, status, beforeFailure = () => {}) {
   await state.pending
   assert.equal(state.successes, 0)
 }
+
+test('a restored signature without the original input cannot restart from the display amount', async t => {
+  await failSignOnlyAuthorization(t, 'expired')
+  state.swap.walletAmount = undefined
+  await renderRetryControls()
+  assert.equal(retryActions.missingAmount, true)
+  assert.equal(retryActions.canRetry, false)
+  assert.equal(retryActions.canSwitchToStandard, false)
+  await act(async () => { retryActions.retry(); retryActions.switchToStandard() })
+  assert.equal(state.freshAttempts, 0)
+  assert.equal(state.swap.swapId, 'swap-1')
+})
 
 for (const status of ['expired', 'insufficient', 'rejected']) {
   for (const reload of [false, true]) {
@@ -352,7 +362,7 @@ test(`the real button resumes ${initialPublish ? 'known' : 'late'} publication f
   useGaslessPreferenceStore.getState().setGaslessEnabled(false)
   state.swap.swapDetails.metadata = {}
   const sign = state.swap.depositActionsResponse[0]
-  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount: 1, to_address: 'deposit' }
+  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount_in_base_units: '1000000000000000000', to_address: 'deposit' }
   state.swap.depositActionsResponse = initialPublish ? [sign, publish] : [sign]
   let signs = 0, transfers = 0
   await clickTransfer(async () => { signs++; return 'signature' }, {
@@ -406,7 +416,7 @@ test(`a transient completed ${initialPublish ? 'known' : 'late'} publication pre
   state.swap.swapModalOpen = true
   state.swap.swapDetails.metadata = {}
   const sign = state.swap.depositActionsResponse[0]
-  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount: 1, to_address: 'deposit' }
+  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount_in_base_units: '1000000000000000000', to_address: 'deposit' }
   state.swap.depositActionsResponse = initialPublish ? [sign, publish] : [sign]
   let signs = 0, transfers = 0
   const submission = Promise.withResolvers()
@@ -450,7 +460,8 @@ test(`a transient completed ${initialPublish ? 'known' : 'late'} publication pre
 
   await act(async () => { submission.resolve('published-hash'); await state.pending })
   assert.equal(state.successes, 1)
-  assert.equal(amount(), '0', 'the confirmed wallet submission clears the form')
+  assert.equal(amount(), '', 'wallet success clears the amount without triggering a zero-amount quote')
+  assert.equal(container.querySelector('#amount').dataset.type, 'string', 'validation expects decimal text after success')
   assert.equal(useGaslessPreferenceStore.getState().gaslessEnabled, false, 'submission preserves the active quote until the modal closes')
   assert.equal(state.balanceRefreshes, 1)
   assert.equal(useDepositSignatureStore.getState().signatures['swap-1'], undefined)

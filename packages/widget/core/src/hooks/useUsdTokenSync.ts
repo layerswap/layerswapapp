@@ -2,7 +2,7 @@ import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { isAmountPreset, type AmountMode } from '@/lib/amountPresets';
 import { useCallback, useEffect, useRef } from "react";
 import { useUsdModeStore } from "@/stores/usdModeStore";
-import { formatTokenAmount, usdToTokenAmount } from "@/components/utils/formatTokenAmount";
+import { usdToTokenAmount } from "@/components/utils/formatTokenAmount";
 
 // Module-level coordination flag.
 // When MinMax sets a known USD value from API limits alongside the token amount,
@@ -23,7 +23,7 @@ interface UseUsdTokenSyncArgs {
         source_token?: { symbol: string; price_in_usd: number };
         destination_token?: { symbol: string; price_in_usd: number };
     } | undefined;
-    fromCurrency: { symbol?: string; precision?: number; price_in_usd?: number } | undefined;
+    fromCurrency: { symbol?: string; decimals?: number; precision?: number; price_in_usd?: number } | undefined;
     amount: string | undefined;
     amountMode?: AmountMode;
     setFieldValue: (field: string, value: any, shouldValidate?: boolean) => void;
@@ -95,20 +95,16 @@ export function useUsdTokenSync({
     // --- Core conversion: USD -> token ---
 
     const computeAndSetTokenAmount = useCallback((preciseUsd: number) => {
-        let newAmount: string;
-        if (!sourceCurrencyPriceInUsd || sourceCurrencyPriceInUsd === 0 || preciseUsd <= 0) {
-            newAmount = '';
-        } else {
-            const precision = fromCurrency?.precision || 6;
-            newAmount = formatTokenAmount(usdToTokenAmount(preciseUsd, sourceCurrencyPriceInUsd, precision), precision);
-        }
+        const newAmount = sourceCurrencyPriceInUsd && preciseUsd > 0
+            ? usdToTokenAmount(preciseUsd, sourceCurrencyPriceInUsd, fromCurrency)
+            : '';
         // Only mark as internal if the value actually changes;
         // otherwise the sync effect won't fire and the flag stays stuck.
         if (newAmount !== (currentAmountRef.current || '')) {
             internalAmountChangeRef.current = true;
         }
         setFieldValue('amount', newAmount, true);
-    }, [sourceCurrencyPriceInUsd, fromCurrency?.precision, setFieldValue]);
+    }, [sourceCurrencyPriceInUsd, fromCurrency, setFieldValue]);
 
     // --- Sync effects ---
 
@@ -208,12 +204,15 @@ export function useUsdTokenSync({
         const value = e.target.value.replace(',', '.');
         // Allow empty, or a valid USD amount: no leading zeros (except "0" itself), up to 2 decimals
         if (value !== '' && !/^(0|[1-9]\d*)\.?\d{0,2}$/.test(value)) return;
+        const numValue = Number(value);
+        if (!Number.isFinite(numValue)) {
+            return;
+        }
         widgetTelemetry.recordAmountInput('manual');
         setFieldValue('amountMode', 'manual', false);
         setFieldValue('amountPresetSource', undefined, false);
         setFieldValue('amountPresetPending', false, false);
         setFieldValue('amountPresetError', undefined, false);
-        const numValue = Number(value) || 0;
         preciseUsdRef.current = numValue;
         setUsdAmount(value);
         computeAndSetTokenAmount(numValue);

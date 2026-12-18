@@ -209,6 +209,8 @@ test('aborting getSettings cancels every backend request without reporting error
         '@/lib/ErrorHandler': { ErrorHandler: error => reported.push(error) },
         '../widgetTelemetry': { startApiOperation: () => () => {} },
         '../atomicBatchActions': {},
+        '@/helpers/depositActions': load('../../packages/widget/core/src/helpers/depositActions.ts', {}),
+        './json': load('../../packages/widget/core/src/lib/apiClients/json.ts', {}),
     })
     const { getSettings } = load('../../packages/widget/core/src/helpers/getSettings/getSettings.ts', {
         '../../lib/apiClients/layerSwapApiClient': { default: ApiClient },

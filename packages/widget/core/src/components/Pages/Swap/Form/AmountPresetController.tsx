@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef } from 'react'
 import { useFormikContext } from 'formik'
 import useSWR from 'swr'
+import { tryParseUnits } from '@layerswap/utils'
 import type { SwapFormValues } from './SwapFormValues'
 import type { GasWithToken } from '@layerswap/widget-types'
 import { SwapDataStateContext, SwapDataUpdateContext } from '@/context/swap'
@@ -10,6 +11,7 @@ import { transformFormValuesToQuoteArgs, useQuoteData } from '@/hooks/useFee'
 import { resolveQuoteError } from '@/hooks/useFormValidation'
 import { useBalance } from '@/lib/balances/useBalance'
 import { calculatePresetAmount, amountPresetSource, isAmountPreset, isWalletAmountFlow, supportsLiveAmountPreset, AmountPresetUnavailableError, type AmountPreset } from '@/lib/amountPresets'
+import { resolveGasBalanceBudget } from '@/lib/gases/resolveGasBalanceBudget'
 import { resolverService } from '@/lib/resolvers/resolverService'
 import { minimumAmountMessage } from '@/lib/amountMessages'
 import { useUsdModeStore } from '@/stores/usdModeStore'
@@ -70,19 +72,20 @@ function ActiveAmountPreset({ mode }: { mode: AmountPreset }) {
     { refreshInterval: 60000, keepPreviousData: false, shouldRetryOnError: error => !(error instanceof AmountPresetUnavailableError), errorRetryCount: 3 })
     const amount = calculation?.amount
     const gas = calculation?.gas
+    const amountUnits = values.fromAsset && tryParseUnits(amount, values.fromAsset.decimals)
     const feeToken = gas?.token ?? values.from?.token
-    const feeExhaustsBalance = !!gas && balance?.amount != null && balance.amount > 0
+    const feeExhaustsBalance = !!gas && !!balance?.amount
         && (!feeToken || feeToken.symbol === values.fromAsset?.symbol)
-        && (gas.maxFee ?? gas.gas) * 1.02 + (gas.reserve ?? 0) >= balance.amount
+        && resolveGasBalanceBudget(gas) >= balance.amount
     const retrying = !!error && isValidating
     const message = balanceError || balance?.error || missingSettledBalance ? 'Balance unavailable'
         : limitsError ? resolveQuoteError(quoteError ?? limitsError)?.message
         : error instanceof AmountPresetUnavailableError ? error.message
         : error && !retrying ? 'Network fee unavailable'
-        : amount !== undefined && Number(amount) <= 0
+        : amountUnits === 0n
             ? feeExhaustsBalance ? `Not enough ${feeToken?.symbol ?? values.fromAsset?.symbol} for network fees`
                 : `Insufficient ${values.fromAsset?.symbol} balance`
-        : amount !== undefined && minAllowedAmount != null && Number(amount) < minAllowedAmount
+        : values.fromAsset && amountUnits !== undefined && minAllowedAmount !== undefined && amountUnits < minAllowedAmount
             ? minimumAmountMessage(minAllowedAmount, values.fromAsset, minAllowedAmountInUsd, isUsdMode) : undefined
     const pending = liveSupported && sameSource && !message && (amount === undefined || retrying)
 

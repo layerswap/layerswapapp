@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import * as widgetTypes from '@layerswap/widget-types'
 import test from 'node:test'
 import ts from 'typescript'
 import React, { act, createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
 import { JSDOM } from 'jsdom'
-import { amountPresets } from './helpers/source.mjs'
+import { amountPresets, utils } from './helpers/source.mjs'
 import { createSwapContext } from './helpers/swap-context.mjs'
 
 const require = createRequire(import.meta.url)
@@ -24,6 +25,8 @@ function loadSource(path, imports = {}) {
         if (name === '../../helpers/depositActions.js') return loadSource('../src/helpers/depositActions.ts');
         if (name in imports) return imports[name]
         if (name === '@/lib/swapExecution') return { recordSwapExecution: () => {} }
+        if (name === '@layerswap/utils' || name === '@layerswap/utils/common') return utils
+        if (name === '@layerswap/widget-types') return widgetTypes
         throw new Error(`Unexpected dependency: ${name}`)
     }, module, module.exports)
     return module.exports
@@ -62,7 +65,7 @@ const swapId = 'existing-swap'
 const cacheKey = `/swaps/${swapId}/deposit_actions?source_address=${sourceAddress}`
 const actionsFor = nonce => [
     { type: 'sign', step: 'sign', status: 'action_required', typed_data: { message: { nonce } } },
-    { type: 'transfer', step: 'publish', status: 'waiting', amount: '1', to_address: '0x456' },
+    { type: 'transfer', step: 'publish', status: 'waiting', amount_in_base_units: '1000000000000000000', to_address: '0x456' },
 ]
 
 function createWorkflow({
@@ -82,6 +85,7 @@ function createWorkflow({
         rejectSigning: true,
         rejected: false,
         swapId,
+        walletAmount: '1',
         swapDetails: { id: swapId, metadata: {} },
         depositActionsResponse: actionsFor('expired'),
         onWalletPrompt: undefined,
@@ -252,7 +256,7 @@ function createWorkflow({
     })
     const walletProgress = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/walletProgress.tsx', {
         '@/helpers/depositActions': depositActions,
-        '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+        '@layerswap/utils': utils,
         '../Processing/types': progressTypes,
         './DepositWorkflowView': workflowView,
         '../messages/Message': { WalletMessageDetails: ({ children }) => children },
@@ -398,6 +402,7 @@ function createWorkflow({
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/constants': {},
         '@/lib/balances/useBalance': { useBalance: address => { calls.balanceAddress = address; return {}; } },
         '@/lib/gases/depositTransfer': loadSource('../src/lib/gases/depositTransfer.ts', { '@/helpers/depositActions': depositActions }),
+        '@/lib/gases/resolveGasBalanceBudget': loadSource('../src/lib/gases/resolveGasBalanceBudget.ts'),
         '@/lib/gases/useSWRGas': { default: () => ({ gasData: state.gasData }) },
         '@/context/depositSettings': { useDepositSettings: () => state.depositSettings ?? {} },
         './depositExecution': execution,
@@ -520,9 +525,10 @@ function createWorkflow({
         if (page2Host) {
             const balanceController = realBalance ? loadSource('../src/components/Pages/Swap/Withdraw/Withdraw.tsx', {
                 ...buttonImports,
+                '@/stores/extendedRoutesStore': { useExtendedRoutesStore: () => undefined },
                 '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
                 '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
-                '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+                '@layerswap/utils': utils,
                 '@/components/Input/Amount/helpers': {},
                 '@/lib/amountPresets': amountPresets,
                 '@/components/Widget/Index': {},
@@ -536,7 +542,7 @@ function createWorkflow({
                 '@/components/utils/formatTokenAmount': { formatTokenAmount: value => String(value) },
                 '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({}) },
                 '@/lib/balances/useBalance': { useBalance: () => ({ balances: state.balances }) },
-                '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: state.outOfGas }) },
+                '@/lib/gases/resolveGasWarning': { resolveGasWarning: () => ({ outOfGas: state.outOfGas }) },
                 formik: { useFormikContext: () => ({ values: {}, setValues: noop }) },
                 '../Form/SecondaryComponents/validationError/AdjustAmountButton': {},
                 '../Form/SecondaryComponents/validationError/RefreshBalanceButton': { RefreshBalanceButton: noop },
@@ -585,7 +591,7 @@ function createWorkflow({
         }
     }
     const props = () => ({
-            swapData: { source_network: network, source_token: state.sourceToken ?? {}, requested_amount: '1', ...state.swapBasicData },
+            swapData: { source_network: network, source_token: { decimals: 18, ...state.sourceToken }, requested_amount: '1', ...state.swapBasicData },
             refuel: false,
             error: state.rejected,
             clearError: () => { state.rejected = false },
@@ -788,7 +794,7 @@ test('an accepted batch automatically becomes unconfirmed after the detection ti
 for (const [name, actions] of [
     ['approval batch', [atomicFixtures.actions.zero_allowance]],
     ['funded swap', atomicFixtures.deposit_actions.sufficient_allowance],
-    ['bridge', [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: '2', to_address: '0x789' }]],
+    ['bridge', [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '2000000000000000000', to_address: '0x789' }]],
     ['self-paid swap', actionsFor('prepared')],
     ['gasless deposit', [{ ...actionsFor('gasless')[0], signing_standard: 'eip3009' }]],
 ]) {
@@ -942,7 +948,7 @@ for (const atomic of [true, false]) test(`a changed creation quote ${atomic ? 'e
     flow.state.quoteChanged = true
     flow.state.quote = { receive_amount: 100 }
     flow.state.apiActions = atomic ? [atomicFixtures.actions.zero_allowance]
-        : [{ type: 'transfer', step: 'publish', status: 'action_required', amount: '1', to_address: '0x456' }]
+        : [{ type: 'transfer', step: 'publish', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' }]
     flow.state.createSwap = async () => ({
         swap: { id: 'changed-quote-swap', metadata: {} },
         quote: { receive_amount: 97 },
@@ -975,7 +981,7 @@ for (const atomic of [true, false]) test(`a changed creation quote ${atomic ? 'e
 function createIndependentWalletWorkflows(firstOptions = {}) {
     const first = createWorkflow(firstOptions)
     const second = createWorkflow()
-    const publish = { type: 'transfer', step: 'publish', status: 'action_required', amount: 1, to_address: '0x456' }
+    const publish = { type: 'transfer', step: 'publish', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' }
     for (const [flow, id] of [[first, 'first-swap'], [second, 'second-swap']]) {
         flow.state.swapId = id
         flow.state.swapDetails.id = id
@@ -996,7 +1002,7 @@ for (const waitingFor of ['wallet prompt', 'approval confirmation']) {
         }
         if (waitingFor === 'approval confirmation') {
             first.state.apiActions = [
-                { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: 0, to_address: '0x456' },
+                { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount_in_base_units: '0', to_address: '0x456' },
                 { ...first.state.apiActions[0], status: 'waiting' },
             ]
             first.state.depositActionsResponse = first.state.apiActions
@@ -1134,17 +1140,27 @@ test('a fresh sequential reset keeps approvals separate and retries publication 
     assert.deepEqual(flow.calls.errors, [])
 })
 
-test('base units alone cannot silently turn a non-approval transfer into amount zero', async () => {
+test('a non-approval transfer without any amount cannot silently become zero', async () => {
     const flow = createWorkflow()
-    const action = { type: 'transfer', step: 'deposit', amount_in_base_units: '123456', to_address: '0xrecipient' }
-    await assert.rejects(flow.execution.executeWalletTransfer({ depositActions: [action] },
+    const action = { type: 'transfer', step: 'deposit', to_address: '0xrecipient' }
+    await assert.rejects(flow.execution.executeWalletTransfer({ depositActions: [action], swapBasicData: { source_network: {}, source_token: { decimals: 6 } } },
         () => assert.fail('a provider must not receive an invented amount'), action), /missing an amount/)
+})
+
+test('a malformed explicit value cannot fall back to the display amount before signing', async () => {
+    const flow = createWorkflow()
+    const swapBasicData = { source_network: { type: 'evm' }, source_token: { decimals: 18 } }
+    for (const amount_in_base_units of [undefined, null, 'bad', '', '1.9', '1e3', '0x10', '-1', ' 1', 1]) {
+        const action = { type: 'transfer', step: 'deposit', to_address: '0xrecipient', amount: 1, amount_in_base_units }
+        await assert.rejects(flow.execution.executeWalletTransfer({ depositActions: [action], swapBasicData },
+            () => assert.fail('invalid value reached the wallet'), action), /missing an amount/)
+    }
 })
 
 test('one click runs approval, signing and publication without intermediate action buttons', async () => {
     const flow = createWorkflow()
     flow.state.apiActions = [
-        { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: '0', to_address: '0x456' },
+        { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount_in_base_units: '0', to_address: '0x456' },
         ...actionsFor('fresh').map(action => ({ ...action, status: 'waiting' })),
     ]
     flow.state.rejectSigning = false
@@ -1186,7 +1202,7 @@ test('one click runs approval, signing and publication without intermediate acti
 for (const rejectRemainingApproval of [false, true]) {
     test(`a refreshed partial approval ${rejectRemainingApproval ? 'can be declined without advancing' : 'runs again before signing and publication'}`, async () => {
         const flow = createWorkflow()
-        const approval = { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: 0,
+        const approval = { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount_in_base_units: '0',
             to_address: '0x456', call_data: '0xinitial' }
         const remainingApproval = { ...approval }
         flow.state.apiActions = [approval, ...actionsFor('fresh').map(action => ({ ...action, status: 'pending' }))]
@@ -1233,7 +1249,7 @@ for (const rejectRemainingApproval of [false, true]) {
 test('a rejected signature retains the approval receipt through retry without replacing the swap', async () => {
     const flow = createWorkflow()
     flow.state.apiActions = [
-        { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: '0', to_address: '0x456',
+        { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount_in_base_units: '0', to_address: '0x456',
             network: { name: 'APPROVAL_NETWORK', transaction_explorer_template: 'https://approval.example.invalid/tx/{0}' } },
         ...actionsFor('after-approval').map(action => ({ ...action, status: 'waiting' })),
     ]
@@ -1253,7 +1269,7 @@ test('a rejected signature retains the approval receipt through retry without re
 for (const step of ['approve_permit2', 'approve']) {
     test(`rejecting ${step} stores no transaction receipt`, async () => {
         const flow = createWorkflow()
-        flow.state.apiActions = [{ type: 'transfer', step, status: 'action_required', amount: '0', to_address: '0x456' }]
+        flow.state.apiActions = [{ type: 'transfer', step, status: 'action_required', amount_in_base_units: '0', to_address: '0x456' }]
         flow.state.onWalletPrompt = () => { throw { code: 4001 } }
         await flow.render().button.props.onClick()
         assert.deepEqual(flow.stores.useSwapTransactionStore.getState().stepTransactions, {})
@@ -1266,7 +1282,7 @@ for (const completes of [false, true]) {
     test(`repeated workflow transitions ${completes ? 'can complete at' : 'stop at'} the safety bound`, async () => {
         const flow = createWorkflow()
         const approvalActions = [
-            { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: '0', to_address: '0x456' },
+            { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount_in_base_units: '0', to_address: '0x456' },
             ...actionsFor('repeated').map(action => ({ ...action, status: 'waiting' })),
         ]
         flow.state.apiActions = approvalActions
@@ -1294,6 +1310,7 @@ for (const completes of [false, true]) {
 
 test('rejected signing retries on the same swap using refreshed typed data', async () => {
     const flow = createWorkflow()
+    flow.state.walletAmount = undefined
     await flow.render().button.props.onClick()
     assert.deepEqual(flow.calls.sign, ['fresh'])
     assert.equal(flow.state.rejected, true)
@@ -1310,9 +1327,30 @@ test('rejected signing retries on the same swap using refreshed typed data', asy
     assert.deepEqual(flow.calls.errors, [])
 })
 
+test('an expired restored workflow cannot replace a swap from its display amount alone', async () => {
+    const flow = createWorkflow()
+    flow.state.walletAmount = undefined
+    flow.render()
+    flow.state.apiActions = [{ step: 'publish', status: 'failed' }]
+    await flow.poll()
+    let creates = 0
+    flow.state.createSwap = async () => { creates++ }
+    const { button, viewProps } = flow.render()
+    assert.equal(viewProps.missingAmount, true)
+    assert.ok(!button, 'a retry without an amount cannot succeed')
+    const { controls } = flow.walletViews.getSendTransactionPresentation(viewProps)
+    assert.match(controls.props.details, /enter the amount/i)
+    await viewProps.handleClick()
+    assert.equal(creates, 0)
+    assert.equal(flow.state.swapId, swapId)
+    assert.equal(flow.calls.transfer.length, 0)
+})
+
 for (const hasSigned of [false, true]) {
     test(`an expired ${hasSigned ? 'signed token' : 'native token'} quote retries with a new swap`, async () => {
         const flow = createWorkflow()
+        flow.state.walletAmount = '0.040628320751147058'
+        flow.state.swapBasicData = { requested_amount: '0.04062832075114706' }
         flow.render()
         flow.state.apiActions = [
             ...(hasSigned ? [{ step: 'sign', status: 'completed' }] : []),
@@ -1324,10 +1362,10 @@ for (const hasSigned of [false, true]) {
         let creates = 0
         flow.state.createSwap = async values => {
             creates++
-            assert.equal(values.amount, '1', 'retain the requested amount')
+            assert.equal(values.amount, '0.040628320751147058', 'retain the reviewed form amount')
             assert.equal(values.from.name, 'BASE_MAINNET')
             assert.equal(signatures[swapId], undefined, 'discard the obsolete self-paid signature')
-            flow.state.apiActions = [{ type: 'transfer', step: 'publish', status: 'action_required', amount: 1, to_address: '0xnew-deposit' }]
+            flow.state.apiActions = [{ type: 'transfer', step: 'publish', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0xnew-deposit' }]
             return { swap: { id: 'fresh-swap', metadata: {} }, quote: {}, deposit_actions: flow.state.apiActions }
         }
 
@@ -1414,7 +1452,7 @@ for (const stop of ['unmount', 'reopen', 'account change', 'chain change']) {
         const flow = createWorkflow({ mounted: true })
         flow.wallet.chainId = 1
         flow.state.apiActions = [
-            { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: '0', to_address: '0x456' },
+            { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount_in_base_units: '0', to_address: '0x456' },
             ...actionsFor('fresh').map(action => ({ ...action, status: 'waiting' })),
         ]
         flow.state.rejectSigning = false
@@ -1473,7 +1511,7 @@ test(`closing while ${step} is in flight retains its transaction without a stale
     const previous = Object.getOwnPropertyDescriptors(globalThis)
     Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
     const flow = createWorkflow({ mounted: true })
-    flow.state.apiActions = [{ type: 'transfer', step, status: 'action_required', amount: '1', to_address: '0x456' }]
+    flow.state.apiActions = [{ type: 'transfer', step, status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' }]
     const publication = Promise.withResolvers()
     flow.state.onWalletPrompt = () => publication.promise
     const root = createRoot(document.getElementById('root'))
@@ -1534,7 +1572,7 @@ test('completed prerequisites allow resuming a late publish action', async () =>
     assert.notEqual(button.props.children, 'Completed')
     flow.state.onTransition = () => [
         ...flow.state.apiActions,
-        { type: 'transfer', step: 'publish', status: 'action_required', amount: '1', to_address: '0x456' },
+        { type: 'transfer', step: 'publish', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' },
     ]
     await button.props.onClick()
     assert.deepEqual(flow.calls.sign, [], 'resuming does not ask for another signature')
@@ -1554,11 +1592,11 @@ for (const atomic of [true, false]) for (const includesActions of [true, false])
         flow.state.depositActionsResponse = undefined
         flow.state.quote = {
             requested_amount: 100, receive_amount: 90, min_receive_amount: 90,
-            source_token: { price_in_usd: 1 }, destination_token: { asset: 'TEST', price_in_usd: 1 },
+            source_token: { decimals: 18, price_in_usd: 1 }, destination_token: { asset: 'TEST', price_in_usd: 1 },
             service_fee: 0, blockchain_fee: 0,
         }
         flow.state.apiActions = atomic ? [atomicFixtures.actions.zero_allowance]
-            : [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0x456' }]
+            : [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' }]
         const created = {
             swap: { id: 'quoted-swap', metadata: {} },
             quote: { ...flow.state.quote, receive_amount: 75, min_receive_amount: 75 },
@@ -1666,7 +1704,7 @@ test('a terminal authorization with no submission can switch to a new standard s
     flow.state.createSwap = async () => {
         creates++
         assert.equal(flow.preferences.gaslessEnabled, false)
-        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0x456' }]
+        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' }]
         return { swap: { id: 'standard-swap', metadata: {} }, quote: {}, deposit_actions: flow.state.apiActions }
     }
     await flow.render().buttonByText('Switch to standard transfer').props.onClick()
@@ -1736,7 +1774,7 @@ for (const change of ['preference toggle', 'standard fallback']) {
         flow.state.createSwap = async () => {
             creates++
             assert.equal(flow.preferences.gaslessEnabled, false)
-            flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0x456' }]
+            flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' }]
             return { swap: { id: 'standard-swap', metadata: {} }, quote: {}, deposit_actions: flow.state.apiActions }
         }
         flow.render()
@@ -1790,7 +1828,7 @@ test('a self-paid prerequisite cannot lock replacement but an unclassified accep
 
 for (const [name, actions] of [
     ['self-paid approval', [
-        { step: 'approve_permit2', status: 'action_required', type: 'transfer', amount: 0, to_address: '0x456' },
+        { step: 'approve_permit2', status: 'action_required', type: 'transfer', amount_in_base_units: '0', to_address: '0x456' },
         { step: 'sign', status: 'pending' },
         { step: 'publish', status: 'pending' },
     ]],
@@ -1800,7 +1838,7 @@ for (const [name, actions] of [
         { step: 'publish', status: 'pending' },
     ]],
     ['gasless approval', [
-        { step: 'approve_permit2', status: 'action_required', type: 'transfer', amount: 0, to_address: '0x456' },
+        { step: 'approve_permit2', status: 'action_required', type: 'transfer', amount_in_base_units: '0', to_address: '0x456' },
         { step: 'sign', status: 'pending' },
     ]],
 ]) {
@@ -1859,7 +1897,7 @@ test('the mounted controller and real polling resume a mined partial approval wi
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10000 })
     const flow = createWorkflow({ mounted: true, realPolling: true })
     const { SWRConfig } = require('swr')
-    const approval = { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: 0,
+    const approval = { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount_in_base_units: '0',
         to_address: '0x456', call_data: `0x095ea7b3${'123'.padStart(64, '0')}${(5841963).toString(16).padStart(64, '0')}` }
     flow.state.apiActions = [approval, ...actionsFor('fresh').map(action => ({ ...action, status: 'pending' }))]
     flow.state.rejectSigning = false
@@ -1933,11 +1971,11 @@ test('submission success shows fetched progress while optional catchup is still 
     const walletResponse = Promise.withResolvers()
     const catchup = Promise.withResolvers()
     let catchupPending = false
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0x456' }]
+    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' }]
     flow.state.swapDetails = {
         id: swapId, status: 'user_transfer_pending', metadata: {}, transactions: [],
         source_network: flow.network, destination_network: flow.network,
-        source_token: {}, destination_token: {}, requested_amount: '1', use_deposit_address: false,
+        source_token: { decimals: 18 }, destination_token: {}, requested_amount: '1', use_deposit_address: false,
     }
     flow.state.onWalletPrompt = () => walletResponse.promise
     flow.state.onCatchup = async () => {
@@ -2084,8 +2122,8 @@ test('a 4100 from the source-chain check reports the wallet permission error', a
     })
     const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
     flow.network.chain_id = '10'
-    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
+    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH', decimals: 18 }, destination_token: { symbol: 'USDC' } }
+    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0xdeposit' }]
     flow.state.depositActionsResponse = flow.state.apiActions
     flow.state.ensureChain = async () => { throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
     let transfers = 0
@@ -2115,8 +2153,8 @@ for (const canDisconnect of [true, false]) {
         })
         const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
         const events = []
-        flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
-        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
+        flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH', decimals: 18 }, destination_token: { symbol: 'USDC' } }
+        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0xdeposit' }]
         flow.state.depositActionsResponse = flow.state.apiActions
         flow.state.provider = { name: 'EVM' }
         flow.state.executeTransfer = async () => { events.push('send'); throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
@@ -2146,7 +2184,7 @@ for (const canDisconnect of [true, false]) {
 test('readiness follows the prepared transaction network', async () => {
     const flow = createWorkflow()
     flow.network.chain_id = '10'
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1,
+    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '1000000000000000000',
         to_address: '0x456', network: { ...flow.network, chain_id: '1' } }]
     const targets = []
     flow.state.ensureChain = async (_wallet, chainId) => { targets.push(chainId) }
@@ -2295,7 +2333,7 @@ async function mountWalletLockWorkflow(t) {
     Object.assign(globalThis, { window: dom.window, document: dom.window.document,
         localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
     const flow = createWorkflow({ mounted: true, realPolling: true })
-    flow.state.apiActions = [{ type: 'transfer', step: 'publish', status: 'action_required', amount: '1', to_address: '0x456' }]
+    flow.state.apiActions = [{ type: 'transfer', step: 'publish', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0x456' }]
     const requests = [], executions = []
     flow.state.onWalletPrompt = () => {
         const request = Promise.withResolvers()
@@ -2327,7 +2365,7 @@ async function mountWalletLockWorkflow(t) {
 test('a cancelled direct approval times out, then the next click can approve again', async t => {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10000 })
     const { flow, start, requests, executions } = await mountWalletLockWorkflow(t)
-    flow.state.apiActions = [{ type: 'transfer', step: 'approve', status: 'action_required', amount: 0, to_address: '0x456' },
+    flow.state.apiActions = [{ type: 'transfer', step: 'approve', status: 'action_required', amount_in_base_units: '0', to_address: '0x456' },
         { step: 'publish', status: 'pending' }]
     flow.state.receiptError = Object.assign(new Error('Cancelled hash not indexed'), { response: { status: 404 } })
     const store = flow.stores.useSwapTransactionStore.getState()
@@ -2418,7 +2456,7 @@ test('Page 2 keeps its controller through creation, gasless changes, processing 
     flow.state.apiActions = [atomicFixtures.actions.zero_allowance]
     flow.state.depositActionsResponse = flow.state.apiActions
     flow.state.swapId = undefined
-    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'USDC', contract: '0xtoken' }, destination_token: { symbol: 'ETH' }, use_deposit_address: false }
+    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'USDC', decimals: 6, contract: '0xtoken' }, destination_token: { symbol: 'ETH' }, use_deposit_address: false }
     const render = () => act(() => root.render(createElement(flow.Component)))
     try {
         await render()
@@ -2466,8 +2504,8 @@ for (const succeeds of [true, false]) test(`Page 2 ${succeeds ? 'records a recei
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     const root = createRoot(document.getElementById('root'))
     const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
-    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'USDC', contract: '0xtoken' }, destination_token: { symbol: 'ETH' }, use_deposit_address: false }
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
+    flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'USDC', decimals: 6, contract: '0xtoken' }, destination_token: { symbol: 'ETH' }, use_deposit_address: false }
+    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount_in_base_units: '1000000000000000000', to_address: '0xdeposit' }]
     flow.state.depositActionsResponse = flow.state.apiActions
     const transfer = Promise.withResolvers()
     flow.state.executeTransfer = () => transfer.promise
@@ -2513,7 +2551,7 @@ for (const condition of ['unhealthy RPC', 'spent balance', 'disconnected wallet'
         flow.state.depositActionsResponse = flow.state.apiActions
         flow.state.rpcUnhealthy = condition === 'unhealthy RPC'
         if (condition === 'spent balance') {
-            flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, amount: 0 }]
+            flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, decimals: atomicFixtures.token.decimals, amount: 0n }]
             flow.state.outOfGas = true
         }
         if (condition === 'disconnected wallet') flow.wallet.withdrawalSupportedNetworks = []
@@ -2553,8 +2591,10 @@ test('an unfunded unsupported source keeps wallet recovery ahead of the balance 
     flow.state.swapBasicData = { ...atomicFixtures.swap,
         source_network: { ...flow.network, type: 'evm' }, destination_network: flow.network }
     flow.state.provider = {}
+    flow.state.depositActionsResponse = [{ type: 'transfer', step: 'deposit', status: 'action_required',
+        to_address: 'deposit', amount_in_base_units: '1000000000000000000' }]
     flow.wallet.withdrawalSupportedNetworks = []
-    flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, amount: 0 }]
+    flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, decimals: atomicFixtures.token.decimals, amount: 0n }]
     const text = () => document.getElementById('root').textContent
 
     await act(() => root.render(createElement(flow.Component)))
@@ -2571,7 +2611,7 @@ test('an unfunded unsupported source keeps wallet recovery ahead of the balance 
     assert.deepEqual(flow.calls.blocked, ['insufficient_balance'])
 
     flow.calls.blocked.length = 0
-    flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, amount: 10 }]
+    flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, decimals: atomicFixtures.token.decimals, amount: 10n ** 19n }]
     await act(() => root.render(createElement(flow.Component)))
     assert.doesNotMatch(text(), /Insufficient balance|Choose source wallet/)
     assert.deepEqual(flow.calls.blocked, [])
@@ -2691,7 +2731,7 @@ for (const signatureState of ['completed sign-only action', 'saved signature bef
             }
             flow.state.disconnected = readiness === 'disconnected wallet'
             flow.state.rpcUnhealthy = readiness === 'unhealthy RPC'
-            flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, amount: 0 }]
+            flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, decimals: atomicFixtures.token.decimals, amount: 0n }]
             flow.state.outOfGas = true
 
             await act(() => root.render(createElement(flow.Component)))

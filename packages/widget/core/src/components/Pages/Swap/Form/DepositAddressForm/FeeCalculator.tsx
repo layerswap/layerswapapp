@@ -68,6 +68,7 @@ const FeeCalculator: FC<FeeCalculatorProps> = ({
             from: sourceNetwork?.name,
             to: destinationNetwork?.name,
             fromCurrency: sourceToken?.symbol,
+            sourceDecimals: sourceToken?.decimals,
             toCurrency: destinationToken?.symbol,
             amount,
             refuel,

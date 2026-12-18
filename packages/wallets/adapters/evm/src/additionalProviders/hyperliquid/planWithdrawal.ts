@@ -1,6 +1,6 @@
 import { WithdrawableSplit } from './hyperliquidClient'
 import { HYPERLIQUID_DEX_PERP, HYPERLIQUID_DEX_SPOT } from './constants'
-import { formatUnits } from 'viem'
+import { formatUnits } from '@layerswap/utils/common'
 
 /**
  * The decision of how to source a Hyperliquid withdrawal from the two HyperCore

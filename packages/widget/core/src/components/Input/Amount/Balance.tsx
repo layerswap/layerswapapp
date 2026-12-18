@@ -1,61 +1,65 @@
-import { truncateDecimals } from "@layerswap/utils";
+import { displayUnits, tryParseUnits } from "@layerswap/utils";
 import { useSelectedAccount } from "@/context/swapAccounts";
+import { useSelectedSourceWallet } from "@/hooks/useSelectedSourceWallet";
 import { useBalance } from "@/lib/balances/useBalance";
 import { useMemo } from "react";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { useUsdModeStore } from "@/stores/usdModeStore";
+import { balanceToNumber } from "@/helpers/balanceHelper";
 import { resolveTokenUsdPrice } from "@/helpers/tokenHelper";
 import { formatUsd } from "@/components/utils/formatUsdAmount";
-import useOutOfGas from "@/lib/gases/useOutOfGas";
+import { resolveGasWarning } from "@/lib/gases/resolveGasWarning";
+import useSWRGas from "@/lib/gases/useSWRGas";
 import { amountPresetSource, isAmountPreset, isWalletAmountFlow } from '@/lib/amountPresets';
 import BalanceWarningTooltip from "@/components/Pages/Swap/Form/SecondaryComponents/ReserveGasNote";
 import { QuoteTokenPrices } from "@/hooks/useFee";
 
-const Balance = ({ values, direction, minAllowedAmount, maxAllowedAmount, quoteTokenPrices }: { values: SwapFormValues, direction: string, minAllowedAmount?: number, maxAllowedAmount?: number, quoteTokenPrices?: QuoteTokenPrices }) => {
+const Balance = ({ values, direction, minAllowedAmount, maxAllowedAmount, quoteTokenPrices }: { values: SwapFormValues, direction: string, minAllowedAmount?: bigint, maxAllowedAmount?: bigint, quoteTokenPrices?: QuoteTokenPrices }) => {
 
     const { to, fromAsset: fromCurrency, toAsset: toCurrency, from, destination_address } = values
     const selectedSourceAccount = useSelectedAccount("from", from?.name);
+    const sourceWallet = useSelectedSourceWallet(from ?? undefined);
     const isUsdMode = useUsdModeStore(s => s.isUsdMode);
-    const token = direction === 'from' ? fromCurrency : toCurrency
-    const network = direction === 'from' ? from : to
-    const address = direction === 'from' ? selectedSourceAccount?.address : destination_address
+    const isFromDirection = direction === 'from'
+    const token = isFromDirection ? fromCurrency : toCurrency
+    const network = isFromDirection ? from : to
+    const address = isFromDirection ? selectedSourceAccount?.address : destination_address
     const { balances, isLoading, mutate } = useBalance(address, network, { refreshInterval: 20000, dedupeInterval: 20000 })
 
     const tokenBalance = useMemo(() => balances?.find(
         b => b?.network === network?.name && b?.token === token?.symbol
     ), [balances, network?.name, token?.symbol])
-    const balanceAmount = useMemo(() => Number(tokenBalance?.amount), [tokenBalance?.amount])
-    const truncatedBalance = useMemo(() =>
-        tokenBalance?.amount !== undefined ? truncateDecimals(tokenBalance?.amount, token?.precision) : '',
-        [tokenBalance?.amount, token?.precision]
-    )
+    const balanceAmount = tokenBalance?.amount
+    const truncatedBalance = tokenBalance?.amount !== undefined ? displayUnits(tokenBalance.amount, tokenBalance.decimals, token?.precision) : ''
     const tokenPriceInUsd = useMemo(() =>
         quoteTokenPrices ? resolveTokenUsdPrice(token, quoteTokenPrices) : token?.price_in_usd,
         [token, quoteTokenPrices]
     )
     const displayedBalance = useMemo(() => {
-        const balanceInUsd = isUsdMode && typeof tokenPriceInUsd === 'number' && tokenPriceInUsd > 0 && !isNaN(balanceAmount)
-            ? formatUsd(balanceAmount * tokenPriceInUsd)
+        const balanceInUsd = isUsdMode && typeof tokenPriceInUsd === 'number' && tokenPriceInUsd > 0 && tokenBalance?.amount !== undefined
+            ? formatUsd(balanceToNumber(tokenBalance) * tokenPriceInUsd)
             : undefined
         return balanceInUsd ?? truncatedBalance
-    }, [isUsdMode, tokenPriceInUsd, balanceAmount, truncatedBalance])
+    }, [isUsdMode, tokenPriceInUsd, tokenBalance, truncatedBalance])
 
-    const isFromDirection = direction === 'from'
     const livePreset = isFromDirection && isWalletAmountFlow(values) && isAmountPreset(values.amountMode)
         && values.amountPresetSource === amountPresetSource(from?.name, fromCurrency?.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address)
 
-    const { outOfGas } = useOutOfGas({
-        address: isFromDirection ? selectedSourceAccount?.address : undefined,
-        network: isFromDirection ? values.from : undefined,
-        token: isFromDirection ? values.fromAsset : undefined,
-        amount: isFromDirection ? values.amount : undefined,
-        balances: isFromDirection ? balances : undefined,
+    const amount = isFromDirection && fromCurrency ? tryParseUnits(values.amount, fromCurrency.decimals) : undefined
+    const { gasData } = useSWRGas(isFromDirection ? address : undefined, from, fromCurrency, amount, sourceWallet, {
+        enabled: isFromDirection && !livePreset,
+    })
+    const { outOfGas } = resolveGasWarning({
+        network: from,
+        token: fromCurrency,
+        amount,
+        balances,
         minAllowedAmount,
         maxAllowedAmount,
-        gasEstimate: livePreset ? { gasData: values.amountPresetGas } : undefined,
+        gasData: livePreset ? values.amountPresetGas : gasData,
     })
 
-    const insufficientBalance = balanceAmount >= 0 && balanceAmount < Number(values.amount) && values.depositMethod === 'wallet' && isFromDirection
+    const insufficientBalance = balanceAmount !== undefined && amount !== undefined && balanceAmount < amount && values.depositMethod === 'wallet'
 
     if (!isLoading && !(network && token && tokenBalance))
         return null;

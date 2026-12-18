@@ -43,7 +43,7 @@ for (const [version, failure] of [
 
         assert.equal(await bitcoinExplorer.fetchBalance(account.address, version), 30_000n)
         const { psbt, inputsToSign, fee } = await transactionBuilder({
-            userAddress: account.address, depositAddress: account.address, amount: 5_000, memo: 'abc', version,
+            userAddress: account.address, depositAddress: account.address, amount: 5_000n, memo: 'abc', version,
         })
         assert.deepEqual(inputsToSign, [{ address: account.address, sigHash: 1, signingIndexes: [0] }])
         psbt.signInput(0, { publicKey, sign: hash => ecc.sign(hash, key) })

@@ -1,16 +1,13 @@
-import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from "@/lib/apiClients/layerSwapApiClient";
+import type { Network, Token } from '@layerswap/widget-types'
+import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from '@/lib/apiClients/layerSwapApiClient'
 
-export function resolveDepositAddress(
+export function getDepositAddressAction(
     network: { type?: string } | undefined,
     depositActions: DepositAction[] | undefined
-): string | undefined {
-    if (!depositActions || depositActions.length === 0) return undefined;
-    const transfers = depositActions.filter(action =>
-        (action.type === 'transfer' || action.type === 'manual_transfer') && action.step !== 'approve' && action.to_address
-    );
-    if (!network) return transfers[0]?.to_address;
-    const match = transfers.find(action => action.network?.type === network.type);
-    return match?.to_address ?? transfers[0]?.to_address;
+): TransferDepositAction | undefined {
+    const transfers = depositActions?.filter(isTransferAction).filter(action => !isApprovalAction(action) && action.to_address)
+    if (!network) return transfers?.[0]
+    return transfers?.find(action => action.network?.type === network.type) ?? transfers?.[0]
 }
 
 export const isSignAction = (action: DepositAction): action is SignDepositAction => action.type === 'sign'
@@ -18,6 +15,30 @@ export const isBatchTransferAction = (action: DepositAction): action is BatchTra
 
 export const isTransferAction = (action: DepositAction): action is TransferDepositAction =>
     action.type === 'transfer' || action.type === 'manual_transfer'
+
+export const isDirectTransfer = (action: DepositAction): action is TransferDepositAction =>
+    action.type === 'transfer' && (!action.step || action.step === 'deposit' || action.step === 'transfer')
+
+// An explicit zero is valid, including a contract call with no native value.
+export function depositActionUnits(action: TransferDepositAction): bigint | undefined {
+    const units = action.amount_in_base_units
+    return typeof units === 'string' && /^\d+$/.test(units) ? BigInt(units) : undefined
+}
+
+export function matchesDepositAsset(action: TransferDepositAction, network: Network, token: Token): boolean {
+    return (!action.network || action.network.name === network.name)
+        && (!action.token || (action.token.symbol === token.symbol && action.token.decimals === token.decimals))
+}
+
+// Only a standalone transfer gives us the original input. Contract calls can
+// carry a native value unrelated to the amount of tokens being spent.
+export function directDepositUnits(actions: DepositAction[] | undefined, network: Network, token: Token): bigint | undefined {
+    if (actions?.length !== 1) return undefined
+    const [action] = actions
+    if (!isDirectTransfer(action) || !matchesDepositAsset(action, network, token)) return undefined
+    if (network.type === 'evm' && token.contract && action.call_data) return undefined
+    return depositActionUnits(action)
+}
 
 export const isApprovalAction = (action: DepositAction): action is DepositAction & { step: 'approve' | 'approve_permit2' } =>
     action.step === 'approve' || action.step === 'approve_permit2'

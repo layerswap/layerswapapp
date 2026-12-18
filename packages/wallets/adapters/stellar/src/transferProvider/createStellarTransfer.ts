@@ -21,13 +21,12 @@ export function createStellarTransfer(): TransferProvider {
                 depositAddress,
                 network,
                 token,
-                amountInBaseUnits,
                 encodedArgs,
                 sequenceNumber,
             } = params
+            const amountInBaseUnits = params.amount.toString()
             if (!selectedWallet?.address) throw new Error('Stellar wallet address not found')
             if (!depositAddress) throw new Error('Stellar depository contract not found')
-            if (!amountInBaseUnits) throw new Error('Stellar deposit amount is missing')
             if (!encodedArgs) throw new Error('Stellar deposit encoded_args are missing')
             if (sequenceNumber === undefined) throw new Error('Stellar swap sequence number is missing')
 

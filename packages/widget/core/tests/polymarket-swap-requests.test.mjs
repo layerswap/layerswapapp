@@ -3,11 +3,11 @@ import test from 'node:test'
 import { createRequire } from 'node:module'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
-import { loadSource } from './helpers/source.mjs'
+import { formValidation, loadSource, utils as sourceUtils } from './helpers/source.mjs'
 
 const require = createRequire(import.meta.url)
 const types = require('@layerswap/widget-types')
-const utils = { KnownInternalNames: require('@layerswap/utils/known-ids').default }
+const utils = { ...sourceUtils, KnownInternalNames: require('@layerswap/utils/known-ids').default }
 const providerSource = '../../../wallets/adapters/evm/src/additionalProviders/polymarket/'
 const constants = loadSource(`${providerSource}constants.ts`, {
     '@layerswap/utils': utils,
@@ -67,6 +67,8 @@ function apiHarness() {
         '@/lib/ErrorHandler': { ErrorHandler: error => assert.fail(String(error)) },
         '../widgetTelemetry': { startApiOperation: () => () => {} },
         '../atomicBatchActions': {},
+        '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
+        './json': loadSource('lib/apiClients/json.ts'),
     })
     return { client: new Client(), requests }
 }
@@ -74,7 +76,7 @@ function apiHarness() {
 test('Polymarket creation sends the owner as the refund address without a source address', async () => {
     const { client, requests } = apiHarness()
     await client.CreateSwapAsync(transforms.buildCreateSwapParamsForExtendedRoute({
-        plan, destinationNetworkName: target.name, destinationTokenSymbol: 'USDC',
+        plan, sourceDecimals: values.fromAsset.decimals, destinationNetworkName: target.name, destinationTokenSymbol: 'USDC',
         destinationAddress: destination, sourceAddress: owner,
         // The provider must override even an older caller opting into frontend execution.
         useFrontendSwap: true,
@@ -145,7 +147,7 @@ for (const source of [polymarket, polygon]) {
         const requests = []
         const { useQuoteData } = feeHarness(requests)
         function Probe() {
-            useQuoteData({ from: source.name, fromCurrency: source === polymarket ? 'pUSD' : 'USDC.e',
+            useQuoteData({ from: source.name, fromCurrency: source === polymarket ? 'pUSD' : 'USDC.e', sourceDecimals: 6,
                 to: target.name, toCurrency: 'USDC', amount: '10', depositMethod: 'wallet', destinationAddress: destination })
             return null
         }
@@ -161,6 +163,72 @@ for (const source of [polymarket, polygon]) {
         }
     })
 }
+
+test('a single base unit of a 24-decimal token survives quoting and swap creation', t => {
+    const amount = '0.000000000000000000000001'
+    const mapping = { ...plan.mapping, flatFee: '0', realDecimals: 24 }
+    registry.setExtendedRouteProviders([{ ...polymarketProvider, resolveActiveMapping: () => mapping }])
+    t.after(() => registry.setExtendedRouteProviders([polymarketProvider]))
+
+    const requests = []
+    const { useQuoteData } = feeHarness(requests)
+    function Probe({ sourceDecimals }) {
+        useQuoteData({
+            from: polymarket.name, fromCurrency: 'pUSD', sourceDecimals,
+            to: target.name, toCurrency: token.symbol, amount, depositMethod: 'wallet',
+        })
+        return null
+    }
+    renderToString(React.createElement(Probe, { sourceDecimals: 18 }))
+    assert.ok(!requests.some(url => url.startsWith('/quote?')))
+    renderToString(React.createElement(Probe, { sourceDecimals: 24 }))
+    const url = requests.find(url => url.startsWith('/quote?'))
+    assert.ok(url)
+    assert.equal(new URL(url, 'https://api.test').searchParams.get('amount'), amount)
+    const params = transforms.buildCreateSwapParamsForExtendedRoute({
+        plan: { mapping, realAmount: amount }, sourceDecimals: 24, destinationNetworkName: target.name,
+        destinationTokenSymbol: token.symbol, destinationAddress: destination, useFrontendSwap: false,
+    })
+    assert.equal(params.amount, amount)
+})
+
+test('an extended fee below one source unit blocks validation, quotes and swap creation', t => {
+    const mapping = { ...plan.mapping, flatFee: '0.000001', realDecimals: 6 }
+    const provider = { ...polymarketProvider, resolveActiveMapping: () => mapping }
+    registry.setExtendedRouteProviders([provider])
+    t.after(() => registry.setExtendedRouteProviders([polymarketProvider]))
+    const sourceDecimals = 5
+    const amount = '1.00001'
+    const source = { ...values.fromAsset, decimals: sourceDecimals }
+    const requests = []
+    const { useQuoteData } = feeHarness(requests)
+    let quoteData
+    function Probe() {
+        quoteData = useQuoteData({
+            from: polymarket.name, fromCurrency: source.symbol, sourceDecimals,
+            to: target.name, toCurrency: token.symbol, amount, depositMethod: 'wallet',
+        })
+        return null
+    }
+    renderToString(React.createElement(Probe))
+    const validation = formValidation.resolveFormValidation({
+        ...quoteData, values: { ...values, fromAsset: source, amount },
+    })
+    assert.equal(validation.code, 'ROUTE_NOT_FOUND')
+    assert.deepEqual(requests, [])
+    assert.ok(quoteData.limitsError, 'presets must not wait indefinitely for these limits')
+
+    const invalidPlan = registry.resolveExtendedRoutePlan({
+        sourceNetworkName: polymarket.name, sourceTokenSymbol: source.symbol,
+        destinationNetworkName: target.name, destinationTokenSymbol: token.symbol,
+        sourceAmount: amount, availableRoutes: [polygon],
+    })
+    // The former request sent 1.000009 against a backend maximum of 1.
+    assert.throws(() => transforms.buildCreateSwapParamsForExtendedRoute({
+        plan: invalidPlan, sourceDecimals, destinationNetworkName: target.name,
+        destinationTokenSymbol: token.symbol, destinationAddress: destination, useFrontendSwap: false,
+    }), /fee/i)
+})
 
 test('live amount confirmation refreshes Polymarket limits without opting into frontend swaps', async () => {
     let requestedUrl

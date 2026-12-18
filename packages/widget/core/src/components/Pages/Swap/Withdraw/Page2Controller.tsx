@@ -23,6 +23,7 @@ type Model = {
     footer?: ReactNode | null;
     actionKey?: string;
     walletProgress?: WalletProgressData;
+    gasAmount?: bigint;
 };
 type Props = {
     swapBasicData: SwapBasicData;
@@ -94,6 +95,7 @@ function WalletController(props: Props) {
         controls: null,
         footer,
         walletProgress: model.walletProgress,
+        gasAmount: balance.gasAmount,
         actionKey: unsupported
             ? model.actionKey
             : balanceBlocked
@@ -135,6 +137,7 @@ function ProviderController({ definition, ...props }: Props & { definition: Wall
     const network = props.swapBasicData.source_network;
     return props.children({
         controls: null,
+        gasAmount: balance.gasAmount,
         actionKey: balance.blocked ? balance.actionKey : definition.id,
         footer: !active ? null : balance.blocked ? (
             balance.warning

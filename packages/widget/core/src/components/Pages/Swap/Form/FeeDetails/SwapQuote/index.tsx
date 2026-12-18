@@ -1,4 +1,4 @@
-import { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues';
+import type { SwapValues } from '..';
 import useWallet from '@/hooks/useWallet';
 import { Address } from '@/lib/address/Address';
 import { Quote } from '@/lib/apiClients/layerSwapApiClient';
@@ -8,11 +8,6 @@ import { FC, useState } from 'react';
 import { QuoteView } from '../../../Withdraw/Presentation/QuoteView';
 import { DetailedEstimates } from './DetailedEstimates';
 import { SummaryRow } from './SummaryRow';
-
-interface SwapValues extends Omit<SwapFormValues, 'from' | 'to'> {
-    from?: Network;
-    to?: Network;
-}
 
 interface QuoteComponentProps {
     quote: Quote;

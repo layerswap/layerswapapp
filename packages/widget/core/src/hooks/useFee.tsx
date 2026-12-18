@@ -6,12 +6,12 @@ import { create } from 'zustand';
 import { isDiffByPercent } from '@/components/utils/numbers'
 import { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues'
 import { useSlippageStore } from '@/stores/slippageStore'
-import { sleep, type AddressNetwork } from '@layerswap/utils';
+import { sleep, tryParseUnits, type AddressNetwork } from '@layerswap/utils';
 import { useSettingsState } from '@/context/settings'
 import { resolveExtendedRoutePlan } from '@/lib/extendedRoutes/registry'
 import { requiredDepositMethod } from '@layerswap/widget-types';
-import { transformLimitsForExtendedRoute, transformQuoteForExtendedRoute } from '@/lib/extendedRoutes/transforms'
-import { isPositiveDecimal } from '@/lib/extendedRoutes/amounts'
+import { type ApiLimits, resolveRouteLimits, transformQuoteForExtendedRoute } from '@/lib/extendedRoutes/transforms'
+import { DEFAULT_REAL_DECIMALS, isPositiveDecimal } from '@/lib/extendedRoutes/amounts'
 import { LayerswapApiClient } from '@/lib/apiClients';
 import { useSelectedAccount } from '@/context/swapAccounts'
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore'
@@ -20,12 +20,16 @@ import { Address } from '@/lib/address/Address';
 import { wantsFrontendSwap } from '@/helpers/swapFlow';
 
 const apiClient = new LayerswapApiClient()
+const unsupportedFeeError: QuoteError = {
+    code: 'ROUTE_NOT_FOUND_ERROR',
+    message: 'The route fee exceeds the source token precision.',
+}
 
 export type QuoteTokenPrices = Pick<SwapQuote, 'source_token' | 'destination_token'>
 
 type UseQuoteData = {
-    minAllowedAmount?: number
-    maxAllowedAmount?: number
+    minAllowedAmount?: bigint
+    maxAllowedAmount?: bigint
     minAllowedAmountInUsd?: number
     maxAllowedAmountInUsd?: number
     quote?: Quote
@@ -62,6 +66,7 @@ type Props = {
     from: string | undefined
     to: string | undefined
     fromCurrency: string | undefined
+    sourceDecimals: number | undefined
     toCurrency: string | undefined
     amount: string | number | undefined
     refuel: boolean | undefined
@@ -74,7 +79,7 @@ type Options = {
 }
 
 export function useQuoteData(formValues: Props | undefined, options: Options = { skipLimits: false, refreshInterval: 20000 }): UseQuoteData {
-    const { fromCurrency, toCurrency, from, to, amount, refuel, depositMethod, destinationAddress } = formValues || {}
+    const { fromCurrency, sourceDecimals, toCurrency, from, to, amount, refuel, depositMethod, destinationAddress } = formValues || {}
     const { skipLimits, refreshInterval } = options
 
     const [debouncedAmount, setDebouncedAmount] = useState(amount)
@@ -116,6 +121,9 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         availableRoutes: sourceRoutes,
     }), [from, fromCurrency, to, toCurrency, debouncedAmount, sourceRoutes])
     const extendedMapping = extendedPlan?.mapping
+    // Missing limits alone mean "still loading" to the form and live presets.
+    const invalidSourceFee = extendedMapping && sourceDecimals !== undefined
+        && tryParseUnits(extendedMapping.flatFee, sourceDecimals, 'exact') === undefined
     const isBridge = !!extendedPlan
     const effectiveFrom = isBridge ? extendedMapping!.real.networkName : from
     const effectiveFromToken = isBridge ? extendedMapping!.real.tokenSymbol : fromCurrency
@@ -140,7 +148,7 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         sourceAddress: selectedSourceAccount?.address,
     })
 
-    const limitsURL = (!skipLimits && from && to && depositMethod && toCurrency && fromCurrency) ?
+    const limitsURL = (!skipLimits && !invalidSourceFee && from && to && depositMethod && toCurrency && fromCurrency) ?
         buildLimitsUrl({
             sourceNetwork: effectiveFrom!,
             sourceToken: effectiveFromToken!,
@@ -153,28 +161,24 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
             destinationAddress,
         }) : null
 
-    const { data: amountRange, mutate: mutateLimits, isValidating: limitsValidating, error: limitsError } = useSWR<ApiResponse<{
-        min_amount: number
-        min_amount_in_usd: number
-        max_amount: number
-        max_amount_in_usd: number
-    }>>(limitsURL, apiClient.fetcher, {
+    const { data: amountRange, mutate: mutateLimits, isValidating: limitsValidating, error: limitsError } = useSWR<ApiResponse<ApiLimits>>(limitsURL, apiClient.fetcher, {
         refreshInterval: (refreshInterval || refreshInterval == 0) ? refreshInterval : 20000,
         dedupingInterval: 5000
     })
 
-    const hasQuoteParams = from && to && depositMethod && toCurrency && fromCurrency && debouncedAmount
-
     // Bridge mode fetches the backend quote for the truncated real amount (A - fee).
     const effectiveAmount = isBridge ? extendedPlan.realAmount : debouncedAmount
+    const hasValidAmount = isPositiveDecimal(debouncedAmount, sourceDecimals)
+        && (!extendedMapping || isPositiveDecimal(effectiveAmount, extendedMapping.realDecimals ?? DEFAULT_REAL_DECIMALS))
+    const hasQuoteParams = !invalidSourceFee && from && to && depositMethod && toCurrency && fromCurrency && hasValidAmount
 
-    const quoteURL = (hasQuoteParams && !isDebouncing && (!isBridge || (effectiveAmount && isPositiveDecimal(effectiveAmount))))
+    const quoteURL = (hasQuoteParams && !isDebouncing && effectiveAmount)
         ? buildQuoteUrl({
             sourceNetwork: effectiveFrom!,
             sourceToken: effectiveFromToken!,
             destinationNetwork: to!,
             destinationToken: toCurrency!,
-            amount: effectiveAmount || 0,
+            amount: effectiveAmount,
             refuel: !!refuel,
             useDepositAddress: effectiveUseDepositAddress,
             useFrontendSwap,
@@ -227,9 +231,8 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
     })
 
     const quoteData = quote?.data
-    const hasValidAmount = !!debouncedAmount && isPositiveDecimal(String(debouncedAmount))
     const isTransitioning = swrIsLoading || isDebouncing || amount !== debouncedAmount
-    const resolvedQuote = (quoteError || !hasQuoteParams || !hasValidAmount) ? undefined : quoteData
+    const resolvedQuote = (quoteError || !hasQuoteParams) ? undefined : quoteData
     if (!isTransitioning) lastSettledQuoteRef.current = resolvedQuote
     const suppressStale = isTransitioning && lastSettledQuoteRef.current === undefined
 
@@ -242,23 +245,13 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         }
     }
 
-    let minAllowedAmount = amountRange?.data?.min_amount
-    let maxAllowedAmount = amountRange?.data?.max_amount
-    let minAllowedAmountInUsd = amountRange?.data?.min_amount_in_usd
-    let maxAllowedAmountInUsd = amountRange?.data?.max_amount_in_usd
-    if (isBridge && extendedMapping) {
-        const transformed = transformLimitsForExtendedRoute(amountRange?.data, extendedMapping)
-        minAllowedAmount = transformed?.min_amount
-        maxAllowedAmount = transformed?.max_amount
-        minAllowedAmountInUsd = transformed?.min_amount_in_usd
-        maxAllowedAmountInUsd = transformed?.max_amount_in_usd
-    }
+    const limits = resolveRouteLimits(amountRange?.data, sourceDecimals, extendedMapping)
 
     return {
-        minAllowedAmount,
-        maxAllowedAmount,
-        minAllowedAmountInUsd,
-        maxAllowedAmountInUsd,
+        minAllowedAmount: limits?.minAmount,
+        maxAllowedAmount: limits?.maxAmount,
+        minAllowedAmountInUsd: limits?.minAmountInUsd,
+        maxAllowedAmountInUsd: limits?.maxAmountInUsd,
         quote: finalQuote,
         quoteTokenPrices: (finalQuote?.quote && !suppressStale) ? {
             source_token: finalQuote.quote.source_token,
@@ -266,8 +259,8 @@ export function useQuoteData(formValues: Props | undefined, options: Options = {
         } : undefined,
         isQuoteLoading: isQuoteLoading || isTransitioning,
         isDebouncing: isDebouncing || amount !== debouncedAmount,
-        quoteError,
-        limitsError,
+        quoteError: invalidSourceFee ? unsupportedFeeError : quoteError,
+        limitsError: invalidSourceFee ? unsupportedFeeError : limitsError,
         mutateFee,
         mutateLimits,
         limitsValidating,
@@ -284,6 +277,7 @@ export function transformFormValuesToQuoteArgs(values: SwapFormValues): Props | 
         from: values.from?.name,
         depositMethod: values.depositMethod,
         fromCurrency: values.fromAsset?.symbol,
+        sourceDecimals: values.fromAsset?.decimals,
         to: values.to?.name,
         toCurrency: values.toAsset?.symbol,
         refuel: values.refuel,
@@ -291,13 +285,14 @@ export function transformFormValuesToQuoteArgs(values: SwapFormValues): Props | 
     }
 }
 
-export function transformSwapDataToQuoteArgs(swapData: SwapBasicData | undefined, refuel: boolean): Props | undefined {
+export function transformSwapDataToQuoteArgs(swapData: SwapBasicData | undefined, refuel: boolean, amount?: string): Props | undefined {
     return {
         refuel,
-        amount: swapData?.requested_amount,
+        amount,
         from: swapData?.source_network.name,
         depositMethod: swapData?.use_deposit_address ? 'deposit_address' : 'wallet',
         fromCurrency: swapData?.source_token.symbol,
+        sourceDecimals: swapData?.source_token.decimals,
         to: swapData?.destination_network.name,
         toCurrency: swapData?.destination_token.symbol,
         destinationAddress: validDestinationAddress(swapData?.destination_address, swapData?.destination_network),
@@ -362,8 +357,8 @@ export function buildQuoteUrl(args: QuoteUrlArgs): string {
     return `/quote?${params.toString()}`
 }
 
-export const getLimits = async (swapValues: LimitsQueryOptions & { useFrontendSwap: boolean }) => {
-    const { sourceToken, sourceNetwork, destinationNetwork, destinationToken, refuel, useDepositAddress, useFrontendSwap, useGasless, destinationAddress } = swapValues || {}
+export const getLimits = async (swapValues: LimitsQueryOptions & { useFrontendSwap: boolean, sourceDecimals: number | undefined }) => {
+    const { sourceToken, sourceNetwork, destinationNetwork, destinationToken, sourceDecimals, refuel, useDepositAddress, useFrontendSwap, useGasless, destinationAddress } = swapValues || {}
 
     if (!sourceNetwork || !destinationNetwork || useDepositAddress === undefined || !destinationToken || !sourceToken)
         return { minAllowedAmount: undefined, maxAllowedAmount: undefined }
@@ -380,17 +375,10 @@ export const getLimits = async (swapValues: LimitsQueryOptions & { useFrontendSw
         destinationAddress
     })
 
-    const response = await apiClient.fetcher(url) as ApiResponse<{
-        min_amount: number
-        max_amount: number
-        min_amount_in_usd: number
-        max_amount_in_usd: number
-    }>
+    const response = await apiClient.fetcher(url) as ApiResponse<ApiLimits>
+    const limits = resolveRouteLimits(response?.data, sourceDecimals)
 
-    return {
-        minAllowedAmount: response?.data?.min_amount,
-        maxAllowedAmount: response?.data?.max_amount
-    }
+    return { minAllowedAmount: limits?.minAmount, maxAllowedAmount: limits?.maxAmount }
 }
 
 interface LimitsQueryOptions {

@@ -1,3 +1,4 @@
+import { baseUnitsToNumber, formatUnits, tryParseUnits } from '@layerswap/utils';
 import { GasFeeView } from './GasFeeView';
 import { DetailedEstimatesView } from './DetailedEstimatesView';
 import { ExtendedAddress } from '@layerswap/ui-kit/internal';
@@ -99,20 +100,22 @@ export const GasFee = ({
         [provider?.connectedWallets, selectedSourceAccount],
     );
 
-    const { gasData, isGasLoading } = useSWRGas(
+    const amount = values.gasAmount ?? (values.fromAsset && tryParseUnits(values.amount, values.fromAsset.decimals, 'exact'));
+    const { gasData: estimate, isGasLoading } = useSWRGas(
         selectedSourceAccount?.address,
         sourceAccountNetwork,
         values.fromAsset,
-        values.amount,
+        amount,
         wallet,
-        { enabled },
+        { enabled: enabled && values.gasAmount !== null },
     );
+    const gasData = values.gasAmount === null ? undefined : estimate;
     const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
     const gasFeeInUsd =
         gasData?.gas && gasTokenPriceInUsd
-            ? gasData.gas * gasTokenPriceInUsd
+            ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd
             : null;
-    const gas = gasData?.gas;
+    const gas = gasData && formatUnits(gasData.gas, gasData.token.decimals);
     const gasCurrencyName = gasData?.token?.asset;
 
     const gaslessEnabled = useGaslessPreferenceStore((s) => s.gaslessEnabled);

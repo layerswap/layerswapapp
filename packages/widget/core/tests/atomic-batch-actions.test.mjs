@@ -17,7 +17,7 @@ after(() => hooks.deregister())
 const { default: Client } = await import('../dist/esm/lib/apiClients/layerSwapApiClient.js')
 const { resolveAtomicDepositActions } = await import('../dist/esm/lib/atomicBatchActions.js')
 const { validateAtomicBatch } = await import('../dist/esm/helpers/atomicBatch.js')
-const { getActionableDepositAction, resolveDepositAddress } = await import('../dist/esm/helpers/depositActions.js')
+const { getActionableDepositAction, getDepositAddressAction } = await import('../dist/esm/helpers/depositActions.js')
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/atomic-batch.json', import.meta.url)))
 const clone = value => structuredClone(value)
 
@@ -72,7 +72,7 @@ for (const route of ['create', 'swap', 'actions']) test(`${route}: sufficient al
     assert.equal(actions[0].calls, undefined)
     assert.equal(actions[0].to_address, fixture.split_intake)
     assert.equal(actions[0].call_data, fixture.next_actions.sufficient_allowance.action.calls[0].data)
-    assert.equal(actions[0].amount, 0)
+    assert.equal(actions[0].amount, undefined)
     assert.equal(actions[0].amount_in_base_units, '0')
     assert.equal(actions[0].valid_before, 2000000000)
 })
@@ -92,7 +92,7 @@ test('normalization retains decimal and hex values above the safe integer range 
     const actions = clone(fixture.deposit_actions.zero_allowance)
     actions[1].amount_in_base_units = precise[0].amount_in_base_units
     const flat = await resolveAtomicDepositActions(actions)
-    const single = await resolveAtomicDepositActions([{ ...precise[0], ...fixture.next_actions.precise_value.action }])
+    const single = resolveAtomicDepositActions([{ ...precise[0], ...fixture.next_actions.precise_value.action, token: { symbol: 'ETH', contract: null } }])
     assert.equal(validateAtomicBatch(flat[0], fixture.swap, fixture.account, fixture.account).at(-1).value, 900719925474099312345678901n)
     assert.equal(single[0].type, 'transfer')
     assert.equal(single[0].amount_in_base_units, '900719925474099312345678901')
@@ -101,7 +101,7 @@ test('normalization retains decimal and hex values above the safe integer range 
 test('legacy signed publication remains an ordinary transfer', async () => {
     const actions = fixture.deposit_actions.sufficient_allowance
     const { client } = clientFor(actions)
-    assert.deepEqual((await client.GetDepositActionsAsync('legacy-swap', fixture.account)).data, [{ ...actions[0], amount: 0 }])
+    assert.deepEqual((await client.GetDepositActionsAsync('legacy-swap', fixture.account)).data, actions)
 })
 
 test('native, gasless, Permit2 approval and manual-deposit responses keep their existing workflow', async () => {
@@ -121,7 +121,7 @@ test('native, gasless, Permit2 approval and manual-deposit responses keep their 
 
 test('standalone atomic approvals cannot be selected or executed as ordinary transfers', () => {
     assert.equal(getActionableDepositAction(fixture.deposit_actions.zero_allowance), undefined)
-    assert.equal(resolveDepositAddress(fixture.network, fixture.deposit_actions.zero_allowance), fixture.split_intake)
+    assert.equal(getDepositAddressAction(fixture.network, fixture.deposit_actions.zero_allowance)?.to_address, fixture.split_intake)
 })
 
 test('pending and completed placeholders retain backend progress without becoming executable', async () => {
@@ -167,10 +167,22 @@ for (const route of ['create', 'swap']) test(`${route} preserves the swap identi
     await assert.rejects(client.GetDepositActionsAsync('atomic-swap', fixture.account), /missing its transaction value/)
 })
 
+test('a single token call cannot silently drop native value when converted to a transfer', async () => {
+    const action = clone(fixture.actions.sufficient_allowance)
+    action.calls[0].value = '0x1'
+    for (const token of [fixture.token, undefined]) {
+        const { client } = clientFor([{ ...action, token }])
+        const { data } = await client.GetSwapAsync('atomic-swap', fixture.account)
+        assert.equal(data.swap.id, 'atomic-swap')
+        assert.equal(data.deposit_actions, undefined)
+        await assert.rejects(client.GetDepositActionsAsync('atomic-swap'), /requires a native token/)
+    }
+})
+
 for (const shape of ['transfer', 'send_calls', 'completed-approval']) {
     test(`${shape} single publication becomes a regular transfer with exact calldata and native value`, async () => {
         const next = clone(fixture.next_actions.precise_value)
-        const original = fixture.deposit_actions.precise_value[0]
+        const original = { ...fixture.deposit_actions.precise_value[0], token: { symbol: 'ETH', contract: null } }
         const input = shape === 'send_calls'
             ? [{ ...next.action, step: 'publish', status: 'action_required', network: original.network,
                 token: original.token, valid_before: original.valid_before }]
@@ -234,11 +246,12 @@ test('the current deposit response preserves exact calldata, value and expiry', 
     const publish = { ...fixture.deposit_actions.sufficient_allowance[0],
         expires_at: '2033-05-18T03:33:19Z', call_data: '0xabcd', amount_in_base_units: '123456789012345678901' }
     const resolved = resolveAtomicDepositActions([publish])
-    assert.deepEqual(resolved, [{ ...publish, amount: 0 }])
+    assert.deepEqual(resolved, [publish])
 })
 
-test('a publication without either transaction value cannot become executable', () => {
+test('a display amount cannot replace a missing publication value', () => {
     const publish = { ...fixture.deposit_actions.sufficient_allowance[0] }
     delete publish.amount_in_base_units
+    publish.amount = 1
     assert.throws(() => resolveAtomicDepositActions([publish]), /missing its transaction value/)
 })

@@ -27,7 +27,7 @@ const RefuelToggle: FC<RefuelProps> = ({ onButtonClick, quote }) => {
     const destinationNativeBalance = destination_address && balances?.find(b => (b.token === to?.token?.symbol) && (b.network === to.name))
     const needRefuel = toCurrency && to && to.token && to.refuel_asset && toCurrency.symbol !== to.refuel_asset
         && destination_address && Address.isValid(destination_address, to)
-        && destinationNativeBalance && destinationNativeBalance?.amount == 0
+        && destinationNativeBalance && destinationNativeBalance.amount === 0n
     const previouslySelectedDestination = useRef(to)
 
     const { formValidation } = useValidationContext()

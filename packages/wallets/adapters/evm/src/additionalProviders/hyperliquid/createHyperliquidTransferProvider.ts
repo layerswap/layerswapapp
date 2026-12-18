@@ -1,7 +1,7 @@
 import { NetworkType } from '@layerswap/widget-types';
 import { TransferProvider, TransferProps, TransferProgress } from "@layerswap/widget-types";
 import { switchChain } from "@wagmi/core"
-import { formatUnits, parseUnits } from "viem"
+import { formatUnits, parseUnits } from "@layerswap/utils/common"
 import { getEvmConfig } from "../../service/getEvmConfig"
 import { HyperliquidClient } from "./hyperliquidClient"
 import { signSendToEvm, signUsdClassTransfer } from "./withdraw"
@@ -82,18 +82,14 @@ export function createHyperliquidTransfer(): TransferProvider {
             if (!hlConfig) throw fail('Unsupported network', 'No Hyperliquid route for this destination.')
             if (!sourceAddress) throw fail('No account', 'No connected Hyperliquid account.')
             if (!depositAddress) throw fail('No deposit address', 'Missing destination deposit address.')
-            if (!params.amountInBaseUnits || !/^\d+$/.test(params.amountInBaseUnits)) {
-                throw fail('Invalid amount', 'Missing or invalid withdrawal amount.')
-            }
-            const amountInBaseUnits = BigInt(params.amountInBaseUnits)
-            if (amountInBaseUnits <= 0n) throw fail('Invalid amount', 'Withdrawal amount must be greater than zero.')
+            if (params.amount <= 0n) throw fail('Invalid amount', 'Withdrawal amount must be greater than zero.')
             const decimals = sourceToken.decimals ?? 6
             // The backend action is net of forwarding; HyperCore must send the gross amount.
             // Keep amounts and balance requirements in base units through signing and polling.
-            const forwardingFeeInBaseUnits = parseUnits(hlConfig.forwardingFee.toString(), decimals)
-            const grossAmountInBaseUnits = amountInBaseUnits + forwardingFeeInBaseUnits
+            const forwardingFeeInBaseUnits = parseUnits(hlConfig.forwardingFee, decimals)
+            const grossAmountInBaseUnits = params.amount + forwardingFeeInBaseUnits
             const amount = formatUnits(grossAmountInBaseUnits, decimals)
-            const headroomInBaseUnits = parseUnits(HYPERLIQUID_WITHDRAW_HEADROOM.toString(), decimals)
+            const headroomInBaseUnits = parseUnits(HYPERLIQUID_WITHDRAW_HEADROOM, decimals)
             const required = grossAmountInBaseUnits + headroomInBaseUnits
 
             // Both signatures use a fixed Ethereum (mainnet/Sepolia) typed-data domain, so the

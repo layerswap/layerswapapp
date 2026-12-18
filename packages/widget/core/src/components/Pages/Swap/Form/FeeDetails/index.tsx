@@ -1,3 +1,4 @@
+import { baseUnitsToNumber, tryParseUnits } from '@layerswap/utils';
 import { useSelectedAccount } from '@/context/swapAccounts';
 import { isGaslessCapableRoute } from '@/helpers/gasless';
 import { resolveTokenUsdPrice } from '@/helpers/tokenHelper';
@@ -16,6 +17,8 @@ import { DetailedEstimates } from './SwapQuote/DetailedEstimates';
 export interface SwapValues extends Omit<SwapFormValues, 'from' | 'to'> {
     from?: Network;
     to?: Network;
+    /** An existing swap uses its exact action value. Null means it is not yet available. */
+    gasAmount?: bigint | null;
 }
 
 export interface QuoteComponentProps {
@@ -94,17 +97,19 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
     );
     const { wallets } = useWallet(quote?.source_network, 'withdrawal');
     const wallet = wallets.find((w) => w.id === selectedSourceAccount?.id);
-    const { gasData, isGasLoading } = useSWRGas(
+    const amount = values.gasAmount ?? (values.fromAsset && tryParseUnits(values.amount, values.fromAsset.decimals, 'exact'));
+    const { gasData: estimate, isGasLoading } = useSWRGas(
         selectedSourceAccount?.address,
         values.from,
         values.fromAsset,
-        values.amount,
+        amount,
         wallet,
-        { enabled, keepPreviousData: true },
+        { enabled: enabled && values.gasAmount !== null, keepPreviousData: true },
     );
+    const gasData = values.gasAmount === null ? undefined : estimate;
     const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
     const gasFeeInUsd =
-        gasData && gasTokenPriceInUsd ? gasData.gas * gasTokenPriceInUsd : null;
+        gasData && gasTokenPriceInUsd ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd : null;
     const averageCompletionTime = quote?.avg_completion_time;
 
     const gaslessEnabled = useGaslessPreferenceStore((s) => s.gaslessEnabled);
