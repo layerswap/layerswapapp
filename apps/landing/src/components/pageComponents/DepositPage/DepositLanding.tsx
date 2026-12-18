@@ -43,7 +43,7 @@ const Hero = () => (
     <section className="relative">
         <div className="mx-auto w-full max-w-6xl px-6 pt-16 pb-20 lg:px-8 lg:pt-24 lg:pb-28">
             <div className="grid items-center gap-14 lg:grid-cols-2 lg:gap-12">
-                <div className="text-center lg:text-left">
+                <div className="text-center lg:text-left [--rise-distance:12px]">
                     <h1 className="hero-rise [--rise-delay:100ms] text-4xl font-bold tracking-tight text-white sm:text-6xl">
                         Let users deposit{' '}
                         <span className="text-primary">from anywhere</span>
@@ -59,7 +59,7 @@ const Hero = () => (
                     </div>
                 </div>
 
-                <div className="flex w-full justify-center lg:justify-end">
+                <div className="hero-rise [--rise-distance:0px] [--rise-delay:200ms] flex w-full justify-center lg:justify-end">
                     <HeroMagentaGraphic />
                 </div>
             </div>

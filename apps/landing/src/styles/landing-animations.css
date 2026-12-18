@@ -1,7 +1,8 @@
 @media (prefers-reduced-motion: no-preference) {
-  /* Keep the headline and actions painted during the stagger, even before hydration. */
+  /* Hold the first frame during each delay. Without animation the HTML stays visible. */
   .hero-rise {
-    animation: hero-rise 600ms ease-out var(--rise-delay, 0ms) backwards;
+    animation: hero-rise 600ms ease-out backwards;
+    animation-delay: var(--rise-delay, 0ms);
   }
 
   .preview-enter {
@@ -31,7 +32,10 @@
 }
 
 @keyframes hero-rise {
-  from { transform: translateY(10px); }
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise-distance, 10px));
+  }
 }
 
 @keyframes preview-enter {

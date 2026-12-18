@@ -81,7 +81,7 @@ try {
         const html = await check(`healthy API on ${path}`, {}, false, path)
         const hero = html.match(/<h1\b[\s\S]*?<\/a>/)?.[0]
         assert.ok(hero?.includes(`data-telemetry-action="${action}"`), `${path}: heading and primary link in server HTML`)
-        assert.doesNotMatch(hero, /style="[^"]*opacity:\s*0(?:[;"\s])/i, `${path}: hero visible before hydration`)
+        assert.doesNotMatch(hero, /style="[^"]*opacity:\s*0(?:[;"\s])/i, `${path}: no inline opacity waiting for hydration`)
     }
     const previewTokens = Array.from({ length: 6 }, (_, index) => ({
         ...token, symbol: `TOKEN_${index}`, decimals: index, price_in_usd: index * 10,
