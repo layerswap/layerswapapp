@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from 'react'
+import { isChunkLoadError } from '@layerswap/wallet-core/chunkLoadRecovery'
 import { defaultErrorLogger, type ErrorEventType, type WidgetTelemetryEvent } from '@layerswap/widget-types'
 import { mountWidget, mountDepositWidget, type WidgetProps, type DepositWidgetProps } from '@layerswap/widget-js'
 import WidgetLoadingState from './WidgetLoadingState'
@@ -10,6 +11,8 @@ type Props =
     | { kind: 'swap'; options: WidgetProps }
     | { kind: 'deposit'; options: DepositWidgetProps }
 
+type LoadStatus = 'loading' | 'ready' | 'failed' | 'chunk-failed'
+
 // The CDN widget owns process-global state. Serialize pending mounts so a
 // route change or Strict Mode replay cannot leave two instances alive.
 let pendingMount: Promise<void> = Promise.resolve()
@@ -17,7 +20,7 @@ let pendingMount: Promise<void> = Promise.resolve()
 export default function RemoteWidget(props: Props) {
     const container = useRef<HTMLDivElement>(null)
     const [attempt, setAttempt] = useState(0)
-    const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+    const [status, setStatus] = useState<LoadStatus>('loading')
 
     useEffect(() => {
         const target = document.createElement('div')
@@ -58,7 +61,7 @@ export default function RemoteWidget(props: Props) {
             if (!disposed) {
                 finishLoad?.('failed')
                 telemetry.captureException(error, { source: 'widget-loader', kind: props.kind })
-                setStatus('failed')
+                setStatus(isChunkLoadError(error) ? 'chunk-failed' : 'failed')
             }
         })
 
@@ -69,11 +72,21 @@ export default function RemoteWidget(props: Props) {
         }
     }, [props.kind, props.options, attempt])
 
+    function handleRetry() {
+        // Module Federation can reuse a rejected shared dependency across remounts.
+        if (status === 'chunk-failed') {
+            window.location.reload()
+            return
+        }
+
+        setAttempt(value => value + 1)
+    }
+
     return (
         <>
             <div ref={container} aria-busy={status === 'loading'} />
             {status !== 'ready' && (
-                <WidgetLoadingState failed={status === 'failed'} onRetry={() => setAttempt(value => value + 1)} />
+                <WidgetLoadingState failed={status === 'failed' || status === 'chunk-failed'} onRetry={handleRetry} />
             )}
         </>
     )
