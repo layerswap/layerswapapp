@@ -151,6 +151,7 @@ a wallet connects. Reads also verify RPC chain ID 8453, the approved Vaultatory 
 and canonical Base USDC's six decimals. Verification failures prevent claims.
 Different environments can use different registered vaults on Base; this page
 does not follow the dashboard's mainnet/testnet statistics selector.
+Rebuild and redeploy the dashboard after changing `NEXT_PUBLIC_VAULTATORY_ADDRESS` in Vercel.
 
 Recipients pay gas in ETH on Base. No approval or login signature is requested.
 The displayed balance may change before execution; success uses the amount from
