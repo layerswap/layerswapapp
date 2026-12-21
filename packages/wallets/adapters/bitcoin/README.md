@@ -2,6 +2,8 @@
 
 Connect Bitcoin wallets through Bigmi, read BTC balances, estimate fees and request wallet transfers. The adapter includes Xverse, UniSat and Leather connectors.
 
+The adapter counts BTC toward the balance and uses it for fee estimates and transfers once the incoming transaction has at least one confirmation.
+
 ## Add Bitcoin to the widget
 
 In an app using [@layerswap/widget](../../../widget/core/README.md), install the adapter and its chain-specific peers.

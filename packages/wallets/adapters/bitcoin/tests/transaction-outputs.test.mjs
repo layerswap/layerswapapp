@@ -21,7 +21,9 @@ async function withUtxo(total, run) {
   previous.addOutput(witness, BigInt(total))
   const original = axios.get
   axios.get = async url => {
-    if (url.endsWith('/utxo')) return { data: [{ txid: previous.getId(), vout: 0, value: total }] }
+    if (url.endsWith('/utxo')) {
+      return { data: [{ txid: previous.getId(), vout: 0, value: total, status: { confirmed: true } }] }
+    }
     if (url.endsWith('/hex')) return { data: previous.toHex() }
     throw new Error('Unexpected request: ' + url)
   }
@@ -101,7 +103,7 @@ test('UTXOs that disagree with their previous transaction or account cannot be s
   try {
     for (const [utxo, served, error] of cases) {
       axios.get = async url => {
-        if (url.endsWith('/utxo')) return { data: [utxo] }
+        if (url.endsWith('/utxo')) return { data: [{ ...utxo, status: { confirmed: true } }] }
         if (url.endsWith('/hex')) return { data: served.toHex() }
         throw new Error('Unexpected request: ' + url)
       }
