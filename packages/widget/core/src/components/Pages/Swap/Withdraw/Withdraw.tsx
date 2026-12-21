@@ -1,6 +1,5 @@
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { baseUnitsToNumber, displayUnits, formatUnits, tryParseUnits } from '@layerswap/utils';
-import { NetworkType } from '@layerswap/widget-types';
 import { Widget } from '@/components/Widget/Index';
 import { useSettingsState } from '@/context/settings';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
@@ -28,11 +27,10 @@ import { lifecycleContextFromSwap } from '@/lib/swapLifecycle';
 import { TransferBlock } from './TransferBlock';
 import { useHasSubmittedTransfer } from '@/hooks/useHasSubmittedTransfer';
 import { type ObservedLifecycleEvent, useLifecycleObservation } from '@/hooks/useLifecycleObservation';
-import { getActionableDepositAction, isApprovalAction } from '@/helpers/depositActions';
+import { getActionableDepositAction } from '@/helpers/depositActions';
 import { isGaslessDepositWorkflow } from '@/helpers/gasless';
 import { useIsGaslessActive } from '@/hooks/useIsGaslessActive';
 import { useSelectedSourceWallet } from '@/hooks/useSelectedSourceWallet';
-import { useExtendedRoutesStore } from '@/stores/extendedRoutesStore';
 
 // "Transfer screen shown": reported once while the screen is visible, before any swap exists.
 const AWAITING_WALLET_ACTION: ObservedLifecycleEvent = {
@@ -77,26 +75,16 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                 b?.token === swapBasicData?.source_token?.symbol,
         );
     const walletBalanceAmount = walletBalance?.amount;
-    // Extended routes debit the gross amount from the provider account. The
-    // backend action funds a different network after the provider's fee.
-    const record = useExtendedRoutesStore(state => swapId ? state.records[swapId] : undefined);
-    const isExtendedSource = record && swapBasicData
-        && record.extendedNetwork === swapBasicData.source_network.name
-        && record.extendedToken === swapBasicData.source_token.symbol;
-    const action = isExtendedSource ? undefined : getActionableDepositAction(depositActionsResponse);
-    const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
-    const gasTransaction = depositTransfer?.transaction;
-    let transferAmount = depositTransfer?.amount;
-    if (isExtendedSource) {
-        transferAmount = tryParseUnits(record.sourceAmount, swapBasicData.source_token.decimals, 'exact');
-    } else if (!swapId && swapBasicData && transferAmount === undefined) {
-        transferAmount = tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals, 'exact');
-    }
-    const isErc20 = source_network?.type === NetworkType.EVM && !!swapBasicData?.source_token.contract;
-    // Approval and publication values are native currency. The API doesn't give us the token spend.
-    const isTokenCall = isErc20 && action && (isApprovalAction(action) || action.step === 'publish' || transferAmount === 0n);
-    const fundingAmount = isTokenCall ? undefined : transferAmount;
+    const requestedAmount = swapBasicData && tryParseUnits(
+        swapBasicData.requested_amount, swapBasicData.source_token.decimals, 'exact',
+    );
 
+    // The wallet call can carry zero native value even when the user is spending tokens.
+    const transfer = resolveDepositTransfer(
+        getActionableDepositAction(depositActionsResponse), source_network,
+        swapBasicData?.source_token, selectedSourceAccount?.address,
+    );
+    const gasAmount = transfer?.amount ?? requestedAmount;
     const currentPresetSource = amountPresetSource(
         swapBasicData?.source_network.name, swapBasicData?.source_token.symbol,
         selectedSourceAccount?.id, selectedSourceAccount?.address,
@@ -104,16 +92,14 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const livePreset = !swapId && !amountPresetLocked && isAmountPreset(swapBasicData?.amountMode)
         && swapBasicData?.amountPresetSource === currentPresetSource;
     const sourceWallet = useSelectedSourceWallet(source_network || undefined);
-    const checkPreliminaryGas = isErc20 && gaslessWorkflow === false
-        && (action?.type === 'sign' || action?.type === 'send_calls');
-    const estimateGas = active && !livePreset && (transferAmount !== undefined || checkPreliminaryGas);
+    const estimateGas = active && !livePreset && !isGaslessExecution && gasAmount !== undefined;
     const { gasData: estimatedGas, isGasLoading } = useSWRGas(
         active ? selectedSourceAccount?.address : undefined,
         source_network,
         swapBasicData?.source_token,
-        transferAmount,
+        gasAmount,
         sourceWallet,
-        { enabled: estimateGas, transaction: gasTransaction, estimateWithoutAmount: checkPreliminaryGas },
+        { enabled: estimateGas, transaction: transfer?.transaction },
     );
 
     const gasData = estimateGas ? estimatedGas : livePreset ? swapBasicData?.amountPresetGas : undefined;
@@ -142,7 +128,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         skipLimits: isDepositAddressSwap(swapBasicData),
     });
     const adjustedAmount = (() => {
-        if (!swapBasicData || walletBalanceAmount === undefined || !selectedSourceAccount?.address || fundingAmount === undefined
+        if (!swapBasicData || walletBalanceAmount === undefined || !selectedSourceAccount?.address || requestedAmount === undefined
             || minAllowedAmount === undefined || maxAllowedAmount === undefined) return undefined;
         const maxAmount = resolveMaxAllowedAmount({
             walletBalance, gasData, fromCurrency: swapBasicData.source_token,
@@ -150,7 +136,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             limitsMaxAmount: maxAllowedAmount, depositMethod: 'wallet',
         });
         // Only offer a reduction that can satisfy the route.
-        return maxAmount && maxAmount >= minAllowedAmount && maxAmount < fundingAmount
+        return maxAmount && maxAmount >= minAllowedAmount && maxAmount < requestedAmount
             ? formatUnits(maxAmount, swapBasicData.source_token.decimals) : undefined;
     })();
     // API swap networks are display metadata, not complete form routes. Restart
@@ -209,17 +195,17 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // may already be spent, so funding warnings must not replace recovery controls.
     const showInsufficientBalanceWarning = !hasSubmittedTransfer && !presetIsSyncing &&
         swapBasicData?.use_deposit_address === false &&
-        fundingAmount !== undefined && walletBalanceAmount !== undefined &&
-        walletBalanceAmount < fundingAmount;
+        requestedAmount !== undefined && walletBalanceAmount !== undefined &&
+        walletBalanceAmount < requestedAmount;
 
     const { outOfGas, nativeGasShortage } = resolveGasWarning({
         network: source_network,
         token: swapBasicData?.source_token,
-        amount: fundingAmount,
+        amount: requestedAmount,
         balances,
         minAllowedAmount,
         maxAllowedAmount,
-        hasTransaction: !!gasTransaction,
+        hasTransaction: !!transfer,
         gasData,
     });
     // A preset recalculation clears its gas snapshot; keep the last shortage until it settles.
@@ -227,18 +213,12 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     if (nativeGasShortage || !presetIsSyncing) lastGasShortage.current = nativeGasShortage;
     const shownGasShortage = lastGasShortage.current;
 
-    if (
-        swapBasicData?.use_deposit_address === false &&
-        showInsufficientBalanceWarning
-    ) {
-        const balanceAmount =
-            walletBalanceAmount !== undefined
-                ? displayUnits(
-                      walletBalanceAmount,
-                      swapBasicData.source_token.decimals,
-                      swapBasicData.source_token.precision,
-                  )
-                : undefined;
+    if (showInsufficientBalanceWarning) {
+        const balanceAmount = displayUnits(
+            walletBalanceAmount,
+            swapBasicData.source_token.decimals,
+            swapBasicData.source_token.precision,
+        );
         const showSpinner = isLoading;
         actionKey = 'insufficient';
         blocked = true;
@@ -246,14 +226,14 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
             <TransferBlock reasonCode="insufficient_balance" path="Withdraw" context={{
                 ...lifecycleContext,
                 sourceWalletAddress: selectedSourceAccount?.address,
-                walletBalance: walletBalance?.amount === undefined ? undefined : baseUnitsToNumber(walletBalance.amount, walletBalance.decimals),
+                walletBalance: baseUnitsToNumber(walletBalanceAmount, swapBasicData.source_token.decimals),
                 walletBalanceNetwork: walletBalance?.network,
                 walletBalanceToken: walletBalance?.token,
                 walletBalanceTimestamp: walletBalance?.request_time,
             }}>
                 <BalanceWarningView
                     amount={balanceAmount}
-                    requiredAmount={formatUnits(fundingAmount, swapBasicData.source_token.decimals)}
+                    requiredAmount={swapBasicData.requested_amount}
                     network={swapBasicData.source_network.display_name}
                     asset={swapBasicData?.source_token?.asset}
                     refreshing={showSpinner}

@@ -255,7 +255,6 @@ export function Page2LoadedPreview({
                 quote={s.quote}
                 loading={s.manual?.loading}
                 depositAddress={s.manual?.address}
-                depositAmount={s.manual?.address ? s.swap.requested_amount : undefined}
                 sourceSelector={
                     <ManualSourceSelectorView
                         network={

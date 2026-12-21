@@ -182,7 +182,7 @@ beforeEach(() => {
   useDepositSignatureStore.setState({ signatures: {} })
   useGaslessAuthorizationStore.setState({ authorizations: {} })
   swrConfig = { provider: () => new Map(), revalidateOnFocus: false, revalidateOnReconnect: false, isVisible: () => true }
-  state.swap = { swapId: 'swap-1', walletAmount: '1', swapDetails: { ...basic, id: 'swap-1', status: 'user_transfer_pending', transactions: [] },
+  state.swap = { swapId: 'swap-1', swapDetails: { ...basic, id: 'swap-1', status: 'user_transfer_pending', transactions: [] },
     depositActionsResponse: [{ type: 'sign', step: 'sign', status: 'action_required', typed_data: { message: { validBefore: '9999999999' } } }], setSwapError() {} }
   registerWidgetErrorLogger()
 })
@@ -243,18 +243,6 @@ async function failSignOnlyAuthorization(t, status, beforeFailure = () => {}) {
   await state.pending
   assert.equal(state.successes, 0)
 }
-
-test('a restored signature without the original input cannot restart from the display amount', async t => {
-  await failSignOnlyAuthorization(t, 'expired')
-  state.swap.walletAmount = undefined
-  await renderRetryControls()
-  assert.equal(retryActions.missingAmount, true)
-  assert.equal(retryActions.canRetry, false)
-  assert.equal(retryActions.canSwitchToStandard, false)
-  await act(async () => { retryActions.retry(); retryActions.switchToStandard() })
-  assert.equal(state.freshAttempts, 0)
-  assert.equal(state.swap.swapId, 'swap-1')
-})
 
 for (const status of ['expired', 'insufficient', 'rejected']) {
   for (const reload of [false, true]) {

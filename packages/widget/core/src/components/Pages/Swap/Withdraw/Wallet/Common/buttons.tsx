@@ -1,4 +1,4 @@
-import { baseUnitsToNumber } from '@layerswap/utils'
+import { baseUnitsToNumber, tryParseUnits } from '@layerswap/utils';
 import { AmountPresetChangedError } from '@/lib/amountPresets';
 import { useCallbacks } from '@/context/callbackProvider';
 import { lifecycleContextFromSwap, lifecycleErrorDetails } from '@/lib/swapLifecycle';
@@ -185,7 +185,7 @@ export function useSendTransactionController({
     refuel,
     ...props
 }: SendFromWalletButtonProps, active = true) {
-    const { quote, quoteIsLoading, quoteError, swapId, swapDetails, walletAmount, depositActionsResponse, depositActionsError, flow, refuel: refuelData, swapError, setSwapError, walletExecutionStarted, gaslessAuthorization, inputTransactionStatus } = useSwapDataState()
+    const { quote, quoteIsLoading, quoteError, swapId, swapDetails, depositActionsResponse, depositActionsError, flow, refuel: refuelData, swapError, setSwapError, walletExecutionStarted, gaslessAuthorization, inputTransactionStatus } = useSwapDataState()
     const gaslessUnavailable = useGaslessPreferenceStore(s => s.gaslessUnavailable)
     const gaslessErrorMessage = useGaslessPreferenceStore(s => s.gaslessErrorMessage)
     const gaslessFailureStage = useGaslessPreferenceStore(s => s.gaslessFailureStage)
@@ -293,9 +293,10 @@ export function useSendTransactionController({
     const displayedQuote = activeCriticalConfirmation?.quote ?? quote
     const displayedRefuel = activeCriticalConfirmation ? activeCriticalConfirmation.refuel : refuelData
     const depositActions = polledDepositActions ?? activeWorkflowState?.actions ?? depositActionsResponse
+    const requestedAmount = tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals, 'exact')
     const depositTransfer = resolveDepositTransfer(getActionableDepositAction(depositActions), networkWithTokens, swapBasicData.source_token, selectedSourceAccount?.address)
     const { gasData } = useSWRGas(selectedSourceAccount?.address, networkWithTokens, swapBasicData.source_token,
-        depositTransfer?.amount, selectedWallet, { enabled: active && !!depositTransfer, transaction: depositTransfer?.transaction })
+        depositTransfer?.amount ?? requestedAmount, selectedWallet, { enabled: active, transaction: depositTransfer?.transaction })
     const { actionButtonText } = useDepositSettings()
 
     const hasProgress = useMemo(() => hasSwapExecutionProgress({
@@ -337,19 +338,10 @@ export function useSendTransactionController({
         pendingSubmission: swapId ? useSwapTransactionStore.getState().pendingSubmissions?.[swapId] : undefined,
         transactionStatus: inputTransactionStatus, gaslessAuthorization, depositActions,
     })
-    // Wallet rejections can retry the current action. A failed workflow or a
-    // change of execution mode needs a new swap with the original input.
-    const needsReplacement = (gasless: boolean) => {
-        if (depositActions?.some(action => action.status === 'failed')) return true
-        if (!swapId || currentGasless === undefined || gasless === reviewedGaslessPreference.current) return false
-        return currentGasless !== (gasless && gaslessCapable)
-    }
-    const canRestart = !hasProgress && !hasRecordedWalletAction()
-    const needsNewSwap = !swapId || (canRestart && (gaslessUnavailable || needsReplacement(gaslessEnabled)))
-
     const executeWorkflow = async (requestFreshSwap = false) => {
         // A standard fallback changes the preference before starting this invocation.
         const executionGaslessEnabled = useGaslessPreferenceStore.getState().gaslessEnabled
+        const executionDesiredGasless = executionGaslessEnabled && gaslessCapable
         const attempt = beginExecution()
         if (!attempt) return
         const { signal } = attempt
@@ -368,8 +360,15 @@ export function useSendTransactionController({
                 if (!signal.aborted) setWalletRequestPending(false)
             }
         }
+        // A backend-failed workflow (including an expired quote) needs a new swap.
+        // Wallet rejections leave actions actionable and still retry the same swap.
         // Read submission markers at click time; they may have arrived since render.
-        const forceNewSwap = (requestFreshSwap || needsReplacement(executionGaslessEnabled))
+        const workflowFailed = depositActions?.some(action => action.status === 'failed')
+        const flowPreferenceChanged = !!swapId
+            && executionGaslessEnabled !== reviewedGaslessPreference.current
+            && currentGasless !== undefined
+            && currentGasless !== executionDesiredGasless
+        const forceNewSwap = (requestFreshSwap || flowPreferenceChanged || workflowFailed)
             && !hasRecordedWalletAction() && !hasSwapExecutionProgress({
                 swapDetails,
                 depositActions,
@@ -396,21 +395,20 @@ export function useSendTransactionController({
             setNetworkSwitch(NO_NETWORK_SWITCH)
             clearError?.()
             setSwapError?.("")
+            if (forceNewSwap && swapId) {
+                useGaslessAuthorizationStore.getState().removeGaslessAuthorization(swapId)
+                useDepositSignatureStore.getState().removeDepositSignature(swapId)
+            }
             let swapData: SwapDetails | undefined = forceNewSwap ? undefined : activeWorkflowState?.swapData ?? swapDetails
             let activeDepositActions = forceNewSwap ? undefined : depositActions;
 
             if (!executionSwapId || !swapData) {
-                if (!walletAmount) return
-                if (forceNewSwap && swapId) {
-                    useGaslessAuthorizationStore.getState().removeGaslessAuthorization(swapId)
-                    useDepositSignatureStore.getState().removeDepositSignature(swapId)
-                }
                 setActionStateText("Preparing swap…")
                 startFreshSwapAttempt()
                 setWorkflowState(undefined)
                 setCriticalConfirmation(undefined)
 
-                const swapValues = walletWithdrawalValues(swapBasicData, refuel, walletAmount)
+                const swapValues = walletWithdrawalValues(swapBasicData, refuel)
 
                 const newSwapData = await createSwapForCurrentSelection.current(swapValues, initialSettings).catch((e: any) => {
                     signal.throwIfAborted()
@@ -686,16 +684,16 @@ export function useSendTransactionController({
 
             const walletBalance = balances?.find(b => b?.network === swapBasicData.source_network?.name && b?.token === swapBasicData.source_token?.symbol)
             const gasFee = gasData && getFeeEstimate(gasData).transactionFee
-            if (walletBalance?.isNativeCurrency && gasFee && walletBalance?.amount != null && depositTransfer) {
+            if (walletBalance?.isNativeCurrency && gasFee && walletBalance.amount != null && requestedAmount !== undefined) {
                 const toNumber = (units: bigint) => baseUnitsToNumber(units, walletBalance.decimals)
-                const difference = walletBalance.amount - depositTransfer.amount
+                const difference = walletBalance.amount - requestedAmount
                 if (difference >= 0n && difference < 5n * gasFee) {
                     ErrorHandler({
                         type: 'GasMiscalculation',
                         cause: error,
                         message: (e as Error)?.message,
                         name: (e as Error)?.name,
-                        requestedAmount: toNumber(depositTransfer.amount),
+                        requestedAmount: toNumber(requestedAmount),
                         walletBalance: toNumber(walletBalance.amount),
                         calculatedGas: toNumber(gasFee),
                         difference: toNumber(difference),
@@ -781,7 +779,6 @@ export function useSendTransactionController({
     return {
             showProgress,
             ...props,
-            missingAmount: needsNewSwap && !walletAmount,
             flow: flow,
             quote: displayedQuote,
             quoteIsLoading: quoteIsLoading,
@@ -810,7 +807,7 @@ export function useSendTransactionController({
             gaslessUnavailable: gaslessUnavailable,
             gaslessErrorMessage: gaslessErrorMessage ?? undefined,
             gaslessFailureStage: gaslessFailureStage,
-            canSwitchToStandard: canRestart && !!walletAmount,
+            canSwitchToStandard: !hasProgress && !hasRecordedWalletAction(),
             handleClick: handleClick,
             handleCriticalContinue: handleCriticalContinue,
             retryGasless: retryGasless,

@@ -108,7 +108,6 @@ test('exact gas loading preserves the pending wallet request and its execution l
     };
     const account = { id: wallet.id, address: wallet.address, provider: {} };
     const state = {
-        walletAmount: '0.95',
         swapBasicData: {
             source_network: network,
             source_token: token,

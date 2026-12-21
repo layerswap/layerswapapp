@@ -8,8 +8,6 @@ type GasOptions = {
     enabled?: boolean
     keepPreviousData?: boolean
     transaction?: Pick<GasProps, 'recipientAddress' | 'callData'>
-    /** Self-paid signatures and batches need a gas check without a single transfer amount. */
-    estimateWithoutAmount?: boolean
 }
 
 const useSWRGas = (
@@ -18,21 +16,19 @@ const useSWRGas = (
     token?: Token | null,
     amount?: bigint | null,
     wallet?: Wallet,
-    { enabled = true, keepPreviousData = false, transaction, estimateWithoutAmount = false }: GasOptions = {},
+    { enabled = true, keepPreviousData = false, transaction }: GasOptions = {},
 ): { gasData: GasWithToken | undefined, isGasLoading: boolean, gasError: any } => {
 
     const hasAmount = amount != null
     const balanceAmount = useBalanceStore(state => {
-        if (!enabled || hasAmount || estimateWithoutAmount || !address || !network || !token) return undefined
+        if (!enabled || hasAmount || !address || !network || !token) return undefined
         return state.balances[getKey(address, network.name)]?.data?.balances?.find(
             balance => balance.network === network.name && balance.token === token.symbol
         )?.amount
     })
     const estimationAmount = hasAmount ? amount : balanceAmount
     const hasTransaction = transaction?.recipientAddress != null && transaction.callData != null
-    const canEstimate = estimationAmount === undefined
-        ? estimateWithoutAmount && !hasTransaction
-        : hasTransaction ? estimationAmount >= 0n : estimationAmount > 0n
+    const canEstimate = estimationAmount !== undefined && (hasTransaction ? estimationAmount >= 0n : estimationAmount > 0n)
     const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${estimationAmount}`
     // Wallet capabilities can change which token pays the fee.
     const gasKey = [baseKey, wallet?.metadata?.capabilities ?? null,

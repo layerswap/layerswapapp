@@ -41,6 +41,7 @@ export const SwapQuoteDetails: FC<Props> = ({
     } = swapData || {};
 
     const values: SwapValues = {
+        amount: swapData?.requested_amount,
         gasEstimate,
         from: source_network,
         to: destination_network,

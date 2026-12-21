@@ -269,8 +269,6 @@ export const completeGaslessSubmission = (ctx: DepositExecutionContext, authoriz
 
 const resolveTransactionData = (swapDetails: SwapDetails, depositAction: TransferDepositAction, swapBasicData: SwapBasicData, selectedWallet: Wallet): TransferProps => {
     if (!depositAction.to_address) throw new Error('Deposit action is missing a target address')
-    const network = depositAction.network ?? swapBasicData.source_network
-    const token = depositAction.token ?? swapBasicData.source_token
     const amount = depositActionUnits(depositAction)
     if (amount === undefined) throw new Error('Deposit action is missing an amount')
 
@@ -283,8 +281,8 @@ const resolveTransactionData = (swapDetails: SwapDetails, depositAction: Transfe
         sequenceNumber: swapDetails.metadata.sequence_number,
         swapId: swapDetails.id,
         userDestinationAddress: swapBasicData.destination_address,
-        network,
-        token,
+        network: depositAction.network ?? swapBasicData.source_network,
+        token: depositAction.token ?? swapBasicData.source_token,
         selectedWallet,
     }
 }

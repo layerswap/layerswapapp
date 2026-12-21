@@ -219,11 +219,11 @@ test('exact transaction estimates are scoped to recipient, calldata and amount',
 
 test('a preliminary fee check never treats the wallet balance as a signature amount', async () => {
   props.token = { symbol: 'USDC', decimals: 6, contract: '0xtoken' }
-  props.options = { estimateWithoutAmount: true }
+  props.amount = 100n
   await setBalance(75n)
   await render()
   assert.equal(requests.length, 1)
-  assert.equal(requests[0].args.amount, undefined)
+  assert.equal(requests[0].args.amount, 100n)
   await setBalance(0n)
   assert.equal(requests.length, 1)
 })

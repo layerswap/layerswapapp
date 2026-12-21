@@ -13,14 +13,13 @@ type UseSwapRetryResult = {
     failureReason: SwapFailureReason | undefined
     canRetry: boolean
     retry: () => void
-    missingAmount: boolean
     gaslessFailureMessage?: string
     canSwitchToStandard: boolean
     switchToStandard: () => void
 }
 
 export function useSwapRetry(): UseSwapRetryResult {
-    const { swapDetails, walletAmount, depositActionsResponse, gaslessAuthorization, inputTransactionStatus } = useSwapDataState()
+    const { swapDetails, depositActionsResponse, gaslessAuthorization, inputTransactionStatus } = useSwapDataState()
     const { startFreshSwapAttempt } = useSwapDataUpdate()
     const swapId = swapDetails?.id
     const transaction = useSwapTransactionStore(state => swapId ? state.swapTransactions[swapId] : undefined)
@@ -31,11 +30,10 @@ export function useSwapRetry(): UseSwapRetryResult {
     const hasProgress = hasSwapExecutionProgress({ swapDetails, depositActions: depositActionsResponse, gaslessAuthorization })
     const unacknowledgedAction = hasUnacknowledgedWalletAction({ transaction, pendingSubmission, authorizationReceipt,
         signatureReceipt, transactionStatus: inputTransactionStatus, gaslessAuthorization, depositActions: depositActionsResponse })
-    const canRestart = !!swapId && !!failureReason && !hasProgress && !unacknowledgedAction
-    const canRetry = canRestart && !!walletAmount
+    const canRetry = !!swapId && !!failureReason && !hasProgress && !unacknowledgedAction
 
     const restart = useCallback((standardTransfer: boolean) => {
-        if (!swapId || !canRetry) return
+        if (!swapId || !failureReason) return
         if (standardTransfer && failureReason !== 'gasless_deposit_failed') return
         if (useGaslessAuthorizationStore.getState().authorizations[swapId] !== authorizationReceipt
             || useDepositSignatureStore.getState().signatures[swapId] !== signatureReceipt) return
@@ -52,12 +50,11 @@ export function useSwapRetry(): UseSwapRetryResult {
         else preferences.clearGaslessUnavailable()
         // Retain receipts as history; the new swap's fetched data determines its state.
         startFreshSwapAttempt()
-    }, [swapId, canRetry, failureReason, swapDetails, depositActionsResponse, gaslessAuthorization, inputTransactionStatus, authorizationReceipt, signatureReceipt, startFreshSwapAttempt])
+    }, [swapId, failureReason, swapDetails, depositActionsResponse, gaslessAuthorization, inputTransactionStatus, authorizationReceipt, signatureReceipt, startFreshSwapAttempt])
     const retry = useCallback(() => restart(false), [restart])
     const switchToStandard = useCallback(() => restart(true), [restart])
     return {
         failureReason, canRetry, retry,
-        missingAmount: canRestart && !walletAmount,
         gaslessFailureMessage: failureReason === 'gasless_deposit_failed' ? gaslessFailureMessage(gaslessFailureStatus) : undefined,
         canSwitchToStandard: canRetry && failureReason === 'gasless_deposit_failed', switchToStandard,
     }

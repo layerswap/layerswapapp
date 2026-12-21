@@ -63,7 +63,8 @@ export function transformQuoteForExtendedRoute(
     sourceAmount: DecimalInput,
 ): Quote | undefined {
     if (!quote?.quote) return quote
-    const addFlatFee = (amount: number) => decimalToNumber(addDecimal(amount, mapping.flatFee, extendedToken.decimals))
+    const feeDecimals = Math.max(extendedToken.decimals, mapping.realDecimals ?? DEFAULT_REAL_DECIMALS)
+    const addFlatFee = (amount: number) => decimalToNumber(addDecimal(amount, mapping.flatFee, feeDecimals))
     const sourcePriceInUsd = extendedToken.price_in_usd || quote.quote.source_token?.price_in_usd || 0
 
     return {

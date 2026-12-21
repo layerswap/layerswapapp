@@ -285,10 +285,10 @@ export function transformFormValuesToQuoteArgs(values: SwapFormValues): Props | 
     }
 }
 
-export function transformSwapDataToQuoteArgs(swapData: SwapBasicData | undefined, refuel: boolean, amount?: string): Props | undefined {
+export function transformSwapDataToQuoteArgs(swapData: SwapBasicData | undefined, refuel: boolean): Props | undefined {
     return {
         refuel,
-        amount,
+        amount: swapData?.requested_amount,
         from: swapData?.source_network.name,
         depositMethod: swapData?.use_deposit_address ? 'deposit_address' : 'wallet',
         fromCurrency: swapData?.source_token.symbol,

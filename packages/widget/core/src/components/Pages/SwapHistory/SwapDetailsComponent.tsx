@@ -46,7 +46,7 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
             // Determine if this is a cross-chain or exchange swap
             const swapType = (source_exchange || destination_exchange) ? 'exchange' : 'cross-chain'
             const amount = formatDecimalAmount(swap.requested_amount, swap.source_token.decimals)
-            const newSwapData = generateSwapInitialValuesFromSwap(swap, false, settings, swapType, amount)
+            const newSwapData = generateSwapInitialValuesFromSwap({ ...swap, requested_amount: amount }, false, settings, swapType)
             setSubmitedFormValues(newSwapData)
 
             // For wallet deposits, follow the same flow as FormWrapper's handleCreateSwap

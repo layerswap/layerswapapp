@@ -300,7 +300,7 @@ export type SwapItem = {
     destination_token: Token,
     destination_address: string,
     source_address?: string,
-    /** Display only. Transfers use the current deposit action's amount_in_base_units. */
+    /** Source token amount. A wallet call has its own amount_in_base_units. */
     requested_amount: DecimalInput,
     use_deposit_address: boolean
 

@@ -163,7 +163,7 @@ test('switching gasless mode preserves the live execution lock while swap creati
         source_token: token, destination_token: { symbol: 'ETH' },
         requested_amount: '1', use_deposit_address: false,
     };
-    const context = { swapBasicData, walletAmount: '1', setSwapError: noop };
+    const context = { swapBasicData, setSwapError: noop };
     const store = value => Object.assign(selector => selector(value), { getState: () => value });
     const stores = {
         useSwapTransactionStore: store({ swapTransactions: {}, stepTransactions: {}, pendingSubmissions: {}, setSwapTransaction: noop }),
@@ -1093,14 +1093,14 @@ test('a real atomic swap keeps its receipts without completion time when the API
 for (const gaslessEnabled of [true, false]) {
     test(`fresh retry after reload preserves the source account with gasless ${gaslessEnabled}`, async () => {
         const swap = {
-            id: 'first', status: 'user_transfer_pending', requested_amount: 1,
+            id: 'first', status: 'user_transfer_pending', requested_amount: '1.000001',
             source_network: network, destination_network: network,
             source_token: { ...token, decimals: 6 }, destination_token: token,
             destination_address: '0xdestination', use_deposit_address: false, transactions: [],
         };
         const requests = [];
         const harness = createSwapHistoryHarness(async key => key.includes('/deposit_actions')
-            ? { data: [{ type: 'transfer', step: 'deposit', amount_in_base_units: '1000001' }] }
+            ? { data: [{ type: 'transfer', step: 'publish', amount_in_base_units: '0' }] }
             : { data: { swap } }, {
             selectedAccount: account,
             onCreate: async params => {
@@ -1109,7 +1109,7 @@ for (const gaslessEnabled of [true, false]) {
             },
         });
         function Retry() {
-            const { swapBasicData, walletAmount } = harness.context.useSwapDataState();
+            const { swapBasicData } = harness.context.useSwapDataState();
             const { startFreshSwapAttempt, createSwap } = harness.context.useSwapDataUpdate();
             if (!swapBasicData) return null;
             return React.createElement('button', { onClick: async () => {
@@ -1117,7 +1117,7 @@ for (const gaslessEnabled of [true, false]) {
                 await createSwap({
                     from: swapBasicData.source_network, to: swapBasicData.destination_network,
                     fromAsset: swapBasicData.source_token, toAsset: swapBasicData.destination_token,
-                    amount: walletAmount,
+                    amount: swapBasicData.requested_amount,
                     destination_address: swapBasicData.destination_address, depositMethod: 'wallet',
                 }, {});
             } }, 'Retry');
@@ -1129,7 +1129,7 @@ for (const gaslessEnabled of [true, false]) {
                 React.createElement(harness.Provider, null, React.createElement(Retry)))));
             await act(async () => container.querySelector('button').click());
             assert.equal(requests.length, 1);
-            assert.equal(requests[0].amount, '1.000001', 'retry uses the deposit units even when the display amount differs');
+            assert.equal(requests[0].amount, '1.000001', 'retry preserves the requested amount even for a zero-value call');
             assert.equal(requests[0].source_address, account.address);
             assert.equal(requests[0].refund_address, account.address);
             assert.equal(requests[0].use_gasless, gaslessEnabled);
@@ -1237,7 +1237,6 @@ for (const failure of ['rejected', 'failed']) {
         });
         const { default: Withdraw } = loadSource(`${withdraw}Withdraw.tsx`, {
             ...controllerImports,
-            '@/stores/extendedRoutesStore': { useExtendedRoutesStore: noop },
             '@/stores/swapTransactionStore': stores,
             '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
             '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
@@ -1327,7 +1326,7 @@ function createRetryHarness({
         source_token: token, destination_token: token,
         requested_amount: 1, destination_address: '0xdestination',
     };
-    const context = { swapId: swap.id, swapBasicData: swap, swapDetails: swap, walletAmount: '1', depositActionsResponse: depositActions };
+    const context = { swapId: swap.id, swapBasicData: swap, swapDetails: swap, depositActionsResponse: depositActions };
     harness.stores = stores;
     const swapHooks = {
         useSwapDataState: () => context,

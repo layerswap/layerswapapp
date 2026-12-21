@@ -56,7 +56,7 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
 
     const [networkToConnect, setNetworkToConnect] = useState<NetworkToConnect>();
     const settings = useSettingsState();
-    const { swapBasicData, swapDetails, swapModalOpen, walletAmount } = useSwapDataState()
+    const { swapBasicData, swapDetails, swapModalOpen } = useSwapDataState()
     // The same resolved status object the Processing panel renders ("Transfer complete",
     // "Transfer failed"); it can lead the API status, so flow_closed reports from it.
     const resolved = useResolvedSwapStatus()
@@ -204,9 +204,9 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
     // to keep post-mount re-renders (wallet events, balance revalidation) from
     // rerunning the extended-route merge and per-token route-plan resolution.
     const initialValues: SwapFormValues = useMemo(() => swapBasicData
-        ? generateSwapInitialValuesFromSwap(swapBasicData, swapBasicData.refuel, settings, type, walletAmount)
+        ? generateSwapInitialValuesFromSwap(swapBasicData, swapBasicData.refuel, settings, type)
         : generateSwapInitialValues(settings, initialSettings, type, connectedAutofillNetworks),
-        [swapBasicData, walletAmount, settings, initialSettings, type, connectedAutofillNetworks])
+        [swapBasicData, settings, initialSettings, type, connectedAutofillNetworks])
 
     const handleShowSwapModal = useCallback((value: boolean) => {
         setSwapModalOpen(value)

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { after, afterEach, beforeEach } from 'node:test'
 import React, { act, createElement, StrictMode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { JSDOM } from 'jsdom'
 import useSWR, { SWRConfig } from 'swr'
 import { loadSource } from './helpers/source.mjs'
@@ -61,11 +60,7 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@/components/Widget/Index': { Widget: {} },
   '@/context/asyncModal': { useAsyncModal: () => ({}) },
   '@/context/settings': { useInitialSettings: () => ({}) },
-  '@/context/swap': { useSwapDataState: () => state, useSwapDataUpdate: () => ({
-    mutateDepositActions: async () => { state.retries++; if (state.mutate) return state.mutate(); await state.refresh?.() },
-    createSwap: async values => { state.replacements.push(values); return { swap: { id: 'replacement' } } },
-    setSwapId(id) { state.swapId = id },
-  }) },
+  '@/context/swap': { useSwapDataState: () => state, useSwapDataUpdate: () => ({ mutateDepositActions: async () => { state.retries++; if (state.mutate) return state.mutate(); await state.refresh?.() } }) },
   '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
   '@/hooks/useExchangeNetworks': { default: () => ({}) },
   '@/hooks/useWallet': { default: () => ({ wallets: [] }) },
@@ -74,19 +69,14 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@layerswap/utils/react': { useCopyClipboard: () => [false, () => { state.copies++ }] },
   '@layerswap/ui-kit/internal': { CopyButton: empty, ExtendedAddress: empty },
   '../Form/FeeDetails': { default: empty },
-  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, depositAmount, sourceSelector, amountCopy, qr }) => {
-    state.depositAmount = depositAmount
-    state.amountToCopy = amountCopy?.props?.toCopy
-    state.qrAddress = qr?.props?.depositAddress
-    return createElement('section', null, 'Amount and quote', sourceSelector, depositAddress || 'Loading address')
-  } },
-  './QuoteUpdate': { handleLimitsUpdate: () => { if (state.decline) throw new Error('Declined network change') } },
+  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, sourceSelector, amountCopy }) => createElement('section', { 'data-copy': amountCopy.props.toCopy }, 'Amount and quote', sourceSelector, depositAddress || 'Loading address') },
+  './QuoteUpdate': { handleLimitsUpdate: () => { throw new Error('Declined network change') } },
   '@/context/callbackProvider': callbacks,
-  '@/lib/swapLifecycle': { lifecycleContextFromSwap: (_, swap) => ({ swapId: swap?.id }) },
+  '@/lib/swapLifecycle': { lifecycleContextFromSwap: (_, swap) => ({ swapId: swap.id }) },
   '@/hooks/useLifecycleObservation': { useLifecycleObservation },
 })
 let root, container
-const swapBasicData = { source_network: { name: 'source' }, destination_network: { name: 'destination' }, source_token: { symbol: 'ETH', decimals: 18 }, destination_token: { symbol: 'ETH' }, requested_amount: '1' }
+const swapBasicData = { requested_amount: '1.000000000000000001', source_network: { name: 'source' }, destination_network: { name: 'destination' }, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'ETH' } }
 function View() {
   const request = useSWR(state.realSWR ? 'deposit-actions' : null, () => state.fetchActions(), { revalidateOnFocus: false, shouldRetryOnError: false })
   if (state.realSWR) {
@@ -94,18 +84,14 @@ function View() {
     state.depositActionsError = request.error?.message
     state.mutate = request.mutate
   }
-  const model = useManualWithdrawController({ swapBasicData: state.swapDetails ?? swapBasicData, depositActions: state.actions }, state.active)
+  const model = useManualWithdrawController({ swapBasicData, depositActions: state.actions }, state.active)
   return createElement(React.Fragment, null, model.controls, state.active ? model.footer : null)
 }
 const render = () => act(async () => {
   root.render(createElement(StrictMode, null, createElement(SWRConfig, { value: { provider: () => new Map() } }, createElement(View))))
 })
 beforeEach(() => {
-  state.replacements = []
-  state.decline = false
-  state.swapId = 'manual-swap'
-  state.swapDetails = { ...swapBasicData, id: state.swapId }
-  Object.assign(state, { actions: undefined, depositActionsError: undefined, active: true, retries: 0, copies: 0, refresh: undefined, mutate: undefined, retryAction: undefined, realSWR: false })
+  Object.assign(state, { swapDetails: { id: 'manual-swap' }, actions: undefined, depositActionsError: undefined, active: true, retries: 0, copies: 0, refresh: undefined, mutate: undefined, retryAction: undefined, realSWR: false })
   events.length = 0
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
 })
@@ -116,83 +102,16 @@ after(() => {
     if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
   }
 })
+test('manual deposit copies the exact request when the action only supplies an address', async () => {
+  state.actions = [{ type: 'manual_transfer', to_address: 'deposit-address' }]
+  await render()
+  assert.equal(container.querySelector('section').dataset.copy, '1.000000000000000001')
+  assert.match(container.textContent, /deposit-address/)
+})
 test('loading does not report a block or await a deposit and disables copying', async () => {
   await render()
   assert.deepEqual(events, [])
   assert.equal(container.querySelector('button').disabled, true)
-})
-
-test('manual copy uses the deposit action units and never falls back to the displayed amount', async () => {
-  state.actions = [
-    { type: 'transfer', step: 'approve', to_address: 'approval', amount_in_base_units: '0' },
-    { type: 'manual_transfer', to_address: 'deposit', amount_in_base_units: '1000000000000000001' },
-  ]
-  await render()
-  assert.equal(state.depositAmount, '1.000000000000000001')
-  assert.equal(state.amountToCopy, state.depositAmount)
-  state.actions = [{ type: 'manual_transfer', to_address: 'deposit', amount: 1 }]
-  await render()
-  assert.equal(state.amountToCopy, undefined)
-  assert.equal(container.querySelector('button').disabled, false)
-})
-
-test('exchange instructions require positive exact units before exposing an address or reporting readiness', async () => {
-  state.swapDetails.source_exchange = { name: 'exchange' }
-  const action = { type: 'manual_transfer', to_address: 'exchange-address', amount: 1 }
-  for (const amount_in_base_units of [undefined, '1.1', '-1', '0']) {
-    state.actions = [{ ...action, amount_in_base_units }]
-    await render()
-    assert.equal(container.querySelector('button').textContent, 'Retry')
-    assert.match(container.querySelector('[role="alert"]').textContent, /deposit amount/i)
-    assert.doesNotMatch(container.textContent, /exchange-address/)
-    assert.equal(state.qrAddress, undefined)
-    assert.equal(state.amountToCopy, undefined)
-  }
-  assert.deepEqual(events.map(e => e.step), ['transfer_blocked'])
-  state.refresh = () => { state.actions = [{ ...action, amount_in_base_units: '1000000000000000001' }] }
-  await act(async () => state.retryAction())
-  await render()
-  assert.equal(state.retries, 1)
-  assert.equal(state.replacements.length, 0)
-  assert.equal(state.qrAddress, action.to_address)
-  assert.equal(state.amountToCopy, '1.000000000000000001')
-  assert.equal(events.at(-1).step, 'awaiting_user_deposit')
-  await act(async () => container.querySelector('button').click())
-  assert.equal(state.copies, 1)
-})
-
-test('manual instructions do not render or offer to copy the requested amount without exact units', () => {
-  const { ManualInstructionsView } = loadSource('components/Pages/Swap/Withdraw/Presentation/ManualInstructionsView.tsx', {
-    '@/components/Widget/Content': { default: ({ children }) => children },
-    '@/components/Common/RecipientAddressView': { RecipientAddressView: empty },
-    '@/lib/address/Address': {},
-    '@layerswap/ui-kit/internal': { ImageWithFallback: empty },
-  })
-  const instructions = depositAmount => renderToStaticMarkup(createElement(ManualInstructionsView, {
-    swapBasicData: { ...swapBasicData, source_exchange: { name: 'exchange' }, requested_amount: '987.654' },
-    depositAmount,
-    sourceSelector: 'Choose network',
-    amountCopy: 'Copy amount',
-  }))
-  assert.doesNotMatch(instructions(undefined), /987\.654|Copy amount|Choose network/)
-  assert.match(instructions('1'), /Choose network/)
-})
-
-test('a stale swap or conflicting action metadata cannot supply instructions', async () => {
-  const action = { type: 'manual_transfer', to_address: 'stale-address', amount_in_base_units: '1000000' }
-  for (const [id, mismatch] of [
-    ['manual-swap', { network: { name: 'other' } }],
-    ['manual-swap', { token: { symbol: 'ETH', decimals: 6 } }],
-    ['manual-swap', { token: { symbol: 'USDC', decimals: 18 } }],
-    ['another-swap', {}],
-  ]) {
-    state.swapId = id
-    state.actions = [{ ...action, ...mismatch }]
-    await render()
-    assert.equal(state.amountToCopy, undefined)
-    assert.equal(state.depositAmount, undefined)
-    assert.doesNotMatch(container.textContent, /stale-address/)
-  }
 })
 for (const error of [false, true]) {
   test(`settled missing address reports once and retries to usable instructions (error=${error})`, async () => {
@@ -269,24 +188,8 @@ test('real SWR failure, overlapping retry invocations, and recovery preserve the
   assert.deepEqual(events.map(event => event.step), ['transfer_blocked', 'awaiting_user_deposit'])
 })
 
-test('source changes require the exact deposit amount, independent of the displayed request', async () => {
-  const network = { name: 'replacement' }
-  const token = { symbol: 'ETH', decimals: 6 }
-  state.actions = [{ type: 'manual_transfer', to_address: 'original-address' }]
-  await render()
-  await act(async () => state.selectSource(network, token))
-  assert.equal(state.replacements.length, 0)
-  state.actions[0].amount_in_base_units = '2345678000000000000'
-  await render()
-  await act(async () => state.selectSource(network, token))
-  assert.equal(state.replacements.length, 1)
-  assert.equal(state.replacements[0].amount, '2.345678')
-  assert.equal(state.replacements[0].fromAsset, token)
-})
-
 test('a declined source change does not re-emit awaiting-user-deposit', async () => {
-  state.decline = true
-  state.actions = [{ type: 'manual_transfer', to_address: 'original-address', amount_in_base_units: '1000000000000000000' }]
+  state.actions = [{ type: 'manual_transfer', to_address: 'original-address' }]
   await render()
   const originalError = console.error
   console.error = () => {}
@@ -295,6 +198,5 @@ test('a declined source change does not re-emit awaiting-user-deposit', async ()
   } finally {
     console.error = originalError
   }
-  assert.equal(state.replacements.length, 0)
   assert.deepEqual(events.map(event => event.step), ['awaiting_user_deposit'])
 })

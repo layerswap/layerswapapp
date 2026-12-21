@@ -15,7 +15,6 @@ import type { JSX } from 'react';
 import { FC, useCallback, useEffect } from 'react';
 import { lifecycleContextFromSwap } from '@/lib/swapLifecycle';
 import { RetryView } from './Presentation/RetryView';
-import { missingAmountMessage } from './messages/walletErrorMessage';
 import { Page2Controller } from './Page2Controller';
 import { useProcessingController } from './Processing/Processing';
 import { getProcessingProgress } from './Presentation/ProcessingView';
@@ -63,7 +62,6 @@ const SwapDetails: FC<Props> = ({
         failureReason,
         canRetry,
         retry,
-        missingAmount,
         gaslessFailureMessage,
         canSwitchToStandard,
         switchToStandard,
@@ -116,7 +114,7 @@ const SwapDetails: FC<Props> = ({
                 {(model) => (
                     <Page2Body
                         walletProgress={model.walletProgress}
-                        inputFailureMessage={missingAmount ? missingAmountMessage : gaslessFailureMessage}
+                        inputFailureMessage={gaslessFailureMessage}
                         controls={model.controls}
                         footer={
                             resolved.showWithdrawScreen ? (

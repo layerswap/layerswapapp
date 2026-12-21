@@ -17,7 +17,7 @@ after(() => hooks.deregister())
 const { default: Client } = await import('../dist/esm/lib/apiClients/layerSwapApiClient.js')
 const { resolveAtomicDepositActions } = await import('../dist/esm/lib/atomicBatchActions.js')
 const { validateAtomicBatch } = await import('../dist/esm/helpers/atomicBatch.js')
-const { getActionableDepositAction, getDepositAddressAction } = await import('../dist/esm/helpers/depositActions.js')
+const { getActionableDepositAction, resolveDepositAddress } = await import('../dist/esm/helpers/depositActions.js')
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/atomic-batch.json', import.meta.url)))
 const clone = value => structuredClone(value)
 
@@ -121,7 +121,7 @@ test('native, gasless, Permit2 approval and manual-deposit responses keep their 
 
 test('standalone atomic approvals cannot be selected or executed as ordinary transfers', () => {
     assert.equal(getActionableDepositAction(fixture.deposit_actions.zero_allowance), undefined)
-    assert.equal(getDepositAddressAction(fixture.network, fixture.deposit_actions.zero_allowance)?.to_address, fixture.split_intake)
+    assert.equal(resolveDepositAddress(fixture.network, fixture.deposit_actions.zero_allowance), fixture.split_intake)
 })
 
 test('pending and completed placeholders retain backend progress without becoming executable', async () => {

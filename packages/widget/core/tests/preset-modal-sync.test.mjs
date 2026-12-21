@@ -213,7 +213,7 @@ const openReview = () => act(() => {
   updates.setSwapViewMounted(true)
 })
 const remountForm = () => {
-  initialValues = generateSwapInitialValuesFromSwap(data.swapBasicData, false, settings, 'cross-chain', data.walletAmount)
+  initialValues = generateSwapInitialValuesFromSwap(data.swapBasicData, false, settings, 'cross-chain')
   state.formKey++
   return render()
 }

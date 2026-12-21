@@ -85,7 +85,6 @@ function createWorkflow({
         rejectSigning: true,
         rejected: false,
         swapId,
-        walletAmount: '1',
         swapDetails: { id: swapId, metadata: {} },
         depositActionsResponse: actionsFor('expired'),
         onWalletPrompt: undefined,
@@ -525,7 +524,6 @@ function createWorkflow({
         if (page2Host) {
             const balanceController = realBalance ? loadSource('../src/components/Pages/Swap/Withdraw/Withdraw.tsx', {
                 ...buttonImports,
-                '@/stores/extendedRoutesStore': { useExtendedRoutesStore: () => undefined },
                 '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
                 '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
                 '@layerswap/utils': utils,
@@ -1310,7 +1308,6 @@ for (const completes of [false, true]) {
 
 test('rejected signing retries on the same swap using refreshed typed data', async () => {
     const flow = createWorkflow()
-    flow.state.walletAmount = undefined
     await flow.render().button.props.onClick()
     assert.deepEqual(flow.calls.sign, ['fresh'])
     assert.equal(flow.state.rejected, true)
@@ -1327,30 +1324,10 @@ test('rejected signing retries on the same swap using refreshed typed data', asy
     assert.deepEqual(flow.calls.errors, [])
 })
 
-test('an expired restored workflow cannot replace a swap from its display amount alone', async () => {
-    const flow = createWorkflow()
-    flow.state.walletAmount = undefined
-    flow.render()
-    flow.state.apiActions = [{ step: 'publish', status: 'failed' }]
-    await flow.poll()
-    let creates = 0
-    flow.state.createSwap = async () => { creates++ }
-    const { button, viewProps } = flow.render()
-    assert.equal(viewProps.missingAmount, true)
-    assert.ok(!button, 'a retry without an amount cannot succeed')
-    const { controls } = flow.walletViews.getSendTransactionPresentation(viewProps)
-    assert.match(controls.props.details, /enter the amount/i)
-    await viewProps.handleClick()
-    assert.equal(creates, 0)
-    assert.equal(flow.state.swapId, swapId)
-    assert.equal(flow.calls.transfer.length, 0)
-})
-
 for (const hasSigned of [false, true]) {
     test(`an expired ${hasSigned ? 'signed token' : 'native token'} quote retries with a new swap`, async () => {
         const flow = createWorkflow()
-        flow.state.walletAmount = '0.040628320751147058'
-        flow.state.swapBasicData = { requested_amount: '0.04062832075114706' }
+        flow.state.swapBasicData = { requested_amount: '0.040628320751147058' }
         flow.render()
         flow.state.apiActions = [
             ...(hasSigned ? [{ step: 'sign', status: 'completed' }] : []),

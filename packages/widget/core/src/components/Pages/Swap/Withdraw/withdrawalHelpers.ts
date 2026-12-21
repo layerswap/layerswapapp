@@ -10,7 +10,7 @@ export function withdrawalSelectionKey(networkName: string, account: AccountIden
     ]);
 }
 
-export function walletWithdrawalValues(swap: SwapBasicData, refuel: boolean, amount: string): SwapFormValues {
+export function walletWithdrawalValues(swap: SwapBasicData, refuel: boolean, amount = String(swap.requested_amount)): SwapFormValues {
     return {
         amountMode: swap.amountMode,
         amountPresetSource: swap.amountPresetSource,

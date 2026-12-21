@@ -16,7 +16,6 @@ export function ManualInstructionsView({
     quote,
     loading,
     depositAddress,
-    depositAmount,
     depositAddressError,
     sourceSelector,
     destinationAddress,
@@ -30,7 +29,6 @@ export function ManualInstructionsView({
     quote?: SwapQuote;
     loading?: boolean;
     depositAddress?: string;
-    depositAmount?: string;
     depositAddressError?: string;
     sourceSelector?: ReactNode;
     destinationAddress?: ReactNode;
@@ -44,9 +42,9 @@ export function ManualInstructionsView({
     const depositAddressUnavailable = !depositAddress && !!depositAddressError;
     const requestAmount = (
         <span className="inline-flex items-center gap-1 px-1.5 bg-secondary-300 rounded-lg whitespace-nowrap">
-            <span>{depositAmount ?? '—'}</span>{' '}
+            <span>{swapBasicData.requested_amount}</span>{' '}
             <span>{swapBasicData?.source_token?.asset}</span>
-            {depositAmount !== undefined && amountCopy}
+            {amountCopy}
         </span>
     );
 
@@ -113,7 +111,7 @@ export function ManualInstructionsView({
                                         <span>Send</span>
                                         {requestAmount}
                                         <span>via</span>
-                                        {swapBasicData?.source_exchange && depositAmount !== undefined ? (
+                                        {swapBasicData?.source_exchange ? (
                                             sourceSelector
                                         ) : (
                                             <span className="inline-flex items-center gap-1 px-1.5 bg-secondary-300 rounded-lg whitespace-nowrap">

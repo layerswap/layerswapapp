@@ -46,6 +46,21 @@ test('Min forwards enough across different source and backend token precisions',
   }
 })
 
+test('extended quotes preserve the backend fee when source and backend precisions differ', () => {
+  for (const [decimals, realDecimals] of [[2, 6], [6, 2], [2, undefined]]) {
+    const { quote } = routeTransforms.transformQuoteForExtendedRoute(
+      { quote: { total_fee: 0.009999, total_fee_in_usd: 0.009999, blockchain_fee: 0.009999, avg_completion_time: '00:00:10' } },
+      { flatFee: '0.10', realDecimals, extraCompletionSeconds: 0 },
+      { name: 'source' },
+      { symbol: 'USDC', decimals, price_in_usd: 1 },
+      '10',
+    )
+    assert.equal(quote.total_fee, 0.109999)
+    assert.equal(quote.blockchain_fee, 0.109999)
+    assert.equal(quote.total_fee_in_usd, quote.total_fee)
+  }
+})
+
 function harness() {
   const requests = []
   // Exercise the real handler, getLimits and URL builder. Only the HTTP boundary
@@ -85,17 +100,16 @@ function harness() {
   return { handleLimitsUpdate, requests, transformSwapDataToQuoteArgs: fees.transformSwapDataToQuoteArgs }
 }
 
-test('withdrawal loads limits without quoting the swap display amount', () => {
+test('swap quote arguments preserve the exact requested amount and source decimals', () => {
   const { transformSwapDataToQuoteArgs } = harness()
   const swap = {
     source_network: { name: 'ETHEREUM_MAINNET' }, source_token: { symbol: 'ETH', decimals: 18 },
     destination_network: { name: 'BASE_MAINNET' }, destination_token: { symbol: 'ETH' },
-    requested_amount: '123',
+    requested_amount: '0.040628320751147058',
   }
-  const limits = transformSwapDataToQuoteArgs(swap, false)
-  assert.equal(limits.amount, undefined)
-  assert.equal(limits.sourceDecimals, 18)
-  assert.equal(transformSwapDataToQuoteArgs(swap, false, '0.040628320751147058').amount, '0.040628320751147058')
+  const args = transformSwapDataToQuoteArgs(swap, false)
+  assert.equal(args.amount, swap.requested_amount)
+  assert.equal(args.sourceDecimals, 18)
 })
 
 const valuesFor = (amount, depositMethod = 'wallet') => ({
