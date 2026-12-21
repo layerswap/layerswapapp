@@ -41,9 +41,15 @@ export function resolveGasWarning({
         return { outOfGas: false }
     }
 
-    const gasAndReserve = hasTransaction && gasData.requiredFee !== undefined
-        ? gasData.gas + (gasData.reserve ?? 0n)
-        : resolveGasBalanceBudget(gasData)
+    let gasAndReserve: bigint
+    if (network.type === NetworkType.Starknet && gasData.maxFee != null) {
+        // Max already left headroom. The reviewed amount only needs to cover the signing cap.
+        gasAndReserve = gasData.maxFee + (gasData.reserve ?? 0n)
+    } else if (hasTransaction && gasData.requiredFee !== undefined) {
+        gasAndReserve = gasData.gas + (gasData.reserve ?? 0n)
+    } else {
+        gasAndReserve = resolveGasBalanceBudget(gasData)
+    }
 
     const outOfGas = amount <= balance && amount + gasAndReserve > balance
         && balance > minAllowedAmount && balance <= maxAllowedAmount + gasAndReserve
