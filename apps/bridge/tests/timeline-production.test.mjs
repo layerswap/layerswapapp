@@ -440,9 +440,17 @@ test('compact quote controls retain their nodes and cached values without gas or
         '@layerswap/ui-kit/internal': { ExtendedAddress: empty },
         '@/lib/address/Address': { Address: { isValid: () => false } },
     };
+    const { GasFeeView } = loadSource(`${fees}SwapQuote/GasFeeView.tsx`, {
+        '@/components/Buttons/toggleButton': { default: empty },
+        '@layerswap/ui-kit/internal': { Tooltip: childrenOnly, TooltipTrigger: childrenOnly, TooltipContent: empty },
+        '../GaslessBadge': { default: () => 'Gasless' },
+        '../../../Withdraw/Presentation/QuoteEstimateRows': { RowWrapper: childrenOnly },
+    });
     const gasFees = loadSource(`${fees}SwapQuote/DetailedEstimates.tsx`, {
         ...shared,
-        './GasFeeView': { GasFeeView: ({ gas }) => React.createElement('span', { 'data-gas': true }, gas) },
+        './GasFeeView': { GasFeeView: props => React.createElement('div', {
+            'data-gas': true, 'data-loading': props.isGasLoading,
+        }, React.createElement(GasFeeView, props)) },
         './DetailedEstimatesView': {
             DetailedEstimatesView: ({ showReward }) => React.createElement('span', { 'data-reward-details': showReward }),
         },
@@ -452,9 +460,9 @@ test('compact quote controls retain their nodes and cached values without gas or
         ...shared,
         '../../Withdraw/Presentation/ManualQuoteView': { ManualQuoteView: empty },
         '../../Withdraw/Presentation/QuoteDetailsSummary': {
-            QuoteDetailsSummary: ({ gasFeeInUsd, showReward }) => React.createElement('span', {
-                'data-details': true, 'data-reward-summary': showReward,
-            }, gasFeeInUsd),
+            QuoteDetailsSummary: ({ gasFeeInUsd, isGasless, isGasLoading, showReward }) => React.createElement('span', {
+                'data-details': true, 'data-reward-summary': showReward, 'data-loading': isGasLoading,
+            }, isGasless ? 'Gasless' : gasFeeInUsd),
         },
         './SwapQuote/DetailedEstimates': gasFees,
     });
@@ -514,7 +522,7 @@ test('compact quote controls retain their nodes and cached values without gas or
         const gasNode = container.querySelector('[data-gas]');
         const detailsNode = container.querySelector('[data-details]');
         const rewardNode = container.querySelector('[data-reward-details]');
-        assert.equal(gasNode.textContent, '0.01');
+        assert.equal(gasNode.textContent, '$1.00');
         assert.equal(detailsNode.dataset.rewardSummary, 'true');
         assert.equal(rewardNode.dataset.rewardDetails, 'true');
         await act(async () => root.render(view(true)));
@@ -525,7 +533,7 @@ test('compact quote controls retain their nodes and cached values without gas or
         assert.equal(nftRequests.length, nftRequestsBeforeCollapse, 'both hidden reward lookups stop interval and focus revalidation');
         assert.equal(container.querySelector('[data-gas]'), gasNode);
         assert.equal(container.querySelector('[data-details]'), detailsNode);
-        assert.equal(gasNode.textContent, '0.01', 'cached content remains available during collapse');
+        assert.equal(gasNode.textContent, '$1.00', 'cached content remains available during collapse');
         assert.equal(container.querySelector('[data-reward-details]'), rewardNode);
         assert.equal(detailsNode.dataset.rewardSummary, 'true', 'cached reward eligibility remains available during collapse');
         assert.equal(rewardNode.dataset.rewardDetails, 'true');
@@ -540,21 +548,34 @@ test('compact quote controls retain their nodes and cached values without gas or
             '../Form/FeeDetails/SwapQuote': { default: SwapQuote },
             './Presentation/QuoteAvailabilityView': { QuoteAvailabilityView: childrenOnly },
         });
-        const review = gasAmount => React.createElement(SWRConfig, { value: config }, React.createElement(SwapQuoteDetails, {
+        const review = gasEstimate => React.createElement(SWRConfig, { value: config }, React.createElement(SwapQuoteDetails, {
             swapBasicData: { source_network: network, source_token: token, requested_amount: '3', destination_network: network },
             quote: { source_network: network },
-            gasAmount,
+            gasEstimate: { isGasless: false, ...gasEstimate },
         }));
-        const exact = 10n ** 18n + 1n;
-        await act(async () => root.render(review(exact)));
+        const beforeReview = requests.length;
+        const gasToken = { asset: 'ETH', decimals: 18 };
+        await act(async () => root.render(review({
+            gasData: { gas: 2n * 10n ** 16n, token: gasToken }, isGasLoading: false,
+        })));
         await act(async () => container.querySelector('[data-page2-quote-disclosure]').click());
-        assert.equal(requests.at(-1).amount, exact);
-        const beforeRefreshAction = requests.length;
-        await act(async () => root.render(review(undefined)));
+        assert.equal(container.querySelector('[data-gas]').textContent, '$2.00');
+        assert.equal(container.querySelector('[data-details]').textContent, '2');
+        await act(async () => root.render(review({ gasData: undefined, isGasLoading: true })));
         await tick(60_000);
-        assert.equal(requests.length, beforeRefreshAction, 'no fallback to the display amount or wallet balance');
         assert.equal(container.querySelector('[data-gas]').textContent, '');
         assert.equal(container.querySelector('[data-details]').textContent, '');
+        assert.equal(container.querySelector('[data-gas]').dataset.loading, 'true');
+        assert.equal(container.querySelector('[data-details]').dataset.loading, 'true');
+        await act(async () => root.render(review({
+            gasData: { gas: 3n * 10n ** 16n, token: gasToken }, isGasLoading: false,
+        })));
+        assert.equal(container.querySelector('[data-gas]').textContent, '$3.00');
+        assert.equal(container.querySelector('[data-details]').textContent, '3');
+        await act(async () => root.render(review({ isGasless: true, isGasLoading: false })));
+        assert.equal(container.querySelector('[data-gas]').textContent, 'Gasless');
+        assert.equal(container.querySelector('[data-details]').textContent, 'Gasless');
+        assert.equal(requests.length, beforeReview, 'neither fee row estimates from the display amount or balance');
     } finally {
         await act(() => root.unmount());
         t.mock.timers.reset();

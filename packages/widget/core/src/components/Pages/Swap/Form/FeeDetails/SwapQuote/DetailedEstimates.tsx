@@ -100,16 +100,18 @@ export const GasFee = ({
         [provider?.connectedWallets, selectedSourceAccount],
     );
 
-    const amount = values.gasAmount ?? (values.fromAsset && tryParseUnits(values.amount, values.fromAsset.decimals, 'exact'));
-    const { gasData: estimate, isGasLoading } = useSWRGas(
+    const draftAmount = !values.gasEstimate && values.fromAsset
+        ? tryParseUnits(values.amount, values.fromAsset.decimals, 'exact')
+        : undefined;
+    const draftGas = useSWRGas(
         selectedSourceAccount?.address,
         sourceAccountNetwork,
         values.fromAsset,
-        amount,
+        draftAmount,
         wallet,
-        { enabled: enabled && values.gasAmount !== null },
+        { enabled: enabled && !values.gasEstimate },
     );
-    const gasData = values.gasAmount === null ? undefined : estimate;
+    const { gasData, isGasLoading } = values.gasEstimate ?? draftGas;
     const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
     const gasFeeInUsd =
         gasData?.gas && gasTokenPriceInUsd
@@ -141,6 +143,7 @@ export const GasFee = ({
             gas={gas}
             gasCurrencyName={gasCurrencyName}
             isGasLoading={isGasLoading}
+            isGasless={values.gasEstimate?.isGasless}
             isGaslessCapable={isGaslessCapable}
             gaslessEnabled={gaslessEnabled}
             setGaslessEnabled={setGaslessEnabled}

@@ -92,7 +92,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
 
 const { state } = await import(mockUrl)
 const { createRoot } = await import('react-dom/client')
-const { default: Withdraw } = await import('../dist/esm/components/Pages/Swap/Withdraw/Withdraw.js')
+const { default: Withdraw, useWithdrawBalance } = await import('../dist/esm/components/Pages/Swap/Withdraw/Withdraw.js')
 const { useSwapTransactionStore } = await import('../dist/esm/stores/swapTransactionStore.js')
 const { useExtendedRoutesStore } = await import('../dist/esm/stores/extendedRoutesStore.js')
 const { useGaslessPreferenceStore } = await import('../dist/esm/stores/gaslessPreferenceStore.js')
@@ -277,6 +277,32 @@ for (const [providerId, symbol] of [['hyperliquid', 'USDC'], ['polymarket', 'pUS
     assert.equal(state.gasRequests.at(-1)[3], 10_000_001n)
   })
 }
+
+async function readReviewGas() {
+  let estimate
+  function Review() {
+    estimate = useWithdrawBalance().gasEstimate
+    return null
+  }
+  await act(() => root.render(createElement(Review)))
+  return estimate
+}
+
+test('the fee panel receives the action estimate and clears it while waiting for refreshed units', async () => {
+  state.swapId = 'confirmed'
+  state.swap.requested_amount = '1'
+  state.actions = [{ type: 'transfer', to_address: 'recipient', call_data: '0x1234', amount_in_base_units: '1000000000000000001' }]
+  const estimate = await readReviewGas()
+  const request = state.gasRequests.at(-1)
+  assert.equal(request[3], 1000000000000000001n)
+  assert.deepEqual(request[5].transaction, { recipientAddress: 'recipient', callData: '0x1234' })
+  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
+  assert.equal(estimate.isGasLoading, false)
+  state.actions = []
+  const refreshed = await readReviewGas()
+  assert.equal(state.gasRequests.at(-1)[5].enabled, false)
+  assert.equal(refreshed.gasData, undefined)
+})
 
 test('the warning and adjustment request the current deposit action payload', async () => {
   state.actions = [{ type: 'transfer', to_address: 'recipient', amount: 0.95, amount_in_base_units: '950000000000000001', call_data: '0x1234', network, token }]
@@ -697,6 +723,7 @@ test('a restored gasless deposit follows its actions despite a disabled preferen
   assert.doesNotMatch(container.textContent, /Insufficient balance for gas|Add ETH/)
   assert.equal(sendButton().disabled, false)
   assert.deepEqual(blocks(), [])
+  assert.equal((await readReviewGas()).isGasless, true)
 })
 
 test('a restored self-paid swap keeps the native funding warning despite gasless capability and preference', async () => {
@@ -714,6 +741,7 @@ test('a restored self-paid swap keeps the native funding warning despite gasless
   assert.match(container.textContent, /Required maximum gas fee: 0.00006 ETH/)
   assert.equal(sendButton().disabled, false)
   assert.deepEqual(blocks(), [])
+  assert.deepEqual((await readReviewGas()).gasData, gasUnits(state.gasData))
 })
 
 test('a self-paid approval batch checks gas before a single transfer value exists', async () => {
@@ -739,6 +767,34 @@ test('a self-paid approval batch checks gas before a single transfer value exist
   await render()
   assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)
 
+  state.gasLoading = true
+  state.gasData = undefined
+  const pending = await readReviewGas()
+  assert.equal(pending.isGasLoading, true)
+  assert.equal(pending.gasData, undefined)
+  state.gasLoading = false
+  state.gasData = { gas: 0.00002, maxFee: 0.00006, token }
+  const estimate = await readReviewGas()
+  assert.equal(estimate.isGasLoading, false)
+  assert.equal(estimate.isGasless, false)
+  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
+})
+
+test('a restored self-paid approval exposes the zero-value contract call fee despite a gasless preference', async () => {
+  setGaslessTokenDeposit()
+  state.swapId = 'restored-approval'
+  state.swapDetails = { ...state.swap, id: state.swapId }
+  state.actions = [{
+    type: 'transfer', step: 'approve', status: 'action_required',
+    to_address: '0xtoken', call_data: '0x095ea7b3', amount_in_base_units: '0',
+  }]
+  const estimate = await readReviewGas()
+  const request = state.gasRequests.at(-1)
+  assert.equal(request[3], 0n)
+  assert.deepEqual(request[5].transaction, { recipientAddress: '0xtoken', callData: '0x095ea7b3' })
+  assert.equal(request[5].enabled, true)
+  assert.equal(estimate.isGasless, false)
+  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
 })
 
 test('a restored ERC-20 publication checks gas without comparing native call value to token funds', async () => {
@@ -754,4 +810,7 @@ test('a restored ERC-20 publication checks gas without comparing native call val
   assert.match(container.textContent, /Required maximum gas fee/)
   assert.deepEqual(blocks(), [])
   assert.ok(sendButton())
+  const estimate = await readReviewGas()
+  assert.equal(estimate.isGasless, false)
+  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
 })

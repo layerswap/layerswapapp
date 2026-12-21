@@ -12,6 +12,7 @@ export type GasFeePresentation = {
     gas?: string;
     gasCurrencyName?: string;
     isGasLoading?: boolean;
+    isGasless?: boolean;
     isGaslessCapable?: boolean;
     gaslessEnabled?: boolean;
 };
@@ -23,9 +24,9 @@ export function GasFeeView({
     isGasLoading,
     isGaslessCapable,
     gaslessEnabled = false,
+    isGasless = isGaslessCapable && gaslessEnabled,
     setGaslessEnabled = () => {},
 }: GasFeePresentation & { setGaslessEnabled?: (value: boolean) => void }) {
-    const isGaslessActive = isGaslessCapable && gaslessEnabled;
     const displayGasFeeInUsd =
         gasFeeInUsd != null
             ? gasFeeInUsd < 0.01
@@ -37,7 +38,7 @@ export function GasFeeView({
         : 'Turn on to skip the network fee — gas is covered for you.';
 
     // A fresh estimate clears the fee; keep the row visible with its loading bar.
-    if (!isGasLoading && !isGaslessCapable && !gasFeeInUsd) {
+    if (!isGasLoading && !isGasless && !isGaslessCapable && !gasFeeInUsd) {
         return null;
     }
 
@@ -46,7 +47,7 @@ export function GasFeeView({
             <div className="flex items-center gap-2">
                 {isGasLoading ? (
                     <LoadingBar />
-                ) : isGaslessActive ? (
+                ) : isGasless ? (
                     <GaslessBadge />
                 ) : (
                     <Tooltip>

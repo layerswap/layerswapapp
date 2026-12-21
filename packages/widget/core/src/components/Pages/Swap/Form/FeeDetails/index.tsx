@@ -11,14 +11,15 @@ import { Network } from '@layerswap/widget-types';
 import { FC, useState } from 'react';
 import { ManualQuoteView } from '../../Withdraw/Presentation/ManualQuoteView';
 import { QuoteDetailsSummary } from '../../Withdraw/Presentation/QuoteDetailsSummary';
+import type { ReviewGasEstimate } from '../../Withdraw/Withdraw';
 import { SwapFormValues } from '../SwapFormValues';
 import { DetailedEstimates } from './SwapQuote/DetailedEstimates';
 
 export interface SwapValues extends Omit<SwapFormValues, 'from' | 'to'> {
     from?: Network;
     to?: Network;
-    /** An existing swap uses its exact action value. Null means it is not yet available. */
-    gasAmount?: bigint | null;
+    /** Review uses the action's estimate even while it is pending. */
+    gasEstimate?: ReviewGasEstimate;
 }
 
 export interface QuoteComponentProps {
@@ -97,16 +98,18 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
     );
     const { wallets } = useWallet(quote?.source_network, 'withdrawal');
     const wallet = wallets.find((w) => w.id === selectedSourceAccount?.id);
-    const amount = values.gasAmount ?? (values.fromAsset && tryParseUnits(values.amount, values.fromAsset.decimals, 'exact'));
-    const { gasData: estimate, isGasLoading } = useSWRGas(
+    const draftAmount = !values.gasEstimate && values.fromAsset
+        ? tryParseUnits(values.amount, values.fromAsset.decimals, 'exact')
+        : undefined;
+    const draftGas = useSWRGas(
         selectedSourceAccount?.address,
         values.from,
         values.fromAsset,
-        amount,
+        draftAmount,
         wallet,
-        { enabled: enabled && values.gasAmount !== null, keepPreviousData: true },
+        { enabled: enabled && !values.gasEstimate, keepPreviousData: true },
     );
-    const gasData = values.gasAmount === null ? undefined : estimate;
+    const { gasData, isGasLoading } = values.gasEstimate ?? draftGas;
     const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
     const gasFeeInUsd =
         gasData && gasTokenPriceInUsd ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd : null;
@@ -116,15 +119,15 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
     const sourceIsSupported = !!wallet?.asSourceSupportedNetworks?.some(
         (n) => n === values.from?.name,
     );
-    const isGasless =
-        isGaslessCapableRoute({
-            depositMethod: values.depositMethod,
-            supportsGaslessDeposit: values.fromAsset?.supports_gasless_deposit,
-            sourceTokenContract: values.fromAsset?.contract,
-            gaslessStandard: values.fromAsset?.gasless_standard,
-            sourceIsSupported,
-            sourceAddress: selectedSourceAccount?.address,
-        }) && gaslessEnabled;
+    const isGaslessCapable = isGaslessCapableRoute({
+        depositMethod: values.depositMethod,
+        supportsGaslessDeposit: values.fromAsset?.supports_gasless_deposit,
+        sourceTokenContract: values.fromAsset?.contract,
+        gaslessStandard: values.fromAsset?.gasless_standard,
+        sourceIsSupported,
+        sourceAddress: selectedSourceAccount?.address,
+    });
+    const isGasless = values.gasEstimate?.isGasless ?? (isGaslessCapable && gaslessEnabled);
 
     const shouldCheckNFT =
         reward?.campaign_type === 'for_nft_holders' &&
