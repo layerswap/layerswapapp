@@ -1,5 +1,6 @@
 import type { ServerResponse } from "node:http"
 import type { NextApiRequest, NextApiResponse } from "next"
+import { cooldownSeconds } from "@/lib/codeCooldown"
 
 export const sessionCookie = "dashboardSession"
 // The JavaScript-readable cookie the token-based dashboard kept at the site root.
@@ -70,6 +71,23 @@ export function saveSession(res: CookieResponse, data: Record<string, unknown>) 
     appendCookies(res, ...sessionCookies(data.access_token, data.expires_in))
 }
 export function clearSession(res: CookieResponse) { appendCookies(res, ...clearedSessionCookies()) }
+
+export async function respondToCodeRequest(res: NextApiResponse, result: Response, socialEmail?: string) {
+    const data = await result.json().catch(() => null)
+    const header = result.headers.get("Retry-After")
+    const seconds = cooldownSeconds(data?.retry_after_seconds ?? (header && /^\d+$/.test(header) ? Number(header) : undefined))
+    if (result.status === 429) {
+        res.setHeader("Retry-After", String(seconds))
+        return res.status(429).json({
+            retry_after_seconds: seconds,
+            error: `You can request another code in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+        })
+    }
+    if (socialEmail && (!result.ok || data?.error)) throw new Error("Could not send verification code")
+    if (!result.ok) return res.status(result.status).json(data ?? { error: "Sign-in unavailable" })
+    return res.status(200).json({ ok: true, retry_after_seconds: seconds, ...(socialEmail && { email: socialEmail }) })
+}
+
 export async function authRequest(path: string, token?: string, body?: unknown): Promise<Response> {
     return fetch(dashboardApi() + "/api/auth/" + path, {
         method: body === undefined ? "GET" : "POST",

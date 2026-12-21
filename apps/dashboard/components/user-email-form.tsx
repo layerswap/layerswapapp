@@ -13,6 +13,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { toast } from "@/components/ui/use-toast"
 import LayerSwapAuthApiClient from "@/lib/userAuthApiClient"
 import { authReturnPath } from "@/lib/authReturnUrl"
+import { clearPendingEmail, readPendingEmail, savePendingEmail } from "@/lib/pendingEmail"
 import { useState } from "react";
 import { useAuthDataUpdate, useAuthState } from "@/context/auth"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -22,14 +23,12 @@ import { useTimerState } from "@/context/timer"
 
 interface UserAuthFormProps extends React.HTMLAttributes<HTMLDivElement> { }
 
-// DashboardAPI allows one code per minute per email.
-const resendSeconds = 60
-
 type FormData = z.infer<typeof userAuthSchema>
 
 export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
   const {
     register,
+    reset,
     handleSubmit,
     formState: { errors },
   } = useForm<FormData>({
@@ -40,21 +39,35 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
   const { updateTempEmail, updateAuthData } = useAuthDataUpdate()
   const [code, setCode] = useState('');
   const router = useRouter()
-  const { start: startTimer, started } = useTimerState()
+  const { startUntil, started } = useTimerState()
+
+  React.useEffect(() => {
+    const pending = readPendingEmail()
+    if (pending) {
+      updateTempEmail(pending.email)
+      startUntil(pending.retryAt)
+    }
+  }, [startUntil, updateTempEmail])
+
+  React.useEffect(() => {
+    if (tempEmail && !started) clearPendingEmail()
+  }, [tempEmail, started])
 
   async function onSubmit(data: FormData) {
     setIsLoading(true)
     try {
       const apiClient = new LayerSwapAuthApiClient();
-      await apiClient.getCodeAsync(data.email)
-      startTimer(resendSeconds)
+      const { limited, seconds } = await apiClient.getCodeAsync(data.email)
+      const retryAt = Date.now() + seconds * 1000
+      savePendingEmail(data.email, retryAt)
+      startUntil(retryAt)
       updateTempEmail(data.email)
-    } catch (e) {
-      const error = e as { response?: { status?: number, data?: { error?: unknown } } }
-      const limited = error.response?.status === 429 && typeof error.response.data?.error === "string"
+      if (limited) return
+      setCode("")
+    } catch {
       return toast({
         title: "Something went wrong.",
-        description: limited ? error.response!.data!.error as string : "Your sign in request failed. Please try again.",
+        description: "Your sign in request failed. Please try again.",
         variant: "destructive",
       })
     } finally { setIsLoading(false) }
@@ -71,6 +84,7 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
         setIsLoading(true)
         var apiAuthClient = new LayerSwapAuthApiClient();
         const authRes = await apiAuthClient.connectAsync(tempEmail, code)
+        clearPendingEmail()
         updateAuthData(authRes)
         router.push(authReturnPath(router.query.returnUrl))
       } catch {
@@ -88,15 +102,18 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
   if (tempEmail) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <form onSubmit={handleSubmit(() => onCodeSubmit(code))} className="flex flex-col gap-6">
+        <form onSubmit={event => {
+          event.preventDefault()
+          if (!isLoading && code.length === 6) void onCodeSubmit(code)
+        }} className="flex flex-col gap-6">
           <div className="flex flex-col items-center gap-2 text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
               <HugeiconsIcon icon={Mail01Icon} className="size-3.5" />
-              <span>Code sent to</span>
+              <span>Signing in as</span>
               <span className="font-medium text-foreground">{tempEmail}</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Enter the 6-digit code we just emailed you
+              Enter the latest 6-digit code from your email.
             </p>
           </div>
 
@@ -107,6 +124,7 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
             <InputOTP
               id="otp-code"
               maxLength={6}
+              disabled={isLoading}
               value={code}
               onChange={(value) => {
                 setCode(value)
@@ -139,12 +157,10 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
 
             <div className="flex w-full items-center justify-center gap-1.5 text-xs text-muted-foreground">
               <TimerWithContext
-                isStarted={started}
-                seconds={resendSeconds}
                 waitingComponent={(remainingTime) => (
                   <span className="inline-flex items-center gap-1">
-                    <span>Didn't receive it? Resend in</span>
-                    <span className="font-medium tabular-nums text-foreground">{remainingTime}</span>
+                    <span>You can request another code in</span>
+                    <span role="timer" className="font-medium tabular-nums text-foreground">{remainingTime}</span>
                   </span>
                 )}
               >
@@ -153,6 +169,7 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
                   <button
                     type="button"
                     onClick={() => onSubmit({ email: tempEmail })}
+                    disabled={isLoading}
                     className="font-medium text-foreground underline-offset-4 hover:underline"
                   >
                     Resend
@@ -166,7 +183,10 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
         <div className="flex justify-center">
           <button
             type="button"
+            disabled={isLoading}
             onClick={() => {
+              clearPendingEmail()
+              reset({ email: "" })
               updateTempEmail('')
               setCode('')
             }}

@@ -4,6 +4,7 @@ import { Icons } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { UserEmailForm } from "@/components/user-email-form"
 import { useTimerState } from "@/context/timer"
+import { cooldownSeconds } from "@/lib/codeCooldown"
 import { telemetry } from "@/lib/telemetry"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -36,7 +37,7 @@ export function SignInForm() {
     const [sent, setSent] = useState(false)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState("")
-    const { start: startTimer, started, secondsRemaining } = useTimerState()
+    const { startUntil, started, secondsRemaining } = useTimerState()
     useEffect(() => {
         const controller = new AbortController()
         fetch(`${endpoint}/session`, { cache: "no-store", signal: controller.signal })
@@ -54,12 +55,16 @@ export function SignInForm() {
             const response = await fetch(`${endpoint}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, code }) })
             const data = await response.json().catch(() => ({}))
             finish(response.ok ? "succeeded" : "failed", { http_status: response.status, reason_code: response.ok ? undefined : "http_error" })
+            if (action === "code" && (response.ok || response.status === 429)) {
+                setSent(true)
+                startUntil(Date.now() + cooldownSeconds(data?.retry_after_seconds) * 1000)
+                return
+            }
             if (!response.ok) {
                 // The pending sign-in is gone, so go back to the provider buttons instead of asking for another code.
                 if (data.restart) { setSession(previous => previous ? { ...previous, pending: null } : previous); setSent(false); setCode("") }
                 throw new Error(data.error || "Sign-in failed. Please try again.")
             }
-            if (action === "code") { setSent(true); startTimer(60) }
             if (action === "complete") window.location.assign(data.return_url)
             if (action === "cancel") { setSession(previous => previous ? { ...previous, pending: null } : previous) }
         } catch (failure) {
@@ -75,7 +80,7 @@ export function SignInForm() {
             <Label htmlFor="social-email">Email</Label>
             <Input id="social-email" type="email" value={email} onChange={event => setEmail(event.target.value)} readOnly={!!session.pending.email || sent} disabled={busy} required autoComplete="email" />
             {sent && <>
-                <p className="text-center text-sm text-muted-foreground">Enter the six-digit code we emailed you.</p>
+                <p className="text-center text-sm text-muted-foreground">Enter the latest six-digit code from your email.</p>
                 <Label htmlFor="social-code" className="sr-only">Verification code</Label>
                 <InputOTP id="social-code" maxLength={6} value={code} onChange={setCode} autoFocus>
                     <InputOTPGroup>{[0, 1, 2, 3, 4, 5].map(index => <InputOTPSlot key={index} index={index} />)}</InputOTPGroup>
