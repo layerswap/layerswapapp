@@ -21,8 +21,6 @@ export abstract class EsploraProvider extends BitcoinDataProvider {
         if (!Array.isArray(utxos)) {
             throw new Error('Invalid Bitcoin UTXO response')
         }
-        // Spending pending outputs can exceed the node's mempool cluster limit.
-        // Use the same confirmed outputs for balances, fee estimates and signing.
         return utxos.filter(utxo => utxo.status?.confirmed === true)
     }
 
