@@ -8,8 +8,8 @@ import { useEffect, useState } from 'react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
 import { IntercomProvider } from 'react-use-intercom';
-import { captureMeasurement, setTelemetryView } from '../lib/telemetry';
-import TelemetryExperience from '../components/TelemetryExperience';
+import { TelemetryExperience } from '@layerswap/telemetry/react';
+import { telemetry } from '../lib/telemetry';
 
 const INTERCOM_APP_ID = 'h5zisg78'
 
@@ -26,11 +26,6 @@ Router.events.on("routeChangeError", progress.finish);
 
 function AppLayout({ children }) {
   const router = useRouter()
-
-  // Use the route template (for example `/swap/[swapId]`) as the view name.
-  useEffect(() => {
-    setTelemetryView(router.pathname)
-  }, [router.pathname])
 
   // Intercom needs a provider in scope for pages that render outside the
   // widget surface (e.g. /404 uses `useIntercom()` directly). We keep the
@@ -60,7 +55,7 @@ function AppLayout({ children }) {
         </IntercomProvider>
       </SWRConfig>
       <SpeedInsights />
-      <TelemetryExperience />
+      <TelemetryExperience telemetry={telemetry} route={router.pathname} />
       <Analytics />
     </>)
 }
@@ -72,8 +67,4 @@ function getDefaultLayout(page) {
 export default function App({ Component, pageProps, router }) {
   const getLayout = Component.getLayout ?? getDefaultLayout
   return getLayout(<Component key={router.asPath} {...pageProps} />)
-}
-
-export function reportWebVitals({ name, value, label }) {
-  if (label === 'web-vital') captureMeasurement(name, value, label)
 }

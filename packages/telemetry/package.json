@@ -1,0 +1,48 @@
+{
+  "name": "@layerswap/telemetry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared browser telemetry and Axiom collection for Layerswap apps.",
+  "sideEffects": false,
+  "exports": {
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./sanitize": {
+      "types": "./dist/sanitize.d.ts",
+      "default": "./dist/sanitize.js"
+    },
+    "./widget-errors": {
+      "types": "./dist/widget-errors.d.ts",
+      "default": "./dist/widget-errors.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./widget-events": {
+      "types": "./dist/widget-events.d.ts",
+      "default": "./dist/widget-events.js"
+    },
+    "./config": "./config.cjs"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check:types": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "next": ">=15 <17",
+    "react": "^18.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "next": "15.5.29",
+    "react": "catalog:",
+    "typescript": "^5.9.2"
+  }
+}

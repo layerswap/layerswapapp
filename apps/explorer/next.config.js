@@ -1,3 +1,5 @@
+const { withTelemetry } = require('@layerswap/telemetry/config')
+
 /** @type {import('next').NextConfig} */
 
 const REMOTE_PATTERNS = [
@@ -6,12 +8,13 @@ const REMOTE_PATTERNS = [
 
 const nextConfig = {
     reactStrictMode: true,
+    productionBrowserSourceMaps: true,
     images: {
         remotePatterns: REMOTE_PATTERNS,
     },
-    transpilePackages: ['@layerswap/widget-types', '@layerswap/utils'],
+    transpilePackages: ['@layerswap/telemetry', '@layerswap/widget-types', '@layerswap/utils'],
 }
 if (process.env.NEXT_PUBLIC_APP_BASE_PATH) {
     nextConfig.basePath = process.env.NEXT_PUBLIC_APP_BASE_PATH
 }
-module.exports = nextConfig
+module.exports = phase => withTelemetry(nextConfig, phase, process.env)

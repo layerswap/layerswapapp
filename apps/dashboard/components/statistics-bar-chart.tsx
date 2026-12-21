@@ -79,9 +79,9 @@ export default function StatisticsChartView({
                 </CardHeader>
                 <CardContent>
                     {isDataLoading ? (
-                        <Skeleton className="h-96 rounded-lg" />
+                        <Skeleton className="h-72 rounded-lg sm:h-96" />
                     ) : (
-                        statistics && (
+                        statistics ? (
                             <ChartContainer
                                 config={countConfig}
                                 className="aspect-auto h-72 w-full sm:h-96"
@@ -115,7 +115,7 @@ export default function StatisticsChartView({
                                     <Bar dataKey="Count" fill="var(--color-Count)" radius={4} />
                                 </BarChart>
                             </ChartContainer>
-                        )
+                        ) : <div className="h-72 sm:h-96" />
                     )}
                 </CardContent>
             </Card>
@@ -137,7 +137,7 @@ export default function StatisticsChartView({
                     {isDataLoading ? (
                         <Skeleton className="h-96 rounded-lg" />
                     ) : (
-                        statistics && (
+                        statistics ? (
                             <ChartContainer
                                 config={volumeConfig}
                                 className="aspect-auto h-96 w-full"
@@ -171,7 +171,7 @@ export default function StatisticsChartView({
                                     <Bar dataKey="Volume" fill="var(--color-Volume)" radius={4} />
                                 </BarChart>
                             </ChartContainer>
-                        )
+                        ) : <div className="h-96" />
                     )}
                 </CardContent>
             </Card>

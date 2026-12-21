@@ -1,12 +1,10 @@
-import Integration from "@/components/integration";
 import ColorsSchema from "@/components/integration/ColorsSchema";
-import LayerSwapApiClient from "@/lib/layerswapApiClient";
 import { THEME_COLORS } from "@/models/Theme";
 import { InferGetServerSidePropsType } from "next";
 import Head from "next/head";
 import { useRouter } from "next/router";
 
-export default function IntegrationPage({ settings, themeColors }: InferGetServerSidePropsType<typeof getServerSideProps>) {
+export default function IntegrationPage({ themeColors }: InferGetServerSidePropsType<typeof getServerSideProps>) {
     const router = useRouter();
     const basePath = router?.basePath ?? ""
 
@@ -44,7 +42,6 @@ export default function IntegrationPage({ settings, themeColors }: InferGetServe
                 <div className="invisible imxMarketplace ea7df14a1597407f9f755f05e25bab42"></div>
                 <main className="styled-scroll">
                     <div className="min-h-screen overflow-hidden relative font-robo">
-                        {/* <Integration settings={settings} /> */}
                     </div>
                 </main>
                 <ColorsSchema theme={themeColors} />
@@ -61,26 +58,11 @@ export async function getServerSideProps(context: any) {
         's-maxage=60, stale-while-revalidate'
     );
 
-    const apiClient = new LayerSwapApiClient()
-    const { data: networkData } = await apiClient.GetLSNetworksAsync()
-    const { data: exchangeData } = await apiClient.GetSourceExchangesAsync()
-
-    const { data: sourceRoutes } = await apiClient.GetRoutesAsync('sources')
-    const { data: destinationRoutes } = await apiClient.GetRoutesAsync('destinations')
-
-    if (!networkData || !exchangeData) return
-
-    const settings = {
-        networks: networkData,
-        exchanges: exchangeData,
-        sourceRoutes: sourceRoutes,
-        destinationRoutes: destinationRoutes
-    }
     const themeName = context.query.theme as string
 
     const themeColors = THEME_COLORS[themeName || "gitbook"]
 
     return {
-        props: { settings, themeColors }
+        props: { themeColors }
     }
 }

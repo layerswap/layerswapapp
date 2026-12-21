@@ -19,6 +19,7 @@
     "@bigmi/client": "^0.10.7",
     "@bigmi/core": "^0.9.5",
     "@flags-sdk/vercel": "^1.6.2",
+    "@layerswap/telemetry": "workspace:*",
     "@layerswap/wallet-core": "workspace:^",
     "@layerswap/utils": "workspace:^",
     "@layerswap/wallet-evm": "workspace:^",

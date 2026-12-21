@@ -1,7 +1,14 @@
-import { decodeEventLog, isAddressEqual, keccak256, type Address, type PublicClient, type TransactionReceipt, type WalletClient } from "viem"
+import { createPublicClient, decodeEventLog, http, isAddressEqual, keccak256, type Address, type Chain, type HttpTransport, type PublicClient, type TransactionReceipt, type WalletClient } from "viem"
+import { base } from "viem/chains"
 import { BASE_CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULTATORY_RUNTIME_HASH, decimalsAbi, vaultatoryAbi } from "./contract"
 import { ClaimError } from "./errors"
-import { base } from "viem/chains"
+import { claimSettings } from "./settings"
+
+// Earnings can read tracked balances before Layerswap Connect has initialized a wallet.
+export const claimPublicClient = createPublicClient<HttpTransport, Chain>({
+    chain: base,
+    transport: http(claimSettings?.rpcUrl, { timeout: 15_000, retryCount: 1 }),
+})
 
 export async function verifyVault(client: PublicClient, vault: Address): Promise<true> {
     const [chainId, code, decimals] = await Promise.all([

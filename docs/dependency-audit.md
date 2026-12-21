@@ -2,6 +2,14 @@
 
 Original scope: the 24 projects in `pnpm-workspace.yaml`, plus all nine standalone examples. Each example retains its own package manager and lockfile; its results are reported separately below.
 
+## Merge validation — 2026-12-21
+
+Merged `origin/dev`'s shared telemetry package, dashboard wallet integration, and landing changes. The workspace now contains 27 projects. Manifest conflicts retain the patched Bigmi, Vercel flags, and Next.js versions while accepting the new workspace dependencies and removed landing animation dependencies. Telemetry's direct Next.js dependency uses the same patched 15.5.29 release. The regenerated lockfile adds no package versions, removes 11 unused versions, and preserves the existing security resolutions and Node 24.23.0 runtime.
+
+Current audits of both the pre-merge and merged lockfiles report 10 findings: 3 high, 6 moderate, and 1 low. Compared with December 15, the advisory database now reports five moderate semver findings under [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6). All affected versions were present before this merge. No new overrides or advisory suppressions were added.
+
+Frozen installation, package builds, strict widget lint, playground type checking, and production builds for bridge, dashboard, explorer, landing, and widget CDN pass. All 2,148 workspace tests and 92 bridge timeline tests pass; the optional Anvil test remains skipped. Three animation assertions failed when the timeline suite ran alongside production builds; all 92 tests passed when rerun after the builds finished. CDN bundles remain within budget at 603.4 KiB gzip. Landing retains one React Hook lint warning, and bridge retains the wallet SDK optional-dependency warnings.
+
 ## Merge validation — 2026-12-15
 
 Merged `origin/dev`'s dashboard and landing imports, Bitcoin explorer fallback, telemetry metadata, and Vercel configuration changes. The workspace now contains 26 projects. The regenerated lockfile preserves the existing security resolutions and Node 24.23.0 runtime.

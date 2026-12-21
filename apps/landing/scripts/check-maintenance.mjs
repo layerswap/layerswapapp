@@ -11,6 +11,7 @@ const routes = Array.from({ length: 12 }, (_, index) => ({
     name: `network_${index}`, display_name: `Network ${index}`, logo: '/favicon/favicon.svg', tokens: [token],
 }))
 let scenario = {}
+const requestedEndpoints = new Set()
 
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)))
 const close = server => new Promise(resolve => {
@@ -20,6 +21,7 @@ const close = server => new Promise(resolve => {
 
 const api = createServer((request, response) => {
     const endpoint = new URL(request.url, 'http://localhost').pathname.split('/').pop()
+    requestedEndpoints.add(endpoint)
     const override = scenario[endpoint]
     if (override === 'timeout') return
     response.statusCode = override?.status || 200
@@ -59,6 +61,7 @@ try {
 
     async function check(name, overrides, maintenance, path = '/') {
         scenario = overrides
+        requestedEndpoints.clear()
         const response = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(60_000) })
         const html = await response.text()
         assert.equal(response.status, maintenance ? 503 : 200, `${name}: HTTP status`)
@@ -67,13 +70,41 @@ try {
             assert.match(response.headers.get('cache-control'), /no-store/, `${name}: no cached outage`)
             assert.equal(response.headers.get('retry-after'), '60', `${name}: retry hint`)
             assert.ok(!html.includes('Send from'), `${name}: widget is not rendered`)
-        } else {
+        } else if (path === '/') {
             assert.ok(html.includes('Send from'), `${name}: widget rendered`)
         }
         console.log(`PASS: ${name}`)
+        return html
     }
 
-    await check('healthy API', {}, false)
+    for (const [path, action] of [['/', 'launch_app'], ['/deposit', 'chat_with_us']]) {
+        const html = await check(`healthy API on ${path}`, {}, false, path)
+        const hero = html.match(/<h1\b[\s\S]*?<\/a>/)?.[0]
+        assert.ok(hero?.includes(`data-telemetry-action="${action}"`), `${path}: heading and primary link in server HTML`)
+        assert.doesNotMatch(hero, /style="[^"]*opacity:\s*0(?:[;"\s])/i, `${path}: no inline opacity waiting for hydration`)
+    }
+    const previewTokens = Array.from({ length: 6 }, (_, index) => ({
+        ...token, symbol: `TOKEN_${index}`, decimals: index, price_in_usd: index * 10,
+    }))
+    const fullRoute = {
+        ...routes[0],
+        node_url: 'https://example.com/rpc',
+        tokens: previewTokens.map(item => ({ ...item, contract: 'unused', precision: 4 })),
+    }
+    const previewHtml = await check('homepage with full route metadata', {
+        sources: { body: { data: [fullRoute, routes[1]] } },
+        destinations: { body: { data: [routes[2], fullRoute] } },
+    }, false)
+    const nextData = previewHtml.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s)
+    assert.ok(nextData, 'homepage includes Next.js page data')
+    const previewRoute = { ...routes[0], tokens: previewTokens }
+    assert.deepEqual(JSON.parse(nextData[1]).props.pageProps.settings, {
+        networkCount: routes.length,
+        sourceRoutes: [previewRoute, routes[1]],
+        destinationRoutes: [routes[2], previewRoute],
+    }, 'keep every preview token in order and omit unused API fields')
+    assert.deepEqual(requestedEndpoints, new Set(['networks', 'sources', 'destinations']))
+    console.log('PASS: compact homepage settings without an exchange lookup')
     await check('HTTP maintenance response', { networks: { status: 503, body: { error: { code: 'MAINTENANCE' } } } }, true)
     await check('API error with data', { destinations: { body: { data: routes, error: { code: 'MAINTENANCE' } } } }, true)
     for (const endpoint of ['networks', 'sources', 'destinations']) {
@@ -97,7 +128,6 @@ try {
     await check('skip tokenless routes when usable routes remain', {
         sources: { body: { data: [{ ...routes[0], tokens: [] }, routes[1]] } },
     }, false)
-    await check('optional exchange endpoint unavailable', { source_exchanges: { status: 503 } }, false)
     await check('API timeout', { sources: 'timeout' }, true)
     await check('deposit page uses maintenance fallback', { destinations: { body: { data: [] } } }, true, '/deposit')
     await check('recovery after outage', {}, false)

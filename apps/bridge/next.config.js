@@ -1,10 +1,10 @@
-const { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } = require('next/constants');
+const { PHASE_DEVELOPMENT_SERVER } = require('next/constants');
 
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 });
 
-const { resolveTelemetryRelease, resolveTelemetryDeployment } = require('./lib/telemetry-release.cjs');
+const { withTelemetry } = require('./lib/telemetry-release.cjs');
 
 // Framing policy (Content-Security-Policy: frame-ancestors / X-Frame-Options) is
 // intentionally absent. The 2022 values were never served (the phase gate was dead
@@ -27,9 +27,6 @@ const REMOTE_PATTERNS = [
 ];
 
 const buildNextConfig = (phase, { defaultConfig = {} } = {}) => {
-  const productionBuild = phase === PHASE_PRODUCTION_BUILD || phase === PHASE_PRODUCTION_SERVER;
-  const telemetryRelease = resolveTelemetryRelease(process.env, productionBuild);
-  const telemetryDeployment = resolveTelemetryDeployment(process.env, productionBuild);
   /**
    * @type {import('next').NextConfig}
    */
@@ -43,13 +40,6 @@ const buildNextConfig = (phase, { defaultConfig = {} } = {}) => {
   const nextConfig = {
     // Preview deployments also use next build; VERCEL_ENV distinguishes them from production.
     pageExtensions: includeDevPages ? ['dev.mjs', ...pageExtensions] : pageExtensions,
-    env: {
-      NEXT_PUBLIC_AXIOM_TELEMETRY_ENABLED: String(Boolean(process.env.AXIOM_TOKEN && process.env.AXIOM_DATASET)),
-      NEXT_PUBLIC_TELEMETRY_RELEASE: telemetryRelease,
-      NEXT_PUBLIC_TELEMETRY_DEPLOYMENT: telemetryDeployment,
-      NEXT_PUBLIC_AXIOM_TELEMETRY_PATH: `${process.env.APP_BASE_PATH || ''}/api/axiom`,
-      NEXT_PUBLIC_LOCAL_TELEMETRY_PATH: `${process.env.APP_BASE_PATH || ''}/api/local-telemetry`,
-    },
     i18n: {
       locales: ["en"],
       defaultLocale: "en",
@@ -86,7 +76,7 @@ const buildNextConfig = (phase, { defaultConfig = {} } = {}) => {
       ];
     },
     skipTrailingSlashRedirect: true,
-    transpilePackages: ['@imtbl/auth', '@imtbl/wallet', '@imtbl/metrics', '@imtbl/generated-clients', '@fuels/connectors', '@fuels/react', "@radix-ui/react-dismissable-layer", "@solana/web3.js"]
+    transpilePackages: ['@layerswap/telemetry', '@imtbl/auth', '@imtbl/wallet', '@imtbl/metrics', '@imtbl/generated-clients', '@fuels/connectors', '@fuels/react', "@radix-ui/react-dismissable-layer", "@solana/web3.js"]
   }
   if (process.env.APP_BASE_PATH) {
     nextConfig.basePath = process.env.APP_BASE_PATH
@@ -94,7 +84,7 @@ const buildNextConfig = (phase, { defaultConfig = {} } = {}) => {
   // Route headers are recorded into the routes manifest by `next build` and loaded
   // from next.config.js by `next dev`; keep them phase-independent.
   nextConfig.headers = async () => [{ source: '/:path*', headers: securityHeaders }]
-  return withBundleAnalyzer(nextConfig)
+  return withBundleAnalyzer(withTelemetry(nextConfig, phase, process.env))
 }
 
 module.exports = buildNextConfig;

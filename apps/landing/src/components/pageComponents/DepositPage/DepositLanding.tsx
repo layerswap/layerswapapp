@@ -1,6 +1,6 @@
-import { motion } from 'framer-motion'
 import Link from 'next/link'
 import { Lock, Gauge, Boxes, Fingerprint, Palette, TrendingUp } from 'lucide-react'
+import useDepositReveal from '@/hooks/useDepositReveal'
 import LayerswapLogo from '../LayerswapLogo'
 import HeroMagentaGraphic from '../HeroMagentaGraphic'
 import DepositWidget from './DepositWidget'
@@ -23,15 +23,11 @@ const WIDGET_FRAME_HEIGHT = 700
 const SOURCE_CHIPS = ['Ethereum', 'Base', 'Arbitrum', 'Solana', 'Binance', 'Coinbase', 'Hyperliquid', 'Polymarket']
 const HIGHLIGHT_SOURCES = ['Hyperliquid', 'Polymarket']
 
-const fadeUp = (delay = 0) => ({
-    initial: { y: 14, opacity: 0 },
-    whileInView: { y: 0, opacity: 1, transition: { duration: 0.6, delay } },
-    viewport: { once: true, margin: '-80px' },
-})
-
 const DepositLanding = () => {
+    const mainRef = useDepositReveal()
+
     return (
-        <main className="relative isolate overflow-hidden">
+        <main ref={mainRef} className="relative isolate overflow-hidden">
             <Hero />
             <WhatItIs />
             <LiveDemo />
@@ -47,41 +43,25 @@ const Hero = () => (
     <section className="relative">
         <div className="mx-auto w-full max-w-6xl px-6 pt-16 pb-20 lg:px-8 lg:pt-24 lg:pb-28">
             <div className="grid items-center gap-14 lg:grid-cols-2 lg:gap-12">
-                <div className="text-center lg:text-left">
-                    <motion.h1
-                        initial={{ y: 12, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1, transition: { duration: 0.6, delay: 0.1 } }}
-                        className="text-4xl font-bold tracking-tight text-white sm:text-6xl"
-                    >
+                <div className="text-center lg:text-left [--rise-distance:12px]">
+                    <h1 className="hero-rise [--rise-delay:100ms] text-4xl font-bold tracking-tight text-white sm:text-6xl">
                         Let users deposit{' '}
                         <span className="text-primary">from anywhere</span>
-                    </motion.h1>
+                    </h1>
 
-                    <motion.p
-                        initial={{ y: 12, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1, transition: { duration: 0.6, delay: 0.2 } }}
-                        className="mx-auto mt-6 max-w-lg text-lg leading-8 text-secondary-text lg:mx-0"
-                    >
+                    <p className="hero-rise [--rise-delay:200ms] mx-auto mt-6 max-w-lg text-lg leading-8 text-secondary-text lg:mx-0">
                         One component. Users fund from any chain, exchange, or even their Hyperliquid and
                         Polymarket balances — one signature, no gas — straight to the address you set.
-                    </motion.p>
+                    </p>
 
-                    <motion.div
-                        initial={{ y: 12, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1, transition: { duration: 0.6, delay: 0.3 } }}
-                        className="mt-9 flex items-center justify-center gap-x-4 lg:justify-start"
-                    >
+                    <div className="hero-rise [--rise-delay:300ms] mt-9 flex items-center justify-center gap-x-4 lg:justify-start">
                         <IntegrationContactLinks className="justify-center lg:justify-start" />
-                    </motion.div>
+                    </div>
                 </div>
 
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1, transition: { duration: 0.6, delay: 0.2 } }}
-                    className="flex w-full justify-center lg:justify-end"
-                >
+                <div className="hero-rise [--rise-distance:0px] [--rise-delay:200ms] flex w-full justify-center lg:justify-end">
                     <HeroMagentaGraphic />
-                </motion.div>
+                </div>
             </div>
         </div>
     </section>
@@ -137,7 +117,7 @@ const FEATURES = [
 const WhatItIs = () => (
     <section className="border-t border-white/[0.06]">
         <div className="mx-auto max-w-6xl px-6 py-20 lg:px-8 lg:py-28">
-            <motion.div {...fadeUp()} className="max-w-2xl">
+            <div data-deposit-reveal className="max-w-2xl">
                 <p className="font-mono text-[11px] font-medium uppercase tracking-[0.25em] text-secondary-text">
                     What it is
                 </p>
@@ -149,11 +129,11 @@ const WhatItIs = () => (
                     already is, they fund from it in one signature. No gas to top up, no addresses to
                     paste, no wrong-network mistakes. It lands on the network and address you set.
                 </p>
-            </motion.div>
+            </div>
 
             <div className="mt-14 grid grid-cols-1 gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
                 {FEATURES.map((f, i) => (
-                    <motion.div key={f.n} {...fadeUp(0.05 * i)}>
+                    <div key={f.n} data-deposit-reveal style={{ transitionDelay: `${i * 50}ms` }}>
                         <div className="flex items-center gap-3">
                             <span className="font-mono text-xs text-secondary-text">{f.n}</span>
                             <span className="h-px flex-1 bg-white/10" />
@@ -166,7 +146,7 @@ const WhatItIs = () => (
                         </div>
                         <h3 className="mt-4 text-lg font-semibold text-white">{f.title}</h3>
                         <p className="mt-2 text-sm leading-6 text-secondary-text">{f.body}</p>
-                    </motion.div>
+                    </div>
                 ))}
             </div>
         </div>
@@ -180,7 +160,7 @@ const LiveDemo = () => (
         <div className="grid lg:grid-cols-2">
             {/* Left — the pitch, on the dark site background */}
             <div className="flex items-center justify-center px-6 py-16 sm:py-20 lg:px-12 lg:py-28 xl:px-16">
-                <motion.div {...fadeUp()} className="w-full max-w-xl">
+                <div data-deposit-reveal className="w-full max-w-xl">
                     <div className="flex items-center gap-2.5">
                         <span className="relative flex h-2 w-2">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/70" />
@@ -214,7 +194,7 @@ const LiveDemo = () => (
                         </Link>
                         .
                     </p>
-                </motion.div>
+                </div>
             </div>
 
             {/* Right — the live widget, on the magenta belt */}
@@ -222,15 +202,15 @@ const LiveDemo = () => (
                 className="relative flex min-w-0 items-center justify-center border-t border-white/10 bg-cover bg-center px-6 py-16 sm:py-20 lg:border-t-0 lg:border-l lg:px-12 lg:py-28 xl:px-16"
                 style={{ backgroundImage: "url('/images/secondary-bg.png')" }}
             >
-                <motion.div
-                    {...fadeUp(0.1)}
+                <div
+                    data-deposit-reveal
                     className="flex min-w-0 w-full max-w-[420px] items-center justify-center"
-                    style={{ height: WIDGET_FRAME_HEIGHT }}
+                    style={{ height: WIDGET_FRAME_HEIGHT, transitionDelay: '100ms' }}
                 >
                     <div className="min-w-0 w-full rounded-[28px] bg-secondary-900 p-2.5 shadow-2xl shadow-black/40">
                         <DepositWidget mode="inline" title="Deposit" />
                     </div>
-                </motion.div>
+                </div>
             </div>
         </div>
     </section>
@@ -242,7 +222,7 @@ const UnderTheHood = () => (
     <section>
         <div className="mx-auto max-w-6xl px-6 py-20 lg:px-8 lg:py-28">
             <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
-                <motion.div {...fadeUp()}>
+                <div data-deposit-reveal>
                     <p className="font-mono text-[11px] font-medium uppercase tracking-[0.25em] text-secondary-text">
                         Why us?
                     </p>
@@ -270,11 +250,11 @@ const UnderTheHood = () => (
                             </p>
                         </div>
                     </div>
-                </motion.div>
+                </div>
 
-                <motion.div {...fadeUp(0.1)} className="mx-auto w-full max-w-[460px]">
+                <div data-deposit-reveal style={{ transitionDelay: '100ms' }} className="mx-auto w-full max-w-[460px]">
                     <OrchestrationDiagram />
-                </motion.div>
+                </div>
             </div>
         </div>
     </section>
@@ -384,7 +364,7 @@ const OrchestrationDiagram = () => (
 const CallToAction = () => (
     <section className="border-t border-white/[0.06]">
         <div className="mx-auto max-w-6xl px-6 py-20 lg:px-8 lg:py-28">
-            <motion.div {...fadeUp()} className="max-w-2xl">
+            <div data-deposit-reveal className="max-w-2xl">
                 <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
                     Ready to get started?
                 </h2>
@@ -395,7 +375,7 @@ const CallToAction = () => (
                 <div className="mt-9 flex items-center gap-x-5">
                     <IntegrationContactLinks />
                 </div>
-            </motion.div>
+            </div>
         </div>
     </section>
 )

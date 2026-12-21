@@ -7,9 +7,13 @@ Use the workspace's Node.js 24 and pnpm 10.20.0. From the repository root:
 
 ```sh
 pnpm install
+pnpm --filter @layerswap/dashboard^... build
 cp apps/dashboard/.env.example apps/dashboard/.env.local
 pnpm --filter @layerswap/dashboard dev --port 3001
 ```
+
+Build the dashboard’s workspace dependencies once per clone and again when the
+shared telemetry, wallet or UI packages change.
 
 The example environment serves the app at `http://localhost:3001/dashboard`.
 Use `apps/dashboard/.env` or `.env.local` for local configuration. Without
@@ -130,7 +134,8 @@ problem, a fresh customer join in the pending group triggers another attempt.
 `/claim` is accessible without a dashboard login. It reads the connected wallet's
 Vaultatory allocation on Base and sends `unlockAll(USDC, connectedWallet)` from
 that wallet. Organization membership and the flag admitting new integrator fees
-do not affect claims. Wallet libraries load only on the claim route.
+do not affect claims. The claim and earnings routes use Layerswap Connect with
+the same Base wallet configuration. Other routes do not load the wallet libraries.
 
 Configure these **public, build-time** variables before building:
 
@@ -138,10 +143,11 @@ Configure these **public, build-time** variables before building:
 | --- | --- |
 | `NEXT_PUBLIC_VAULTATORY_ADDRESS` | The vault registered on Base for this deployment. Copy the actual registration; do not use a predicted CREATE2 address. |
 | `NEXT_PUBLIC_BASE_RPC_URL` | A browser-accessible HTTPS Base RPC endpoint. Use origin restrictions and quotas for any public provider key. Local HTTP is accepted for loopback testing. |
-| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | A WalletConnect project with the deployed dashboard origin allowed. |
+| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Optional. Overrides Layerswap’s default WalletConnect project for mobile and QR connections. Allow the deployed dashboard origin in the selected project. |
 
-All three are required. Missing or invalid configuration shows an unavailable
-page. Reads also verify RPC chain ID 8453, the approved Vaultatory runtime hash,
+Claims require the vault address and RPC URL. Layerswap Connect manages wallet
+discovery and reconnection. Public reads use the configured Base RPC even before
+a wallet connects. Reads also verify RPC chain ID 8453, the approved Vaultatory runtime hash,
 and canonical Base USDC's six decimals. Verification failures prevent claims.
 Different environments can use different registered vaults on Base; this page
 does not follow the dashboard's mainnet/testnet statistics selector.
@@ -178,3 +184,15 @@ Configure `NEXT_PUBLIC_DASHBOARD_API` with the API origin and `NEXT_PUBLIC_APP_B
 The server validates OAuth state and PKCE and stores dashboard sessions in a host-only HttpOnly cookie scoped to the base path, so other apps on the same host never receive it. A sign-in in progress is held in `__Host-` cookies at the root path for up to 10 minutes, so subdomains can't plant them. Browser API calls pass through `/api/backend/organizations`; writes require an exact same-origin Origin header. Sessions expire after eight hours and logout revokes them in the backend; an expired session returns the user to the page they were on after signing in again. First GitHub links and non-Google-hosted mailboxes require email verification; returning linked accounts use their stable provider IDs. Users and organization memberships remain in the existing databases.
 
 The backend repository's `docs/dashboard-authentication.md` covers secrets, retained user/notification services, staging checks and coordinated rollout/rollback. Before release, run the dashboard checks above and the live provider/email staging checks in that document.
+
+## Axiom telemetry
+
+Browser telemetry uses the private `@layerswap/telemetry` workspace package.
+Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
+`AXIOM_DATASET` in this app's deployment environment before starting or building.
+`AXIOM_EDGE` optionally selects the US or EU endpoint. See the
+[shared telemetry setup](../../packages/telemetry/README.md).
+
+The production dataset is `layerswap-dashboard-prod`. This app records browser errors, Web Vitals, page
+views, active time, API requests with their outcome and duration, sign-in, support
+chat and fee claims. It never records emails, sign-in codes, API keys or webhook URLs.

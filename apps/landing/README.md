@@ -22,11 +22,10 @@ Copy the existing deployment values when moving hosting to this workspace.
 
 Dependencies use the root catalog, install settings, and `pnpm-lock.yaml`.
 The host keeps the shared React 19 catalog. Non-catalog application dependencies
-are pinned to the standalone landing lockfile versions except Framer Motion,
-Radix Select, and Next.js. Next.js and its ESLint configuration use the patched
+are pinned to the standalone landing lockfile versions except Radix Select
+and Next.js. Next.js and its ESLint configuration use the patched
 15.5.29 release shared by the workspace's Next 15 apps.
-Framer Motion 12.34.5 matches the shared UI kit and widget core and
-supports React 19 directly. Radix Select uses the existing workspace version
+Landing animations use CSS. Radix Select uses the existing workspace version
 2.2.6: version 1.2.2 emits removed-ref API errors when opened with React 19.
 
 ESLint 8.57.1 satisfies the TypeScript-ESLint peer range used by Next's lint
@@ -72,3 +71,16 @@ remain the same.
 The unused business view, its exclusive components, and its persisted header
 switch have been removed. The personal homepage, deposit demo, and transfer
 guides remain separate routes.
+
+## Axiom telemetry
+
+Browser telemetry uses the private `@layerswap/telemetry` workspace package.
+Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
+`AXIOM_DATASET` in this app's deployment environment before starting or building.
+`AXIOM_EDGE` optionally selects the US or EU endpoint. See the
+[shared telemetry setup](../../packages/telemetry/README.md).
+
+The production dataset is `layerswap-landing-prod`. This app records browser errors,
+Web Vitals, page views, active time, clicks on the main links, widget loading, and the
+embedded widgets' own telemetry. It also reports widget
+errors, except wallet rejections and background balance, gas and API failures.

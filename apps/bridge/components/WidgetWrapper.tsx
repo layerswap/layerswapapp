@@ -14,7 +14,7 @@ import { getDefaultProviders } from "@layerswap/wallets";
 import { QueryParams } from "../helpers/querryHelper"
 import { logError } from "./utils/logError"
 import { captureEvent } from "../lib/telemetry"
-import { shouldCaptureWidgetTelemetry } from "../lib/telemetry-policy"
+import { shouldCaptureWidgetTelemetry } from '@layerswap/telemetry/widget-events'
 import { useSwapLifecycleTelemetry } from "../hooks/useSwapLifecycleTelemetry"
 import TelemetryWalletContext from './TelemetryWalletContext'
 import {

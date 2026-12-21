@@ -6,12 +6,11 @@ export function usePendingFees(addresses: string[]) {
     const key = recipients.length ? ["/integrator-fees/pending", recipients] : null
     return useSWR(key, async () => {
         const amounts = await apiClient.GetPendingFeesAsync(recipients)
-        const balances: Record<string, bigint> = {}
+        const balances: Record<string, bigint | null> = {}
         for (const address of recipients) {
             const units = amounts?.[address]
-            if (typeof units !== "string" || !/^\d+$/.test(units)) throw new Error("Invalid pending balance")
-            balances[address] = BigInt(units)
+            balances[address] = typeof units === "string" && /^\d+$/.test(units) ? BigInt(units) : null
         }
         return balances
-    }, { refreshInterval: 60_000 })
+    }, { refreshInterval: 60_000, keepPreviousData: true })
 }
