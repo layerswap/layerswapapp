@@ -6,7 +6,6 @@ import { getKey, useBalanceStore } from "../../stores/balanceStore"
 
 type GasOptions = {
     enabled?: boolean
-    keepPreviousData?: boolean
     transaction?: Pick<GasProps, 'recipientAddress' | 'callData'>
     /** Self-paid signatures and batches need a gas check without a single transfer amount. */
     estimateWithoutAmount?: boolean
@@ -18,7 +17,7 @@ const useSWRGas = (
     token?: Token | null,
     amount?: bigint | null,
     wallet?: Wallet,
-    { enabled = true, keepPreviousData = false, transaction, estimateWithoutAmount = false }: GasOptions = {},
+    { enabled = true, transaction, estimateWithoutAmount = false }: GasOptions = {},
 ): { gasData: GasWithToken | undefined, isGasLoading: boolean, gasError: any } => {
 
     const hasAmount = amount != null
@@ -42,7 +41,7 @@ const useSWRGas = (
     const { data: gasData, error: gasError, isLoading } = useSWR((enabled && network && token && address && canEstimate) ? gasKey : null, () => {
         if (!network || !token || !address || !canEstimate) return
         return resolverService.getGasResolver().getGas({ address, network, token, amount: estimationAmount, wallet, ...transaction })
-    }, { refreshInterval: enabled ? 60000 : 0, keepPreviousData: keepPreviousData || !enabled })
+    }, { refreshInterval: enabled ? 60000 : 0, keepPreviousData: !enabled })
 
     return {
         gasData,

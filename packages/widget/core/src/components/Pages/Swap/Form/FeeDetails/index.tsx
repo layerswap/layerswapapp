@@ -1,19 +1,12 @@
-import { baseUnitsToNumber, tryParseUnits } from '@layerswap/utils';
-import { useSelectedAccount } from '@/context/swapAccounts';
-import { isGaslessCapableRoute } from '@/helpers/gasless';
-import { resolveTokenUsdPrice } from '@/helpers/tokenHelper';
-import useWallet from '@/hooks/useWallet';
 import { QuoteReward, SwapQuote } from '@/lib/apiClients/layerSwapApiClient';
-import useSWRGas from '@/lib/gases/useSWRGas';
 import useSWRNftBalance from '@/lib/nft/useSWRNftBalance';
-import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
 import { Network } from '@layerswap/widget-types';
 import { FC, useState } from 'react';
 import { ManualQuoteView } from '../../Withdraw/Presentation/ManualQuoteView';
 import { QuoteDetailsSummary } from '../../Withdraw/Presentation/QuoteDetailsSummary';
 import type { ReviewGasEstimate } from '../../Withdraw/Withdraw';
 import { SwapFormValues } from '../SwapFormValues';
-import { DetailedEstimates } from './SwapQuote/DetailedEstimates';
+import { DetailedEstimates, useQuoteGas } from './SwapQuote/DetailedEstimates';
 
 export interface SwapValues extends Omit<SwapFormValues, 'from' | 'to'> {
     from?: Network;
@@ -90,44 +83,8 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
     destinationAddress,
     enabled = true,
 }) => {
-    const isCEX = !!values.fromExchange;
-    const sourceAccountNetwork = !isCEX ? values.from : undefined;
-    const selectedSourceAccount = useSelectedAccount(
-        'from',
-        sourceAccountNetwork?.name,
-    );
-    const { wallets } = useWallet(quote?.source_network, 'withdrawal');
-    const wallet = wallets.find((w) => w.id === selectedSourceAccount?.id);
-    const draftAmount = !values.gasEstimate && values.fromAsset
-        ? tryParseUnits(values.amount, values.fromAsset.decimals, 'exact')
-        : undefined;
-    const draftGas = useSWRGas(
-        selectedSourceAccount?.address,
-        values.from,
-        values.fromAsset,
-        draftAmount,
-        wallet,
-        { enabled: enabled && !values.gasEstimate, keepPreviousData: true },
-    );
-    const { gasData, isGasLoading } = values.gasEstimate ?? draftGas;
-    const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
-    const gasFeeInUsd =
-        gasData && gasTokenPriceInUsd ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd : null;
+    const { gasFeeInUsd, isGasLoading, isGasless } = useQuoteGas(values, quote, enabled);
     const averageCompletionTime = quote?.avg_completion_time;
-
-    const gaslessEnabled = useGaslessPreferenceStore((s) => s.gaslessEnabled);
-    const sourceIsSupported = !!wallet?.asSourceSupportedNetworks?.some(
-        (n) => n === values.from?.name,
-    );
-    const isGaslessCapable = isGaslessCapableRoute({
-        depositMethod: values.depositMethod,
-        supportsGaslessDeposit: values.fromAsset?.supports_gasless_deposit,
-        sourceTokenContract: values.fromAsset?.contract,
-        gaslessStandard: values.fromAsset?.gasless_standard,
-        sourceIsSupported,
-        sourceAddress: selectedSourceAccount?.address,
-    });
-    const isGasless = values.gasEstimate?.isGasless ?? (isGaslessCapable && gaslessEnabled);
 
     const shouldCheckNFT =
         reward?.campaign_type === 'for_nft_holders' &&
