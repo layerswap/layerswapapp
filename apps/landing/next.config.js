@@ -133,23 +133,18 @@ const nextConfig = {
       destination: '/transfer/solana',
     },
     {
-      // Except the network's own page.
-      source: '/transfer/:slug((?!sei-bridge$)(?:.*-)?sei(?:-.*)?)',
+      source: '/transfer/:slug((?:.*-)?sei(?:-.*)?)',
       destination: '/transfer/sei',
-    },
-    {
-      source: '/transfer/:slug((?:.*-)?dai(?:-.*)?)',
-      destination: '/transfer/dai',
-    },
-    {
-      // Except the network's own page.
-      source: '/transfer/:slug((?!starknet$)(?:.*-)?(?:starknet|usdc)(?:-.*)?)',
-      destination: '/transfer/starknet_usdc',
     },
   ],
   redirects: async () => [
     ...partnerRedirects,
     ...blog_redirects,
+    {
+      source: '/transfer/:slug((?:.*-)?dai(?:-.*)?|starknet_usdc|(?!starknet$)(?:.*-)?(?:starknet|usdc)(?:-.*)?)',
+      destination: '/networks',
+      permanent: true
+    },
     {
       source: '/bridge/starknet',
       destination: '/transfer/starknet',

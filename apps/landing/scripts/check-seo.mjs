@@ -8,7 +8,7 @@ const networks = [
     { slug: 'starknet', name: 'Starknet' },
     { slug: 'fuel', name: 'Fuel' },
 ]
-const guideSlugs = ['starknet', 'fuel', 'solana', 'ton', 'sei', 'dai', 'starknet_usdc']
+const guideSlugs = ['starknet', 'fuel', 'solana', 'ton', 'sei']
 
 async function get(path) {
     return fetch(new URL(path, base), { redirect: 'manual', signal: AbortSignal.timeout(60_000) })

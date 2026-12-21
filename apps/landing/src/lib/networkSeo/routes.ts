@@ -61,17 +61,17 @@ export function buildRouteGroup(
         const tokens = match.tokens.filter(token => active.has(token.symbol) && peerTokens.has(token.symbol))
             .sort((a, b) => byRank(a, b) || a.symbol.localeCompare(b.symbol, 'en'))
         if (!tokens.length) continue
-        const same = (token: Token) => {
+        const localToken = (token: Token) => {
             const { symbol } = localTokens.find(local => local.symbol === token.symbol)
                 || localTokens.find(local => token.group && local.group === token.group) || {}
             return network.tokens.find(local => local.symbol === symbol)
         }
-        const token = tokens.find(token => directTokens.get(match.name)?.has(token.symbol) && same(token))
+        const token = tokens.find(token => directTokens.get(match.name)?.has(token.symbol) && localToken(token))
         if (!token || routes.length === 6) {
             others.push(peer)
             continue
         }
-        const local = endpoint(network, same(token))
+        const local = endpoint(network, localToken(token))
         const remote = endpoint(peer, peerTokens.get(token.symbol))
         routes.push({
             ...(incoming ? { from: remote, to: local } : { from: local, to: remote }),

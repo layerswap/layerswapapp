@@ -2,10 +2,8 @@ import { useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { NetworkPage } from '@/lib/networkSeo/catalogue'
 import AppSearch from './AppSearch'
-import { TokenRow } from './appUi'
+import { TokenRow } from './AppIllustrations'
 import { LogoStack } from './NetworkIcon'
-
-export const moreButton = 'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-secondary-text transition-colors hover:text-primary-text'
 
 const firstShown = 8
 const moreShown = 32
@@ -19,7 +17,7 @@ export default function NetworkTokens({ name, logo, tokens }: { name: string; lo
     const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const matches = bridgeable.filter(token => terms.every(term => `${token.symbol} ${token.label}`.toLowerCase().includes(term)))
     const visible = new Set(matches.slice(0, shown).map(token => token.symbol))
-    const left = matches.slice(shown)
+    const hiddenTokens = matches.slice(shown)
     const searchable = bridgeable.length > 8
     function showLess() {
         setShown(firstShown)
@@ -48,13 +46,13 @@ export default function NetworkTokens({ name, logo, tokens }: { name: string; lo
                     </li>)}
                 </ul>
                 {matches.length ? null : <p className="text-secondary-text mt-12">No tokens found. Try another token name.</p>}
-                {left.length || shown > firstShown ? <div className="mt-8 flex justify-center gap-6 max-sm:-mx-2 max-sm:flex-wrap max-sm:gap-0">
-                    {left.length ? <button type="button" onClick={() => setShown(shown + moreShown)} aria-controls="network-tokens-list" className={moreButton}>
-                        <LogoStack items={left.slice(0, 2).map(token => ({ name: token.symbol, logo: token.logo }))} total={left.length} />
-                        <span className="sr-only">{left.length}</span>
+                {hiddenTokens.length || shown > firstShown ? <div className="mt-8 flex justify-center gap-6 max-sm:-mx-2 max-sm:flex-wrap max-sm:gap-0">
+                    {hiddenTokens.length ? <button type="button" onClick={() => setShown(shown + moreShown)} aria-controls="network-tokens-list" className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-secondary-text transition-colors hover:text-primary-text">
+                        <LogoStack items={hiddenTokens.slice(0, 2).map(token => ({ name: token.symbol, logo: token.logo }))} total={hiddenTokens.length} />
+                        <span className="sr-only">{hiddenTokens.length}</span>
                         more tokens <ChevronDown className="size-4" aria-hidden="true" />
                     </button> : null}
-                    {shown > firstShown ? <button type="button" onClick={showLess} aria-controls="network-tokens-list" className={moreButton}>
+                    {shown > firstShown ? <button type="button" onClick={showLess} aria-controls="network-tokens-list" className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-secondary-text transition-colors hover:text-primary-text">
                         Show less <ChevronDown className="size-4 rotate-180" aria-hidden="true" />
                     </button> : null}
                 </div> : null}

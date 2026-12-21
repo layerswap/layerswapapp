@@ -8,26 +8,22 @@ import type { BridgeRoute, NetworkRoutes as Routes } from '@/lib/networkSeo/rout
 import NetworkRoutes from './NetworkRoutes'
 import NetworkTokens from './NetworkTokens'
 import NetworkIcon from './NetworkIcon'
-import { AppHeader, AppShell, SwapForm, TokenRow, TransferHistory, networkRow, type Endpoint, type Transfer } from './appUi'
-
-const textLink = 'text-primary-logoColor hover:text-primary-100 font-medium'
+import { AppHeader, AppShell, SwapForm, TokenRow, TransferHistory, type Endpoint, type Transfer } from './AppIllustrations'
 
 function Resources({ resources, className = '' }: { resources: NetworkPageContent['resources']; className?: string }) {
     return <ul className={`space-y-2 ${className}`}>{resources.map(resource => <li key={resource.href}>
-        <Link className={`${textLink} inline-flex items-center gap-1`} href={resource.href}>{resource.label}<ArrowUpRight className="size-4" aria-hidden="true" /></Link>
+        <Link className="text-primary-logoColor hover:text-primary-100 font-medium inline-flex items-center gap-1" href={resource.href}>{resource.label}<ArrowUpRight className="size-4" aria-hidden="true" /></Link>
     </li>)}</ul>
 }
 
-const stepCard = 'h-[316px]'
-
 function PickerIllustration({ name, logo, tokens }: { name: string; logo: string | null; tokens: NetworkPage['tokens'] }) {
-    return <AppShell frameClassName={stepCard} className="space-y-2">
+    return <AppShell className="space-y-2">
         <div className="flex h-10 items-center gap-2 rounded-lg bg-secondary-500 px-2 text-primary-text-placeholder">
             <Search className="size-4 shrink-0" /><span className="truncate">Search by token and network</span>
         </div>
         <div className="pl-1 pt-1 text-base leading-5 text-primary-text-muted">All Networks</div>
-        <div className={networkRow}>
-            <NetworkIcon name={name} logo={logo} size={36} />
+        <div className="relative flex items-center gap-2 overflow-hidden rounded-[14px] bg-secondary-500 py-2 pl-2 pr-7">
+            <NetworkIcon name={name} logo={logo} size={36} className="rounded-md" />
             <span className="truncate text-base">{name}</span>
             <ChevronDown className="absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-secondary-text" />
         </div>
@@ -39,7 +35,7 @@ function PickerIllustration({ name, logo, tokens }: { name: string; logo: string
 
 function ReviewIllustration({ from, to }: { from: Endpoint | null; to: Endpoint | null }) {
     if (!from && !to) return null
-    return <AppShell frameClassName={stepCard} className="space-y-2">
+    return <AppShell className="space-y-2">
         <AppHeader />
         <SwapForm from={from} to={to} />
     </AppShell>
@@ -47,12 +43,10 @@ function ReviewIllustration({ from, to }: { from: Endpoint | null; to: Endpoint 
 
 function HistoryIllustration({ transfers }: { transfers: Transfer[] }) {
     if (!transfers.length) return null
-    return <AppShell frameClassName={stepCard}>
+    return <AppShell>
         <TransferHistory transfers={transfers} />
     </AppShell>
 }
-
-const sectionScroll = 'scroll-mt-14'
 
 export default function NetworkTransfer({ network, content, routes, onSelectRoute, onMoreRoutes, widget }: {
     network: NetworkPage; content: NetworkPageContent; routes: Routes
@@ -95,7 +89,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 </Link>
                 <div className="grid items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,488px)] lg:gap-24">
                     <div className="max-w-xl max-lg:mx-auto max-lg:text-center">
-                        <div className="mb-6 flex h-12 max-lg:justify-center"><NetworkIcon name={name} logo={network.logo} size={48} priority /></div>
+                        <div className="mb-6 flex h-12 max-lg:justify-center"><NetworkIcon name={name} logo={network.logo} size={48} className="rounded-lg" priority /></div>
                         <h1 id="network-heading" className="text-balance text-4xl font-semibold md:text-6xl">{available ? `Bridge ${direction} ${name}` : `${name} bridge`}</h1>
                         <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{available
                             ? 'Pick a route and check the fees before you send.'
@@ -117,7 +111,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 </div>
             </div>
         </section>
-        <section id="how-to-bridge" className={sectionScroll} aria-labelledby="steps-heading">
+        <section id="how-to-bridge" className="scroll-mt-14" aria-labelledby="steps-heading">
             <div className="@container mx-auto w-full max-w-7xl px-5 md:px-10 pb-16 pt-20 md:pb-24 md:pt-32">
                 <div className="@max-4xl:max-w-sm mx-auto">
                     <h2 id="steps-heading" className="text-primary-text mx-auto mb-16 max-w-xl text-balance text-center text-4xl font-semibold tracking-tight">How to bridge {direction} {name}</h2>
@@ -161,19 +155,19 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 </div>
             </div>
         </section> : null}
-        <section id="faqs" className={`border-secondary-300 border-b pb-16 md:pb-32 ${sectionScroll}`} aria-labelledby="faq-heading">
+        <section id="faqs" className="scroll-mt-14 border-secondary-300 border-b pb-16 md:pb-32" aria-labelledby="faq-heading">
             <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
                 <div className="grid gap-8 md:grid-cols-5 md:gap-12 lg:gap-24">
                     <div className="max-w-lg md:col-span-2">
                         <h2 id="faq-heading" className="text-primary-text text-4xl font-semibold">Frequently asked questions</h2>
                         <p className="text-secondary-text mt-4 text-balance text-lg">Frequently asked questions about bridging {direction} {name}.</p>
-                        <p className="text-secondary-text mt-6">Can’t find your answer? Visit the <Link className={textLink} href="/help">Help Center</Link>.</p>
+                        <p className="text-secondary-text mt-6">Can’t find your answer? Visit the <Link className="text-primary-logoColor hover:text-primary-100 font-medium" href="/help">Help Center</Link>.</p>
                     </div>
                     <div className="md:col-span-3">
                         <Accordion type="single" collapsible>
                             {content.faqs.map((faq, index) => <AccordionItem key={faq.question} value={`faq-${index}`}
                                 className="my-0 rounded-none border-none bg-transparent px-0">
-                                <AccordionTrigger className="items-start gap-4 text-base hover:no-underline [&>svg]:shrink-0 [&>svg]:translate-y-0.5 [&>svg]:text-secondary-text">{faq.question}</AccordionTrigger>
+                                <AccordionTrigger className="items-start gap-4 text-base hover:no-underline" iconClassName="shrink-0 translate-y-0.5 text-secondary-text">{faq.question}</AccordionTrigger>
                                 <AccordionContent forceMount className="text-base data-[state=closed]:hidden"><p className="pr-8">{faq.answer}</p></AccordionContent>
                             </AccordionItem>)}
                         </Accordion>
@@ -185,7 +179,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
             <div className="relative mx-auto w-full max-w-7xl px-5 md:px-10">
                 <div className="relative overflow-hidden px-0 py-16 md:px-32 md:py-24">
                     <div className="relative text-center">
-                        <NetworkIcon name={name} logo={network.logo} size={48} className="mb-6" />
+                        <NetworkIcon name={name} logo={network.logo} size={48} className="mb-6 rounded-lg" />
                         <h2 id="closing-heading" className="text-balance text-4xl font-semibold tracking-tight md:text-5xl">{available ? `Bridge ${direction} ${name}` : 'Explore another network'}</h2>
                         <p className="text-secondary-text mb-6 mt-4 text-balance">{available ? 'Choose your tokens, review the fees, and start your transfer.' : `Transfers involving ${name} are currently unavailable.`}</p>
                         <a className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl bg-primary-500 px-3 py-2 text-base font-medium text-primary-buttonTextColor transition-[filter] duration-200 hover:brightness-125" href={available ? '#transfer-widget' : '/networks'}>

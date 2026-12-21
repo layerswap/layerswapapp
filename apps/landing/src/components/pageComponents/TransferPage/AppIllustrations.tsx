@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Menu, Wallet, X } from 'lucide-react'
-import NetworkIcon, { NetworkBadgeLogo, TokenIcon } from './NetworkIcon'
+import NetworkIcon from './NetworkIcon'
 
 export type Endpoint = { name: string; logo: string | null; symbol: string; tokenLogo: string | null }
 
-export function AppShell({ className = '', frameClassName = '', children }: { className?: string; frameClassName?: string; children: ReactNode }) {
-    return <div className={`rounded-[25px] bg-linear-to-t from-secondary-800 to-secondary-300 p-px ${frameClassName}`}>
+export function AppShell({ className = '', children }: { className?: string; children: ReactNode }) {
+    return <div className="h-[316px] rounded-[25px] bg-linear-to-t from-secondary-800 to-secondary-300 p-px">
         <div className={`h-full overflow-hidden rounded-3xl bg-secondary-700 p-4 ${className}`}>{children}</div>
     </div>
 }
@@ -22,9 +22,9 @@ export function AppHeader() {
 function RouteDisplay({ endpoint }: { endpoint: Endpoint }) {
     return <>
         <span className="relative inline-flex size-7 shrink-0 items-center">
-            <TokenIcon name={endpoint.symbol} logo={endpoint.tokenLogo} size={24} />
+            <NetworkIcon name={endpoint.symbol} logo={endpoint.tokenLogo} size={24} className="rounded-full" />
             <span className="absolute left-[13px] top-3.5 flex size-4 overflow-hidden rounded border border-secondary-500 bg-secondary-400">
-                <NetworkBadgeLogo name={endpoint.name} logo={endpoint.logo} size={14} />
+                <NetworkIcon name={endpoint.name} logo={endpoint.logo} size={14} />
             </span>
         </span>
         <span className="ml-2 flex min-w-0 grow flex-col overflow-hidden text-primary-text">
@@ -88,9 +88,9 @@ function HistorySide({ endpoint, className = '' }: { endpoint: Endpoint | null; 
     </div>
     return <div className={`flex min-w-0 items-center gap-2 p-3 ${className}`}>
         <span className="relative size-8 shrink-0">
-            <TokenIcon name={endpoint.symbol} logo={endpoint.tokenLogo} size={30} />
+            <NetworkIcon name={endpoint.symbol} logo={endpoint.tokenLogo} size={30} className="rounded-full" />
             <span className="absolute -bottom-0.5 -right-1 flex size-[18px] overflow-hidden rounded-md border border-secondary-500 bg-secondary-400">
-                <NetworkBadgeLogo name={endpoint.name} logo={endpoint.logo} size={16} />
+                <NetworkIcon name={endpoint.name} logo={endpoint.logo} size={16} />
             </span>
         </span>
         <span className="flex min-w-0 flex-col space-y-0.5">
@@ -124,15 +124,13 @@ export function TransferHistory({ transfers }: { transfers: Transfer[] }) {
 
 export function TokenRow({ symbol, tokenLogo, name, logo }: Endpoint) {
     return <div className="relative flex items-center justify-between gap-2 overflow-hidden py-1.5 pl-2 pr-3">
-        <TokenIcon name={symbol} logo={tokenLogo} size={36} />
+        <NetworkIcon name={symbol} logo={tokenLogo} size={36} className="rounded-full" />
         <div className="flex w-full min-w-0 flex-col gap-1 pb-0.5">
             <span className="text-base font-medium leading-5">{symbol}</span>
             <span className="flex min-w-0 items-center gap-1 pr-2">
-                <NetworkIcon name={name} logo={logo} size={16} />
+                <NetworkIcon name={name} logo={logo} size={16} className="rounded" />
                 <span className="truncate whitespace-nowrap text-xs text-secondary-text">{name}</span>
             </span>
         </div>
     </div>
 }
-
-export const networkRow = 'relative flex items-center gap-2 overflow-hidden rounded-[14px] bg-secondary-500 py-2 pl-2 pr-7'

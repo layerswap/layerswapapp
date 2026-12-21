@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import type { GetStaticProps, InferGetStaticPropsType } from 'next'
-import Footer from '@/components/pageComponents/Footer'
 import TransferLayout from '@/components/pageComponents/TransferPage/TransferLayout'
 import NetworkIcon from '@/components/pageComponents/TransferPage/NetworkIcon'
 import AppSearch from '@/components/pageComponents/TransferPage/AppSearch'
@@ -36,7 +35,7 @@ export const getStaticProps: GetStaticProps<{ networks: NetworkLink[] }> = async
 function NetworkCard({ network }: { network: NetworkLink }) {
     const more = network.tokenCount - network.tokenPreview.length
     return <li className="bg-secondary-500 ring-secondary-300 shadow-black/6.5 hover:bg-secondary-400 relative cursor-pointer rounded-[14px] transition-colors duration-200 p-6 shadow ring max-sm:flex max-sm:items-center max-sm:gap-3 max-sm:p-3">
-        <NetworkIcon name={network.name} logo={network.logo} size={32} />
+        <NetworkIcon name={network.name} logo={network.logo} size={32} className="rounded-md" />
         <div className="space-y-2 pt-6 max-sm:min-w-0 max-sm:space-y-0 max-sm:pt-0">
             <h2 className="text-base font-medium">
                 <Link href={`/transfer/${network.slug}`} prefetch={false} className="before:absolute before:inset-0">{network.name} bridge</Link>
@@ -58,7 +57,7 @@ export default function Networks({ networks }: InferGetStaticPropsType<typeof ge
     })
 
     return (
-        <TransferLayout canonicalUrl="https://layerswap.io/networks" contentClassName="flex-1" footer={<Footer />} metadata={{
+        <TransferLayout canonicalUrl="https://layerswap.io/networks" metadata={{
             title: 'Supported Bridge Networks | Layerswap',
             description: 'Explore Layerswap bridge networks, supported tokens, and transfer guides. Choose a network to check availability and start your transfer.',
         }}>

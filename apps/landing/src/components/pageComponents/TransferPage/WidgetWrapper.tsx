@@ -7,17 +7,16 @@ import RemoteWidget from '../RemoteWidget'
 
 type WidgetWrapperProps = {
     initialValues: WidgetConfig['initialValues']
-    className?: string
 }
 
-export const WidgetWrapper = ({ initialValues, className = 'sm:w-[600px]' }: WidgetWrapperProps) => {
+export const WidgetWrapper = ({ initialValues }: WidgetWrapperProps) => {
     const options = useMemo(() => ({
         config: { ...widgetConfig, initialValues },
         walletDefaults,
     }), [initialValues])
 
     return (
-        <div className={className}>
+        <div className="w-full">
             <RemoteWidget kind="swap" options={options} />
         </div>
     )

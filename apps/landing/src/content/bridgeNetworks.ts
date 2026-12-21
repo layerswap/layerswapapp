@@ -72,8 +72,6 @@ export const bridgeNetworks: BridgeNetwork[] = [
         ],
         resources: [
             { label: 'Starknet bridges directory', href: 'https://www.starknet.io/bridges-and-onramps/' },
-            { label: 'Swap USDC.e to USDC on Starknet', href: '/transfer/starknet_usdc' },
-            { label: 'Migrate old DAI on Starknet', href: '/transfer/dai' },
         ],
     },
     {

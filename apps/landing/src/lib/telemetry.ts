@@ -5,7 +5,6 @@ import type { ErrorEventType, WidgetTelemetryEvent } from '@layerswap/widget-typ
 
 const publicRoutes = new Set([
     '/', '/404', '/deposit', '/help', '/imtblRedirect', '/networks',
-    '/transfer/dai', '/transfer/sei', '/transfer/starknet_usdc',
 ])
 
 export const telemetry = createTelemetry({

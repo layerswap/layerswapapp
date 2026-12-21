@@ -9,9 +9,6 @@ export const getServerSideProps: GetServerSideProps = async ({ res }) => {
         '/networks',
         ...(networks ?? []).filter(network => network.canSend || network.canReceive).map(network => `/transfer/${network.slug}`),
         '/help',
-        '/transfer/sei',
-        '/transfer/dai',
-        '/transfer/starknet_usdc',
     ]
     const urls = paths.map((path) => `<url><loc>https://layerswap.io${path}</loc></url>`).join('')
     res.setHeader('Content-Type', 'application/xml; charset=utf-8')

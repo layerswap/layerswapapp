@@ -2,8 +2,7 @@ import { useState } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { ArrowUp, ChevronRight } from 'lucide-react'
 import { routeKey, type BridgeRoute, type NetworkRoutes as Routes } from '@/lib/networkSeo/routes'
-import NetworkIcon, { LogoStack, TokenIcon } from './NetworkIcon'
-import { moreButton } from './NetworkTokens'
+import NetworkIcon, { LogoStack } from './NetworkIcon'
 import useLogoColor from './useLogoColor'
 
 function RouteCard({ route, peer, onSelect }: { route: BridgeRoute; peer: BridgeRoute['from']; onSelect: () => void }) {
@@ -15,10 +14,10 @@ function RouteCard({ route, peer, onSelect }: { route: BridgeRoute; peer: Bridge
         : endpoint.name
     return <li className="ring-primary-text/6.5 bg-secondary-500 group relative row-span-3 grid grid-rows-subgrid gap-8 rounded-[14px] p-6 shadow ring-1 max-sm:nth-[n+4]:hidden lg:p-8">
         <div className="flex items-center justify-between gap-4">
-            <NetworkIcon name={peer.name} logo={peer.logo} size={48} className="bg-secondary-700" />
+            <NetworkIcon name={peer.name} logo={peer.logo} size={48} className="rounded-lg bg-secondary-700" />
             <div className="text-secondary-text flex items-center gap-2 text-sm font-medium">
                 <span className="flex -space-x-1">
-                    {route.tokens.map(token => <TokenIcon key={token.symbol} name={token.symbol} logo={token.logo} size={24} className="bg-secondary-400 ring-secondary-500 ring-2" />)}
+                    {route.tokens.map(token => <NetworkIcon key={token.symbol} name={token.symbol} logo={token.logo} size={24} className="rounded-full bg-secondary-400 ring-secondary-500 ring-2" />)}
                 </span>
                 <span className="sr-only">Tokens: {route.tokens.map(token => token.symbol).join(', ')}</span>
                 {more > 0 ? <span>+{more}<span className="sr-only"> more</span></span> : null}
@@ -38,7 +37,7 @@ function RouteCard({ route, peer, onSelect }: { route: BridgeRoute; peer: Bridge
 function MoreNetworks({ networks, count, className, onClick }: {
     networks: Pick<BridgeRoute['from'], 'name' | 'logo'>[]; count: number; className: string; onClick: () => void
 }) {
-    return <a href="#transfer-widget" onClick={event => { event.preventDefault(); onClick() }} className={`${moreButton} -mr-2 ${className}`}
+    return <a href="#transfer-widget" onClick={event => { event.preventDefault(); onClick() }} className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-secondary-text transition-colors hover:text-primary-text -mr-2 ${className}`}
         aria-label={`${count} more ${count === 1 ? 'network' : 'networks'}`}>
         <LogoStack items={networks} total={count} />
         more {count === 1 ? 'network' : 'networks'} <ArrowUp className="size-4" aria-hidden="true" />

@@ -10,12 +10,10 @@ export type NetworkPage = {
     canReceive: boolean
 }
 
-const reservedSlugs = new Set(['sei', 'dai', 'starknet_usdc'])
 const tokenOrder = new Map([['ETH', 0], ['USDC', 1], ['USDT', 2]])
-const slugAliases: Record<string, string> = { SEI_MAINNET: 'sei-bridge' }
 
 function networkSlug(id: string): string {
-    return slugAliases[id] || id.replace(/_MAINNET$/, '').toLowerCase().replace(/_/g, '-')
+    return id.replace(/_MAINNET$/, '').toLowerCase().replace(/_/g, '-')
 }
 
 function networkLogo(value: unknown): string | null {
@@ -41,7 +39,7 @@ export function buildNetworkCatalogue(
     for (const network of networks) {
         if (!/^[A-Z0-9]+(?:[_-][A-Z0-9]+)*_MAINNET$/.test(network.name) || !network.tokens.length) continue
         const slug = networkSlug(network.name)
-        if (reservedSlugs.has(slug) || slugs.has(slug)) continue
+        if (slugs.has(slug)) continue
         slugs.add(slug)
         const tokens = Array.from(new Map(network.tokens.map(token => [token.symbol, token])).values()).map(token => ({
             symbol: token.symbol,

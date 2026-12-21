@@ -1,12 +1,11 @@
 import type { BridgeRoute } from '@/lib/networkSeo/routes'
 
-// The widget has no API for this, so these click its own buttons.
 type Side = 'to' | 'from'
 
 const picker = (widget: HTMLElement, side: Side) => widget.querySelector<HTMLButtonElement>(`[data-attr="${side}-route-picker"] button`)
 const holdsNetwork = (widget: HTMLElement, side: Side, name: string) => Boolean(picker(widget, side)?.textContent?.trim().endsWith(name))
 
-function appears<T>(widget: HTMLElement, look: () => T): Promise<T | null> {
+function waitFor<T>(widget: HTMLElement, look: () => T): Promise<T | null> {
     return new Promise(resolve => {
         function check() {
             const found = look()
@@ -41,15 +40,15 @@ function scrollToWidget(widget: HTMLElement) {
 
 async function showNetwork(widget: HTMLElement, name: string, direction: Side) {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await appears(widget, () => !widget.querySelector('.openpicker'))
+    await waitFor(widget, () => !widget.querySelector('.openpicker'))
     const swapTab = widget.querySelector<HTMLButtonElement>('button[aria-label="Swap"]')
     if (swapTab && !(picker(widget, 'from') && picker(widget, 'to'))) {
         swapTab.click()
-        await appears(widget, () => picker(widget, 'from') && picker(widget, 'to'))
+        await waitFor(widget, () => picker(widget, 'from') && picker(widget, 'to'))
     }
     if (holdsNetwork(widget, direction, name) || !holdsNetwork(widget, direction === 'to' ? 'from' : 'to', name)) return
     widget.querySelector<HTMLButtonElement>('[data-ls-action="reverse_direction"]')?.click()
-    await appears(widget, () => holdsNetwork(widget, direction, name))
+    await waitFor(widget, () => holdsNetwork(widget, direction, name))
 }
 
 async function chooseToken(widget: HTMLElement, side: Side, { name, symbol }: BridgeRoute['from']) {
@@ -58,16 +57,15 @@ async function chooseToken(widget: HTMLElement, side: Side, { name, symbol }: Br
     const open = picker(widget, side)
     if (!open) return false
     open.click()
-    const search = await appears(widget, () => widget.querySelector<HTMLInputElement>('.openpicker input'))
+    const search = await waitFor(widget, () => widget.querySelector<HTMLInputElement>('.openpicker input'))
     if (!search) return false
-    // React ignores a value that is set directly.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, `${symbol} ${name.replace(/^\w /, '')}`)
     search.dispatchEvent(new Event('input', { bubbles: true }))
     const row = () => Array.from(widget.querySelectorAll<HTMLElement>('.openpicker [data-index] p')).find(token => token.textContent === symbol
         && Array.from(token.closest('[data-index]').querySelectorAll('span')).some(network => network.textContent === name))
-    if (!await appears(widget, row)) return false
+    if (!await waitFor(widget, row)) return false
     row()?.click()
-    return Boolean(await appears(widget, chosen))
+    return Boolean(await waitFor(widget, chosen))
 }
 
 export async function openPicker(name: string, direction: Side) {

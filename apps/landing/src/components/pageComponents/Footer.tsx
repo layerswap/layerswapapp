@@ -30,7 +30,7 @@ const socials = [
 ]
 
 export default function Footer() {
-    return <footer className="border-t border-secondary-300 bg-secondary-700 text-primary-text antialiased" aria-label="Site footer">
+    return <footer className="mt-auto border-t border-secondary-300 bg-secondary-700 text-primary-text" aria-label="Site footer">
         <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
             <div className="grid grid-cols-3 gap-x-4 gap-y-8 pb-8.75 pt-11.25 max-[381px]:grid-cols-2 md:grid-cols-[1.5fr_repeat(3,1fr)] md:gap-0 md:pb-15.5 md:pt-19">
                 <div className="max-md:col-span-full md:pr-12.5">

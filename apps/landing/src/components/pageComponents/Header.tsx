@@ -1,13 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import dynamic from 'next/dynamic'
-import { ArrowUpRight, ChevronDown, Menu } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react'
+import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { bridgeNetworkLinks } from '@/content/bridgeNetworks'
 import LayerswapLogo from './LayerswapLogo'
-
-const MobileNavigation = dynamic(() => import('./MobileNavigation'), { ssr: false })
 
 const navigation = [
     { name: 'Networks', action: 'nav_networks', href: '/networks' },
@@ -20,21 +18,15 @@ const transferPages = [
     ...bridgeNetworkLinks.map(({ href, label }) => ({ href, name: `${label} guide` })),
     { href: '/transfer/solana', name: 'Bridging to Solana' },
     { href: '/transfer/ton', name: 'Bridging USDT to TON' },
-    { href: '/transfer/sei', name: 'Migrating to Sei EVM' },
-    { href: '/transfer/dai', name: 'Swapping old DAI to new DAI on Starknet' },
-    { href: '/transfer/starknet_usdc', name: 'Migrating USDC.e to USDC on Starknet' },
 ]
 
 export default function Header() {
-    const [mobileOpen, setMobileOpen] = useState(false)
-    const menuButton = useRef<HTMLButtonElement>(null)
+    const [menuOpen, setMenuOpen] = useState(false)
     const guidesFromKeyboard = useRef(false)
     const { pathname } = useRouter()
-    const closeMenu = () => {
-        setMobileOpen(false)
-        requestAnimationFrame(() => { if (document.activeElement === menuButton.current) menuButton.current?.blur() })
-    }
     const noMouseAutoFocus = (event: Event) => { if (!guidesFromKeyboard.current) event.preventDefault() }
+    const closeMenu = () => setMenuOpen(false)
+    useEffect(() => { document.body.style.overflow = menuOpen ? 'hidden' : '' }, [menuOpen])
     return <>
         <header className="sticky top-0 z-50 border-b border-white/7 bg-secondary-700/94 backdrop-blur-lg">
             <div className="mx-auto flex min-h-14 w-full max-w-356 items-center justify-between gap-7 px-4 md:px-8">
@@ -51,7 +43,7 @@ export default function Header() {
                             User Guides <ChevronDown size={15} className="group-data-[state=open]:rotate-180" aria-hidden="true" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="center" sideOffset={12} collisionPadding={16}
-                            className="flex antialiased max-[821px]:hidden max-h-(--radix-dropdown-menu-content-available-height) flex-col gap-2 overflow-y-auto rounded-3xl bg-secondary-600 p-3 shadow-sm ring-1 ring-primary-text/10"
+                            className="flex flex-col gap-2 overflow-y-auto rounded-3xl bg-secondary-600 p-3 shadow-sm ring-1 ring-primary-text/10"
                             onCloseAutoFocus={noMouseAutoFocus} {...{ onOpenAutoFocus: noMouseAutoFocus }}>
                             {transferPages.map(({ href, name }) => <DropdownMenuItem key={href} asChild
                                 className="whitespace-nowrap rounded-xl bg-transparent py-1.5 pl-2 pr-3 text-sm text-secondary-text transition-none focus:bg-secondary-500 focus:text-primary-text">
@@ -61,9 +53,24 @@ export default function Header() {
                     </DropdownMenu>
                 </nav>
                 {pathname === '/' ? null : <Link href="/app" data-telemetry-action="launch_app" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-semibold text-primary-buttonTextColor transition-[filter] duration-200 hover:brightness-125 max-[821px]:hidden plausible-event-name=App+Launched">Launch app <ArrowUpRight size={16} aria-hidden="true" /></Link>}
-                <button ref={menuButton} type="button" className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-500 text-secondary-text hover:text-primary-text max-[821px]:flex" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}><Menu size={24} /></button>
+                <button type="button" className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-500 text-secondary-text hover:text-primary-text max-[821px]:flex" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>{menuOpen ? <X size={24} /> : <Menu size={24} />}</button>
             </div>
         </header>
-        {mobileOpen ? <MobileNavigation onClose={closeMenu} navigation={navigation} transferPages={transferPages} /> : null}
+        {menuOpen ? <nav className="fixed inset-x-0 bottom-0 top-14 z-40 hidden flex-col overflow-y-auto bg-secondary-700 px-4 pb-6 max-[821px]:flex" aria-label="Phone navigation">
+            {navigation.map(item => <Link key={item.href} href={item.href} data-telemetry-action={item.action} onClick={closeMenu} className="flex min-h-14 items-center border-b border-white/7 text-sm font-medium text-secondary-text hover:text-primary-text aria-[current=page]:text-primary-text"
+                target={item.external ? '_blank' : undefined} rel={item.external ? 'noreferrer' : undefined}
+                aria-current={pathname.replace(/\/$/, '') === item.href.replace(/\/$/, '') ? 'page' : undefined}>
+                {item.name}
+            </Link>)}
+            <Disclosure>
+                <DisclosureButton className="group flex min-h-14 items-center justify-between border-b border-white/7 text-sm font-medium text-secondary-text hover:text-primary-text data-open:text-primary-text">
+                    User Guides <ChevronDown size={15} className="group-data-open:rotate-180" aria-hidden="true" />
+                </DisclosureButton>
+                <DisclosurePanel className="flex flex-col">
+                    {transferPages.slice(1).map(({ href, name }) => <Link key={href} href={href} data-telemetry-action="nav_guide" onClick={closeMenu} className="flex min-h-14 items-center pl-4 text-sm text-secondary-text hover:text-primary-text">{name}</Link>)}
+                </DisclosurePanel>
+            </Disclosure>
+            <Link href="/app" data-telemetry-action="launch_app" onClick={closeMenu} className="mt-auto flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl bg-primary-500 font-semibold text-primary-buttonTextColor transition-[filter] duration-200 hover:brightness-125 plausible-event-name=App+Launched">Launch app <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        </nav> : null}
     </>
 }

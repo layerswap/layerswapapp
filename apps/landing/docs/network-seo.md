@@ -6,8 +6,8 @@ There is nothing to add by hand for a new network.
 ## Pages
 
 - `src/pages/transfer/[network].tsx` is the one template for all networks. The slug is the API name without `_MAINNET`,
-  in lower case: `ARBITRUM_MAINNET` is `/transfer/arbitrum`. Sei is `/transfer/sei-bridge`, because `/transfer/sei` is an older guide.
-- `/transfer/sei`, `/transfer/dai` and `/transfer/starknet_usdc` are separate, handwritten migration guides.
+  in lower case: `ARBITRUM_MAINNET` is `/transfer/arbitrum`.
+- Old `/transfer/dai` and `/transfer/starknet_usdc` links redirect to `/networks`.
 - `/bridge/starknet` and `/bridge/fuel` redirect to their `/transfer` pages.
 
 ## Data
