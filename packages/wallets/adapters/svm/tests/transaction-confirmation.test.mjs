@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
-import { Connection, PublicKey } from '@solana/web3.js'
+import { registerHooks } from 'node:module'
+import { Connection, PublicKey, TransactionExpiredBlockheightExceededError } from '@solana/web3.js'
+import base58 from 'bs58'
 import sleep from '../../../../utils/src/sleep.ts'
 import { retry } from '../../../../utils/src/retry.ts'
 
@@ -8,6 +10,9 @@ import { retry } from '../../../../utils/src/retry.ts'
 // the package barrel (some require a bundler for CommonJS interoperability).
 mock.module('@layerswap/utils', { namedExports: { sleep, retry } })
 const { transactionSenderAndConfirmationWaiter } = await import('../src/transferProvider/transactionBuilder.ts')
+// The sender's extensionless import resolves through the bundler in the package build.
+registerHooks({ resolve: (specifier, context, next) => next(specifier === './transactionBuilder' ? './transactionBuilder.ts' : specifier, context) })
+const { configureAndSendCurrentTransaction } = await import('../src/transferProvider/transactionSender.ts')
 
 const signature = '1'.repeat(64)
 const blockhashWithExpiryBlockHeight = {
@@ -117,3 +122,45 @@ test('confirmation retries a lookup while the RPC catches up', async () => {
     assert.equal((await confirm(connection)).version, 1)
     assert.equal(requests.length, 2)
 })
+
+const status = confirmationStatus => async () => ({
+    context: { slot: 42 },
+    value: confirmationStatus && { slot: 42, confirmations: null, err: null, confirmationStatus },
+})
+
+test('a transaction that lands before its blockhash expires is still read', async () => {
+    const { connection, requests } = createConnection([transactionResponse('legacy')])
+    connection.confirmTransaction = async () => { throw new TransactionExpiredBlockheightExceededError(signature) }
+    connection.getSignatureStatus = status('finalized')
+
+    assert.equal((await confirm(connection)).transaction.signatures[0], signature)
+    assert.equal(requests.length, 1)
+})
+
+test('an expired transaction that never landed is not looked up', async () => {
+    const { connection, requests } = createConnection([])
+    connection.confirmTransaction = async () => { throw new TransactionExpiredBlockheightExceededError(signature) }
+    connection.getSignatureStatus = status(null)
+
+    assert.equal(await confirm(connection), null)
+    assert.equal(requests.length, 0)
+})
+
+test('status polling accepts a finalized transaction when the websocket is silent', async () => {
+    const { connection } = createConnection([transactionResponse('legacy')])
+    connection.confirmTransaction = () => new Promise(() => {})
+    connection.getSignatureStatus = status('finalized')
+
+    assert.equal((await confirm(connection)).meta.err, null)
+})
+
+test('the sender returns the signed transaction signature', async () => {
+    const response = transactionResponse('legacy')
+    response.transaction.signatures = []
+    const { connection } = createConnection([response])
+    connection.getLatestBlockhash = async () => blockhashWithExpiryBlockHeight
+    const signed = { signature: Buffer.alloc(64, 7), serialize: () => Buffer.alloc(0) }
+
+    assert.equal(await configureAndSendCurrentTransaction({}, connection, async () => signed), base58.encode(signed.signature))
+})
+

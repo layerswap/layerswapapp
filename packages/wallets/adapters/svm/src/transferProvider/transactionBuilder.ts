@@ -63,19 +63,28 @@ export async function transactionSenderAndConfirmationWaiter({
                 // in case ws socket died
                 while (!abortSignal.aborted) {
                     await sleep(2000);
-                    const tx = await connection.getSignatureStatus(txid, {
-                        searchTransactionHistory: false,
-                    });
-                    if (tx?.value?.confirmationStatus === "confirmed") {
-                        resolve(tx);
+                    try {
+                        const tx = await connection.getSignatureStatus(txid, {
+                            searchTransactionHistory: false,
+                        });
+                        if (isConfirmed(tx?.value?.confirmationStatus)) {
+                            resolve(tx);
+                        }
+                    } catch (e) {
+                        console.warn(`Failed to read transaction status: ${e}`);
                     }
                 }
             }),
         ]);
     } catch (e) {
         if (e instanceof TransactionExpiredBlockheightExceededError) {
-            // we consume this error and getTransaction would return null
-            return null;
+            // The blockhash can expire after the transaction landed unnoticed.
+            const status = await connection.getSignatureStatus(txid, {
+                searchTransactionHistory: true,
+            });
+            if (!isConfirmed(status?.value?.confirmationStatus)) {
+                return null;
+            }
         } else {
             // invalid state from web3.js
             throw e;
@@ -100,3 +109,6 @@ export async function transactionSenderAndConfirmationWaiter({
 
     return response;
 }
+
+const isConfirmed = (status: string | null | undefined) =>
+    status === "confirmed" || status === "finalized";

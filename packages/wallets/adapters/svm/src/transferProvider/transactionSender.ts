@@ -1,5 +1,6 @@
-import { Transaction, Connection } from '@solana/web3.js';
-import { SignerWalletAdapterProps } from '@solana/wallet-adapter-base';
+import type { Transaction, Connection } from '@solana/web3.js';
+import base58 from 'bs58';
+import type { SignerWalletAdapterProps } from '@solana/wallet-adapter-base';
 import { transactionSenderAndConfirmationWaiter } from './transactionBuilder';
 
 export const configureAndSendCurrentTransaction = async (
@@ -20,9 +21,12 @@ export const configureAndSendCurrentTransaction = async (
         blockhashWithExpiryBlockHeight: blockHash,
     });
 
-    if (res?.meta?.err) {
+    if (!res) {
+        throw new Error('The transaction expired before it was confirmed')
+    }
+    if (res.meta?.err) {
         throw new Error(res.meta.err.toString())
     }
 
-    return res?.transaction.signatures[0];
+    return signed.signature ? base58.encode(signed.signature) : res.transaction.signatures[0];
 };
