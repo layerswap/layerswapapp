@@ -7,7 +7,7 @@ import { getKey, useBalanceStore } from "../../stores/balanceStore"
 type GasOptions = {
     enabled?: boolean
     keepPreviousData?: boolean
-    transaction?: Pick<GasProps, 'recipientAddress' | 'callData' | 'depositAmount'>
+    transaction?: Pick<GasProps, 'recipientAddress' | 'callData'>
 }
 
 const useSWRGas = (
@@ -32,7 +32,7 @@ const useSWRGas = (
     const baseKey = `/gases/${address}/${network?.name}/${token?.symbol}/${estimationAmount}`
     // Wallet capabilities can change which token pays the fee.
     const gasKey = [baseKey, wallet?.metadata?.capabilities ?? null,
-        ...(hasTransaction ? [transaction.recipientAddress, transaction.callData, transaction.depositAmount] : [])]
+        ...(hasTransaction ? [transaction.recipientAddress, transaction.callData] : [])]
 
     // Preserve the last values while hidden controls finish their collapse animation.
     const { data: gasData, error: gasError, isLoading } = useSWR((enabled && network && token && address && canEstimate) ? gasKey : null, () => {

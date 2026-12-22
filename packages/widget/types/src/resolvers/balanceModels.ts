@@ -9,8 +9,6 @@ export type GasProps = {
     recipientAddress?: string,
     /** Exact deposit action calldata, including an empty string for a plain transfer. */
     callData?: string,
-    /** Decimal `amount` of the deposit action, unchanged from the API. */
-    depositAmount?: number,
     wallet?: Wallet,
     /** Transfer amount in base units of `token`. */
     amount?: bigint,

@@ -2,7 +2,6 @@ import { TransferProvider, TransferProps, NetworkType, LayerswapNetwork } from "
 import { getAccount } from '@bigmi/client'
 import { JsonRpcClient, isTestnetApi } from "@layerswap/utils";
 import { sendTransaction } from "./sendTransaction"
-import { bitcoinSatoshis } from "../bitcoinAmount"
 import { toTransferError } from "./toTransferError"
 import { getBitcoinConfig } from "../service/getBitcoinConfig"
 import { connectedPublicKey } from "../service/connectedPublicKey"
@@ -14,7 +13,7 @@ export function createBitcoinTransfer(): TransferProvider {
         },
 
         async executeTransfer(params: TransferProps): Promise<string> {
-            const { amount, depositAmount, callData, depositAddress, network } = params
+            const { amount, callData, depositAddress, network } = params
 
             if (!depositAddress) {
                 throw new Error("Deposit address not provided")
@@ -32,7 +31,7 @@ export function createBitcoinTransfer(): TransferProvider {
 
             try {
                 const txHash = await sendTransaction({
-                    amount: bitcoinSatoshis(amount, depositAmount),
+                    amount,
                     onWalletPrompt: params.onWalletPrompt,
                     depositAddress,
                     userAddress: params.selectedWallet.address,

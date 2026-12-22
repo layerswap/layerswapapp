@@ -12,8 +12,6 @@ export type TransferProps = {
     depositAddress?: string
     /** Transfer amount in base units of `token`. */
     amount: bigint
-    /** Decimal `amount` of the deposit action, unchanged from the API. */
-    depositAmount?: number
     swapId?: string
     userDestinationAddress?: string
     sequenceNumber?: number;
