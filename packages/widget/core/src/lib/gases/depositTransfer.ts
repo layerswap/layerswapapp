@@ -15,6 +15,7 @@ export function resolveDepositTransfer(action: DepositAction | undefined, networ
         transaction: {
             recipientAddress: action.to_address,
             callData: action.call_data ?? '',
+            depositAmount: action.amount,
         },
     }
 }

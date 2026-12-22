@@ -6,9 +6,9 @@ import { baseUnitsToNumber, maxBigInt, parseUnits, tryParseUnits } from "@layers
 import { decimalToNumber, isPositiveDecimal } from "./amounts";
 
 export type ApiLimits = {
-    min_amount: DecimalInput
+    min_amount: number
     min_amount_in_usd: number
-    max_amount: DecimalInput
+    max_amount: number
     max_amount_in_usd: number
 }
 

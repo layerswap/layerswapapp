@@ -12,7 +12,7 @@ interface UseOutOfGasParams {
     balances: TokenBalance[] | null | undefined
     minAllowedAmount?: bigint
     maxAllowedAmount?: bigint
-    transaction?: Pick<GasProps, 'recipientAddress' | 'callData'>
+    transaction?: Pick<GasProps, 'recipientAddress' | 'callData' | 'depositAmount'>
     /** A supplied estimate owns the fee, including while its data is pending. */
     gasEstimate?: { gasData?: GasWithToken }
 }

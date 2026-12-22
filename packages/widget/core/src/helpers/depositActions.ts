@@ -19,9 +19,6 @@ export const isBatchTransferAction = (action: DepositAction): action is BatchTra
 export const isTransferAction = (action: DepositAction): action is TransferDepositAction =>
     action.type === 'transfer' || action.type === 'manual_transfer'
 
-export const isDirectTransfer = (action: DepositAction): action is TransferDepositAction =>
-    action.type === 'transfer' && (!action.step || action.step === 'deposit' || action.step === 'transfer')
-
 // An explicit zero is valid, including a contract call with no native value.
 export function depositActionUnits(action: TransferDepositAction): bigint | undefined {
     const units = action.amount_in_base_units

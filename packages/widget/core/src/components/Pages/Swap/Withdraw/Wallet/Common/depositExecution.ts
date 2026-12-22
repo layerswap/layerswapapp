@@ -274,6 +274,7 @@ const resolveTransactionData = (swapDetails: SwapDetails, depositAction: Transfe
 
     return {
         amount,
+        depositAmount: depositAction.amount,
         callData: depositAction.call_data ?? '',
         encodedArgs: depositAction.encoded_args,
         depositAddress: depositAction.to_address,

@@ -1,4 +1,5 @@
 import { bitcoinMemo } from "./transferProvider/bitcoinMemo.js";
+import { bitcoinSatoshis } from "./bitcoinAmount.js";
 import { connectedPublicKey } from "./service/connectedPublicKey.js";
 import { estimateBitcoinFees } from "./transferProvider/transactionBuilder/buildPsbt.js";
 import { ErrorHandler, NetworkType, type LayerswapNetwork, type GasProps, type GasWithToken, type GasProvider } from "@layerswap/widget-types";
@@ -9,7 +10,7 @@ export class BitcoinGasProvider implements GasProvider {
         return network.type === NetworkType.Bitcoin
     }
 
-    async getGas({ address, network, recipientAddress, amount = 0n, callData }: GasProps): Promise<GasWithToken | undefined> {
+    async getGas({ address, network, recipientAddress, amount = 0n, depositAmount, callData }: GasProps): Promise<GasWithToken | undefined> {
         if (!network?.token) throw new Error("No native token provided")
         if (!address) throw new Error("No address provided")
 
@@ -26,7 +27,7 @@ export class BitcoinGasProvider implements GasProvider {
                 depositAddress: bitcoinAddress,
                 version: version,
                 memo: hexMemo,
-                amount,
+                amount: bitcoinSatoshis(amount, depositAmount),
             })
             if (fee > 0n) {
                 return { gas: fee, requiredFee, token: network.token }

@@ -67,8 +67,6 @@ function apiHarness() {
         '@/lib/ErrorHandler': { ErrorHandler: error => assert.fail(String(error)) },
         '../widgetTelemetry': { startApiOperation: () => () => {} },
         '../atomicBatchActions': {},
-        '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
-        './json': loadSource('lib/apiClients/json.ts'),
     })
     return { client: new Client(), requests }
 }

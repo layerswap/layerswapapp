@@ -1,13 +1,10 @@
 import type { DecimalInput, GasWithToken } from '@layerswap/widget-types';
 import type { AmountMode } from '@/lib/amountPresets';
-import { NetworkType, SwapStatus, type Refuel } from '@layerswap/widget-types';
-import { tryParseUnits } from '@layerswap/utils/common';
-import { isDirectTransfer } from '@/helpers/depositActions';
+import { SwapStatus, type Refuel } from '@layerswap/widget-types';
 import AppSettings from "../AppSettings";
 import { InitializeUnauthInstance, InitializeAuthInstance } from "../axiosInterceptor"
 import { v4 as uuidv4 } from 'uuid';
-import { AxiosInstance, Method } from "axios";
-import { jsonResponseConfig, type JsonReviver } from './json';
+import { AxiosInstance, AxiosRequestConfig, Method } from "axios";
 import { AuthRefreshFailedError } from "../Errors/AuthRefreshFailedError";
 import { type ApiResponse, EmptyApiResponse } from "@layerswap/widget-types";
 import { NetworkWithTokens, NetworkRoute, Network, Token } from "@layerswap/widget-types";
@@ -23,25 +20,9 @@ const IGNORED_API_ERROR_CODES = [
     'LESS_THAN_MIN_ERROR'
 ];
 
-const reviveSwap: JsonReviver = function (key, value, context) {
-    if (key === 'requested_amount' && this.id && typeof value === 'number') {
-        return context?.source ?? value
-    }
-
-    // Older Bitcoin transfers sent a zero placeholder alongside the exact BTC amount.
-    if (key !== 'amount' || this.type !== 'transfer' || this.network?.type !== NetworkType.Bitcoin) return value
-    if (this.amount_in_base_units !== '0' || !isDirectTransfer(this)) return value
-
-    const btc = typeof value === 'string' ? value : context?.source
-    const sats = tryParseUnits(btc, 8, 'exact')
-    if (sats) this.amount_in_base_units = sats.toString()
-    return value
-}
-
-const reviveLimits: JsonReviver = (key, value, context) => {
-    if (key !== 'min_amount' && key !== 'max_amount') return value
-    if (typeof value !== 'number' || !context?.source) return value
-    return String(value) === context.source ? value : context.source
+// Browsers without JSON source text keep the parsed number.
+const keepRequestedAmountText: AxiosRequestConfig['parseReviver'] = function (key, value, context) {
+    return key === 'requested_amount' && this.id && typeof value === 'number' ? context?.source ?? value : value
 }
 
 export default class LayerSwapApiClient {
@@ -134,8 +115,7 @@ export default class LayerSwapApiClient {
         return await this._authInterceptor(uri, {
             method, data, signal,
             headers: { 'Access-Control-Allow-Origin': '*', ...header },
-            ...(endpoint.startsWith('/swaps') && await jsonResponseConfig(reviveSwap)),
-            ...(endpoint.startsWith('/limits') && await jsonResponseConfig(reviveLimits)),
+            ...(endpoint.startsWith('/swaps') && { parseReviver: keepRequestedAmountText }),
         })
             .then(res => {
                 finishTelemetry(res?.data?.error ? 'failed' : 'succeeded', { http_status: res?.status }, res?.data?.data)

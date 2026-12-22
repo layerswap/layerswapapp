@@ -142,9 +142,18 @@ test('required fee excludes absorbed change and matches the final output shape',
   })
 })
 
+test('zero satoshis fall back to the decimal deposit amount', async () => {
+  const { bitcoinSatoshis } = await import('../dist/esm/bitcoinAmount.js')
+  assert.equal(bitcoinSatoshis(8005n, 0.00009363), 8005n)
+  assert.equal(bitcoinSatoshis(0n, 0.00009363), 9363n)
+  assert.equal(bitcoinSatoshis(0n, 0.000080059), 8005n)
+  assert.equal(bitcoinSatoshis(0n, undefined), 0n)
+})
+
 test('the gas provider prices the sender memo, including dust absorbed into the total fee', async () => {
   const deps = {
     './transferProvider/bitcoinMemo.js': await import('../dist/esm/transferProvider/bitcoinMemo.js'),
+    './bitcoinAmount.js': await import('../dist/esm/bitcoinAmount.js'),
     './service/connectedPublicKey.js': { connectedPublicKey: () => undefined },
     './transferProvider/transactionBuilder/buildPsbt.js': await import('../dist/esm/transferProvider/transactionBuilder/buildPsbt.js'),
     '@layerswap/utils': {
@@ -178,6 +187,8 @@ test('the gas provider prices the sender memo, including dust absorbed into the 
       assert.equal(provisional.gas, 338n)
       assert.equal(exact.gas, 637n)
       assert.equal(exact.requiredFee, 282n)
+      const zeroUnits = await provider.getGas({ ...args, amount: 0n, depositAmount: 0.00009363, callData: '22911311;' })
+      assert.deepEqual(zeroUnits, exact)
       const transaction = await buildPsbt({ ...params, amount: 9363n, memo: bitcoinMemo('22911311;'), feeRate: 2 })
       assert.equal(exact.gas, transaction.fee)
     } finally { axios.get = original }
@@ -201,6 +212,7 @@ test('Bitcoin cancellation during preparation stops signing through the transfer
       isTestnetApi: () => false,
     },
     './sendTransaction': { sendTransaction },
+    '../bitcoinAmount': await import('../dist/esm/bitcoinAmount.js'),
     './toTransferError': { toTransferError: error => error },
     '../service/getBitcoinConfig': { getBitcoinConfig: () => ({}) },
     '../service/connectedPublicKey': { connectedPublicKey: () => undefined },
