@@ -31,6 +31,11 @@ export default class LayerSwapApiClient {
         return this.AuthenticatedRequest("GET", `/integrator-fees/pending?${query}`);
     }
 
+    async GetClaimedFeesAsync(addresses: string[]): Promise<ClaimedFees> {
+        const query = new URLSearchParams(addresses.map(address => ["address", address]));
+        return this.AuthenticatedRequest("GET", `/integrator-fees/claimed?${query}`);
+    }
+
     async SaveTrackedAddressAsync(input: TrackedAddressInput, id?: string): Promise<ApiResponse<TrackedAddress>> {
         return this.AuthenticatedRequest(id ? "PUT" : "POST", "/tracked-addresses" + (id ? "/" + id : ""), input);
     }
@@ -123,6 +128,18 @@ export type TrackedAddress = {
 }
 
 export type TrackedAddressInput = Omit<TrackedAddress, "id">
+
+export type ClaimedFeeTransaction<TAmount = number> = {
+    date: string
+    txId: string
+    amount: TAmount
+    address: string
+}
+
+export type ClaimedFees = {
+    claimed: number
+    claim_txns: ClaimedFeeTransaction[]
+}
 
 export type CreateOrganization = {
     name: string
