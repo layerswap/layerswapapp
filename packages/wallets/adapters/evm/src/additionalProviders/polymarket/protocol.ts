@@ -18,8 +18,8 @@
 export const POLYMARKET_RELAYER_URL = 'https://relayer-v2.polymarket.com'
 
 /** Machine-readable body the relay proxy returns when the Polymarket kill switch is
- * off (dashboard flag disabled or builder creds missing). Clients map it to
- * user-facing "temporarily unavailable" copy. */
+ * off (dashboard flag disabled, builder creds missing or relayer quota exhausted).
+ * Clients map it to user-facing "temporarily unavailable" copy. */
 export const PROVIDER_DISABLED_CODE = 'provider_disabled'
 
 /**
