@@ -55,7 +55,7 @@ function context(action = fixtures.actions.zero_allowance) {
     return { swapData: { id: 'atomic-swap', source_address: fixtures.account }, swapBasicData: fixtures.swap,
         selectedWallet: { id: 'Original', providerName: 'evm', internalId: 'original', address: fixtures.account,
             addresses: [fixtures.account], chainId: 42161, metadata: { connectorId: 'original' } },
-        sourceAddress: fixtures.account, depositActions: [action], setActionStateText() {},
+        sourceAddress: fixtures.account, depositActions: [action], swapCopy: true, setActionStateText() {},
         setSwapTransaction: store.getState().setSwapTransaction,
         layerswapApiClient: { SwapCatchup: async (...args) => { catchups.push(args) } },
         onLifecycle: event => events.push(event), onSuccess: () => { successes++ },
@@ -69,10 +69,7 @@ for (const [name, action] of Object.entries(fixtures.actions).filter(([, action]
     const ctx = context(action)
     const needsApproval = ['zero_allowance', 'allowance_reset'].includes(name)
     const expectedLabel = needsApproval ? 'Approve and swap' : 'Confirm swap'
-    const descriptions = []
-    ctx.setActionStateText = text => descriptions.push(text)
     await submit(ctx, { submit: async request => {
-        assert.deepEqual(descriptions, [`${expectedLabel} in your wallet`])
         assert.deepEqual(request.calls.map(call => call.to), action.calls.map(call => call.to))
         assert.deepEqual(request.calls.map(call => call.data), action.calls.map(call => call.data))
         assert.deepEqual(request.calls.map(call => call.value), action.calls.map(call => BigInt(call.value)))
@@ -81,8 +78,8 @@ for (const [name, action] of Object.entries(fixtures.actions).filter(([, action]
         return { id: batchId }
     } })
     assert.equal(getActionableDepositAction([action]), action)
-    assert.equal(getDepositActionLabel(action), expectedLabel)
-    assert.equal(getDepositActionDescription(action), needsApproval
+    assert.equal(getDepositActionLabel(action, true), expectedLabel)
+    assert.equal(getDepositActionDescription(action, true), needsApproval
         ? 'Approve the token and swap in one atomic batch' : 'Submit the swap transaction')
     const transaction = store.getState().swapTransactions['atomic-swap']
     assert.deepEqual(transaction, { kind: 'atomic-batch', providerSubmissionAccepted: true, timestamp: transaction.timestamp,
@@ -94,6 +91,22 @@ for (const [name, action] of Object.entries(fixtures.actions).filter(([, action]
     assert.equal(ctx.events[0].step, 'transaction_submitted')
     assert.equal(ctx.events[0].transactionHash, undefined)
     assert.ok(JSON.stringify([...storage]).includes(batchId), 'retain the opaque ID without turning it into a transaction hash')
+})
+
+test('the same batch uses the resolved wallet prompt for a swap or a deposit', async () => {
+    for (const [swapCopy, prompt] of [[true, 'Approve and swap in your wallet'], [false, 'Confirm in your wallet']]) {
+        const ctx = context()
+        ctx.swapData.id = swapCopy ? 'swap' : 'deposit'
+        ctx.swapCopy = swapCopy
+        const prompts = []
+        ctx.setActionStateText = text => prompts.push(text)
+        await submit(ctx, { submit: async request => {
+            assert.deepEqual(prompts, [prompt])
+            assert.deepEqual(request.calls.map(call => call.data), ctx.depositActions[0].calls.map(call => call.data))
+            return { id: batchId }
+        } })
+        assert.equal(ctx.successes, 1)
+    }
 })
 
 test('validates sender, chain, expiry, address, calldata and integer values before submission', () => {
@@ -172,7 +185,7 @@ test('native, gasless, deposit-address and extended sources keep their existing 
     }
     const legacy = { type: 'transfer', step: 'publish', status: 'action_required' }
     assert.equal(getActionableDepositAction([legacy]), legacy)
-    assert.equal(getDepositActionLabel(legacy), 'Confirm swap')
+    assert.equal(getDepositActionLabel(legacy, true), 'Confirm swap')
 })
 
 test('a saved atomic kind allows submission without browser coordination', async () => {

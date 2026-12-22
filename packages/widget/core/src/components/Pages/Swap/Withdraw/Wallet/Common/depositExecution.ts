@@ -24,6 +24,7 @@ export type GaslessSigner = (signAction: SignDepositAction) => Promise<string>
 export type DepositExecutionContext = {
     swapData: SwapDetails
     depositActions: DepositAction[]
+    swapCopy: boolean
     swapBasicData: SwapBasicData
     selectedWallet: Wallet
     sourceAddress?: string

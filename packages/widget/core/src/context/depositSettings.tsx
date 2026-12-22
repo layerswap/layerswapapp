@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext, useMemo } from "react";
 import type { DepositMethodId } from "@layerswap/widget-types";
+import { DEPOSIT_ACTION_BUTTON_TEXT } from "@/helpers/depositActions";
 
 export type DepositSettingsValue = {
     /** Show the "Send to" destination address row in the quote summary. */
@@ -27,10 +28,6 @@ const CONTEXT_DEFAULTS: DepositSettingsValue = {
     methods: undefined,
     isDepositFlow: false,
 };
-
-// The deposit flow's own default label. Lives here as the single source of
-// truth — DepositCard passes the integrator's raw prop and this fills the gap.
-const DEPOSIT_ACTION_BUTTON_TEXT = "Deposit";
 
 const DepositSettingsContext = createContext<DepositSettingsValue>(CONTEXT_DEFAULTS);
 

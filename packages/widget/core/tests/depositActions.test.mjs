@@ -355,6 +355,7 @@ function createWorkflow({
             useSwapDataState: () => renderResolvedScreen ? { ...state, ...swapContext.useSwapDataState() }
                 : state.resolveCurrentFlow ? { ...state, flow: loadSource('../src/components/utils/resolveSwapFlow.ts').resolveSwapFlow({
                     swapData: state.swapBasicData, depositActions: state.depositActionsResponse,
+                    isDepositFlow: state.depositSettings?.isDepositFlow,
                 }) } : state,
             useSwapDataUpdate: () => ({
                 reportWalletActionFeedback,
@@ -419,7 +420,7 @@ function createWorkflow({
         '@/lib/atomicBatchExecution': { executeAtomicBatch: async (ctx, action) => {
             if (!atomic) assert.fail('legacy workflow cannot execute a batch')
             calls.batches.push(action)
-            ctx.setActionStateText(`${depositActions.getDepositActionLabel(action)} in your wallet`)
+            ctx.setActionStateText(depositActions.getAtomicApprovalCopy(ctx.swapCopy).walletPrompt)
             await state.onWalletPrompt?.('approve_and_swap')
             if (state.batchError) throw state.batchError
         } },
@@ -657,6 +658,33 @@ for (const allowance of ['zero_allowance', 'sufficient_allowance']) {
     })
 }
 
+test('the deposit button respects the integration label and keeps retry and wallet prompts distinct', async () => {
+    const flow = createWorkflow({ atomic: true })
+    flow.state.resolveCurrentFlow = true
+    flow.state.swapBasicData = atomicFixtures.swap
+    flow.state.depositSettings = { isDepositFlow: true, actionButtonText: 'Fund account' }
+    assert.equal(flow.render().button.props.children, 'Sign to swap')
+    flow.state.apiActions = [{ type: 'transfer', step: 'approve', status: 'action_required' }]
+    flow.state.depositActionsResponse = flow.state.apiActions
+    await flow.poll()
+    assert.equal(flow.render().button.props.children, 'Approve token')
+
+    flow.state.apiActions = [atomicFixtures.actions.zero_allowance]
+    flow.state.depositActionsResponse = flow.state.apiActions
+    await flow.poll()
+    assert.equal(flow.render().button.props.children, 'Fund account')
+    flow.state.depositSettings.actionButtonText = 'Deposit'
+    assert.equal(flow.render().button.props.children, 'Deposit')
+    flow.state.onWalletPrompt = () => {
+        assert.equal(flow.render().viewProps.actionStateText, 'Confirm in your wallet')
+    }
+    await flow.render().button.props.onClick()
+    assert.equal(flow.calls.batches.length, 1)
+    assert.deepEqual(flow.calls.errors, [])
+    flow.state.rejected = true
+    assert.equal(flow.render().button.props.children, 'Try again')
+})
+
 for (const rejectedError of [walletErrors.userRejectedError(), { code: 4001 }]) {
     test(`atomic rejection reaches the wallet message, retry button and shared feedback: ${rejectedError instanceof Error ? 'adapter error' : 'raw code'}`, async () => {
         const dom = new JSDOM('<div id="root"></div>')
@@ -666,6 +694,7 @@ for (const rejectedError of [walletErrors.userRejectedError(), { code: 4001 }]) 
         const container = document.getElementById('root')
         const root = createRoot(container)
         const flow = createWorkflow({ mounted: true, atomic: true, walletController: true })
+        flow.state.resolveCurrentFlow = true
         flow.state.swapBasicData = {
             source_network: { ...flow.network, type: 'evm' },
             destination_network: flow.network,
@@ -940,6 +969,7 @@ for (const atomic of [true, false]) test(`a changed creation quote ${atomic ? 'e
     flow.state.swapId = undefined
     flow.state.swapDetails = undefined
     flow.state.quoteChanged = true
+    flow.state.swapBasicData = atomicFixtures.swap
     flow.state.quote = { receive_amount: 100 }
     flow.state.apiActions = atomic ? [atomicFixtures.actions.zero_allowance]
         : [{ type: 'transfer', step: 'publish', status: 'action_required', amount: '1', to_address: '0x456' }]

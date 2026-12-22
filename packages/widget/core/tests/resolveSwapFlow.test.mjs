@@ -31,13 +31,55 @@ for (const provider of ['0X', 'FLY', 'UNISWAP']) {
 }
 
 test('a regular bridge never becomes a batch because its wallet supports batching', () => {
-    for (const path of [[{ provider: 'ACROSS', order: 0 }], [{ provider: '0X', order: 0 }, { provider: 'ACROSS', order: 1 }]]) {
+    for (const path of [
+        [{ provider: 'ACROSS', order: 0 }],
+        [{ provider: '0X', order: 0 }],
+        [{ provider: '0X', order: 0 }, { provider: 'ACROSS', order: 1 }],
+    ]) {
         const flow = resolve({ isDraft: true, atomicBatchAvailable: true,
             swapData: { ...draftData, destination_network: { name: 'ARBITRUM_MAINNET', type: 'evm' } }, quote: { ...quote, path } })
         assert.equal(flow.kind, 'wallet-transfer')
         assert.equal(flow.actionButtonText, 'Send from wallet')
         assert.equal(flow.compactQuote, false)
     }
+})
+
+test('wallet wording follows the route and deposit widget across drafts and backend plans', () => {
+    const bridge = { ...draftData, destination_network: { name: 'STARKNET_MAINNET' }, quote_revision: 1 }
+    const deposit = { swapData: draftData, isDepositFlow: true }
+    const draft = { isDraft: true, quote: { ...quote, path: [{ provider: '0X', order: 0 }] } }
+    const publish = { type: 'transfer', step: 'publish', status: 'action_required' }
+    const single = { ...publish, type: 'send_calls', calls: [{}] }
+    const batch = { ...single, calls: [{}, {}] }
+    for (const [input, swapCopy, label] of [
+        [{ depositActions: [batch] }, true, 'Approve and swap'],
+        [{ depositActions: [publish] }, true, 'Confirm swap'],
+        [{ swapData: bridge, depositActions: [batch] }, false, 'Send from wallet'],
+        [{ swapData: bridge, depositActions: [single] }, false, 'Send from wallet'],
+        [{ swapData: bridge, depositActions: [publish] }, false, 'Send from wallet'],
+        [{ swapData: { ...draftData, destination_network: undefined }, depositActions: [batch] }, false, 'Send from wallet'],
+        [{ ...deposit, ...draft, atomicBatchAvailable: true }, false, 'Deposit'],
+        [{ ...deposit, ...draft, atomicBatchAvailable: false }, false, 'Deposit'],
+        [{ ...deposit, ...draft, swapData: { ...draftData, source_token: { symbol: 'ETH' } } }, false, 'Deposit'],
+        [{ ...deposit, swapData: bridge, depositActions: [batch] }, false, 'Deposit'],
+        [{ ...deposit, depositActions: [batch] }, false, 'Deposit'],
+        [{ ...deposit, depositActions: [publish] }, false, 'Deposit'],
+        [{ ...deposit, depositActions: [{ ...publish, step: 'deposit' }] }, false, 'Deposit'],
+        [{ ...deposit, ...draft, gaslessEnabled: true }, false, 'Sign to swap'],
+    ]) {
+        const flow = resolve(input)
+        assert.equal(flow.swapCopy, swapCopy, JSON.stringify(input))
+        assert.equal(flow.actionButtonText, label, JSON.stringify(input))
+    }
+
+    const restored = resolve({
+        swapData: bridge, transaction: { kind: 'atomic-batch' }, resolved: published,
+        depositActions: [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'pending' }],
+    })
+    assert.equal(restored.kind, 'atomic-batch')
+    assert.equal(restored.showSwapProgress, false)
+    assert.equal(restored.processingProgress, 'transfers')
+    assert.equal(restored.processingTitle, 'transfer')
 })
 
 test('native frontend swaps keep their single transaction even with batching support', () => {

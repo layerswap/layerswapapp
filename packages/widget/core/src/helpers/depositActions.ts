@@ -58,6 +58,8 @@ export const isDirectApprovalSatisfied = (actions: DepositAction[] | undefined):
     return current?.type === 'transfer' && current.step === 'publish' && current.status === 'action_required'
 }
 
+export const DEPOSIT_ACTION_BUTTON_TEXT = 'Deposit'
+
 const DEPOSIT_ACTION_LABELS: Record<string, string> = {
     approve: 'Approve token',
     approve_permit2: 'Approve token',
@@ -66,13 +68,33 @@ const DEPOSIT_ACTION_LABELS: Record<string, string> = {
     deposit: 'Send from wallet',
 }
 
-export const getDepositActionLabel = (action: DepositAction): string =>
-    isBatchTransferAction(action) ? (action.calls?.length ?? 0) > 1 ? 'Approve and swap' : 'Confirm swap'
-        : action.step ? DEPOSIT_ACTION_LABELS[action.step] ?? 'Continue' : 'Continue'
+// A bridge can also batch an approval and a publication on its source chain.
+export function getAtomicApprovalCopy(swapCopy: boolean) {
+    return swapCopy ? {
+        label: 'Approve and swap',
+        walletPrompt: 'Approve and swap in your wallet',
+        description: 'Approve the token and swap in one atomic batch',
+    } : {
+        label: DEPOSIT_ACTION_LABELS.deposit,
+        walletPrompt: 'Confirm in your wallet',
+        description: 'Approve the token and send funds in one wallet request',
+    }
+}
 
-export const getDepositActionDescription = (action: DepositAction): string | undefined => {
-    if (isBatchTransferAction(action)) return (action.calls?.length ?? 0) > 1
-        ? 'Approve the token and swap in one atomic batch' : 'Submit the swap transaction'
+export const getDepositActionLabel = (action: DepositAction, swapCopy = false): string => {
+    if (isBatchTransferAction(action) && action.calls?.length > 1) {
+        return getAtomicApprovalCopy(swapCopy).label
+    }
+    if (action.step === 'publish' && !swapCopy) {
+        return DEPOSIT_ACTION_LABELS.deposit
+    }
+    return action.step ? DEPOSIT_ACTION_LABELS[action.step] ?? 'Continue' : 'Continue'
+}
+
+export const getDepositActionDescription = (action: DepositAction, swapCopy = false): string | undefined => {
+    if (isBatchTransferAction(action) && action.calls?.length > 1) {
+        return getAtomicApprovalCopy(swapCopy).description
+    }
     switch (action.step) {
         case 'approve':
         case 'approve_permit2':
@@ -82,7 +104,7 @@ export const getDepositActionDescription = (action: DepositAction): string | und
         case 'sign':
             return 'Confirm the swap authorization'
         case 'publish':
-            return 'Submit the swap transaction'
+            return swapCopy ? 'Submit the swap transaction' : 'Confirm the transfer in your wallet'
         case 'deposit':
             return 'Send funds to start the swap'
         default:

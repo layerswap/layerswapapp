@@ -434,7 +434,7 @@ export function getProcessingProgress({
         });
     } else if (showUnifiedProgress) {
         progress = getDepositWorkflowProgress({
-            executionKind: flow.kind === 'atomic-batch' ? 'atomic-batch' : undefined,
+            flow,
             actions: depositActions,
             stepTransactions,
             readOnly,

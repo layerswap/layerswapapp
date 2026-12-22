@@ -3,6 +3,7 @@ import type { Token } from '@layerswap/widget-types';
 import type { ReactNode } from 'react';
 import { truncateDecimals } from '@layerswap/utils';
 import {
+    getAtomicApprovalCopy,
     getDepositActionDescription,
     getDepositActionLabel,
     getCurrentDepositActionIndex,
@@ -11,12 +12,13 @@ import {
 } from '@/helpers/depositActions';
 import { ProgressStatus, type StatusStep } from '../Processing/types';
 import { ProgressPanelView, type ProgressPanelData } from './ProgressPanelView';
-import type { SwapExecutionKind, SwapStepTransactions } from '@/stores/swapTransactionStore';
+import type { SwapStepTransactions } from '@/stores/swapTransactionStore';
+import type { ResolvedSwapFlow } from '@/components/utils/resolveSwapFlow';
 
 export type DepositWorkflowData = {
     actions?: DepositAction[];
     stepTransactions?: SwapStepTransactions;
-    executionKind?: SwapExecutionKind;
+    flow: Pick<ResolvedSwapFlow, 'kind' | 'swapCopy' | 'processingTitle'>;
     loading?: boolean;
     error?: boolean;
     errorDescription?: StatusStep['description'];
@@ -48,7 +50,7 @@ export function DepositWorkflowView(props: DepositWorkflowData) {
 export function getDepositWorkflowProgress({
     actions,
     stepTransactions,
-    executionKind,
+    flow,
     loading,
     error,
     errorDescription,
@@ -64,7 +66,7 @@ export function getDepositWorkflowProgress({
     const hasAtomicApproval =
         !!actions?.some((action) => action.step === 'approve') &&
         !!actions?.some((action) => action.step === 'publish') &&
-        (executionKind === 'atomic-batch' || hasAtomicApprovalPlan(actions ?? []));
+        (flow.kind === 'atomic-batch' || hasAtomicApprovalPlan(actions ?? []));
     const workflowActions =
         actions?.filter(
             (action) =>
@@ -96,12 +98,13 @@ export function getDepositWorkflowProgress({
         !loading &&
         error &&
         workflowActions[currentStepIndex]?.status !== 'pending';
+    const atomicApproval = hasAtomicApproval ? getAtomicApprovalCopy(flow.swapCopy) : undefined;
     const steps: StatusStep[] = workflowActions.map((action, index) => ({
         id: `action:${action.step}`,
         name:
-            hasAtomicApproval && action.step === 'publish'
-                ? 'Approve and swap'
-                : getDepositActionLabel(action),
+            atomicApproval && action.step === 'publish'
+                ? atomicApproval.label
+                : getDepositActionLabel(action, flow.swapCopy),
         status:
             action.status === 'completed'
                 ? ProgressStatus.Complete
@@ -122,7 +125,9 @@ export function getDepositWorkflowProgress({
                     (loading || action.status === 'pending'
                         ? actionStateText
                         : undefined) ||
-                    getDepositActionDescription(action)
+                    (atomicApproval && action.step === 'publish'
+                        ? atomicApproval.description
+                        : getDepositActionDescription(action, flow.swapCopy))
                   : undefined,
         explorerUrl:
             isApprovalAction(action) && (action.step !== 'approve'
@@ -187,9 +192,10 @@ export function getDepositWorkflowProgress({
               .length /
               steps.length) *
           100;
+    const subject = { swap: 'Swap', transfer: 'Transfer', deposit: 'Deposit' }[flow.processingTitle];
     const title = completed
         ? 'Transfer complete'
-        : (processing?.title ?? 'Swap in progress');
+        : (processing?.title ?? `${subject} in progress`);
     const description = completed
         ? completed.completionTime
         : processing?.elapsedTime;
@@ -200,9 +206,9 @@ export function getDepositWorkflowProgress({
         progress,
         completed: !!completed,
         label: completed
-            ? 'Swap complete'
+            ? `${subject} complete`
             : hasDeliveryStep
-              ? 'Swap progress'
+              ? `${subject} progress`
               : 'Wallet confirmation progress',
         announcement: completed
             ? 'Transfer complete.'

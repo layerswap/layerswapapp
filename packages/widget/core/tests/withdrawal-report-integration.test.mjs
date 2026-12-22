@@ -438,7 +438,7 @@ test(`a transient completed ${initialPublish ? 'known' : 'late'} publication pre
   state.swap.depositActionsResponse = [{ ...sign, status: 'completed' }, { ...publish, status: 'action_required' }]
   await act(async () => { t.mock.timers.tick(2000) })
   const confirm = container.querySelector('button')
-  assert.equal(confirm.textContent, 'Confirm swap')
+  assert.equal(confirm.textContent, 'Send from wallet')
   assert.equal(confirm.disabled, false)
   assert.equal(amount(), '1')
   assert.equal(useGaslessPreferenceStore.getState().gaslessEnabled, false)

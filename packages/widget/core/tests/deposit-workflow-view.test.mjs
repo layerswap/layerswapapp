@@ -38,10 +38,13 @@ const hooks = registerHooks({
 })
 const { createRoot } = await import('react-dom/client')
 const { DepositWorkflowView } = await import('../dist/esm/components/Pages/Swap/Withdraw/Presentation/DepositWorkflowView.js')
+const { getWalletProgress } = await import('../dist/esm/components/Pages/Swap/Withdraw/Presentation/walletProgress.js')
+const { resolveSwapFlow } = await import('../dist/esm/components/utils/resolveSwapFlow.js')
 const { ProgressStatus } = await import('../dist/esm/components/Pages/Swap/Withdraw/Processing/types.js')
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/atomic-batch.json', import.meta.url)))
 const container = document.getElementById('root')
 const props = {
+    flow: resolveSwapFlow({ swapData: fixtures.swap, transaction: { kind: 'atomic-batch' } }),
     destinationToken: { asset: 'USDT', decimals: 6 },
     receiveAmount: 2.660824,
 }
@@ -63,6 +66,23 @@ after(() => {
     }
 })
 
+test('Arbitrum to Starknet shows transfer copy for the wallet request and restored approval history', () => {
+    const swapData = { ...fixtures.swap, destination_network: { name: 'STARKNET_MAINNET' } }
+    const quote = { destination_token: props.destinationToken, receive_amount: 1.241427 }
+    for (const depositActions of [
+        [fixtures.actions.zero_allowance],
+        [fixtures.actions.sufficient_allowance],
+        fixtures.deposit_actions.sufficient_allowance,
+        [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'pending' }],
+    ]) {
+        const flow = resolveSwapFlow({ swapData, depositActions, quote, transaction: { kind: 'atomic-batch' } })
+        const progress = getWalletProgress({ flow, quote, depositActions, loading: true, walletExecutionStarted: true })
+        assert.equal(progress.title, 'Transfer in progress')
+        assert.deepEqual(progress.steps.map(step => step.name), ['Send from wallet', 'Receive 1.241427 USDT'])
+        assert.doesNotMatch(progress.announcement, /swap/i)
+    }
+})
+
 for (const name of ['zero_allowance', 'allowance_reset', 'sufficient_allowance']) {
     test(`${name} keeps two timeline steps when the backend replaces calls with status placeholders`, async () => {
         const root = createRoot(container)
@@ -79,14 +99,14 @@ for (const name of ['zero_allowance', 'allowance_reset', 'sufficient_allowance']
             assert.deepEqual(names(), [label, 'Receive 2.660824 USDT'])
 
             await act(() => root.render(createElement(DepositWorkflowView, {
-                ...props, actions: placeholders('pending'), processing, executionKind: 'atomic-batch',
+                ...props, actions: placeholders('pending'), processing,
             })))
             assert.deepEqual(names(), [label, 'Receive 2.660824 USDT'])
             assert.ok(rows()[0].querySelector('.animate-spin'))
             assert.match(rows()[0].textContent, /Confirming transaction/)
 
             await act(() => root.render(createElement(DepositWorkflowView, {
-                ...props, actions: placeholders('completed'), completed, executionKind: 'atomic-batch',
+                ...props, actions: placeholders('completed'), completed,
             })))
             assert.deepEqual(names(), [label, 'Received 2.660824 USDT'])
             assert.equal(container.querySelectorAll('[aria-label="Progress"] .lucide-check').length, 2)
