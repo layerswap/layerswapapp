@@ -110,18 +110,15 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
                                 }</Address>
                             </div>
                             <div className="bg-secondary-500 rounded-2xl p-3 group space-y-2" onClick={setShowQuickActions} ref={parentRef}>
-                                <div className="flex justify-between items-center">
+                                <div className="flex min-h-6 justify-between items-center">
                                     <label htmlFor="From" className="block font-normal text-secondary-text text-base ml-2 leading-5">
                                         Enter amount
                                     </label>
                                     {
                                         from && fromCurrency && minAllowedAmount && maxAmountFromApi &&
-                                        <div className={clsx({
-                                            "hidden": !showQuickActions && !isAmountPreset(values.amountMode),
-                                            "block": showQuickActions || isAmountPreset(values.amountMode),
-                                        },
-                                            "group-hover:block"
-                                        )}>
+                                        <div className={clsx("flex group-hover:visible", {
+                                            invisible: !showQuickActions && !isAmountPreset(values.amountMode),
+                                        })}>
                                             <MinMax from={from} fromCurrency={fromCurrency} limitsMinAmount={minAllowedAmount} limitsMaxAmount={maxAmountFromApi} limitsMinAmountInUsd={minAllowedAmountInUsd} limitsMaxAmountInUsd={maxAllowedAmountInUsd} onActionHover={handleActionHover} depositMethod="deposit_address" />
                                         </div>
                                     }
