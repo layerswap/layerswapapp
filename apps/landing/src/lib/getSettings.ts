@@ -1,6 +1,33 @@
 import LayerSwapApiClient from "./layerswapApiClient";
 import { getThemeData } from "./settingsHelper";
-import { NetworkWithTokens } from "@/models/Network";
+import type { NetworkWithTokens, Token } from "@/models/Network";
+import type { GetServerSidePropsContext } from "next";
+
+export type PreviewToken = Pick<Token, 'symbol' | 'logo' | 'decimals' | 'price_in_usd'>
+
+export type PreviewRoute = Pick<NetworkWithTokens, 'name' | 'display_name' | 'logo'> & {
+    tokens: PreviewToken[]
+}
+
+export type PreviewSettings = {
+    networkCount: number
+    sourceRoutes: PreviewRoute[]
+    destinationRoutes: PreviewRoute[]
+}
+
+function toPreviewRoute(route: NetworkWithTokens): PreviewRoute {
+    return {
+        name: route.name,
+        display_name: route.display_name,
+        logo: route.logo,
+        tokens: route.tokens.map(token => ({
+            symbol: token.symbol,
+            logo: token.logo,
+            decimals: token.decimals ?? 2,
+            price_in_usd: token.price_in_usd ?? 0,
+        })),
+    }
+}
 
 const getUsableRoutes = (data: unknown): NetworkWithTokens[] | null => {
     if (!Array.isArray(data) || !data.every(route =>
@@ -13,26 +40,20 @@ const getUsableRoutes = (data: unknown): NetworkWithTokens[] | null => {
     return routes.length > 0 ? routes : null
 }
 
-export async function getServerSideProps(context) {
+export async function getServerSideProps(context: GetServerSidePropsContext) {
 
     const app = context.query?.appName || context.query?.addressSource
-    const apiKey = JSON.parse(process.env.API_KEYS || "{}")?.[app] || process.env.NEXT_PUBLIC_API_KEY || null
+    const apiKey = JSON.parse(process.env.API_KEYS || "{}")?.[String(app)] || process.env.NEXT_PUBLIC_API_KEY || null
     LayerSwapApiClient.apiKey = apiKey
     const apiClient = new LayerSwapApiClient()
     apiClient._unauthInterceptor.defaults.timeout = 10_000
 
-    const fetchSettings = async () => {
+    const fetchSettings = async (): Promise<PreviewSettings | null> => {
         if (process.env.NEXT_PUBLIC_MAINTANANCE === 'true') return null
 
         try {
-            const [
-                networksResponse,
-                { data: sourceExchangesData },
-                sourcesResponse,
-                destinationsResponse
-            ] = await Promise.all([
+            const [networksResponse, sourcesResponse, destinationsResponse] = await Promise.all([
                 apiClient.GetLSNetworksAsync(),
-                apiClient.GetSourceExchangesAsync().catch(() => ({ data: [] })),
                 apiClient.GetRoutesAsync('sources'),
                 apiClient.GetRoutesAsync('destinations')
             ])
@@ -49,10 +70,9 @@ export async function getServerSideProps(context) {
                 !sourceRoutes || !destinationRoutes) return null
 
             return {
-                networks: networkData,
-                sourceExchanges: Array.isArray(sourceExchangesData) ? sourceExchangesData : [],
-                sourceRoutes,
-                destinationRoutes
+                networkCount: networkData.length,
+                sourceRoutes: sourceRoutes.map(toPreviewRoute),
+                destinationRoutes: destinationRoutes.map(toPreviewRoute),
             }
         }
         catch {

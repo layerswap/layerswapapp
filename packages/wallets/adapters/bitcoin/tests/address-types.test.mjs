@@ -27,7 +27,9 @@ async function withUtxos(script, values, run) {
   for (const value of values) previous.addOutput(script, BigInt(value))
   const original = axios.get
   axios.get = async url => {
-    if (url.endsWith('/utxo')) return { data: values.map((value, vout) => ({ txid: previous.getId(), vout, value })) }
+    if (url.endsWith('/utxo')) {
+      return { data: values.map((value, vout) => ({ txid: previous.getId(), vout, value, status: { confirmed: true } })) }
+    }
     if (url.endsWith('/hex')) return { data: previous.toHex() }
     throw new Error('Unexpected request: ' + url)
   }

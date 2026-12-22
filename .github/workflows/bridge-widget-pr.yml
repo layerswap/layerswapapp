@@ -5,6 +5,14 @@ on:
     branches: [dev, main]
     paths:
       - "apps/bridge/**"
+      # The bridge suite covers these collectors and browser telemetry clients.
+      - "apps/landing/src/pages/api/axiom.ts"
+      - "apps/landing/src/lib/telemetry.ts"
+      - "apps/dashboard/pages/api/axiom.ts"
+      - "apps/explorer/pages/api/axiom.ts"
+      - "apps/explorer/lib/apiClient.ts"
+      - "apps/explorer/lib/telemetry.ts"
+      - "apps/explorer/components/Telemetry.tsx"
       - "packages/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"

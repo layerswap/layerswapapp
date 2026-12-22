@@ -70,3 +70,16 @@ remain the same.
 The unused business view, its exclusive components, and its persisted header
 switch have been removed. The personal homepage, deposit demo, and transfer
 guides remain separate routes.
+
+## Axiom telemetry
+
+Browser telemetry uses the private `@layerswap/telemetry` workspace package.
+Build workspace dependencies before starting the app. Set `AXIOM_TOKEN` and
+`AXIOM_DATASET` in this app's deployment environment before starting or building.
+`AXIOM_EDGE` optionally selects the US or EU endpoint. See the
+[shared telemetry setup](../../packages/telemetry/README.md).
+
+The production dataset is `layerswap-landing-prod`. This app records browser errors,
+Web Vitals, page views, active time, clicks on the main links, widget loading, and the
+embedded widgets' own telemetry. It also reports widget
+errors, except wallet rejections and background balance, gas and API failures.

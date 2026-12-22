@@ -3,6 +3,7 @@
 import { SearchIcon, XCircle } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { queryType, telemetry } from "@/lib/telemetry";
 
 function normalizeParam(param: string | string[] | undefined): string {
     if (!param) return "";
@@ -27,6 +28,7 @@ const Search = () => {
         event?.preventDefault();
         const url = getLastPart(searchParam.trim())
         if (!url) return;
+        telemetry.captureInteraction('search_submitted', { query_type: queryType(url) })
         router.push(`/${url}`)
     }
 

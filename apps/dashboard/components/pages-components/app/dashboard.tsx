@@ -210,7 +210,7 @@ const Dashboard = () => {
                             <CardContent>
                                 <p className="text-xs sm:text-sm text-muted-foreground">Total Count</p>
                                 {isTotalSwapsLoading ? (
-                                    <Skeleton className="h-8 w-16 rounded-lg mt-1 sm:h-9 sm:w-20" />
+                                    <Skeleton className="h-7 w-16 rounded-lg mt-1 sm:h-8 sm:w-20 md:h-9" />
                                 ) : (
                                     <p className="text-xl sm:text-2xl md:text-3xl font-semibold truncate mt-1">
                                         {totalSwaps?.data?.total_count}
@@ -222,7 +222,7 @@ const Dashboard = () => {
                             <CardContent>
                                 <p className="text-xs sm:text-sm text-muted-foreground">Total Volume</p>
                                 {isTotalSwapsLoading ? (
-                                    <Skeleton className="h-8 w-16 rounded-lg mt-1 sm:h-9 sm:w-20" />
+                                    <Skeleton className="h-7 w-16 rounded-lg mt-1 sm:h-8 sm:w-20 md:h-9" />
                                 ) : (
                                     <p className="text-xl sm:text-2xl md:text-3xl font-semibold truncate mt-1">
                                         $ {totalSwaps?.data?.total_volume.toLocaleString()}

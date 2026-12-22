@@ -13,10 +13,10 @@ import clsx from 'clsx'
 import { bridgeNetworkLinks } from '@/content/bridgeNetworks'
 
 const navigation = [
-    { name: 'Explorer', target: '_blank', href: '/explorer/' },
-    { name: 'Help Center', target: '_self', href: '/help/' },
-    { name: 'Testnet', target: '_blank', href: 'https://testnet.layerswap.io/' },
-    { name: 'Docs', target: '_blank', href: 'https://docs.layerswap.io/home' }
+    { name: 'Explorer', action: 'nav_explorer', target: '_blank', href: '/explorer/' },
+    { name: 'Help Center', action: 'nav_help', target: '_self', href: '/help/' },
+    { name: 'Testnet', action: 'nav_testnet', target: '_blank', href: 'https://testnet.layerswap.io/' },
+    { name: 'Docs', action: 'nav_docs', target: '_blank', href: 'https://docs.layerswap.io/home' }
 ]
 
 const transferPages = [
@@ -52,6 +52,7 @@ const TransfersDropdown = ({ variant }: TransfersDropdownProps) => {
                     <DropdownMenuItem key={transfer.name} asChild className='bg-secondary-500 hover:bg-secondary-400! w-full rounded-lg'>
                         <Link
                             href={transfer.href}
+                            data-telemetry-action="nav_guide"
                             className="cursor-pointer w-full"
                         >
                             <span className="text-sm text-secondary-text">{transfer.name}</span>
@@ -78,6 +79,7 @@ const NavigationLinks = ({ variant }: NavigationLinksProps) => {
                     key={isDesktop ? item.name : index}
                     href={item.href}
                     target={item.target}
+                    data-telemetry-action={item.action}
                     className={
                         isDesktop
                             ? `text-sm font-semibold leading-6 text-white hover:opacity-70 transition-all duartion-200 flex items-center ${item.name === 'TRAIN' && 'underline decoration-primary underline-offset-2'}`

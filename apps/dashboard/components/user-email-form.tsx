@@ -201,15 +201,18 @@ export function UserEmailForm({ className, ...props }: UserAuthFormProps) {
               autoCorrect="off"
               disabled={isLoading}
               aria-invalid={!!errors?.email}
+              aria-describedby={errors.email ? "email-error" : undefined}
               className="h-12 rounded-2xl pl-11 pr-4 text-base"
               {...register("email")}
             />
           </div>
-          {errors?.email && (
-            <p className="px-1 text-xs text-destructive">
-              {errors.email.message}
-            </p>
-          )}
+          <div className="min-h-4">
+            {errors?.email && (
+              <p id="email-error" role="alert" className="px-1 text-xs text-destructive">
+                {errors.email.message}
+              </p>
+            )}
+          </div>
         </div>
 
         <button

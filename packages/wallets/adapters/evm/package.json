@@ -68,9 +68,13 @@
     "@layerswap/utils": "workspace:^",
     "@layerswap/widget-types": "workspace:^",
     "@tailwindcss/postcss": "^4.0.15",
+    "@tanstack/react-query": "catalog:",
     "@wagmi/connectors": "catalog:",
     "@wagmi/core": "catalog:",
+    "react": "catalog:",
     "tailwindcss": "^4.0.15",
+    "viem": "catalog:",
+    "wagmi": "catalog:",
     "zustand": "catalog:"
   },
   "engines": {

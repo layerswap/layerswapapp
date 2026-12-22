@@ -1,9 +1,7 @@
-import { motion, useCycle } from "framer-motion"
 import { ArrowUpDown, ChevronDown } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
-import { NetworkWithTokens, Token } from "@/models/Network"
+import { useEffect, useMemo, useState } from "react"
+import type { PreviewRoute, PreviewToken } from "@/lib/getSettings"
 import { useSettingsState } from "@/context/settings"
-import { Exchange } from "@/models/Exchange"
 import NumberFlow from "@number-flow/react";
 import clsx from "clsx"
 import { ImageWithFallback } from "./ImageWithFallback"
@@ -12,7 +10,7 @@ const Widget = ({ className }: { className?: string }) => {
 
     const { sourceRoutes, destinationRoutes } = useSettingsState()
 
-    const ref = useRef(null)
+    const [arrowReversed, setArrowReversed] = useState(false)
 
     const [selection, setSelection] = useState(() => {
         const randomSource = sourceRoutes[10] || sourceRoutes[0]
@@ -92,47 +90,37 @@ const Widget = ({ className }: { className?: string }) => {
         }
     }, [randomSourceToken, randomDestinationToken])
 
-    const [animate, cycle] = useCycle(
-        { rotate: 0 },
-        { rotate: 180 }
-    );
-
     if (!randomSource || !randomSourceToken || !randomDestination || !randomDestinationToken) return null
 
     return (
-        <motion.div
-            ref={ref}
-            initial={{ opacity: 0, scale: 0.5 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{
-                duration: 0.8,
-                delay: 0.3,
-                ease: [0, 0.71, 0.2, 1.01]
-            }}
-            className="relative overflow-hidden">
+        <div className="preview-enter relative overflow-hidden">
             <div className="mx-auto max-w-xl relative p-px">
                 <div className={`rounded-3xl w-full sm:overflow-hidden relative flex flex-col gap-2 max-w-[450px] mx-auto lg:mx-0 lg:w-[700px] ${className}`}>
                     <RoutePicker randomRoute={randomSource} direction="from" randomToken={randomSourceToken} amount={sourceAmount} />
                     <button
                         type="button"
                         aria-label="Reverse the source and destination"
+                        onClick={() => setArrowReversed(reversed => !reversed)}
                         className="hover:text-primary absolute right-[calc(50%-16px)] top-[145px] rounded-lg disabled:cursor-not-allowed disabled:text-secondary-text duration-200 transition disabled:pointer-events-none">
-                        <motion.div
-                            animate={animate}
-                            transition={{ duration: 0.3 }}
-                            onTap={() => cycle()}
-                        >
+                        <div className={clsx('motion-safe:transition-transform motion-safe:duration-300', arrowReversed && 'rotate-180')}>
                             <ArrowUpDown className={"w-7 h-auto p-1 bg-secondary-300 text-secondary-text rounded-lg disabled:opacity-30"} />
-                        </motion.div>
+                        </div>
                     </button>
                     <RoutePicker randomRoute={randomDestination} randomToken={randomDestinationToken} direction="to" amount={destinationAmount} />
                 </div>
             </div>
-        </motion.div>
+        </div>
     )
 }
 
-const RoutePicker = ({ randomRoute, randomToken, direction, amount }: { randomRoute: NetworkWithTokens | Exchange, randomToken: Token, direction: 'from' | 'to', amount: number }) => {
+type RoutePickerProps = {
+    randomRoute: PreviewRoute
+    randomToken: PreviewToken
+    direction: 'from' | 'to'
+    amount: number
+}
+
+const RoutePicker = ({ randomRoute, randomToken, direction, amount }: RoutePickerProps) => {
     const amountInUsd = useMemo(() => {
         if (!randomToken || !amount || amount <= 0) return 0
         return amount * (randomToken?.price_in_usd || 0)
@@ -165,12 +153,7 @@ const RoutePicker = ({ randomRoute, randomToken, direction, amount }: { randomRo
                 </p>
             </div>
             <div className='flex items-center gap-3 mt-1 p-2 bg-secondary-300 rounded-xl shadow-'>
-                <motion.div
-                    className="mt-1 shrink-0"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.5 }}
-                >
+                <div className="mt-1 shrink-0 motion-safe:animate-fade-in">
                     <div className="inline-flex items-center relative shrink-0">
                         <ImageWithFallback
                             src={randomToken.logo}
@@ -189,39 +172,20 @@ const RoutePicker = ({ randomRoute, randomToken, direction, amount }: { randomRo
                             className="h-3.5 w-3.5 absolute left-3.5 top-3.5 object-contain rounded border-1 border-secondary-300"
                         />
                     </div>
-                </motion.div>
+                </div>
                 <div>
-                    <motion.p
+                    <p
                         className='text-base leading-5 truncate max-w-[120px] sm:max-w-xs'
-                        variants={sentence}
-                        initial='hidden'
-                        animate='visible'
                         key={randomToken.symbol + randomRoute.name}
                     >
-                        {randomToken.symbol.split("").map((char, index) => {
-                            return (
-                                <motion.span key={char + "-" + index} variants={letter}>
-                                    {char}
-                                </motion.span>
-                            )
-                        })}
-                    </motion.p>
-                    <motion.p
+                        <PreviewLetters text={randomToken.symbol} />
+                    </p>
+                    <p
                         className='text-sm leading-4 text-secondary-text whitespace-nowrap'
-                        variants={sentence}
-                        initial='hidden'
-                        animate='visible'
                         key={randomRoute.name}
                     >
-                        {randomRoute.display_name.split("").map((char, index, chars) => {
-                            const long = chars.length > 8
-                            return (
-                                <motion.span key={char + "-" + index} variants={letter} className={long && index > 7 ? 'hidden sm:inline' : undefined}>
-                                    {long && index === 7 ? <><span className="sm:hidden">…</span><span className="hidden sm:inline">{char}</span></> : char}
-                                </motion.span>
-                            )
-                        })}
-                    </motion.p>
+                        <PreviewLetters text={randomRoute.display_name} shortenOnMobile />
+                    </p>
                 </div>
                 <ChevronDown className="h-4 w-4 text-secondary-text " />
             </div>
@@ -229,23 +193,26 @@ const RoutePicker = ({ randomRoute, randomToken, direction, amount }: { randomRo
     </div>
 }
 
-const sentence = {
-    hidden: { opacity: 1 },
-    visible: {
-        opacity: 1,
-        transition: {
-            delay: 0.5,
-            staggerChildren: 0.08
-        }
-    }
-}
+function PreviewLetters({ text, shortenOnMobile = false }: { text: string; shortenOnMobile?: boolean }) {
+    const letters = Array.from(text)
+    const truncate = shortenOnMobile && letters.length > 8
 
-const letter = {
-    hidden: { opacity: 0, y: 50 },
-    visible: {
-        opacity: 1,
-        y: 0
-    }
+    const spans = letters.map((letter, index) => (
+        <span
+            key={index}
+            className={clsx('preview-letter', truncate && index > 7 && 'hidden sm:inline')}
+            style={{ animationDelay: `${index * 80}ms` }}
+        >
+            {truncate && index === 7 ? (
+                <>
+                    <span className="sm:hidden">…</span>
+                    <span className="hidden sm:inline">{letter}</span>
+                </>
+            ) : letter}
+        </span>
+    ))
+
+    return <>{spans}</>
 }
 
 export default Widget

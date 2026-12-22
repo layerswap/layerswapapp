@@ -14,7 +14,7 @@ import SpinIcon from "@/components/Icons/spinIcon"
 import useWallet from "@/hooks/useWallet"
 import { useConnectModal } from "@/components/Wallet/WalletModal"
 
-export const CampaignDetailsComponent: FC<{ campaignName: string | undefined }> = ({ campaignName }) => {
+export const CampaignDetailsComponent: FC<{ campaignName: string | undefined; inlineBottomSpacing?: boolean }> = ({ campaignName, inlineBottomSpacing }) => {
 
     const apiClient = new LayerSwapApiClient()
     const { data: campaignsData, isLoading } = useSWR<ApiResponse<Campaign[]>>('/campaigns', apiClient.fetcher)
@@ -69,7 +69,7 @@ export const CampaignDetailsComponent: FC<{ campaignName: string | undefined }> 
             <>
                 {
                     !isConnected &&
-                    <Widget.Footer>
+                    <Widget.Footer inlineBottomSpacing={inlineBottomSpacing}>
                         <SubmitButton data-attr="connect-wallet" isDisabled={false} isSubmitting={false} onClick={handleConnect} icon={<WalletIcon className="stroke-2 w-6 h-6" />}>
                             Connect a wallet
                         </SubmitButton>
@@ -117,7 +117,7 @@ const NotFound = () => <Widget.Content>
 export const CampaignDetails: FC<{ campaignName: string; goBack: () => void }> = (props) => {
     return (
         <Widget goBack={props.goBack}>
-            <CampaignDetailsComponent campaignName={props.campaignName} />
+            <CampaignDetailsComponent campaignName={props.campaignName} inlineBottomSpacing />
         </Widget>
     )
 }

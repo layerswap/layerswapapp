@@ -134,7 +134,7 @@ const SwapDetails: FC<Props> = ({
                                 : 'retry'
                         }
                         renderFooter={(children) => (
-                            <Widget.Footer sticky={type === 'widget'}>
+                            <Widget.Footer sticky={type === 'widget'} inlineBottomSpacing={type === 'widget'}>
                                 {children}
                             </Widget.Footer>
                         )}
