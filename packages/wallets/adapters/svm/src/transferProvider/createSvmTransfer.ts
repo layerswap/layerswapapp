@@ -32,17 +32,11 @@ export function createSvmTransfer(): TransferProvider {
                     LAMPORTS_PER_SOL,
                 )
 
-                const signature = await configureAndSendCurrentTransaction(
+                return await configureAndSendCurrentTransaction(
                     transaction,
                     connection,
                     signTransaction,
                 )
-
-                if (!signature) {
-                    throw new Error('No transaction signature returned')
-                }
-
-                return signature
             } catch (error) {
                 throw toTransferError(error)
             }

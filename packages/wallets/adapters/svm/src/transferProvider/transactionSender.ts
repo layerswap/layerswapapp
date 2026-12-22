@@ -14,15 +14,9 @@ export const configureAndSendCurrentTransaction = async (
 
     const signed = await signTransaction(transaction);
 
-    const res = await transactionSenderAndConfirmationWaiter({
+    return transactionSenderAndConfirmationWaiter({
         connection,
         serializedTransaction: signed.serialize(),
         blockhashWithExpiryBlockHeight: blockHash,
     });
-
-    if (res?.meta?.err) {
-        throw new Error(res.meta.err.toString())
-    }
-
-    return res?.transaction.signatures[0];
 };

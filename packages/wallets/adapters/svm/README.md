@@ -40,6 +40,6 @@ Use the provider ID `solana` when filtering wallets in a CDN embed. The direct f
 
 ## Transaction versions
 
-For Agave 4.2 compatibility, transaction lookups accept legacy, v0 and v1 responses with `maxSupportedTransactionVersion: 1`. Supply legacy transaction call data for transfer construction and signing.
+Transfers are confirmed by signature status, so confirmation works with any transaction version the RPC returns. Supply legacy transaction call data for transfer construction and signing.
 
 For a host that loads multiple chains on demand, use `createSVMDescriptor` from [@layerswap/wallets](../../all/README.md).

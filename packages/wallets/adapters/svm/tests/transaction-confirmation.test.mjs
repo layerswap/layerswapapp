@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
-import { Connection, PublicKey } from '@solana/web3.js'
-import sleep from '../../../../utils/src/sleep.ts'
-import { retry } from '../../../../utils/src/retry.ts'
+import { PublicKey, TransactionExpiredBlockheightExceededError } from '@solana/web3.js'
 
-// Use the real timing helpers without loading unrelated chain utilities from
-// the package barrel (some require a bundler for CommonJS interoperability).
-mock.module('@layerswap/utils', { namedExports: { sleep, retry } })
+// Avoid loading unrelated chain utilities from the package barrel.
+mock.module('@layerswap/utils', { namedExports: { sleep: () => new Promise(resolve => setTimeout(resolve, 5)) } })
 const { transactionSenderAndConfirmationWaiter } = await import('../src/transferProvider/transactionBuilder.ts')
 
 const signature = '1'.repeat(64)
@@ -14,72 +11,27 @@ const blockhashWithExpiryBlockHeight = {
     blockhash: PublicKey.default.toBase58(),
     lastValidBlockHeight: 100,
 }
-const transactionConfig = {
-    computeUnitLimit: 200_000,
-    heapSize: null,
-    loadedAccountsDataSizeLimit: 200_000,
-    priorityFee: 50_000,
-}
+const instructionError = { InstructionError: [0, { Custom: 1 }] }
+const status = (err = null) => ({
+    context: { slot: 42 },
+    value: { slot: 42, confirmations: 1, err, confirmationStatus: 'confirmed' },
+})
+const pending = () => new Promise(() => { })
 
-function transactionResponse(version, err = null) {
-    return {
-        slot: 42,
-        version,
-        meta: {
-            err,
-            fee: 55_000,
-            preBalances: [1_000_000],
-            postBalances: [945_000],
-        },
-        transaction: {
-            signatures: [signature],
-            message: {
-                header: {
-                    numRequiredSignatures: 1,
-                    numReadonlySignedAccounts: 0,
-                    numReadonlyUnsignedAccounts: 0,
-                },
-                accountKeys: [new PublicKey(new Uint8Array(32).fill(1)).toBase58()],
-                recentBlockhash: blockhashWithExpiryBlockHeight.blockhash,
-                instructions: [],
-                ...(version === 0 ? { addressTableLookups: [] } : {}),
-                ...(version === 1 ? { transactionConfig } : {}),
-            },
+function createConnection({ confirm, signatureStatus = pending }) {
+    const statusRequests = []
+    const connection = {
+        sendRawTransaction: async () => signature,
+        confirmTransaction: confirm,
+        getSignatureStatus: async (_signature, config) => {
+            statusRequests.push(config)
+            return signatureStatus(config)
         },
     }
+    return { connection, statusRequests }
 }
 
-function createConnection(responses) {
-    const requests = []
-    const connection = new Connection('https://solana.invalid', {
-        commitment: 'confirmed',
-        // Exercise the installed SDK's response decoder without network access.
-        fetch: async (_url, options) => {
-            const request = JSON.parse(options.body)
-            requests.push(request)
-            assert.equal(request.method, 'getTransaction')
-            assert.deepEqual(request.params, [signature, {
-                commitment: 'confirmed',
-                maxSupportedTransactionVersion: 1,
-            }])
-            assert.ok(responses.length > 0, 'Unexpected extra RPC request')
-            return new Response(JSON.stringify({
-                jsonrpc: '2.0',
-                id: request.id,
-                result: responses.shift(),
-            }))
-        },
-    })
-    connection.sendRawTransaction = async () => signature
-    connection.confirmTransaction = async () => ({ context: { slot: 42 }, value: { err: null } })
-    connection.getSignatureStatus = async () => ({
-        context: { slot: 42 },
-        value: { slot: 42, confirmations: 1, err: null, confirmationStatus: 'confirmed' },
-    })
-    return { connection, requests }
-}
-
-function confirm(connection) {
+function send(connection) {
     return transactionSenderAndConfirmationWaiter({
         connection,
         serializedTransaction: Buffer.alloc(0),
@@ -87,33 +39,39 @@ function confirm(connection) {
     })
 }
 
-for (const version of ['legacy', 0, 1]) {
-    test(`confirmation reads a ${version} transaction`, async () => {
-        const { connection, requests } = createConnection([transactionResponse(version)])
-        const result = await confirm(connection)
+test('returns the sent signature once confirmed', async () => {
+    const { connection } = createConnection({ confirm: async () => ({ value: { err: null } }) })
 
-        assert.equal(result.version, version)
-        assert.equal(result.transaction.message.version, version)
-        assert.equal(result.transaction.signatures[0], signature)
-        assert.equal(result.meta.err, null)
-        assert.equal(requests.length, 1)
-        if (version === 1) {
-            // v1 carries the total priority fee in lamports in its config.
-            assert.deepEqual(result.transaction.message.transactionConfig, transactionConfig)
-        }
-    })
-}
-
-test('confirmation preserves a v1 transaction failure for the sender', async () => {
-    const err = { InstructionError: [0, { Custom: 1 }] }
-    const { connection } = createConnection([transactionResponse(1, err)])
-
-    assert.deepEqual((await confirm(connection)).meta.err, err)
+    assert.equal(await send(connection), signature)
 })
 
-test('confirmation retries a lookup while the RPC catches up', async () => {
-    const { connection, requests } = createConnection([null, transactionResponse(1)])
+test('throws when the confirmed transaction failed on chain', async () => {
+    const { connection } = createConnection({ confirm: async () => ({ value: { err: instructionError } }) })
 
-    assert.equal((await confirm(connection)).version, 1)
-    assert.equal(requests.length, 2)
+    await assert.rejects(send(connection), /InstructionError/)
+})
+
+test('falls back to status polling when the confirmation subscription stalls', async () => {
+    const { connection } = createConnection({ confirm: pending, signatureStatus: async () => status() })
+
+    assert.equal(await send(connection), signature)
+})
+
+test('returns the signature when the confirmation expired but the transaction landed', async () => {
+    const { connection, statusRequests } = createConnection({
+        confirm: async () => { throw new TransactionExpiredBlockheightExceededError(signature) },
+        signatureStatus: async config => config?.searchTransactionHistory ? status() : pending(),
+    })
+
+    assert.equal(await send(connection), signature)
+    assert.deepEqual(statusRequests.at(-1), { searchTransactionHistory: true })
+})
+
+test('throws the expiry when the transaction never landed', async () => {
+    const { connection } = createConnection({
+        confirm: async () => { throw new TransactionExpiredBlockheightExceededError(signature) },
+        signatureStatus: async () => ({ context: { slot: 42 }, value: null }),
+    })
+
+    await assert.rejects(send(connection), TransactionExpiredBlockheightExceededError)
 })
