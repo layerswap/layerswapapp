@@ -54,7 +54,7 @@ export type WalletWithdrawal = {
     displayName: string
     preparationLabel?: string
     amountDecimals?: (token: LayerswapToken) => number
-    /** The amount is the current transfer action's amount_in_base_units. */
+    /** The reviewed amount, in base units of the source token. */
     prepareTransfer: (action: WithdrawalAction | undefined, amount: bigint) =>
         Pick<TransferProps, 'amount' | 'depositAddress' | 'callData'>
         & Partial<Pick<TransferProps, 'token'>>

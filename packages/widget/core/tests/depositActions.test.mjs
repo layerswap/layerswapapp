@@ -540,7 +540,7 @@ function createWorkflow({
                 '@/components/utils/formatTokenAmount': { formatTokenAmount: value => String(value) },
                 '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({}) },
                 '@/lib/balances/useBalance': { useBalance: () => ({ balances: state.balances }) },
-                '@/lib/gases/resolveGasWarning': { resolveGasWarning: () => ({ outOfGas: state.outOfGas }) },
+                '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: state.outOfGas }) },
                 formik: { useFormikContext: () => ({ values: {}, setValues: noop }) },
                 '../Form/SecondaryComponents/validationError/AdjustAmountButton': {},
                 '../Form/SecondaryComponents/validationError/RefreshBalanceButton': { RefreshBalanceButton: noop },

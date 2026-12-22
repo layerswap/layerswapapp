@@ -1,7 +1,7 @@
 import { NetworkType, type GasWithToken, type NetworkRoute, type Token, type TokenBalance } from '@layerswap/widget-types'
 import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers'
 import { formatUnits, isTestnetApi, maxBigInt, minBigInt, tryParseUnits } from '@layerswap/utils'
-import { getFeeEstimate, resolveGasBalanceBudget } from '@/lib/gases/resolveGasBalanceBudget'
+import { resolveGasBalanceBudget } from '@/lib/gases/resolveGasBalanceBudget'
 
 export type AmountPreset = 'min' | 'half' | 'max'
 // Quick fills keep the chosen token amount fixed, including in USD display mode.
@@ -81,14 +81,14 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         : minBigInt(probe > 0n ? probe : upperBound, upperBound)
     for (let attempt = 0; attempt < 4; attempt++) {
         const gas = await estimateGas(candidate)
-        const feeToken = gas?.token ?? network.token
         const payable = resolveMaxAllowedAmount({
-            fromCurrency: token, feeToken, gasData: gas,
+            fromCurrency: token, native_currency: gas?.token ?? network.token,
             walletBalance: balance, limitsMaxAmount: limit,
-            depositMethod: 'wallet',
+            gasAmount: gas?.maxFee ?? gas?.requiredFee ?? gas?.gas, gasReserve: gas?.reserve, depositMethod: 'wallet',
         })
         if (payable === undefined) throw new Error('Could not estimate the network fee. Try again.')
         const target = presetUnits(mode, payable, minimum)
+        const feeToken = gas?.token ?? network.token
         const paysFeeInSource = !feeToken || feeToken.symbol === token.symbol
         const requiredFee = paysFeeInSource ? resolveGasBalanceBudget(gas) : 0n
         const affordable = candidate + requiredFee <= available
@@ -109,7 +109,8 @@ export async function calculatePresetAmount({ network, token, balance, limit, mi
         // target sits exactly at the buffered limit. Leave another fee margin
         // when that happens, then verify the reduced amount on the next read.
         // Account reserves stay separate and are never multiplied.
-        const feeMargin = paysFeeInSource && gas ? getFeeEstimate(gas).margin : 0n
+        const maximumFee = gas?.maxFee ?? gas?.requiredFee ?? gas?.gas ?? 0n
+        const feeMargin = paysFeeInSource ? resolveGasBalanceBudget({ gas: maximumFee }) - maximumFee : 0n
         const presetShare = mode === 'half' ? 2n : 1n
         const smallFeeIncrease = attempt > 0 && mode !== 'min'
             && candidate > target && (candidate - target) * presetShare <= feeMargin

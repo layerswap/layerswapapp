@@ -52,10 +52,10 @@ export function formatUnits(value: bigint, decimals: number): string {
     return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`
 }
 
-/** Plain decimal text for inputs. Preserve excess digits so validation can flag them. */
+/** Plain decimal text for inputs, truncated to the token's decimals. */
 export function formatDecimalAmount(amount: string | number, decimals: number): string {
     if (typeof amount !== 'string' && !Number.isFinite(amount)) return ''
-    const units = tryParseUnits(amount, decimals, 'exact')
+    const units = tryParseUnits(amount, decimals)
     return units === undefined ? String(amount) : formatUnits(units, decimals)
 }
 
@@ -66,14 +66,6 @@ export function displayUnits(value: bigint, decimals: number, precision = decima
     const [whole, fraction] = formatUnits(rounded, decimals).split('.')
     const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
     return fraction ? `${grouped}.${fraction}` : grouped
-}
-
-/** Convert unsigned units for APIs that require a JS number. */
-export function toSafeNumber(units: bigint): number {
-    if (units < 0n || units > Number.MAX_SAFE_INTEGER) {
-        throw new RangeError('Amount must be a non-negative safe integer')
-    }
-    return Number(units)
 }
 
 /** Approximate number for analytics and USD estimates. */

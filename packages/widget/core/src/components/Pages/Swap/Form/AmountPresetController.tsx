@@ -76,7 +76,7 @@ function ActiveAmountPreset({ mode }: { mode: AmountPreset }) {
     const feeToken = gas?.token ?? values.from?.token
     const feeExhaustsBalance = !!gas && !!balance?.amount
         && (!feeToken || feeToken.symbol === values.fromAsset?.symbol)
-        && resolveGasBalanceBudget(gas) >= balance.amount
+        && resolveGasBalanceBudget({ gas: gas.maxFee ?? gas.gas, reserve: gas.reserve }) >= balance.amount
     const retrying = !!error && isValidating
     const message = balanceError || balance?.error || missingSettledBalance ? 'Balance unavailable'
         : limitsError ? resolveQuoteError(quoteError ?? limitsError)?.message

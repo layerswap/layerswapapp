@@ -126,42 +126,12 @@ after(() => {
 
 test('USD conversion only truncates the final token amount, including prices below 1e-18', () => {
   const { usdToTokenAmount } = tokenAmounts
-  assert.equal(usdToTokenAmount(1, 1.234567891234567e-7), '8100000.06561')
-  assert.equal(usdToTokenAmount(1, 1e-19), '10000000000000000000')
-  assert.equal(usdToTokenAmount(1e-19, 3e-19), '0.333333')
-  assert.equal(usdToTokenAmount(0.29, 0.1), '2.9')
-  assert.equal(usdToTokenAmount(Infinity, 1), '0')
-  assert.equal(usdToTokenAmount(1, Infinity), '0')
-})
-
-for (const [decimals, precision, expected] of [[0, 0, '3'], [2, 6, '3.33'], [6, 0, '3']]) {
-  test(`USD entry and default deposits respect ${decimals} decimals and precision ${precision}`, async () => {
-    const { seedDefaultAmount } = loadSource('components/Pages/Deposit/seedDefaultAmount.ts', {
-      '@/components/utils/formatTokenAmount': tokenAmounts,
-    })
-    const fromAsset = { ...token, decimals, precision, price_in_usd: 3 }
-    assert.equal(seedDefaultAmount(fromAsset, 10), expected)
-    initialValues = { ...initialValues, fromAsset, amountMode: 'manual', amount: '' }
-    state.usdMode = true
-    state.usdPrice = 3
-    usdStore.setState({ isUsdMode: true })
-    await render()
-    await act(() => usd.handleUsdInputChange({ target: { value: '10' } }))
-    assert.equal(formik.values.amount, expected)
-    assert.equal(formValidation.resolveFormValidation({ values: formik.values }).message, '')
-  })
-}
-
-test('an overflowing paste leaves the USD field, token amount and preset intact', async () => {
-  state.usdMode = true
-  usdStore.setState({ isUsdMode: true })
-  await render()
-  const previousUsd = usd.usdAmount
-  const previousAmount = formik.values.amount
-  await act(() => usd.handleUsdInputChange({ target: { value: '9'.repeat(309) } }))
-  assert.equal(usd.usdAmount, previousUsd)
-  assert.equal(formik.values.amount, previousAmount)
-  assert.equal(formik.values.amountMode, 'max')
+  assert.equal(usdToTokenAmount(1, 1.234567891234567e-7, 5), '8100000.06561')
+  assert.equal(usdToTokenAmount(1, 1e-19, 6), '10000000000000000000')
+  assert.equal(usdToTokenAmount(1e-19, 3e-19, 6), '0.333333')
+  assert.equal(usdToTokenAmount(0.29, 0.1, 6), '2.9')
+  assert.equal(usdToTokenAmount(Infinity, 1, 6), '0')
+  assert.equal(usdToTokenAmount(1, Infinity, 6), '0')
 })
 
 test('Max follows balance, fee and route-limit refreshes, syncing the modal draft', async () => {
@@ -910,7 +880,7 @@ for (const preserveAmount of [false, true]) {
         estimateGas: async () => ({ token: native, gas: ++reads === 1 && !preserveAmount ? 0.001 : 0.00101 }),
       })
       const spendable = maxHelpers.resolveMaxAllowedAmount({ walletBalance: { amount: units(1) },
-        gasData: { token: native, gas: units(0.00101) }, fromCurrency: native, feeToken: native,
+        gasAmount: units(0.00101), fromCurrency: native, native_currency: native,
         limitsMaxAmount: units(10), depositMethod: 'wallet' })
       assert.ok(units(result) <= spendable / (mode === 'half' ? 2n : 1n))
       assert.ok(reads <= 4)

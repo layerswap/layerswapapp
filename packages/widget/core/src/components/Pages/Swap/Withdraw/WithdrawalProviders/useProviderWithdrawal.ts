@@ -4,7 +4,7 @@ import { isUserRejection } from '@layerswap/wallet-core/errors';
 import { AmountPresetChangedError } from '@/lib/amountPresets';
 import type { DepositAction } from '@/lib/apiClients/layerSwapApiClient';
 import { truncateToDecimals, tryParseUnits } from '@layerswap/utils';
-import { depositActionUnits, getActionableDepositAction, isTransferAction } from '@/helpers/depositActions';
+import { isTransferAction } from '@/helpers/depositActions';
 import { isSentByConnectedWallet } from '@/helpers/swapFlow';
 import { useSwapDataState, useSwapDataUpdate } from '@/context/swap';
 import { useWalletWithdrawalState } from '@/context/withdrawalContext';
@@ -103,14 +103,19 @@ export function useProviderWithdrawal({ swapBasicData, refuel, swapId }: Withdra
             if (!sourceAddress || !wallet) {
                 throw new Error(`No connected ${definition.displayName} account`);
             }
+            if (swapBasicData.requested_amount == null) {
+                throw new Error('Invalid amount');
+            }
+            const reviewedAmount = String(swapBasicData.requested_amount).trim();
+            const decimals = definition.amountDecimals?.(source_token);
+            const amount = decimals === undefined ? reviewedAmount : truncateToDecimals(reviewedAmount, decimals);
+            const amountInBaseUnits = tryParseUnits(amount, source_token.decimals);
+            if (!amountInBaseUnits) {
+                throw new Error('Invalid amount');
+            }
+
             let depositActions: DepositAction[] | undefined;
             if (!executionSwapId) {
-                const draftAmount = String(swapBasicData.requested_amount ?? '').trim();
-                const decimals = definition.amountDecimals?.(source_token);
-                const amount = decimals === undefined ? draftAmount : truncateToDecimals(draftAmount, decimals);
-                if (!tryParseUnits(amount, source_token.decimals, 'exact')) {
-                    throw new Error('Invalid amount');
-                }
                 startFreshSwapAttempt();
                 const created = await createSwap(walletWithdrawalValues(swapBasicData, refuel, amount), initialSettings);
                 signal.throwIfAborted();
@@ -130,11 +135,7 @@ export function useProviderWithdrawal({ swapBasicData, refuel, swapId }: Withdra
                 prepare: async () => {
                     signal.throwIfAborted();
                     const actions = depositActions?.length ? depositActions : await getProviderDepositActions(id, backendSourceAddress);
-                    const action = getActionableDepositAction(actions);
-                    if (!action || !isTransferAction(action)) throw new Error('No transfer deposit action');
-                    const units = depositActionUnits(action);
-                    if (units === undefined) throw new Error('No withdrawal amount');
-                    return definition.prepareTransfer(action, units);
+                    return definition.prepareTransfer(actions.find(isTransferAction), amountInBaseUnits);
                 },
                 execute: (transfer, onSubmissionStateChange) => {
                     signal.throwIfAborted();

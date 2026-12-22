@@ -17,12 +17,12 @@
 - `TokenBalance.amount`, and `gas`, `maxFee`, `requiredFee` and `reserve` on `GasWithToken`, are `bigint`.
 - `amount` in `GasProps`, `TransferProps` and `WalletWithdrawal.prepareTransfer` is `bigint`.
 - Use `amount` in place of `amountInBaseUnits` on `GasProps` and `TransferProps`.
-- `WithdrawalAction.amount` was removed. The `bigint` argument to `prepareTransfer` comes from the current action’s `amount_in_base_units`. Transfers require this field, including explicit zero values.
+- `WithdrawalAction.amount` was removed. Read `amount_in_base_units` instead. The `bigint` argument to `prepareTransfer` is the reviewed amount in base units.
 - `flatFee` and `minAmount` of an extended route mapping are decimal strings.
 - `swap.requested_amount` in `onSwapCreate` can be a decimal string or a number. Use it for display and analytics. Quote amounts remain numbers.
 - `SwapFormValues.amountPresetBalance` is now an optional `bigint` in base units.
 - `onFormChange` omits the internal `amountPresetBalance` and `amountPresetGas` fields so the payload stays JSON-serializable.
 
-`@layerswap/utils` adds `tryParseUnits`, `formatDecimalAmount`, `displayUnits`, `divideDecimals`, `mulDivUp`, `minBigInt` and `maxBigInt`. Pass `'exact'` as the third argument to `parseUnits` or `tryParseUnits` to reject fractions of a base unit. For SDKs that require a number, `toSafeNumber` rejects negative amounts and values above `Number.MAX_SAFE_INTEGER`. `parseUnits` and `formatUnits` now reject invalid token decimals, and `truncateDecimals` no longer drops a unit from values such as 4.35.
+`@layerswap/utils` adds `tryParseUnits`, `formatDecimalAmount`, `displayUnits`, `divideDecimals`, `mulDivUp`, `minBigInt` and `maxBigInt`. Pass `'exact'` as the third argument to `parseUnits` or `tryParseUnits` to reject fractions of a base unit. `parseUnits` and `formatUnits` now reject invalid token decimals.
 
 Keep the exact amount after a swap is created, so sending a full balance no longer shows a false insufficient balance warning.

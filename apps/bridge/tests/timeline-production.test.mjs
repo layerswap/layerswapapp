@@ -460,9 +460,9 @@ test('compact quote controls retain their nodes and cached values without gas or
         ...shared,
         '../../Withdraw/Presentation/ManualQuoteView': { ManualQuoteView: empty },
         '../../Withdraw/Presentation/QuoteDetailsSummary': {
-            QuoteDetailsSummary: ({ gasFeeInUsd, isGasless, isGasLoading, showReward }) => React.createElement('span', {
-                'data-details': true, 'data-reward-summary': showReward, 'data-loading': isGasLoading,
-            }, isGasless ? 'Gasless' : gasFeeInUsd),
+            QuoteDetailsSummary: ({ gasFeeInUsd, showReward }) => React.createElement('span', {
+                'data-details': true, 'data-reward-summary': showReward,
+            }, gasFeeInUsd),
         },
         './SwapQuote/DetailedEstimates': gasFees,
     });
@@ -543,39 +543,6 @@ test('compact quote controls retain their nodes and cached values without gas or
         await tick(60_000);
         assert.ok(requests.length > beforeRefresh, 'expanding restores gas refreshes');
         assert.ok(nftRequests.length > beforeNftRefresh, 'expanding restores NFT eligibility refreshes');
-
-        const { SwapQuoteDetails } = loadSource(`${withdraw}SwapQuoteDetails.tsx`, {
-            '../Form/FeeDetails/SwapQuote': { default: SwapQuote },
-            './Presentation/QuoteAvailabilityView': { QuoteAvailabilityView: childrenOnly },
-        });
-        const review = gasEstimate => React.createElement(SWRConfig, { value: config }, React.createElement(SwapQuoteDetails, {
-            swapBasicData: { source_network: network, source_token: token, requested_amount: '3', destination_network: network },
-            quote: { source_network: network },
-            gasEstimate: { isGasless: false, ...gasEstimate },
-        }));
-        const beforeReview = requests.length;
-        const gasToken = { asset: 'ETH', decimals: 18 };
-        await act(async () => root.render(review({
-            gasData: { gas: 2n * 10n ** 16n, token: gasToken }, isGasLoading: false,
-        })));
-        await act(async () => container.querySelector('[data-page2-quote-disclosure]').click());
-        assert.equal(container.querySelector('[data-gas]').textContent, '$2.00');
-        assert.equal(container.querySelector('[data-details]').textContent, '2');
-        await act(async () => root.render(review({ gasData: undefined, isGasLoading: true })));
-        await tick(60_000);
-        assert.equal(container.querySelector('[data-gas]').textContent, '');
-        assert.equal(container.querySelector('[data-details]').textContent, '');
-        assert.equal(container.querySelector('[data-gas]').dataset.loading, 'true');
-        assert.equal(container.querySelector('[data-details]').dataset.loading, 'true');
-        await act(async () => root.render(review({
-            gasData: { gas: 3n * 10n ** 16n, token: gasToken }, isGasLoading: false,
-        })));
-        assert.equal(container.querySelector('[data-gas]').textContent, '$3.00');
-        assert.equal(container.querySelector('[data-details]').textContent, '3');
-        await act(async () => root.render(review({ isGasless: true, isGasLoading: false })));
-        assert.equal(container.querySelector('[data-gas]').textContent, 'Gasless');
-        assert.equal(container.querySelector('[data-details]').textContent, 'Gasless');
-        assert.equal(requests.length, beforeReview, 'neither fee row estimates from the display amount or balance');
     } finally {
         await act(() => root.unmount());
         t.mock.timers.reset();
@@ -1248,7 +1215,7 @@ for (const failure of ['rejected', 'failed']) {
             '@/components/Widget/Index': { Widget: { Footer: childrenOnly } },
             '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
             '@/hooks/useFee': { transformSwapDataToQuoteArgs: noop, useQuoteData: () => ({ minAllowedAmount: 10n ** 15n, maxAllowedAmount: 10n ** 19n }) },
-            '@/lib/gases/resolveGasWarning': { resolveGasWarning: () => ({ outOfGas: true }) },
+            '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: true }) },
             '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
             '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
                 AdjustAmountButton: ({ onEditAmount }) => React.createElement('button', { onClick: onEditAmount }, 'Adjust amount'),

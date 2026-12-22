@@ -157,8 +157,9 @@ test('exact gas loading preserves the pending wallet request and its execution l
         },
     });
     const budget = loadSource('lib/gases/resolveGasBalanceBudget.ts');
-    const { resolveGasWarning } = loadSource('lib/gases/resolveGasWarning.ts', {
+    const { default: useOutOfGas } = loadSource('lib/gases/useOutOfGas.ts', {
         '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
+        './useSWRGas': { default: realGasHook },
         './resolveGasBalanceBudget': budget,
     });
     const swapHooks = {
@@ -355,7 +356,7 @@ test('exact gas loading preserves the pending wallet request and its execution l
                 maxAllowedAmount: 10n ** 19n,
             }),
         },
-        '@/lib/gases/resolveGasWarning': { resolveGasWarning },
+        '@/lib/gases/useOutOfGas': { default: useOutOfGas },
         '@/components/Input/Amount/helpers': loadSource(
             'components/Input/Amount/helpers.ts',
             { '@/lib/gases/resolveGasBalanceBudget': budget },

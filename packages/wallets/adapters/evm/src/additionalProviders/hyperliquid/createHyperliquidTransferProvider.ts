@@ -1,7 +1,7 @@
 import { NetworkType } from '@layerswap/widget-types';
 import { TransferProvider, TransferProps, TransferProgress } from "@layerswap/widget-types";
 import { switchChain } from "@wagmi/core"
-import { formatUnits, parseUnits } from "@layerswap/utils/common"
+import { formatUnits, parseUnits } from "viem"
 import { getEvmConfig } from "../../service/getEvmConfig"
 import { HyperliquidClient } from "./hyperliquidClient"
 import { signSendToEvm, signUsdClassTransfer } from "./withdraw"

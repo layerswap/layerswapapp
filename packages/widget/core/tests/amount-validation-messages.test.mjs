@@ -28,16 +28,6 @@ for (const isUsdMode of [false, true]) {
   })
 }
 
-test('a seeded amount must be representable in whole units of the selected token', () => {
-  const limits = { maxAllowedAmount: units(1, 6) }
-  for (const amount of ['1.0000001', '0.1000001', '0.0000001']) {
-    assert.deepEqual(validate({ amount }, limits), {
-      code: FORM_VALIDATION_ERROR_CODES.INVALID_AMOUNT, message: 'Use at most 6 decimal places',
-    })
-  }
-  assert.equal(validate({ amount: '1.0000000' }, limits).message, '')
-})
-
 test('the minimum falls back to token units without a USD limit and keeps small amounts plain', () => {
   assert.equal(validate({ amount: '0.01' }, { isUsdMode: true, minAllowedAmountInUsd: undefined }).message,
     'Minimum is 0.089012 USDC')

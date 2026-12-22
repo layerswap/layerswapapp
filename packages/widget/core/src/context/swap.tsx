@@ -597,7 +597,6 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
 
             const data: CreateSwapParams = extendedPlan ? buildCreateSwapParamsForExtendedRoute({
                 plan: extendedPlan,
-                sourceDecimals: fromCurrency.decimals,
                 destinationNetworkName: to.name,
                 destinationTokenSymbol: toCurrency.symbol,
                 destinationAddress: destination_address,

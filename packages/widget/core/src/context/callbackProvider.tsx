@@ -45,12 +45,7 @@ export function CallbackProvider({ children, callbacks }: CallbackProviderProps)
     const callbacksRef = useRef(callbacks)
     useClientLayoutEffect(() => { callbacksRef.current = callbacks }, [callbacks])
 
-    // Host state updates can replace the callbacks object without changing the form.
-    const onFormChange = useCallback(({ amountPresetBalance, amountPresetGas, ...formData }: SwapFormValues) => {
-        // Preset snapshots contain bigints that hosts cannot JSON-serialize.
-        try { callbacksRef.current?.onFormChange?.(formData) } catch (error) { reportCallbackError(error) }
-    }, [])
-
+    // Status/lifecycle effects must not rerun just because a host replaces its callbacks.
     const onSwapStatusChange = useCallback((event: SwapStatusEvent) => {
         if (!backendStatuses.observe(event)) return
         try { callbacksRef.current?.onSwapStatusChange?.(event) } catch (error) { reportCallbackError(error) }
@@ -74,7 +69,8 @@ export function CallbackProvider({ children, callbacks }: CallbackProviderProps)
     const value = useMemo<CallbackContextValue>(() => {
         return {
             onTelemetry: event => { try { callbacks?.onTelemetry?.(event) } catch { /* optional telemetry */ } },
-            onFormChange,
+            // Preset snapshots contain bigints that hosts cannot JSON-serialize.
+            onFormChange: ({ amountPresetBalance, amountPresetGas, ...formData }: SwapFormValues) => { try { callbacks?.onFormChange?.(formData) } catch (error) { reportCallbackError(error) } },
             onSwapCreate: (swapData: SwapResponse) => {
                 backendStatuses.created(swapData.swap.id)
                 try { callbacks?.onSwapCreate?.(swapData) } catch (error) { reportCallbackError(error) }
@@ -93,7 +89,7 @@ export function CallbackProvider({ children, callbacks }: CallbackProviderProps)
             getLatestLifecycleEvent,
             onMenuNavigationChange: (path: string) => { try { callbacks?.onMenuNavigationChange?.(path) } catch (error) { reportCallbackError(error) } },
         }
-    }, [callbacks, onFormChange, onSwapStatusChange, onSwapLifecycle, observations, backendStatuses, getLatestLifecycleEvent])
+    }, [callbacks, onSwapStatusChange, onSwapLifecycle, observations, backendStatuses, getLatestLifecycleEvent])
     return (
         <CallbackContext.Provider value={value}>
             {children}

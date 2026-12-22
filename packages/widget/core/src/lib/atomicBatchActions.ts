@@ -17,10 +17,6 @@ function resolvePublication(action: BatchTransferDepositAction): BatchTransferDe
     }
     const value = BigInt(call.value)
     if (value >= 2n ** 256n) throw new Error('Invalid single-call publication')
-    // The regular ERC-20 transaction builder always sends zero native currency.
-    if (value !== 0n && (!action.token || action.token.contract)) {
-        throw new Error('A single call with native value requires a native token')
-    }
     const { calls: _, ...publication } = action
     return { ...publication, type: 'transfer', to_address: call.to, call_data: call.data,
         amount_in_base_units: value.toString() }

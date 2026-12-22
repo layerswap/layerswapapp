@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { amountPresets, loadSource } from './helpers/source.mjs'
-const { getFeeEstimate, resolveGasBalanceBudget } = loadSource('lib/gases/resolveGasBalanceBudget.ts')
+const { resolveGasBalanceBudget } = loadSource('lib/gases/resolveGasBalanceBudget.ts')
 const depositTransfer = loadSource('lib/gases/depositTransfer.ts', {
   '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
 })
@@ -46,9 +46,6 @@ test('Half settles on an affordable amount across a Bitcoin input boundary', asy
 })
 
 test('affordability covers total fees without buffering an absorbed remainder', () => {
-  assert.deepEqual(getFeeEstimate({ gas: 637n, requiredFee: 282n }), {
-    transactionFee: 637n, bufferedFee: 288n, margin: 6n,
-  })
   assert.equal(resolveGasBalanceBudget({ gas: 637n, requiredFee: 282n }), 637n)
   assert.equal(resolveGasBalanceBudget({ gas: 282n, requiredFee: 282n }), 288n, 'the buffer rounds up')
   assert.equal(resolveGasBalanceBudget({ gas: 100n, maxFee: 200n, reserve: 300n }), 504n)
@@ -80,8 +77,6 @@ test('a base-unit-only transfer retains its transaction for gas estimation', () 
   })
   assert.equal(depositTransfer.resolveDepositTransfer({ ...action, amount: 1, amount_in_base_units: '1.9' },
     network, token, 'sender'), undefined)
-  assert.equal(depositTransfer.resolveDepositTransfer({ ...action, token: { ...token, decimals: 6 } },
-    network, token, 'sender'), undefined)
 })
 
 test('deposit transfer preserves recipient, memo and amount on any network', () => {
@@ -94,13 +89,17 @@ test('deposit transfer preserves recipient, memo and amount on any network', () 
 })
 
 test('a planned Bitcoin transfer that spends the whole balance is not out of gas', () => {
-  const { resolveGasWarning } = loadSource('lib/gases/resolveGasWarning.ts')
+  const { default: useOutOfGas } = loadSource('lib/gases/useOutOfGas.ts', {
+    './useSWRGas': { default: () => ({}) }, './resolveGasBalanceBudget': { resolveGasBalanceBudget },
+    '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
+  })
   const args = { network, token, amount: 6041n,
     balances: [{ network: network.name, token: token.symbol, amount: 6252n, isNativeCurrency: true }],
     minAllowedAmount: 100n, maxAllowedAmount: 100_000_000n,
-    gasData: { token, gas: 211n, requiredFee: 211n }, hasTransaction: true }
-  assert.equal(resolveGasWarning(args).outOfGas, false)
-  assert.equal(resolveGasWarning({ ...args, amount: 6042n }).outOfGas, true)
-  assert.equal(resolveGasWarning({ ...args, hasTransaction: false }).outOfGas, true)
-  assert.equal(resolveGasWarning({ ...args, gasData: { token, gas: 211n } }).outOfGas, true)
+    gasEstimate: { gasData: { token, gas: 211n, requiredFee: 211n } },
+    transaction: { recipientAddress: 'recipient', callData: 'memo' } }
+  assert.equal(useOutOfGas(args).outOfGas, false)
+  assert.equal(useOutOfGas({ ...args, amount: 6042n }).outOfGas, true)
+  assert.equal(useOutOfGas({ ...args, transaction: undefined }).outOfGas, true)
+  assert.equal(useOutOfGas({ ...args, gasEstimate: { gasData: { token, gas: 211n } } }).outOfGas, true)
 })

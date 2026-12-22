@@ -1,5 +1,4 @@
-import type { Network, Token } from '@layerswap/widget-types'
-import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from '@/lib/apiClients/layerSwapApiClient'
+import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from "@/lib/apiClients/layerSwapApiClient";
 
 export function resolveDepositAddress(
     network: { type?: string } | undefined,
@@ -27,11 +26,6 @@ export const isDirectTransfer = (action: DepositAction): action is TransferDepos
 export function depositActionUnits(action: TransferDepositAction): bigint | undefined {
     const units = action.amount_in_base_units
     return typeof units === 'string' && /^\d+$/.test(units) ? BigInt(units) : undefined
-}
-
-export function matchesDepositAsset(action: TransferDepositAction, network: Network, token: Token): boolean {
-    return (!action.network || action.network.name === network.name)
-        && (!action.token || (action.token.symbol === token.symbol && action.token.decimals === token.decimals))
 }
 
 export const isApprovalAction = (action: DepositAction): action is DepositAction & { step: 'approve' | 'approve_permit2' } =>

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import assert from 'node:assert/strict'
 import test, { after, afterEach, beforeEach } from 'node:test'
 import { registerHooks } from 'node:module'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode } from 'react'
@@ -92,8 +92,8 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
 
 const { state } = await import(mockUrl)
 const { createRoot } = await import('react-dom/client')
-const { default: Withdraw, useWithdrawBalance } = await import('../dist/esm/components/Pages/Swap/Withdraw/Withdraw.js')
-const { useGaslessAuthorizationStore, useSwapTransactionStore } = await import('../dist/esm/stores/swapTransactionStore.js')
+const { default: Withdraw } = await import('../dist/esm/components/Pages/Swap/Withdraw/Withdraw.js')
+const { useSwapTransactionStore } = await import('../dist/esm/stores/swapTransactionStore.js')
 const { useGaslessPreferenceStore } = await import('../dist/esm/stores/gaslessPreferenceStore.js')
 const token = { symbol: 'ETH', precision: 6, decimals: 18 }
 const network = { name: 'ETHEREUM_MAINNET', type: 'evm', token }
@@ -103,7 +103,6 @@ beforeEach(() => {
   document.body.append(container)
   root = createRoot(container)
   useSwapTransactionStore.setState({ swapTransactions: {}, pendingSubmissions: {} })
-  useGaslessAuthorizationStore.setState({ authorizations: {} })
   useGaslessPreferenceStore.getState().resetGaslessPreference()
   Object.assign(state, {
     swapId: undefined, swapDetails: undefined, inputTransactionStatus: undefined,
@@ -225,76 +224,6 @@ test('a balance covering the fee but missing its safety buffer offers Adjust amo
   assert.deepEqual(blocks(), [])
 })
 
-test('a zero-value approval still requires the full requested token balance', async () => {
-  setGaslessTokenDeposit()
-  state.swapId = 'confirmed'
-  state.actions = [{
-    type: 'transfer', step: 'approve', status: 'action_required',
-    to_address: '0xtoken', call_data: '0x095ea7b3', amount_in_base_units: '0',
-  }]
-  state.balances[0].amount = '0.949999'
-  await render()
-  assert.equal(sendButton(), undefined)
-  assert.match(container.textContent, /Insufficient balance/)
-  const request = state.gasRequests.at(-1)
-  assert.equal(request[3], 0n)
-  assert.deepEqual(request[5].transaction, { recipientAddress: '0xtoken', callData: '0x095ea7b3' })
-  state.balances[0].amount = '0.95'
-  await render()
-  assert.ok(sendButton())
-})
-
-for (const [providerId, symbol] of [['hyperliquid', 'USDC'], ['polymarket', 'pUSD']]) {
-  test(`restored ${providerId} checks the full source amount even when the intermediate transfer is smaller`, async () => {
-    state.swapId = 'restored'
-    const source = { name: providerId, type: providerId }
-    state.swap.source_network = source
-    state.swap.source_token = { symbol, asset: symbol, decimals: 6 }
-    state.swap.requested_amount = '10.000001'
-    state.actions = [{ type: 'transfer', network: { name: 'intermediate' }, to_address: 'recipient', amount_in_base_units: '9800000' }]
-    state.balances = [{ network: source.name, token: symbol, amount: '9.9' }]
-    await render()
-    assert.match(container.textContent, /Insufficient balance/)
-    assert.match(container.textContent, /10\.000001/)
-    assert.equal(sendButton(), undefined)
-    assert.equal(state.gasRequests.at(-1)[3], 10_000_001n)
-    assert.equal(state.gasRequests.at(-1)[5].transaction, undefined)
-
-    state.balances[0].amount = '10.000001'
-    await render()
-    assert.ok(sendButton())
-    assert.equal(state.gasRequests.at(-1)[3], 10_000_001n)
-  })
-}
-
-async function readReviewGas() {
-  let estimate
-  function Review() {
-    estimate = useWithdrawBalance().gasEstimate
-    return null
-  }
-  await act(() => root.render(createElement(Review)))
-  return estimate
-}
-
-test('the fee panel follows the current call and uses the request when no call is available', async () => {
-  state.swapId = 'confirmed'
-  state.swap.requested_amount = '1'
-  state.actions = [{ type: 'transfer', to_address: 'recipient', call_data: '0x1234', amount_in_base_units: '1000000000000000001' }]
-  const estimate = await readReviewGas()
-  const request = state.gasRequests.at(-1)
-  assert.equal(request[3], 1000000000000000001n)
-  assert.deepEqual(request[5].transaction, { recipientAddress: 'recipient', callData: '0x1234' })
-  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
-  assert.equal(estimate.isGasLoading, false)
-  state.actions = []
-  state.gasData = undefined
-  const refreshed = await readReviewGas()
-  assert.equal(state.gasRequests.at(-1)[3], 10n ** 18n)
-  assert.equal(state.gasRequests.at(-1)[5].transaction, undefined)
-  assert.equal(refreshed.gasData, undefined)
-})
-
 test('the warning and adjustment request the current deposit action payload', async () => {
   state.actions = [{ type: 'transfer', to_address: 'recipient', amount: 0.95, amount_in_base_units: '950000000000000001', call_data: '0x1234', network, token }]
   await render()
@@ -305,7 +234,7 @@ test('the warning and adjustment request the current deposit action payload', as
   }
 })
 
-test('deposit actions for another source account cannot replace the draft gas estimate', async () => {
+test('deposit actions for another source account cannot replace its gas estimate', async () => {
   state.actions = [{ type: 'transfer', from_address: 'other-source', to_address: 'recipient', amount_in_base_units: '500000000000000000', call_data: '0x1234', network, token }]
   await render()
   for (const args of state.gasRequests) {
@@ -703,28 +632,6 @@ test('a gasless draft with zero native funds has no gas warning until standard t
   assert.equal(sendButton().disabled, false)
 })
 
-test('a rejected gasless signature rechecks the exact token input until submission', async () => {
-  setGaslessTokenDeposit()
-  state.swapId = 'unsigned'
-  state.swapDetails = { ...state.swap, id: state.swapId }
-  state.actions = [{ type: 'sign', step: 'sign', status: 'action_required', signing_standard: 'eip3009' }]
-  state.balances[0].amount = '0.949999'
-  await render()
-  assert.match(container.textContent, /Insufficient balance/)
-  assert.equal(sendButton(), undefined)
-  assert.equal(state.gasRequests.at(-1)[5].enabled, false)
-
-  state.balances[0].amount = '0.95'
-  await render()
-  assert.ok(sendButton())
-  state.balances[0].amount = 0
-  // The authorization receipt can arrive before polling updates the sign action.
-  await act(() => useGaslessAuthorizationStore.getState().setGaslessAuthorization(state.swapId, 1234567890))
-  await render()
-  assert.ok(sendButton())
-  assert.doesNotMatch(container.textContent, /Insufficient balance/)
-})
-
 test('a restored gasless deposit follows its actions despite a disabled preference', async () => {
   setGaslessTokenDeposit()
   state.swapId = 'restored-gasless'
@@ -732,11 +639,9 @@ test('a restored gasless deposit follows its actions despite a disabled preferen
   state.actions = [{ type: 'sign', step: 'sign', status: 'action_required', signing_standard: 'eip3009' }]
   useGaslessPreferenceStore.getState().setGaslessEnabled(false)
   await render()
-  assert.equal(state.gasRequests.at(-1)[5].enabled, false)
   assert.doesNotMatch(container.textContent, /Insufficient balance for gas|Add ETH/)
   assert.equal(sendButton().disabled, false)
   assert.deepEqual(blocks(), [])
-  assert.equal((await readReviewGas()).isGasless, true)
 })
 
 test('a restored self-paid swap keeps the native funding warning despite gasless capability and preference', async () => {
@@ -748,82 +653,8 @@ test('a restored self-paid swap keeps the native funding warning despite gasless
     { step: 'publish', status: 'pending' },
   ]
   await render()
-  const request = state.gasRequests.at(-1)
-  assert.equal(request[3], 950000n)
-  assert.equal(request[5].transaction, undefined)
   assert.match(container.textContent, /Required maximum gas fee: 0.00006 ETH/)
   assert.equal(sendButton().disabled, false)
   assert.deepEqual(blocks(), [])
-  assert.deepEqual((await readReviewGas()).gasData, gasUnits(state.gasData))
 })
 
-test('a self-paid approval batch checks gas before a single transfer value exists', async () => {
-  const { resolveAtomicDepositActions } = await import('../dist/esm/lib/atomicBatchActions.js')
-  const fixture = JSON.parse(readFileSync(new URL('./fixtures/atomic-batch.json', import.meta.url)))
-  state.swapId = 'restored-batch'
-  state.swap = { ...fixture.swap, source_network: { ...fixture.network, token } }
-  state.walletAddress = fixture.account
-  state.actions = resolveAtomicDepositActions(fixture.deposit_actions.zero_allowance)
-  state.balances = [
-    { network: fixture.network.name, token: 'ARB', amount: 1, isNativeCurrency: false },
-    { network: fixture.network.name, token: 'ETH', amount: 0, isNativeCurrency: true },
-  ]
-  state.gasData = { gas: 0.00001, maxFee: 0.00006, token }
-  await render()
-  const request = state.gasRequests.at(-1)
-  assert.equal(request[3], 10n ** 18n)
-  assert.equal(request[5].transaction, undefined)
-  assert.equal(request[5].enabled, true)
-  assert.match(container.textContent, /Required maximum gas fee: 0.00006 ETH/)
-  assert.equal(sendButton().disabled, false)
-  state.balances[1].amount = 0.00006
-  await render()
-  assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)
-
-  state.gasLoading = true
-  state.gasData = undefined
-  const pending = await readReviewGas()
-  assert.equal(pending.isGasLoading, true)
-  assert.equal(pending.gasData, undefined)
-  state.gasLoading = false
-  state.gasData = { gas: 0.00002, maxFee: 0.00006, token }
-  const estimate = await readReviewGas()
-  assert.equal(estimate.isGasLoading, false)
-  assert.equal(estimate.isGasless, false)
-  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
-})
-
-test('a restored self-paid approval exposes the zero-value contract call fee despite a gasless preference', async () => {
-  setGaslessTokenDeposit()
-  state.swapId = 'restored-approval'
-  state.swapDetails = { ...state.swap, id: state.swapId }
-  state.actions = [{
-    type: 'transfer', step: 'approve', status: 'action_required',
-    to_address: '0xtoken', call_data: '0x095ea7b3', amount_in_base_units: '0',
-  }]
-  const estimate = await readReviewGas()
-  const request = state.gasRequests.at(-1)
-  assert.equal(request[3], 0n)
-  assert.deepEqual(request[5].transaction, { recipientAddress: '0xtoken', callData: '0x095ea7b3' })
-  assert.equal(request[5].enabled, true)
-  assert.equal(estimate.isGasless, false)
-  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
-})
-
-test('a restored ERC-20 publication checks gas without comparing native call value to token funds', async () => {
-  setGaslessTokenDeposit()
-  state.swapId = 'restored'
-  state.swap.requested_amount = '50'
-  state.actions = [{
-    type: 'transfer', status: 'action_required', step: 'publish', to_address: 'recipient',
-    call_data: '0x1234', amount_in_base_units: '0',
-  }]
-  await render()
-  assert.equal(state.gasRequests.at(-1)[3], 0n)
-  assert.match(container.textContent, /Required maximum gas fee/)
-  assert.deepEqual(blocks(), [])
-  assert.ok(sendButton())
-  const estimate = await readReviewGas()
-  assert.equal(estimate.isGasless, false)
-  assert.deepEqual(estimate.gasData, gasUnits(state.gasData))
-})

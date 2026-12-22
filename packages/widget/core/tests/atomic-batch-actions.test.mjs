@@ -92,7 +92,7 @@ test('normalization retains decimal and hex values above the safe integer range 
     const actions = clone(fixture.deposit_actions.zero_allowance)
     actions[1].amount_in_base_units = precise[0].amount_in_base_units
     const flat = await resolveAtomicDepositActions(actions)
-    const single = resolveAtomicDepositActions([{ ...precise[0], ...fixture.next_actions.precise_value.action, token: { symbol: 'ETH', contract: null } }])
+    const single = await resolveAtomicDepositActions([{ ...precise[0], ...fixture.next_actions.precise_value.action }])
     assert.equal(validateAtomicBatch(flat[0], fixture.swap, fixture.account, fixture.account).at(-1).value, 900719925474099312345678901n)
     assert.equal(single[0].type, 'transfer')
     assert.equal(single[0].amount_in_base_units, '900719925474099312345678901')
@@ -167,22 +167,10 @@ for (const route of ['create', 'swap']) test(`${route} preserves the swap identi
     await assert.rejects(client.GetDepositActionsAsync('atomic-swap', fixture.account), /missing its transaction value/)
 })
 
-test('a single token call cannot silently drop native value when converted to a transfer', async () => {
-    const action = clone(fixture.actions.sufficient_allowance)
-    action.calls[0].value = '0x1'
-    for (const token of [fixture.token, undefined]) {
-        const { client } = clientFor([{ ...action, token }])
-        const { data } = await client.GetSwapAsync('atomic-swap', fixture.account)
-        assert.equal(data.swap.id, 'atomic-swap')
-        assert.equal(data.deposit_actions, undefined)
-        await assert.rejects(client.GetDepositActionsAsync('atomic-swap'), /requires a native token/)
-    }
-})
-
 for (const shape of ['transfer', 'send_calls', 'completed-approval']) {
     test(`${shape} single publication becomes a regular transfer with exact calldata and native value`, async () => {
         const next = clone(fixture.next_actions.precise_value)
-        const original = { ...fixture.deposit_actions.precise_value[0], token: { symbol: 'ETH', contract: null } }
+        const original = fixture.deposit_actions.precise_value[0]
         const input = shape === 'send_calls'
             ? [{ ...next.action, step: 'publish', status: 'action_required', network: original.network,
                 token: original.token, valid_before: original.valid_before }]

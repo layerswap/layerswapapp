@@ -35,7 +35,6 @@ import { ErrorHandler } from '@/lib/ErrorHandler';
 import { resolvePriceImpactValues } from '@/lib/fees';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import { resolveDepositTransfer } from '@/lib/gases/depositTransfer';
-import { getFeeEstimate } from '@/lib/gases/resolveGasBalanceBudget';
 import { useGaslessPreferenceStore } from '@/stores/gaslessPreferenceStore';
 import { useDepositSignatureStore, useGaslessAuthorizationStore, useSwapTransactionStore } from '@/stores/swapTransactionStore';
 import { walletRequestStore } from '@layerswap/wallet-core';
@@ -229,6 +228,10 @@ export function useSendTransactionController({
     const { begin: beginExecution, loading, inFlight: executionInFlight, scope: executionScope } = useWithdrawalExecution(selectionKey, acquireWalletExecution)
     const selectedWalletRef = useRef(selectedWallet)
     useClientLayoutEffect(() => { selectedWalletRef.current = selectedWallet }, [selectedWallet])
+    const requestedAmount = tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals)
+    const depositTransfer = resolveDepositTransfer(getActionableDepositAction(depositActionsResponse), networkWithTokens, swapBasicData.source_token, selectedSourceAccount?.address)
+    const { gasData } = useSWRGas(selectedSourceAccount?.address, networkWithTokens, swapBasicData.source_token,
+        depositTransfer?.amount ?? requestedAmount, undefined, { enabled: active, transaction: depositTransfer?.transaction })
     const [actionStateText, setActionStateText] = useState<string | undefined>()
     const [observationNow, setObservationNow] = useState(Date.now)
     const firstObservedAt = useMemo(() => Date.now(), [swapId])
@@ -293,10 +296,6 @@ export function useSendTransactionController({
     const displayedQuote = activeCriticalConfirmation?.quote ?? quote
     const displayedRefuel = activeCriticalConfirmation ? activeCriticalConfirmation.refuel : refuelData
     const depositActions = polledDepositActions ?? activeWorkflowState?.actions ?? depositActionsResponse
-    const requestedAmount = tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals, 'exact')
-    const depositTransfer = resolveDepositTransfer(getActionableDepositAction(depositActions), networkWithTokens, swapBasicData.source_token, selectedSourceAccount?.address)
-    const { gasData } = useSWRGas(selectedSourceAccount?.address, networkWithTokens, swapBasicData.source_token,
-        depositTransfer?.amount ?? requestedAmount, selectedWallet, { enabled: active, transaction: depositTransfer?.transaction })
     const { actionButtonText } = useDepositSettings()
 
     const hasProgress = useMemo(() => hasSwapExecutionProgress({
@@ -683,7 +682,7 @@ export function useSendTransactionController({
             });
 
             const walletBalance = balances?.find(b => b?.network === swapBasicData.source_network?.name && b?.token === swapBasicData.source_token?.symbol)
-            const gasFee = gasData && getFeeEstimate(gasData).transactionFee
+            const gasFee = gasData?.maxFee ?? gasData?.gas
             if (walletBalance?.isNativeCurrency && gasFee && walletBalance.amount != null && requestedAmount !== undefined) {
                 const toNumber = (units: bigint) => baseUnitsToNumber(units, walletBalance.decimals)
                 const difference = walletBalance.amount - requestedAmount

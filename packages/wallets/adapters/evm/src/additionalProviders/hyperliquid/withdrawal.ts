@@ -8,12 +8,12 @@ export const hyperliquidWithdrawal: WalletWithdrawal = {
         if (!action?.to_address) {
             throw new Error('No deposit address');
         }
-        if (typeof amount !== 'bigint' || amount <= 0n) {
+        if (!action.amount_in_base_units || !/^\d+$/.test(action.amount_in_base_units)) {
             throw new Error('No withdrawal amount');
         }
         return {
             depositAddress: action.to_address,
-            amount,
+            amount: BigInt(action.amount_in_base_units),
             callData: '',
             ...(action.token ? { token: action.token } : {}),
         };

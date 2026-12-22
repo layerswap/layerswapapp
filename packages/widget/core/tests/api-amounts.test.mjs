@@ -99,11 +99,11 @@ test('display amounts stay separate from the wallet value even when both round t
   assert.equal(depositActionUnits(data.deposit_actions[0]), 1000000000000000001n)
 })
 
-test('excess precision stays visible to form validation for numeric and string responses', async () => {
+test('excess precision is truncated to the token decimals for numeric and string responses', async () => {
   for (const amount of ['1.0000001', '"1.0000001"']) {
     const client = clientFor(`{"data":{"swap":{"id":"id","requested_amount":${amount},"source_token":{"decimals":6}}}}`)
     const { data } = await client.GetSwapAsync('id')
-    assert.equal(formatDecimalAmount(data.swap.requested_amount, data.swap.source_token.decimals), '1.0000001')
+    assert.equal(formatDecimalAmount(data.swap.requested_amount, data.swap.source_token.decimals), '1')
   }
 })
 

@@ -58,25 +58,17 @@ after(() => {
   }
 })
 
-test('inline host callbacks can store serializable form updates without triggering another update', async () => {
+test('form updates omit bigint preset snapshots so hosts can serialize them', async () => {
   const received = []
-  function Form({ values }) {
+  function Form() {
     const { onFormChange } = useCallbacks()
-    useEffect(() => { onFormChange(values) }, [values, onFormChange])
+    useEffect(() => { onFormChange({ amount: '1', amountPresetBalance: 1n, amountPresetGas: { gas: 2n } }) }, [])
     return null
   }
-  function Host({ amount }) {
-    const [, setForm] = useState()
-    const values = useMemo(() => ({ amount, amountPresetBalance: 1n, amountPresetGas: { gas: 2n } }), [amount])
-    return createElement(CallbackProvider, { callbacks: { onFormChange(form) {
-      received.push([amount, JSON.stringify(form)])
-      if (received.length < 5) setForm(form)
-    } } }, createElement(Form, { values }))
-  }
-  for (const amount of ['1', '1', '2']) {
-    await act(() => root.render(createElement(Host, { amount })))
-  }
-  assert.deepEqual(received, [['1', '{"amount":"1"}'], ['2', '{"amount":"2"}']])
+  await act(() => root.render(createElement(CallbackProvider, {
+    callbacks: { onFormChange: form => received.push(JSON.stringify(form)) },
+  }, createElement(Form))))
+  assert.deepEqual(received, ['{"amount":"1"}'])
 })
 
 // Status notifications report transitions of swaps this widget created or watched before their

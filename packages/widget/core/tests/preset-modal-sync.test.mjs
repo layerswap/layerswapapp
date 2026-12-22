@@ -81,8 +81,9 @@ const { default: Summary } = loadSource('components/Pages/Swap/Withdraw/Summary/
 })
 const passthrough = ({ children }) => children
 const gasHook = { default: () => ({ gasData: gasUnits(state.gas) }) }
-const { resolveGasWarning } = loadSource('lib/gases/resolveGasWarning.ts', {
-  '@layerswap/widget-types': require('@layerswap/widget-types'),
+const { default: useOutOfGas } = loadSource('lib/gases/useOutOfGas.ts', {
+  './useSWRGas': gasHook,
+  './resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
 })
 const errorDisplay = loadSource('components/Pages/Swap/Form/SecondaryComponents/validationError/ErrorDisplay.tsx', { react: React })
 const availabilityView = loadSource('components/Pages/Swap/Withdraw/Presentation/QuoteAvailabilityView.tsx', {
@@ -172,7 +173,7 @@ const { default: Withdraw } = loadSource('components/Pages/Swap/Withdraw/Withdra
   '@/hooks/useFee': { transformSwapDataToQuoteArgs: values => values, useQuoteData: () => quoteLimits() },
   '@/lib/balances/useBalance': { useBalance: () => ({ balances: balances() }) },
   '@/lib/gases/depositTransfer': loadSource('lib/gases/depositTransfer.ts', { '@/helpers/depositActions': loadSource('helpers/depositActions.ts') }),
-  '@/lib/gases/useSWRGas': gasHook, '@/lib/gases/resolveGasWarning': { resolveGasWarning },
+  '@/lib/gases/useSWRGas': gasHook, '@/lib/gases/useOutOfGas': { default: useOutOfGas },
   '../Form/SecondaryComponents/validationError/AdjustAmountButton': { AdjustAmountButton: ({ onEditAmount }) => createElement('button', { onClick: onEditAmount }, 'Adjust amount') },
   '../Form/SecondaryComponents/validationError/RefreshBalanceButton': { RefreshBalanceButton: () => createElement('button', null, 'Refresh') },
   './Presentation/BalanceWarningView': warningViews,

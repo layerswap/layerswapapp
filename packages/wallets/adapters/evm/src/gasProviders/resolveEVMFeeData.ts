@@ -1,6 +1,5 @@
 import { ErrorHandler, type LayerswapNetwork } from '@layerswap/widget-types'
-import type { PublicClient } from 'viem'
-import { parseUnits } from '@layerswap/utils/common'
+import { parseGwei, type PublicClient } from 'viem'
 import { resolveEVMGasPolicy } from './evmGasPolicies'
 
 const resolveFeeEstimate = async <T>(type: 'GasPriceError' | 'FeesPerGasError' | 'MaxPriorityFeePerGasError', estimate: () => Promise<T>): Promise<T | undefined> => {
@@ -35,7 +34,7 @@ export const resolveEVMFeeData = async (publicClient: PublicClient, network: Lay
     let maxFeePerGas = feesPerGas?.maxFeePerGas
     const minPriorityFeeGwei = policy.minPriorityFeePerGasGwei
     if (minPriorityFeeGwei && maxPriorityFeePerGas !== undefined && maxFeePerGas !== undefined) {
-        const minPriorityFee = parseUnits(minPriorityFeeGwei, 9)
+        const minPriorityFee = parseGwei(minPriorityFeeGwei)
         if (maxPriorityFeePerGas < minPriorityFee) {
             maxFeePerGas += minPriorityFee - maxPriorityFeePerGas
             maxPriorityFeePerGas = minPriorityFee

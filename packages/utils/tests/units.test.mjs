@@ -1,15 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { truncateDecimals } from '../dist/esm/truncateDecimals.js'
-import { displayUnits, divideDecimals, formatDecimalAmount, formatUnits, mulDivUp, parseUnits, toSafeNumber, tryParseUnits } from '../dist/esm/units.js'
-
-test('unsigned units convert to numbers only within the safe integer range', () => {
-  const max = BigInt(Number.MAX_SAFE_INTEGER)
-  assert.equal(toSafeNumber(0n), 0)
-  assert.equal(toSafeNumber(max), Number.MAX_SAFE_INTEGER)
-  assert.throws(() => toSafeNumber(max + 1n), RangeError)
-  assert.throws(() => toSafeNumber(-1n), RangeError)
-})
+import { displayUnits, divideDecimals, formatDecimalAmount, formatUnits, mulDivUp, parseUnits, tryParseUnits } from '../dist/esm/units.js'
 
 test('decimal division keeps the inputs exact and truncates to the output precision', () => {
   assert.equal(divideDecimals('1.000000000000000000000001', '1e-24', 0), '1000000000000000000000001')
@@ -76,14 +67,14 @@ test('exact amounts allow trailing zeros but reject fractions of one base unit',
   assert.equal(tryParseUnits('0.9999999999999999999', 6, 'exact'), undefined)
 })
 
-test('decimal inputs expand exponents and keep exact digits without grouping or rounding', () => {
+test('decimal inputs expand exponents and truncate to the token decimals without grouping', () => {
   assert.equal(formatDecimalAmount('0.040628320751147058', 18), '0.040628320751147058')
   assert.equal(formatDecimalAmount('1e-18', 18), '0.000000000000000001')
   assert.equal(formatDecimalAmount(1e-8, 8), '0.00000001')
   assert.equal(formatDecimalAmount('1234.5000', 2), '1234.5')
   assert.equal(formatDecimalAmount(0, 0), '0')
   for (const amount of ['1.0000001', 1.0000001]) {
-    assert.equal(formatDecimalAmount(amount, 6), '1.0000001')
+    assert.equal(formatDecimalAmount(amount, 6), '1')
   }
   assert.equal(formatDecimalAmount(Number.NaN, 6), '')
 })
@@ -93,5 +84,4 @@ test('display text keeps exact digits at the requested precision', () => {
   assert.equal(displayUnits(1234567891234n, 6, 2), '1,234,567.89')
   assert.equal(displayUnits(1000001n, 6, 2), '1')
   assert.equal(displayUnits(1000001n, 6, 2, 'up'), '1.01')
-  assert.equal(truncateDecimals(4.35, 2), '4.35')
 })
