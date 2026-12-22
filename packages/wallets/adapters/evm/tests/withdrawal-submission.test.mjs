@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
+import * as viem from 'viem'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
@@ -43,11 +44,11 @@ const constants = loadProvider('../src/additionalProviders/hyperliquid/constants
 })
 const withdrawalPlanner = loadProvider('../src/additionalProviders/hyperliquid/planWithdrawal.ts', {
     './constants': constants,
-    '@layerswap/utils/common': units,
+    viem,
 })
 const { HyperliquidClient } = loadProvider('../src/additionalProviders/hyperliquid/hyperliquidClient.ts', {
     '@layerswap/utils': {},
-    '@layerswap/utils/common': units,
+    viem,
 })
 const { hyperliquidProvider } = loadProvider('../src/additionalProviders/hyperliquid/hyperliquidExtendedRouteProvider.ts', {
     '@layerswap/widget-types': widgetTypes,
@@ -93,6 +94,7 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
     if (providerName === 'Hyperliquid') {
         const { createHyperliquidTransfer } = loadProvider('../src/additionalProviders/hyperliquid/createHyperliquidTransferProvider.ts', {
             ...common,
+            viem,
             '../../service/getEvmConfig': { getEvmConfig: () => ({}) },
             './hyperliquidClient': { HyperliquidClient: class extends HyperliquidClient {
                 getSpotClearinghouseState = async () => ({ balances: [{ coin: 'USDC', total: split.spot.toString(), hold: split.hold ?? '0' }] })
@@ -460,15 +462,14 @@ test('a transport error containing insufficient balance does not prove non-submi
     assert.deepEqual(flow.events, ['preparing', 'sign', 'submitting', 'submit'])
 })
 
-test('Hyperliquid uses the base units supplied by the withdrawal controller', () => {
-    const amount = 900719925474099312345n
-    const transfer = hyperliquidWithdrawalModule.hyperliquidWithdrawal.prepareTransfer({ to_address: 'deposit' }, amount)
-    assert.equal(transfer.amount, amount)
+test('Hyperliquid sends the deposit action base units', () => {
+    const transfer = hyperliquidWithdrawalModule.hyperliquidWithdrawal.prepareTransfer({ to_address: 'deposit', amount_in_base_units: '900719925474099312345' }, 1n)
+    assert.equal(transfer.amount, 900719925474099312345n)
 })
 
-for (const amount of [undefined, 0n, -1n, '1']) {
-    test(`Hyperliquid rejects an invalid withdrawal amount before signing: ${String(amount)}`, () => {
-        assert.throws(() => hyperliquidWithdrawalModule.hyperliquidWithdrawal.prepareTransfer({ to_address: 'deposit' }, amount), /No withdrawal amount/)
+for (const units of [undefined, '', '-1', '1.5']) {
+    test(`Hyperliquid rejects an invalid withdrawal amount before signing: ${String(units)}`, () => {
+        assert.throws(() => hyperliquidWithdrawalModule.hyperliquidWithdrawal.prepareTransfer({ to_address: 'deposit', amount_in_base_units: units }, 1n), /No withdrawal amount/)
     })
 }
 
