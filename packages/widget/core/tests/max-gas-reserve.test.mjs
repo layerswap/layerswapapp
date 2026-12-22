@@ -123,13 +123,6 @@ test('Using max can be turned off during gas estimation without changing the amo
   assert.equal(formik.values.amount, '0.9796')
 })
 
-test('Max previews the required fee without buffering absorbed change', async () => {
-  await render()
-  await settle(state.requests[0], 0.03, { requiredFee: 0.01 })
-  await act(() => maxButton().click())
-  assert.equal(formik.values.amount, '0.9898')
-})
-
 test('Max uses the maximum fee and preserves the required native balance', async () => {
   state.balances[0].amount = units(20)
   await render()

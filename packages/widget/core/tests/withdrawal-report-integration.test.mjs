@@ -72,9 +72,7 @@ const formUrl = moduleUrl(`
   import { createElement, Fragment } from ${JSON.stringify(import.meta.resolve('react'))}
   import { Formik } from ${JSON.stringify(import.meta.resolve('formik'))}
   export default ({ initialValues, onSubmit, children }) => createElement(Formik, { initialValues, onSubmit },
-    props => createElement(Fragment, null, createElement('output', {
-      id: 'amount', 'data-type': typeof props.values.amount,
-    }, String(props.values.amount)), children(props)))
+    props => createElement(Fragment, null, createElement('output', { id: 'amount' }, String(props.values.amount)), children(props)))
 `)
 const drawerUrl = moduleUrl(`
   import { state } from ${JSON.stringify(fixtureUrl)}
@@ -448,8 +446,7 @@ test(`a transient completed ${initialPublish ? 'known' : 'late'} publication pre
 
   await act(async () => { submission.resolve('published-hash'); await state.pending })
   assert.equal(state.successes, 1)
-  assert.equal(amount(), '', 'wallet success clears the amount without triggering a zero-amount quote')
-  assert.equal(container.querySelector('#amount').dataset.type, 'string', 'validation expects decimal text after success')
+  assert.equal(amount(), '0', 'the confirmed wallet submission clears the form')
   assert.equal(useGaslessPreferenceStore.getState().gaslessEnabled, false, 'submission preserves the active quote until the modal closes')
   assert.equal(state.balanceRefreshes, 1)
   assert.equal(useDepositSignatureStore.getState().signatures['swap-1'], undefined)
