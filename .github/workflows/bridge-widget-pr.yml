@@ -51,7 +51,7 @@ jobs:
           pnpm --filter @layerswap/wallet-starknet test
           pnpm --filter @layerswap/wallet-paradex test
           pnpm --filter @layerswap/wallet-stellar test
-          pnpm --filter @layerswap/wallet-svm exec node --experimental-strip-types --experimental-test-module-mocks --test tests/transfer-errors.test.mjs tests/transaction-confirmation.test.mjs
+          pnpm --filter @layerswap/wallet-svm exec node --experimental-strip-types --experimental-test-module-mocks --test tests/transfer-errors.test.mjs tests/transaction-confirmation.test.mjs tests/simulate-before-signing.test.mjs
           pnpm --filter @layerswap/wallet-fuel test
           pnpm --filter @layerswap/wallet-ton test
           pnpm --filter @layerswap/wallet-tron test
