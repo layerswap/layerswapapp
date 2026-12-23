@@ -1,10 +1,8 @@
 import { isFrontendSwapQuote, resolveSwapFlow } from '../../dist/esm/components/utils/resolveSwapFlow.js'
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import React from 'react'
-import ts from 'typescript'
 import { formatTokenAmount } from '../../dist/esm/components/utils/formatTokenAmount.js'
-import { amountPresets, swapProgress } from './source.mjs'
+import { amountPresets, loadSource, swapProgress } from './source.mjs'
 
 const require = createRequire(import.meta.url)
 const noop = () => {}
@@ -96,13 +94,5 @@ export function createSwapContext({ Client, getSwapId, getAccount, stores, swapT
         isGaslessAuthorizationSubmitted: () => false,
         ...imports['@/helpers/gasless'],
     }
-    const { outputText } = ts.transpileModule(readFileSync(new URL('../../src/context/swap.tsx', import.meta.url), 'utf8'), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-    })
-    const module = { exports: {} }
-    new Function('require', 'module', 'exports', outputText)(name => {
-        if (name in imports) return imports[name]
-        throw new Error(`Unexpected swap context dependency: ${name}`)
-    }, module, module.exports)
-    return module.exports
+    return loadSource('context/swap.tsx', imports)
 }

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import test, { after, afterEach } from 'node:test'
-import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
+import fixtures from './fixtures/atomic-batch.json' with { type: 'json' }
 
 const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
 const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
@@ -33,10 +34,8 @@ const { recordSwapExecution } = await import('../dist/esm/lib/swapExecution.js')
 const { hasUnacknowledgedWalletAction } = await import('../dist/esm/helpers/swapProgress.js')
 const { shouldDisplay } = await import('../dist/esm/components/Pages/SwapHistory/Filters/filterSwaps.js')
 const { useSwapTransactionStore: store } = await import('../dist/esm/stores/swapTransactionStore.js')
-const fixtures = JSON.parse(readFileSync(new URL('./fixtures/atomic-batch.json', import.meta.url)))
 const hash = `0x${'a'.repeat(64)}`, finalHash = `0x${'b'.repeat(64)}`
 const batchId = 'wallet-batch-id-that-is-not-a-hash'
-const flush = async () => { for (let i = 0; i < 40; i++) await Promise.resolve() }
 afterEach(() => {
     storage.clear()
     store.setState(store.getInitialState(), true)
@@ -49,68 +48,87 @@ after(() => {
     else delete globalThis.localStorage
 })
 
-function context(action = fixtures.actions.zero_allowance) {
-    const events = [], catchups = []
+function context(action = fixtures.actions.zero_allowance, swapCopy = true) {
+    const events = []
+    const catchups = []
+    const prompts = []
     let successes = 0
-    return { swapData: { id: 'atomic-swap', source_address: fixtures.account }, swapBasicData: fixtures.swap,
+    return {
+        swapData: { id: 'atomic-swap', source_address: fixtures.account },
+        swapBasicData: fixtures.swap,
         selectedWallet: { id: 'Original', providerName: 'evm', internalId: 'original', address: fixtures.account,
             addresses: [fixtures.account], chainId: 42161, metadata: { connectorId: 'original' } },
-        sourceAddress: fixtures.account, depositActions: [action], swapCopy: true, setActionStateText() {},
+        sourceAddress: fixtures.account,
+        depositActions: [action],
+        swapCopy,
+        setActionStateText: text => prompts.push(text),
         setSwapTransaction: store.getState().setSwapTransaction,
         layerswapApiClient: { SwapCatchup: async (...args) => { catchups.push(args) } },
-        onLifecycle: event => events.push(event), onSuccess: () => { successes++ },
-        events, catchups, get successes() { return successes } }
+        onLifecycle: event => events.push(event),
+        onSuccess: () => { successes++ },
+        events,
+        catchups,
+        prompts,
+        get successes() { return successes },
+    }
 }
 const submit = (ctx = context(), provider = {}) => executeAtomicBatch(ctx, ctx.depositActions[0], {
     submit: async () => ({ id: batchId }), getStatus: async () => assert.fail('Backend observation must not poll the wallet'), ...provider,
 })
 
-for (const [name, action] of Object.entries(fixtures.actions).filter(([, action]) => action.calls.length > 1)) test(`preserves backend calls and hands accepted batches to backend tracking: ${name}`, async () => {
-    const ctx = context(action)
-    const needsApproval = ['zero_allowance', 'allowance_reset'].includes(name)
-    const expectedLabel = needsApproval ? 'Approve and swap' : 'Confirm swap'
-    await submit(ctx, { submit: async request => {
-        assert.deepEqual(request.calls.map(call => call.to), action.calls.map(call => call.to))
-        assert.deepEqual(request.calls.map(call => call.data), action.calls.map(call => call.data))
-        assert.deepEqual(request.calls.map(call => call.value), action.calls.map(call => BigInt(call.value)))
-        assert.deepEqual(store.getState().swapTransactions['atomic-swap'], { kind: 'atomic-batch' })
-        assert.deepEqual(store.getState().pendingSubmissions, { 'atomic-swap': true })
-        return { id: batchId }
-    } })
-    assert.equal(getActionableDepositAction([action]), action)
-    assert.equal(getDepositActionLabel(action, true), expectedLabel)
-    assert.equal(getDepositActionDescription(action, true), needsApproval
-        ? 'Approve the token and swap in one atomic batch' : 'Submit the swap transaction')
-    const transaction = store.getState().swapTransactions['atomic-swap']
-    assert.deepEqual(transaction, { kind: 'atomic-batch', providerSubmissionAccepted: true, timestamp: transaction.timestamp,
-        atomicBatch: { id: batchId } })
-    assert.deepEqual(store.getState().stepTransactions, {}, 'a wallet batch ID cannot become a transaction link')
-    assert.equal(ctx.successes, 1, 'wallet execution releases without waiting for mining')
-    assert.deepEqual(store.getState().pendingSubmissions, {})
-    assert.deepEqual(ctx.catchups, [], 'catchup requires a transaction hash, not the wallet batch ID')
-    assert.equal(ctx.events[0].step, 'transaction_submitted')
-    assert.equal(ctx.events[0].transactionHash, undefined)
-    assert.ok(JSON.stringify([...storage]).includes(batchId), 'retain the opaque ID without turning it into a transaction hash')
-})
+const swapApproval = {
+    swapCopy: true,
+    prompt: 'Approve and swap in your wallet',
+    label: 'Approve and swap',
+    description: 'Approve the token and swap in one atomic batch',
+}
+const depositApproval = {
+    swapCopy: false,
+    prompt: 'Confirm token approval and transfer in your wallet',
+    label: 'Send from wallet',
+    description: 'Approve the token and send funds in one wallet request',
+}
 
-test('the same batch uses the resolved wallet prompt for a swap or a deposit', async () => {
-    for (const [swapCopy, prompt] of [
-        [true, 'Approve and swap in your wallet'],
-        [false, 'Confirm token approval and transfer in your wallet'],
-    ]) {
-        const ctx = context()
-        ctx.swapData.id = swapCopy ? 'swap' : 'deposit'
-        ctx.swapCopy = swapCopy
-        const prompts = []
-        ctx.setActionStateText = text => prompts.push(text)
-        await submit(ctx, { submit: async request => {
-            assert.deepEqual(prompts, [prompt])
-            assert.deepEqual(request.calls.map(call => call.data), ctx.depositActions[0].calls.map(call => call.data))
-            return { id: batchId }
-        } })
-        assert.equal(ctx.successes, 1)
-    }
-})
+for (const [name, action, expected] of [
+    ['swap with approval', fixtures.actions.zero_allowance, swapApproval],
+    ['swap with allowance reset', fixtures.actions.allowance_reset, swapApproval],
+    ['deposit with approval', fixtures.actions.zero_allowance, depositApproval],
+]) {
+    test(`${name} prompts once and submits the original calls for backend tracking`, async () => {
+        const ctx = context(action, expected.swapCopy)
+        const expectedCalls = action.calls.map(call => ({ ...call, value: BigInt(call.value) }))
+
+        await submit(ctx, {
+            async submit(request) {
+                assert.deepEqual(ctx.prompts, [expected.prompt])
+                assert.deepEqual(request.calls, expectedCalls)
+                assert.deepEqual(store.getState().swapTransactions['atomic-swap'], { kind: 'atomic-batch' })
+                assert.deepEqual(store.getState().pendingSubmissions, { 'atomic-swap': true })
+                return { id: batchId }
+            },
+        })
+
+        assert.equal(getActionableDepositAction([action]), action)
+        assert.equal(getDepositActionLabel(action, ctx.swapCopy), expected.label)
+        assert.equal(getDepositActionDescription(action, ctx.swapCopy), expected.description)
+
+        const { swapTransactions, stepTransactions, pendingSubmissions } = store.getState()
+        const transaction = swapTransactions['atomic-swap']
+        assert.deepEqual(transaction, {
+            kind: 'atomic-batch',
+            providerSubmissionAccepted: true,
+            timestamp: transaction.timestamp,
+            atomicBatch: { id: batchId },
+        })
+        assert.deepEqual(stepTransactions, {}, 'a wallet batch ID cannot become a transaction link')
+        assert.equal(ctx.successes, 1, 'wallet execution releases without waiting for mining')
+        assert.deepEqual(pendingSubmissions, {})
+        assert.deepEqual(ctx.catchups, [], 'catchup requires a transaction hash, not the wallet batch ID')
+        assert.equal(ctx.events[0].step, 'transaction_submitted')
+        assert.equal(ctx.events[0].transactionHash, undefined)
+        assert.ok(JSON.stringify([...storage]).includes(batchId), 'retain the opaque ID without turning it into a transaction hash')
+    })
+}
 
 test('validates sender, chain, expiry, address, calldata and integer values before submission', () => {
     for (const change of [
@@ -206,7 +224,7 @@ test('accepted batches never send wallet status requests after submission or com
     assert.equal(ctx.successes, 1)
     assert.equal(store.getState().swapTransactions['atomic-swap'].providerSubmissionAccepted, true)
     t.mock.timers.tick(120_000)
-    await flush()
+    await nextTurn()
     assert.equal(polls, 0)
     assert.deepEqual(ctx.catchups, [])
 })
@@ -224,13 +242,18 @@ for (const [name, error] of [
     assert.equal(ctx.successes, 1)
 })
 
-test('a lost response remains visible in history and blocks another wallet request after reload', async () => {
-    const ctx = context()
-    await assert.rejects(submit(ctx, { submit: async () => { throw new Error('Connection lost') } }), /Connection lost/)
+async function reloadTransactions() {
     const saved = storage.get('swapTransactions')
     store.setState(store.getInitialState(), true)
     storage.set('swapTransactions', saved)
     await store.persist.rehydrate()
+    return saved
+}
+
+test('a lost response remains visible in history and blocks another wallet request after reload', async () => {
+    const ctx = context()
+    await assert.rejects(submit(ctx, { submit: async () => { throw new Error('Connection lost') } }), /Connection lost/)
+    const saved = await reloadTransactions()
     const state = store.getState()
     const response = { swap: { ...ctx.swapData, status: 'user_transfer_pending', transactions: [] } }
     assert.equal(state.pendingSubmissions['atomic-swap'], true)
@@ -248,10 +271,7 @@ test('a lost response remains visible in history and blocks another wallet reque
 
 test('an accepted batch survives reload and cannot resubmit before backend detection', async () => {
     await submit()
-    const saved = storage.get('swapTransactions')
-    store.setState(store.getInitialState(), true)
-    storage.set('swapTransactions', saved)
-    await store.persist.rehydrate()
+    await reloadTransactions()
     const transaction = store.getState().swapTransactions['atomic-swap']
     assert.equal(transaction.providerSubmissionAccepted, true)
     assert.equal(transaction.hash, undefined)
@@ -297,7 +317,7 @@ test('an accepted submission is retained after the screen closes without reopeni
     ctx.signal = controller.signal
     const accepted = Promise.withResolvers()
     const pending = submit(ctx, { submit: () => accepted.promise })
-    await flush()
+    await nextTurn()
     controller.abort()
     ctx.selectedWallet = { address: 'another-account' }
     accepted.resolve({ id: batchId })
@@ -341,10 +361,7 @@ test('backend input detection after a long wait and reload replaces the opaque b
     const ctx = context()
     await submit(ctx)
     const timestamp = store.getState().swapTransactions['atomic-swap'].timestamp
-    const saved = storage.get('swapTransactions')
-    store.setState(store.getInitialState(), true)
-    storage.set('swapTransactions', saved)
-    await store.persist.rehydrate()
+    await reloadTransactions()
     t.mock.timers.tick(180_000)
     const accepted = store.getState().swapTransactions['atomic-swap']
     assert.equal(accepted.timestamp, timestamp)

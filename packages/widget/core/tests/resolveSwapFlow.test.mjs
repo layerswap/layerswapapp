@@ -44,36 +44,62 @@ test('a regular bridge never becomes a batch because its wallet supports batchin
     }
 })
 
-test('wallet wording follows the route and deposit widget across drafts and backend plans', () => {
-    const bridge = { ...draftData, destination_network: { name: 'STARKNET_MAINNET' }, quote_revision: 1 }
-    const deposit = { swapData: draftData, isDepositFlow: true }
-    const draft = { isDraft: true, quote: { ...quote, path: [{ provider: '0X', order: 0 }] } }
-    const publish = { type: 'transfer', step: 'publish', status: 'action_required' }
-    const single = { ...publish, type: 'send_calls', calls: [{}] }
-    const batch = { ...single, calls: [{}, {}] }
-    for (const [input, swapCopy, label] of [
-        [{ depositActions: [batch] }, true, 'Approve and swap'],
-        [{ depositActions: [publish] }, true, 'Confirm swap'],
-        [{ swapData: bridge, depositActions: [batch] }, false, 'Send from wallet'],
-        [{ swapData: bridge, depositActions: [single] }, false, 'Send from wallet'],
-        [{ swapData: bridge, depositActions: [publish] }, false, 'Send from wallet'],
-        [{ swapData: { ...draftData, destination_network: undefined }, depositActions: [batch] }, false, 'Send from wallet'],
-        [{ ...deposit, ...draft, atomicBatchAvailable: true }, false, 'Deposit'],
-        [{ ...deposit, ...draft, atomicBatchAvailable: false }, false, 'Deposit'],
-        [{ ...deposit, ...draft, swapData: { ...draftData, source_token: { symbol: 'ETH' } } }, false, 'Deposit'],
-        [{ ...deposit, swapData: bridge, depositActions: [batch] }, false, 'Deposit'],
-        [{ ...deposit, depositActions: [batch] }, false, 'Deposit'],
-        [{ ...deposit, depositActions: [publish] }, false, 'Deposit'],
-        [{ ...deposit, depositActions: [{ ...publish, step: 'deposit' }] }, false, 'Deposit'],
-        [{ ...deposit, ...draft, gaslessEnabled: true }, false, 'Sign to swap'],
-    ]) {
-        const flow = resolve(input)
-        assert.equal(flow.swapCopy, swapCopy, JSON.stringify(input))
-        assert.equal(flow.actionButtonText, label, JSON.stringify(input))
-    }
+const bridgeData = { ...draftData, destination_network: { name: 'STARKNET_MAINNET' }, quote_revision: 1 }
+const publish = { type: 'transfer', step: 'publish', status: 'action_required' }
+const singleCall = { ...publish, type: 'send_calls', calls: [{}] }
+const approvalBatch = { ...singleCall, calls: [{}, {}] }
 
+for (const [plan, action, swapLabel] of [
+    ['an approval batch', approvalBatch, 'Approve and swap'],
+    ['a single wallet call', singleCall, 'Confirm swap'],
+    ['a publication', publish, 'Confirm swap'],
+]) {
+    test(`${plan} uses swap wording only on the same network`, () => {
+        const depositActions = [action]
+        const swap = resolve({ depositActions })
+        assert.equal(swap.swapCopy, true)
+        assert.equal(swap.actionButtonText, swapLabel)
+
+        const bridge = resolve({ swapData: bridgeData, depositActions })
+        assert.equal(bridge.swapCopy, false)
+        assert.equal(bridge.actionButtonText, 'Send from wallet')
+    })
+}
+
+test('a batch with no destination network uses transfer wording', () => {
+    const flow = resolve({ swapData: { ...draftData, destination_network: undefined }, depositActions: [approvalBatch] })
+    assert.equal(flow.swapCopy, false)
+    assert.equal(flow.actionButtonText, 'Send from wallet')
+})
+
+const depositDraft = { isDraft: true, quote: { ...quote, path: [{ provider: '0X', order: 0 }] } }
+for (const [scenario, input] of [
+    ['a batch draft', { ...depositDraft, atomicBatchAvailable: true }],
+    ['a standard draft', { ...depositDraft, atomicBatchAvailable: false }],
+    ['a native draft', { ...depositDraft, swapData: { ...draftData, source_token: { symbol: 'ETH' } } }],
+    ['a bridge batch', { swapData: bridgeData, depositActions: [approvalBatch] }],
+    ['a same-network batch', { depositActions: [approvalBatch] }],
+    ['a publication', { depositActions: [publish] }],
+    ['a wallet deposit', { depositActions: [{ ...publish, step: 'deposit' }] }],
+]) {
+    test(`the deposit widget keeps its primary label for ${scenario}`, () => {
+        const flow = resolve({ swapData: draftData, isDepositFlow: true, ...input })
+        assert.equal(flow.swapCopy, false)
+        assert.equal(flow.actionButtonText, 'Deposit')
+    })
+}
+
+test('a gasless deposit draft still asks for a signature', () => {
+    const flow = resolve({ ...depositDraft, swapData: draftData, isDepositFlow: true, gaslessEnabled: true })
+    assert.equal(flow.swapCopy, false)
+    assert.equal(flow.actionButtonText, 'Sign to swap')
+})
+
+test('a restored bridge batch keeps the transfer timeline after approval', () => {
     const restored = resolve({
-        swapData: bridge, transaction: { kind: 'atomic-batch' }, resolved: published,
+        swapData: bridgeData,
+        transaction: { kind: 'atomic-batch' },
+        resolved: published,
         depositActions: [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'pending' }],
     })
     assert.equal(restored.kind, 'atomic-batch')

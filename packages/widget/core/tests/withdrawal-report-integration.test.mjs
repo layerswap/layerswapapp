@@ -3,16 +3,12 @@ import test, { after, afterEach, beforeEach } from 'node:test'
 import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
 import { existsSync } from 'node:fs'
-import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode } from 'react'
 import axios, { AxiosError } from 'axios'
+import { createTestDom } from './helpers/dom.mjs'
 
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://widget.test' })
-const previous = Object.getOwnPropertyDescriptors(globalThis)
-for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
-  localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })) {
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
-}
+const dom = createTestDom('localStorage')
+const { container } = dom
 const moduleUrl = source => 'data:text/javascript,' + encodeURIComponent(source)
 const widgetModule = path => new URL(`../dist/esm/${path}.js`, import.meta.url).href
 const fixtureUrl = moduleUrl(`
@@ -171,9 +167,9 @@ function DepositActionsSchedule() {
 
 const basic = { requested_amount: '1', source_network: { name: 'A' }, destination_network: { name: 'B' },
   source_token: { symbol: 'X', contract: '0xtoken', supports_gasless_deposit: true, gasless_standard: 'eip3009' }, destination_token: { symbol: 'Y' }, destination_address: 'destination', use_deposit_address: false }
-let container, root, errors, lifecycle, swrConfig
+let root, errors, lifecycle, swrConfig
 beforeEach(() => {
-  container = document.createElement('div'); document.body.append(container); root = createRoot(container)
+  root = createRoot(container)
   requests = 0; errors = []; lifecycle = []; state.successes = 0
   state.apiCalls = []; state.authorizeSucceeds = false
   state.authorization = { status: 'initiated' }
@@ -189,15 +185,13 @@ beforeEach(() => {
   registerWidgetErrorLogger()
 })
 afterEach(async () => {
-  await act(async () => root.unmount()); container.remove()
+  await act(async () => root.unmount())
   useGaslessPreferenceStore.getState().resetGaslessPreference()
 })
 after(() => {
   axios.defaults.adapter = oldAdapter
-  hooks.deregister(); dom.window.close()
-  for (const key of ['window', 'document', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT']) {
-    if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
-  }
+  hooks.deregister()
+  dom.cleanup()
 })
 async function clickTransfer(onSign, { onClick = () => assert.fail('gasless should sign, not send a transaction'), waitForCompletion = true, label = 'Sign to swap' } = {}) {
   await act(async () => root.render(createElement(StrictMode, null,
@@ -345,8 +339,7 @@ test('wallet declines keep their classification and never become host errors or 
   assert.equal(state.successes, 0)
 })
 
-for (const initialPublish of [true, false]) {
-test(`the real button resumes ${initialPublish ? 'known' : 'late'} publication from SWR after signing`, async t => {
+function preparePublication(t, initialPublish) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10000 })
   state.authorizeSucceeds = true
   useGaslessPreferenceStore.getState().setGaslessEnabled(false)
@@ -354,6 +347,12 @@ test(`the real button resumes ${initialPublish ? 'known' : 'late'} publication f
   const sign = state.swap.depositActionsResponse[0]
   const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount: 1, to_address: 'deposit' }
   state.swap.depositActionsResponse = initialPublish ? [sign, publish] : [sign]
+  return { sign, publish }
+}
+
+for (const initialPublish of [true, false]) {
+test(`the real button resumes ${initialPublish ? 'known' : 'late'} publication from SWR after signing`, async t => {
+  const { sign, publish } = preparePublication(t, initialPublish)
   let signs = 0, transfers = 0
   await clickTransfer(async () => { signs++; return 'signature' }, {
     onClick: async () => { transfers++; return 'published-hash' },
@@ -399,15 +398,9 @@ test('closing an unsubmitted swap preserves its gasless preference and failure s
 
 for (const initialPublish of [true, false]) {
 test(`a transient completed ${initialPublish ? 'known' : 'late'} publication preserves the contained form until wallet submission`, async t => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10000 })
-  state.authorizeSucceeds = true
-  useGaslessPreferenceStore.getState().setGaslessEnabled(false)
+  const { sign, publish } = preparePublication(t, initialPublish)
   state.swap.swapBasicData = basic
   state.swap.swapModalOpen = true
-  state.swap.swapDetails.metadata = {}
-  const sign = state.swap.depositActionsResponse[0]
-  const publish = { type: 'transfer', step: 'publish', status: 'waiting', amount: 1, to_address: 'deposit' }
-  state.swap.depositActionsResponse = initialPublish ? [sign, publish] : [sign]
   let signs = 0, transfers = 0
   const submission = Promise.withResolvers()
   state.onSign = async () => { signs++; return 'signature' }
