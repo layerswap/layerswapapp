@@ -21,7 +21,7 @@ export abstract class EsploraProvider extends BitcoinDataProvider {
         if (!Array.isArray(utxos)) {
             throw new Error('Invalid Bitcoin UTXO response')
         }
-        return utxos
+        return utxos.filter(utxo => utxo.status?.confirmed === true)
     }
 
     async fetchTransaction(txid: string, network: BitcoinNetwork, signal: AbortSignal): Promise<Transaction> {

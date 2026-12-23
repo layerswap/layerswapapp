@@ -25,7 +25,9 @@ for (const [version, failure] of [
         const other = previous.clone()
         other.locktime = 1
         const responses = new Map([
-            [`${apiPath}/address/${account.address}/utxo`, [{ txid: previous.getId(), vout: 0, value: 30_000 }]],
+            [`${apiPath}/address/${account.address}/utxo`, [
+                { txid: previous.getId(), vout: 0, value: 30_000, status: { confirmed: true } },
+            ]],
             [`${apiPath}/tx/${previous.getId()}/hex`, previous.toHex()],
             [`${apiPath}/fee-estimates`, { 1: 2.5 }],
         ])
@@ -77,7 +79,7 @@ test('a four-second primary can win after the fallback starts and fails at three
         if (host === 'blockstream.info') throw new Error('Fallback unavailable')
         return new Promise((resolve, reject) => {
             if (timeout && timeout < 4_000) setTimeout(() => reject(new Error('Primary timed out')), timeout)
-            setTimeout(() => resolve({ data: [{ value: 123 }] }), 4_000)
+            setTimeout(() => resolve({ data: [{ value: 123, status: { confirmed: true } }] }), 4_000)
         })
     })
     const balance = bitcoinExplorer.fetchBalance('address', 'mainnet', 10_000)
