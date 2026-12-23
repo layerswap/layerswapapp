@@ -50,9 +50,10 @@ const NetworkForm: FC<Props> = ({ partner }) => {
 
     const selectedSourceAccount = useSelectedAccount("from", source?.name);
 
-    const { providers, wallets, getProvider } = useWallet();
+    const { providers, wallets } = useWallet();
+    const { provider: destinationProvider } = useWallet(destination, 'autofill');
     const address = values.destination_address;
-    const connectedDestination = !!(destination && address && getProvider(destination, 'autofill')?.connectedWallets?.some(
+    const connectedDestination = !!(destination && address && destinationProvider?.connectedWallets?.some(
         wallet => !wallet.isNotAvailable && wallet.addresses.some(a => Address.equals(a, address, destination))
     ));
     const quoteArgs = useMemo(() => transformFormValuesToQuoteArgs(values), [values]);
