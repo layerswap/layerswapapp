@@ -4,7 +4,7 @@ import { SwapStatus, type Refuel } from '@layerswap/widget-types';
 import AppSettings from "../AppSettings";
 import { InitializeUnauthInstance, InitializeAuthInstance } from "../axiosInterceptor"
 import { v4 as uuidv4 } from 'uuid';
-import { AxiosInstance, AxiosRequestConfig, Method } from "axios";
+import { AxiosInstance, Method } from "axios";
 import { AuthRefreshFailedError } from "../Errors/AuthRefreshFailedError";
 import { type ApiResponse, EmptyApiResponse } from "@layerswap/widget-types";
 import { NetworkWithTokens, NetworkRoute, Network, Token } from "@layerswap/widget-types";
@@ -19,11 +19,6 @@ const IGNORED_API_ERROR_CODES = [
     'GREATER_THAN_MAX_ERROR',
     'LESS_THAN_MIN_ERROR'
 ];
-
-// Browsers without JSON source text keep the parsed number.
-const keepRequestedAmountText: AxiosRequestConfig['parseReviver'] = function (key, value, context) {
-    return key === 'requested_amount' && this.id && typeof value === 'number' ? context?.source ?? value : value
-}
 
 export default class LayerSwapApiClient {
     static apiBaseEndpoint?: string = AppSettings.LayerswapApiUri;
@@ -112,11 +107,7 @@ export default class LayerSwapApiClient {
     private async AuthenticatedRequest<T extends EmptyApiResponse>(method: Method, endpoint: string, data?: any, header?: {}, signal?: AbortSignal): Promise<T> {
         const finishTelemetry = startApiOperation(method, endpoint)
         let uri = LayerSwapApiClient.apiBaseEndpoint + "/api/v2" + endpoint;
-        return await this._authInterceptor(uri, {
-            method, data, signal,
-            headers: { 'Access-Control-Allow-Origin': '*', ...header },
-            ...(endpoint.startsWith('/swaps') && { parseReviver: keepRequestedAmountText }),
-        })
+        return await this._authInterceptor(uri, { method: method, data: data, signal, headers: { 'Access-Control-Allow-Origin': '*', ...(header ? header : {}) } })
             .then(res => {
                 finishTelemetry(res?.data?.error ? 'failed' : 'succeeded', { http_status: res?.status }, res?.data?.data)
                 return res?.data;

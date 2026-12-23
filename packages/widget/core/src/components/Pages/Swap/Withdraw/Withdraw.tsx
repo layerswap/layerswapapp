@@ -77,6 +77,8 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const depositTransfer = resolveDepositTransfer(action, source_network, swapBasicData?.source_token, selectedSourceAccount?.address);
     const gasTransaction = depositTransfer?.transaction;
     const gasEstimationAmount = depositTransfer?.amount ?? requestedAmount;
+    // A native transfer's base units are its exact debit; a token call's are only its native value.
+    const fundingAmount = depositTransfer && !swapBasicData?.source_token?.contract ? depositTransfer.amount : requestedAmount;
     const currentPresetSource = amountPresetSource(
         swapBasicData?.source_network.name, swapBasicData?.source_token.symbol,
         selectedSourceAccount?.id, selectedSourceAccount?.address,
@@ -184,8 +186,8 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // may already be spent, so funding warnings must not replace recovery controls.
     const showInsufficientBalanceWarning = !hasSubmittedTransfer && !presetIsSyncing &&
         swapBasicData?.use_deposit_address === false &&
-        requestedAmount !== undefined && walletBalanceAmount !== undefined &&
-        walletBalanceAmount < requestedAmount;
+        fundingAmount !== undefined && walletBalanceAmount !== undefined &&
+        walletBalanceAmount < fundingAmount;
 
     const { outOfGas, nativeGasShortage } = useOutOfGas({
         address: active ? selectedSourceAccount?.address : undefined,

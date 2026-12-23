@@ -74,6 +74,7 @@ for (const scenario of [
   { name: 'valid standard amount above the gasless maximum', useGasless: false, amount: '150', expected: '150' },
   { name: 'manual deposit minimum adjustment', useGasless: false, depositMethod: 'deposit_address', amount: '15', expected: '20' },
   { name: 'just below the minimum', useGasless: false, depositMethod: 'deposit_address', amount: '19.9999999', expected: '20' },
+  { name: 'excess decimals above the maximum', useGasless: false, depositMethod: 'deposit_address', amount: '200.0000001', expected: '200' },
   { name: 'exact maximum with trailing zeros', useGasless: false, depositMethod: 'deposit_address', amount: '200.0000000', expected: '200.0000000' },
 ]) {
   test(`limit recheck uses the requested execution mode for ${scenario.name}`, async () => {

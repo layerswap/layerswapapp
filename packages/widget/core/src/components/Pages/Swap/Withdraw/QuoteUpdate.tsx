@@ -39,15 +39,20 @@ export async function handleLimitsUpdate(params: {
         ),
     });
 
-    const requestedAmount = decimals === undefined ? undefined : tryParseUnits(swapValues.amount || '0', decimals);
-    if (requestedAmount === undefined || decimals === undefined) {
+    if (decimals === undefined) {
+        return;
+    }
+    // Excess decimals still count against the limits.
+    const floorAmount = tryParseUnits(swapValues.amount || '0', decimals);
+    const ceilAmount = tryParseUnits(swapValues.amount || '0', decimals, 'up');
+    if (floorAmount === undefined || ceilAmount === undefined) {
         return;
     }
 
     const belowMin =
-        minAllowedAmount !== undefined && requestedAmount < minAllowedAmount;
+        minAllowedAmount !== undefined && floorAmount < minAllowedAmount;
     const aboveMax =
-        maxAllowedAmount !== undefined && requestedAmount > maxAllowedAmount;
+        maxAllowedAmount !== undefined && ceilAmount > maxAllowedAmount;
 
     if (!belowMin && !aboveMax) {
         return;

@@ -658,3 +658,12 @@ test('a restored self-paid swap keeps the native funding warning despite gasless
   assert.deepEqual(blocks(), [])
 })
 
+
+test('a native transfer is funded by its exact base units, not the rounded requested amount', async () => {
+  state.balances[0].amount = '0.040628320751147058'
+  state.swap.requested_amount = 0.04062832075114706
+  state.actions = [{ type: 'transfer', to_address: 'recipient', amount_in_base_units: '40628320751147058', network, token }]
+  await render()
+  assert.notEqual(sendButton(), undefined)
+  assert.deepEqual(blocks(), [])
+})

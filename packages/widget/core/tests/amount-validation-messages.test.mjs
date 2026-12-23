@@ -28,6 +28,12 @@ for (const isUsdMode of [false, true]) {
   })
 }
 
+test('excess decimals count against the limits, while trailing zeros do not', () => {
+  assert.equal(validate({ amount: '100.0000001' }).code, FORM_VALIDATION_ERROR_CODES.MAX_AMOUNT_ERROR)
+  assert.equal(validate({ amount: '100.000000' }).message, '')
+  assert.equal(validate({ amount: '0.0890119' }).code, FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR)
+})
+
 test('the minimum falls back to token units without a USD limit and keeps small amounts plain', () => {
   assert.equal(validate({ amount: '0.01' }, { isUsdMode: true, minAllowedAmountInUsd: undefined }).message,
     'Minimum is 0.089012 USDC')

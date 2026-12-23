@@ -58,16 +58,20 @@ after(() => {
   }
 })
 
-test('form updates omit bigint preset snapshots so hosts can serialize them', async () => {
+test('form updates omit bigint snapshots and settle when the host stores them with fresh callbacks', async () => {
+  const values = { amount: '1', amountPresetBalance: 1n, amountPresetGas: { gas: 2n } }
   const received = []
   function Form() {
     const { onFormChange } = useCallbacks()
-    useEffect(() => { onFormChange({ amount: '1', amountPresetBalance: 1n, amountPresetGas: { gas: 2n } }) }, [])
+    useEffect(() => { onFormChange(values) }, [values, onFormChange])
     return null
   }
-  await act(() => root.render(createElement(CallbackProvider, {
-    callbacks: { onFormChange: form => received.push(JSON.stringify(form)) },
-  }, createElement(Form))))
+  function Host() {
+    const [, setForm] = useState()
+    const onFormChange = form => { received.push(JSON.stringify(form)); setForm(form) }
+    return createElement(CallbackProvider, { callbacks: { onFormChange } }, createElement(Form))
+  }
+  await act(() => root.render(createElement(Host)))
   assert.deepEqual(received, ['{"amount":"1"}'])
 })
 

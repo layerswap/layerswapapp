@@ -64,13 +64,15 @@ export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmou
         if (numericAmount < 0) {
             return { message: "Can't be negative" };
         }
-        const amount = token && tryParseUnits(values.amount, token.decimals);
-        if (token && amount !== undefined && maxAllowedAmount !== undefined && amount > maxAllowedAmount) {
+        // Excess decimals still count against the limits.
+        const ceilAmount = token && tryParseUnits(values.amount, token.decimals, 'up');
+        const floorAmount = token && tryParseUnits(values.amount, token.decimals);
+        if (token && ceilAmount !== undefined && maxAllowedAmount !== undefined && ceilAmount > maxAllowedAmount) {
             // In USD mode, floor the USD limit so the displayed max stays within the actual limit
             const displayAmount = isUsdMode && maxAllowedAmountInUsd != undefined ? `$${floorUsd(maxAllowedAmountInUsd)}` : formatUnits(maxAllowedAmount, token.decimals);
             return { code: FORM_VALIDATION_ERROR_CODES.MAX_AMOUNT_ERROR, message: `Max amount is ${displayAmount}` };
         }
-        if (token && amount !== undefined && minAllowedAmount !== undefined && amount < minAllowedAmount) {
+        if (token && floorAmount !== undefined && minAllowedAmount !== undefined && floorAmount < minAllowedAmount) {
             return { code: FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR, message: minimumAmountMessage(minAllowedAmount, token, minAllowedAmountInUsd, isUsdMode) };
         }
         if (!/^[0-9]*[.,]?[0-9]*$/i.test(values.amount ?? '')) {
