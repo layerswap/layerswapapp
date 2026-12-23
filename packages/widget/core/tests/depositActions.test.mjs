@@ -639,6 +639,8 @@ for (const allowance of ['zero_allowance', 'sufficient_allowance']) {
     test(`a reopened ${allowance} atomic swap keeps its backend mode with gasless enabled by default`, async () => {
         const flow = createWorkflow({ atomic: true })
         flow.preferences.gaslessEnabled = true
+        flow.state.swapBasicData = { destination_network: { name: 'STARKNET_MAINNET' } }
+        flow.state.quote = { destination_token: { asset: 'USDT', decimals: 6 }, receive_amount: 1 }
         flow.state.sourceToken = { ...atomicFixtures.token, supports_gasless_deposit: true, gasless_standard: 'eip3009' }
         flow.state.apiActions = await atomicActions.resolveAtomicDepositActions(
             atomicFixtures.deposit_actions[allowance])
@@ -646,8 +648,12 @@ for (const allowance of ['zero_allowance', 'sufficient_allowance']) {
         flow.render()
         await flow.poll()
 
+        const prompts = []
+        flow.state.onWalletPrompt = () => prompts.push(flow.render().steps[0].description)
         await flow.render().viewProps.handleClick()
 
+        assert.deepEqual(prompts, [allowance === 'sufficient_allowance'
+            ? 'Confirm in your wallet' : 'Confirm token approval and transfer in your wallet'])
         assert.equal(flow.state.swapId, swapId, 'reopening must retain the existing swap')
         assert.equal(flow.calls.refresh.length, 1)
         assert.equal(flow.calls.batches.length, allowance === 'sufficient_allowance' ? 0 : 1)
@@ -676,7 +682,7 @@ test('the deposit button respects the integration label and keeps retry and wall
     flow.state.depositSettings.actionButtonText = 'Deposit'
     assert.equal(flow.render().button.props.children, 'Deposit')
     flow.state.onWalletPrompt = () => {
-        assert.equal(flow.render().viewProps.actionStateText, 'Confirm in your wallet')
+        assert.equal(flow.render().viewProps.actionStateText, 'Confirm token approval and transfer in your wallet')
     }
     await flow.render().button.props.onClick()
     assert.equal(flow.calls.batches.length, 1)

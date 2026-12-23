@@ -76,7 +76,7 @@ export function getAtomicApprovalCopy(swapCopy: boolean) {
         description: 'Approve the token and swap in one atomic batch',
     } : {
         label: DEPOSIT_ACTION_LABELS.deposit,
-        walletPrompt: 'Confirm in your wallet',
+        walletPrompt: 'Confirm token approval and transfer in your wallet',
         description: 'Approve the token and send funds in one wallet request',
     }
 }

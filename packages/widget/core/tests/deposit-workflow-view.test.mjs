@@ -38,8 +38,11 @@ const hooks = registerHooks({
 })
 const { createRoot } = await import('react-dom/client')
 const { DepositWorkflowView } = await import('../dist/esm/components/Pages/Swap/Withdraw/Presentation/DepositWorkflowView.js')
+const { getProcessingProgress } = await import('../dist/esm/components/Pages/Swap/Withdraw/Presentation/ProcessingView.js')
+const { ProgressPanelSurface } = await import('../dist/esm/components/Pages/Swap/Withdraw/Presentation/ProgressPanelView.js')
 const { getWalletProgress } = await import('../dist/esm/components/Pages/Swap/Withdraw/Presentation/walletProgress.js')
 const { resolveSwapFlow } = await import('../dist/esm/components/utils/resolveSwapFlow.js')
+const { resolveSwapPhase } = await import('../dist/esm/components/utils/resolveSwapPhase.js')
 const { ProgressStatus } = await import('../dist/esm/components/Pages/Swap/Withdraw/Processing/types.js')
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/atomic-batch.json', import.meta.url)))
 const container = document.getElementById('root')
@@ -66,9 +69,10 @@ after(() => {
     }
 })
 
+const swapData = { ...fixtures.swap, destination_network: { name: 'STARKNET_MAINNET' }, destination_token: props.destinationToken }
+const quote = { destination_token: props.destinationToken, receive_amount: 1.241427 }
+
 test('Arbitrum to Starknet shows transfer copy for the wallet request and restored approval history', () => {
-    const swapData = { ...fixtures.swap, destination_network: { name: 'STARKNET_MAINNET' } }
-    const quote = { destination_token: props.destinationToken, receive_amount: 1.241427 }
     for (const depositActions of [
         [fixtures.actions.zero_allowance],
         [fixtures.actions.sufficient_allowance],
@@ -80,6 +84,33 @@ test('Arbitrum to Starknet shows transfer copy for the wallet request and restor
         assert.equal(progress.title, 'Transfer in progress')
         assert.deepEqual(progress.steps.map(step => step.name), ['Send from wallet', 'Receive 1.241427 USDT'])
         assert.doesNotMatch(progress.announcement, /swap/i)
+    }
+})
+
+test('bridge announcements stay mounted from wallet confirmation through transfer completion', async t => {
+    const root = createRoot(container)
+    t.after(() => act(() => root.unmount()))
+    const input = { type: 'input', status: 'completed', confirmations: 1, max_confirmations: 1 }
+    const output = { type: 'output', status: 'completed', transaction_hash: '0xoutput', amount: quote.receive_amount }
+    const history = [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'completed' }]
+    let liveRegion
+    for (const [status, transactions, expected] of [
+        ['user_transfer_pending', [], /Send from wallet/],
+        ['user_transfer_pending', [{ ...input, confirmations: 0 }], /Processing your deposit/],
+        ['ls_transfer_pending', [input], /Sending USDT to your address/],
+        ['completed', [input, output], /Transfer complete/],
+    ]) {
+        const swapDetails = { status, transactions }
+        const resolved = resolveSwapPhase({ swapDetails })
+        const depositActions = transactions.length ? history : [fixtures.actions.zero_allowance]
+        const flow = resolveSwapFlow({ swapData, depositActions, quote, resolved, transaction: { kind: 'atomic-batch' } })
+        const data = getProcessingProgress({ flow, swapBasicData: swapData, swapDetails, resolved, depositActions, quote })
+        await act(() => root.render(createElement(ProgressPanelSurface, { data })))
+        const announcement = container.querySelector('[aria-live="polite"]')
+        assert.ok(announcement, resolved.phase)
+        liveRegion ??= announcement
+        assert.equal(announcement, liveRegion)
+        assert.match(announcement.textContent, expected)
     }
 })
 

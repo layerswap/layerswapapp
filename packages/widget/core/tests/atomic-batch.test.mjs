@@ -94,7 +94,10 @@ for (const [name, action] of Object.entries(fixtures.actions).filter(([, action]
 })
 
 test('the same batch uses the resolved wallet prompt for a swap or a deposit', async () => {
-    for (const [swapCopy, prompt] of [[true, 'Approve and swap in your wallet'], [false, 'Confirm in your wallet']]) {
+    for (const [swapCopy, prompt] of [
+        [true, 'Approve and swap in your wallet'],
+        [false, 'Confirm token approval and transfer in your wallet'],
+    ]) {
         const ctx = context()
         ctx.swapData.id = swapCopy ? 'swap' : 'deposit'
         ctx.swapCopy = swapCopy

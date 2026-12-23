@@ -11,8 +11,9 @@ Opening or reopening the confirmation screen only reviews the quote. Swap creati
 After creation, the widget follows the returned deposit actions. For each wallet request, the controller resolves the current actions with the route and widget type. It passes the resulting `swapCopy` flag to the batch executor so the wallet prompt follows the same rule as the button and progress steps.
 
 - A same-network frontend swap shows “Approve and swap” for a batch with approval and “Confirm swap” when the allowance already covers the swap.
-- A bridge shows “Send from wallet” and “Confirm in your wallet” whether the wallet batches approval with the transfer or submits a single transaction.
-- The deposit widget keeps “Deposit” or the integration’s `actionButtonText` as its primary button, including on same-network routes. A batch prompts “Confirm in your wallet”.
+- A bridge shows “Send from wallet”. The transfer timeline announces the active step and the final status to screen readers.
+- The deposit widget keeps “Deposit” or the integration’s `actionButtonText` as its primary button, including on same-network routes.
+- For bridges and deposits, a batch that includes approval prompts “Confirm token approval and transfer in your wallet”. A single transfer prompts “Confirm in your wallet”.
 - Separate signing and approval steps retain their own labels.
 
 Missing data on an existing swap stays in preparation while loading. When no usable actions are available, a failed request or empty wallet action response shows an error and an enabled retry for the same swap. Unknown actions cannot execute. Draft preferences and current wallet capabilities cannot replace the returned execution plan. The same confirmation click creates the swap and follows its returned actions. Retries refresh existing actions before sending.

@@ -468,8 +468,13 @@ export function getProcessingProgress({
             },
         });
     } else {
+        const currentStep = currentSteps.find(step => step.status === ProgressStatus.Current);
         progress = {
             title: statusTitle,
+            label: statusTitle,
+            announcement: resolved.isTerminal || hidesSteps
+                ? statusTitle
+                : currentStep?.name ?? statusTitle,
             description: showsEstimatedTime
                 ? displayedElapsedTime
                 : statusDescription,
