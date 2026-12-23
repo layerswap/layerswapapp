@@ -70,6 +70,7 @@ const layerswapApiClient = new LayerSwapApiClient();
 const MAX_DEPOSIT_WORKFLOW_ACTIONS = 10;
 const NO_NETWORK_SWITCH: ActionData = { isPending: false, isError: false, error: null };
 const SWITCH_PROMPT_DELAY_MS = 1000;
+const SWITCH_RETRY_DELAY_MS = 10_000;
 const SUBMISSION_DETECTION_TIMEOUT_MS = 150_000;
 export function useConnectWalletController(props: SubmitButtonProps = {}) {
     const { swapBasicData, swapDetails } = useSwapDataState()
@@ -242,7 +243,7 @@ export function useSendTransactionController({
         const timeout = setTimeout(() => setObservationNow(Date.now()), Math.max(0, SUBMISSION_DETECTION_TIMEOUT_MS - (Date.now() - submittedAt)))
         return () => clearTimeout(timeout)
     }, [awaitingSubmission, loading, submittedAt])
-    const [networkSwitch, setNetworkSwitch] = useState<ActionData>(NO_NETWORK_SWITCH)
+    const [networkSwitch, setNetworkSwitch] = useState<ActionData & { cancel?: () => boolean }>(NO_NETWORK_SWITCH)
     const [walletRequestPending, setWalletRequestPending] = useState(false)
     const [walletRequestSequence, setWalletRequestSequence] = useState(0)
     const [criticalConfirmation, setCriticalConfirmation] = useState<SwapResponse>()
@@ -534,6 +535,16 @@ export function useSendTransactionController({
 
                 if (currentAction) {
                     let switchPrompt: ReturnType<typeof setTimeout> | undefined
+                    let retryPrompt: ReturnType<typeof setTimeout> | undefined
+                    const cancel = () => {
+                        if (retryPrompt === undefined || !attempt.isCurrent()) return false
+                        executionScope.current?.abort()
+                        executionScope.current = new AbortController()
+                        const expected = expectedSourceChainSwitch.current
+                        if (expected?.signal === signal) expected.signal = executionScope.current.signal
+                        attempt.finish()
+                        return true
+                    }
                     try {
                         await requestWallet(() => ensureSourceChain({
                             wallet: selectedWalletRef.current ?? selectedWallet,
@@ -554,13 +565,18 @@ export function useSendTransactionController({
                                     setActionStateText("Switching network")
                                     setNetworkSwitch({ isPending: true, isError: false, error: null })
                                 }, SWITCH_PROMPT_DELAY_MS)
+                                retryPrompt = setTimeout(() => {
+                                    if (!signal.aborted) setNetworkSwitch(current => ({ ...current, cancel }))
+                                }, SWITCH_RETRY_DELAY_MS)
                             },
                         }))
                     } catch (error) {
-                        expectedSourceChainSwitch.current = undefined
+                        if (!signal.aborted) expectedSourceChainSwitch.current = undefined
                         throw error
                     } finally {
                         clearTimeout(switchPrompt)
+                        clearTimeout(retryPrompt)
+                        retryPrompt = undefined
                         if (!signal.aborted) setNetworkSwitch(NO_NETWORK_SWITCH)
                     }
 
@@ -706,7 +722,8 @@ export function useSendTransactionController({
     }
 
     const handleClick = () => {
-        if (error || swapError || depositActionsError || networkSwitch.isError) {
+        if (loading && !networkSwitch.cancel?.()) return
+        if (error || swapError || depositActionsError || networkSwitch.isError || networkSwitch.cancel) {
             onSwapLifecycle({
                 step: 'retry_requested',
                 stage: 'wallet_action',
@@ -787,6 +804,7 @@ export function useSendTransactionController({
             walletExecutionStarted: walletExecutionStarted,
             isDisabled: !!storedWalletTransaction?.hash,
             networkSwitch: networkSwitch,
+            retryNetworkSwitch: networkSwitch.cancel && loading && !awaitingSubmission && !storedWalletTransaction?.hash ? handleClick : undefined,
             walletRequestRecovery,
             sourceNetworkName: swapBasicData.source_network.display_name,
             actionStateText: actionStateText,
