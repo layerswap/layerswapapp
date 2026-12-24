@@ -127,6 +127,13 @@ for (const { slug, name } of networks) {
     assert.equal(new URL(trailingSlash.headers.get('location'), base).pathname, path)
 }
 
+for (const query of ['', '?theme=gitbook', '?theme=light']) {
+    const path = `/integration${query}`
+    const response = await get(path)
+    assert.equal(response.status, 308, `${path}: legacy configurator redirects permanently`)
+    assert.equal(response.headers.get('location'), `https://playground.layerswap.io/${query}`)
+}
+
 assert.equal((await get('/bridge/not-a-real-network')).status, 404, 'unknown networks return a real 404')
 assert.equal((await get('/transfer/not-a-real-network')).status, 404, 'unknown guides return a real 404')
 console.log(`SEO checks passed: ${urls.length} sitemap URLs, ${guideSlugs.length} server-rendered guides and FAQs, unique metadata, social images, canonicals, internal links, redirects, robots, and 404 handling.`)

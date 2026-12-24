@@ -198,6 +198,11 @@ const nextConfig = {
       permanent: true
     },
     {
+      source: '/integration',
+      destination: 'https://playground.layerswap.io/',
+      permanent: true
+    },
+    {
       source: '/forpartners',
       destination: 'https://layerswap.io/dashboard/chat',
       permanent: true
