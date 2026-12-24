@@ -10,7 +10,7 @@ import type { WidgetConfig } from "@layerswap/widget-types";
 import { AsyncModalProvider } from "./asyncModal";
 import { IntercomProvider } from 'react-use-intercom';
 import AppSettings from "@/lib/AppSettings";
-import { getSettings } from "@/helpers/getSettings";
+import { getClientSettings } from "@/helpers/getSettings/getClientSettings";
 import LayerSwapApiClient from "@/lib/apiClients/layerSwapApiClient";
 import { WidgetLoading } from "@/components/WidgetLoading";
 import WalletsProviders from "@/components/Wallet/WalletProviders";
@@ -124,7 +124,7 @@ const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callb
             // unhandled rejection the ErrorBoundary never sees, leaving the
             // widget on the loading skeleton forever.
             try {
-                const fetchedSettings = await getSettings(settingsApiKey)
+                const fetchedSettings = await getClientSettings(settingsApiKey)
                 if (!fetchedSettings) throw new Error('Failed to fetch settings')
                 if (!cancelled) setFetchedSettings(fetchedSettings)
             } catch (error) {

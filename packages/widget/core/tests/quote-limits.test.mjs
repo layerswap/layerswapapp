@@ -122,3 +122,17 @@ for (const scenario of [
     }
   })
 }
+
+test('the unfiltered route lists come from settings instead of another download', () => {
+  const { resolveNetworkRoutesURL } = loadSource('helpers/routes.ts', {
+    '@/lib/AppSettings': { default: { AvailableSourceNetworkTypes: { all: true } } },
+    '@/lib/extendedRoutes/registry': { resolveExtendedRoutePlan: () => undefined },
+    '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
+  })
+  for (const direction of ['from', 'to']) {
+    assert.equal(resolveNetworkRoutesURL(direction, {}), null)
+    assert.ok(resolveNetworkRoutesURL(direction, { depositMethod: 'deposit_address' }))
+    assert.ok(resolveNetworkRoutesURL(direction, { fromExchange: { name: 'exchange' } }))
+    assert.ok(resolveNetworkRoutesURL(direction, valuesFor('1', 'wallet')))
+  }
+})

@@ -1,0 +1,31 @@
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { LAYERSWAP_API_KEYS } from '@layerswap/utils';
+import { compactSettings, getSettings } from '@layerswap/widget';
+import { LayerswapApiClient } from '@layerswap/widget/internal';
+import { bridgeApiUrl } from '../../lib/apiConfig';
+import { setSettingsResponseHeaders } from '../../helpers/settingsResponse';
+
+const UPSTREAM_TIMEOUT = 8_000;
+
+/** CDN-cached settings for embeds using the built-in API keys. Partner keys must never be served from here. */
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'GET') {
+        res.setHeader('Allow', 'GET');
+        return res.status(405).end();
+    }
+
+    const { version } = req.query;
+    if (version !== 'mainnet' && version !== 'testnet') return res.status(400).end();
+
+    LayerswapApiClient.apiBaseEndpoint = bridgeApiUrl;
+    const settings = await getSettings(LAYERSWAP_API_KEYS[version], {
+        includeFeatureFlags: false,
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT),
+    });
+    const available = !!settings?.networks.length && !!settings.sourceRoutes.length && !!settings.destinationRoutes.length;
+
+    setSettingsResponseHeaders(res, available);
+    return available ? res.status(200).json(compactSettings(settings)) : res.end();
+}

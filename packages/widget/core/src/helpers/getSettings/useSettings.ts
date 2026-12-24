@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from "react";
 import { LayerSwapSettings } from "../../Models/LayerSwapSettings";
-import { getSettings } from "./getSettings";
+import { getClientSettings } from "./getClientSettings";
 
 export function useSettings(apiKey: string) {
     const [loading, setLoading] = useState(true)
@@ -15,7 +15,7 @@ export function useSettings(apiKey: string) {
             // effect catches async errors) and would strand `loading: true`
             // forever — report failure through state instead.
             try {
-                const settings = await getSettings(apiKey)
+                const settings = await getClientSettings(apiKey)
                 if (!settings) throw new Error('Failed to fetch settings')
                 if (!cancelled) setSettings(settings)
             } catch (e) {
