@@ -28,9 +28,9 @@ export default function Header() {
     const closeMenu = () => setMenuOpen(false)
     useEffect(() => { document.body.style.overflow = menuOpen ? 'hidden' : '' }, [menuOpen])
     return <>
-        <header className="sticky top-0 z-50 border-b border-white/7 bg-secondary-700/94 backdrop-blur-lg">
+        <header className={`sticky top-0 z-50 border-b border-white/7 backdrop-blur-lg ${pathname === '/' ? 'bg-secondary-900/94' : 'bg-secondary-700/94'}`}>
             <div className="mx-auto flex min-h-14 w-full max-w-356 items-center justify-between gap-7 px-4 md:px-8">
-                <Link href="/" aria-label="Layerswap home" className="shrink-0"><LayerswapLogo className="h-8 w-auto" /></Link>
+                <Link href="/" aria-label="Layerswap home" className="-ml-2 shrink-0"><LayerswapLogo className="h-8 w-auto" /></Link>
                 <nav className="flex items-center gap-7 max-[821px]:hidden" aria-label="Main navigation">
                     {navigation.map(item => <Link key={item.href} href={item.href} data-telemetry-action={item.action} className="inline-flex min-h-11 items-center gap-1.75 whitespace-nowrap text-sm font-medium text-secondary-text hover:text-primary-text aria-[current=page]:text-primary-text"
                         target={item.external ? '_blank' : undefined} rel={item.external ? 'noreferrer' : undefined}
@@ -56,7 +56,7 @@ export default function Header() {
                 <button type="button" className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-500 text-secondary-text hover:text-primary-text max-[821px]:flex" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>{menuOpen ? <X size={24} /> : <Menu size={24} />}</button>
             </div>
         </header>
-        {menuOpen ? <nav className="fixed inset-x-0 bottom-0 top-14 z-40 hidden flex-col overflow-y-auto bg-secondary-700 px-4 pb-6 max-[821px]:flex" aria-label="Phone navigation">
+        {menuOpen ? <nav className={`fixed inset-x-0 bottom-0 top-14 z-40 hidden flex-col overflow-y-auto px-4 pb-6 max-[821px]:flex ${pathname === '/' ? 'bg-secondary-900' : 'bg-secondary-700'}`} aria-label="Phone navigation">
             {navigation.map(item => <Link key={item.href} href={item.href} data-telemetry-action={item.action} onClick={closeMenu} className="flex min-h-14 items-center border-b border-white/7 text-sm font-medium text-secondary-text hover:text-primary-text aria-[current=page]:text-primary-text"
                 target={item.external ? '_blank' : undefined} rel={item.external ? 'noreferrer' : undefined}
                 aria-current={pathname.replace(/\/$/, '') === item.href.replace(/\/$/, '') ? 'page' : undefined}>

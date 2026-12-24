@@ -34,7 +34,7 @@ function mainColor(pixels: Uint8ClampedArray): string | null {
 async function readColor(logo: string): Promise<string | null> {
     const image = new Image()
     image.crossOrigin = 'anonymous'
-    image.src = logo
+    image.src = `${logo}?cors`
     await image.decode()
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = size

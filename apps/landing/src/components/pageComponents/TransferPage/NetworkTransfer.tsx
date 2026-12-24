@@ -17,7 +17,7 @@ function Resources({ resources, className = '' }: { resources: NetworkPageConten
     </li>)}</ul>
 }
 
-function PickerIllustration({ name, logo, tokens }: { name: string; logo: string | null; tokens: NetworkPage['tokens'] }) {
+function PickerIllustration({ name, logo, tokens }: { name: string; logo: string | null; tokens: BridgeRoute['tokens'] }) {
     return <AppShell className="space-y-2">
         <div className="flex h-10 items-center gap-2 rounded-lg bg-secondary-500 px-2 text-primary-text-placeholder">
             <Search className="size-4 shrink-0" /><span className="truncate">Search by token and network</span>
@@ -66,7 +66,11 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
     const transfers: Transfer[] = examples.length ? examples.slice(0, 4)
         : tokens.slice(0, 4).map(token => direction === 'to' ? { from: null, to: endpoint(token) } : { from: endpoint(token), to: null })
     const steps = [
-        {
+        route ? {
+            title: direction === 'to' ? 'Choose your source' : 'Choose your destination',
+            description: <>Pick the <span className="text-primary-text font-medium">network and token</span> you want to {direction === 'to' ? 'send from' : 'receive'}.</>,
+            illustration: <PickerIllustration name={direction === 'to' ? route.from.name : route.to.name} logo={direction === 'to' ? route.from.logo : route.to.logo} tokens={route.tokens} />,
+        } : {
             title: 'Choose your route',
             description: <>Pick your tokens, with <span className="text-primary-text font-medium">{name} as the {direction === 'to' ? 'destination' : 'source'}</span>.</>,
             illustration: <PickerIllustration name={name} logo={network.logo} tokens={tokens} />,
@@ -84,7 +88,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
     ]
     return <main>
         <section className="relative overflow-hidden pb-16 pt-12 lg:pb-20 lg:pt-20" aria-labelledby="network-heading">
-            <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
+            <div className="mx-auto w-full max-w-356 px-4 md:px-8">
                 <Link href="/networks" className="-ml-3 -mt-2.5 mb-5.5 flex min-h-10 w-fit items-center rounded-[14px] px-3 py-2 text-sm font-medium text-primary-text transition-colors hover:bg-secondary-500">
                     <ChevronLeft className="mr-2 size-4" aria-hidden="true" />All networks
                 </Link>
@@ -113,7 +117,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
             </div>
         </section>
         <section id="how-to-bridge" className="scroll-mt-14" aria-labelledby="steps-heading">
-            <div className="@container mx-auto w-full max-w-7xl px-5 md:px-10 pb-16 pt-20 md:pb-24 md:pt-32">
+            <div className="@container mx-auto w-full max-w-356 px-4 md:px-8 pb-16 pt-20 md:pb-24 md:pt-32">
                 <div className="@max-4xl:max-w-sm mx-auto">
                     <h2 id="steps-heading" className="text-primary-text mx-auto mb-16 max-w-xl text-balance text-center text-4xl font-semibold tracking-tight">How to bridge {direction} {name}</h2>
                     <ol className="@max-4xl:gap-16 @4xl:grid-cols-3 @4xl:gap-x-10 grid">
@@ -133,7 +137,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
         <NetworkRoutes name={name} routes={routes} onSelect={onSelectRoute} onMore={onMoreRoutes} />
         <NetworkTokens name={name} logo={network.logo} tokens={network.tokens} />
         {content.sections.length ? <section className="py-16 md:py-32" aria-labelledby="network-guide-heading">
-            <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
+            <div className="mx-auto w-full max-w-356 px-4 md:px-8">
                 <div className="grid gap-6 md:grid-cols-2 md:gap-12 lg:grid-cols-3 lg:gap-24">
                     <div>
                         <h2 id="network-guide-heading" className="text-primary-text text-balance text-4xl font-semibold tracking-tight">Your guide to {name}</h2>
@@ -149,7 +153,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 </div>
             </div>
         </section> : content.resources.length ? <section className="py-16 md:py-32" aria-labelledby="network-resources-heading">
-            <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
+            <div className="mx-auto w-full max-w-356 px-4 md:px-8">
                 <div className="grid gap-6 md:grid-cols-2 md:gap-12 lg:gap-24">
                     <h2 id="network-resources-heading" className="text-primary-text text-balance text-4xl font-semibold tracking-tight">More about {name}</h2>
                     <Resources resources={content.resources} />
@@ -157,7 +161,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
             </div>
         </section> : null}
         <section id="faqs" className="scroll-mt-14 border-secondary-300 border-b pb-16 md:pb-32" aria-labelledby="faq-heading">
-            <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
+            <div className="mx-auto w-full max-w-356 px-4 md:px-8">
                 <div className="grid gap-8 md:grid-cols-5 md:gap-12 lg:gap-24">
                     <div className="max-w-lg md:col-span-2">
                         <h2 id="faq-heading" className="text-primary-text text-4xl font-semibold">Frequently asked questions</h2>
@@ -181,7 +185,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
             </div>
         </section>
         <section className="relative" aria-labelledby="closing-heading">
-            <div className="relative mx-auto w-full max-w-7xl px-5 md:px-10">
+            <div className="relative mx-auto w-full max-w-356 px-4 md:px-8">
                 <div className="relative overflow-hidden px-0 py-16 md:px-32 md:py-24">
                     <div className="relative text-center">
                         <NetworkIcon name={name} logo={network.logo} size={48} className="mb-6 rounded-lg" />

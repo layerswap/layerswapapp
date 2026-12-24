@@ -50,14 +50,14 @@ export default function NetworkRoutes({ name, routes, onSelect, onMore }: {
     const [direction, setDirection] = useState(routes.groups[0]?.direction)
     if (!routes.groups.length) return null
     return <section id="routes" className="scroll-mt-14 py-16 md:py-32" aria-labelledby="network-routes-heading">
-        <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
+        <div className="mx-auto w-full max-w-356 px-4 md:px-8">
             <div className="max-w-xl">
                 <h2 id="network-routes-heading" className="text-secondary-text text-balance text-4xl font-semibold tracking-tight">Find your <strong className="text-primary-text font-semibold">{name}</strong> route</h2>
                 <p className="text-secondary-text mt-4 text-balance text-lg">Choose an example to get started. Check your amount, fees, and live availability in the bridge.</p>
             </div>
             <Tabs.Root value={direction} onValueChange={value => setDirection(value as typeof direction)}>
-                <div className="my-12 flex border-b border-white/7 max-md:-mx-5">
-                    <Tabs.List aria-label={`${name} routes`} className="-ml-0.5 flex snap-x snap-mandatory overflow-x-auto py-3 max-md:px-5">
+                <div className="my-12 flex border-b border-white/7 max-md:-mx-4">
+                    <Tabs.List aria-label={`${name} routes`} className="-ml-0.5 flex snap-x snap-mandatory overflow-x-auto py-3 max-md:px-4">
                         {routes.groups.map(group => <Tabs.Trigger key={group.direction} value={group.direction}
                             className="text-secondary-text group snap-center px-1 disabled:pointer-events-none disabled:opacity-50">
                             <span className={`flex w-fit items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${group.direction === direction

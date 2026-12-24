@@ -25,7 +25,7 @@ export default function NetworkTokens({ name, logo, tokens }: { name: string; lo
         heading.current?.closest('section')?.scrollIntoView()
     }
     return <section id="tokens" className="scroll-mt-14 py-16 md:py-32" aria-labelledby="network-tokens-heading">
-        <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
+        <div className="mx-auto w-full max-w-356 px-4 md:px-8">
             <div className="flex items-end justify-between gap-6 max-md:flex-col max-md:items-stretch">
                 <div className="max-w-xl">
                     <h2 id="network-tokens-heading" ref={heading} tabIndex={-1} className="text-secondary-text outline-none text-balance text-4xl font-semibold tracking-tight">
