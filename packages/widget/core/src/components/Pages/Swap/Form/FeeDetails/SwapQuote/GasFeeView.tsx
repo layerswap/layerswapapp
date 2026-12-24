@@ -9,7 +9,7 @@ import { RowWrapper } from '../../../Withdraw/Presentation/QuoteEstimateRows';
 
 export type GasFeePresentation = {
     gasFeeInUsd?: number | null;
-    gas?: number;
+    gas?: string;
     gasCurrencyName?: string;
     isGasLoading?: boolean;
     isGaslessCapable?: boolean;

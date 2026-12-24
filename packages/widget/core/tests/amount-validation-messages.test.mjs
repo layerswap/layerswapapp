@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formValidation } from './helpers/source.mjs'
+import { formValidation, units } from './helpers/source.mjs'
 
 const { resolveFormValidation, FORM_VALIDATION_ERROR_CODES } = formValidation
 const token = { symbol: 'USDC', decimals: 6 }
@@ -8,14 +8,14 @@ const values = { from: { name: 'ARBITRUM_MAINNET' }, fromAsset: token,
   to: { name: 'BASE_MAINNET' }, toAsset: { symbol: 'ETH', decimals: 18 },
   destination_address: 'destination', depositMethod: 'wallet', amountMode: 'manual' }
 const validate = (valueChanges = {}, options = {}) => resolveFormValidation({
-  values: { ...values, ...valueChanges }, minAllowedAmount: 0.089012,
-  maxAllowedAmount: 100, minAllowedAmountInUsd: 0.089012, isUsdMode: false, ...options,
+  values: { ...values, ...valueChanges }, minAllowedAmount: units(0.089012, 6),
+  maxAllowedAmount: units(100, 6), minAllowedAmountInUsd: 0.089012, isUsdMode: false, ...options,
 })
 
 for (const isUsdMode of [false, true]) {
   test(`empty and zero inputs request an amount in ${isUsdMode ? 'USD' : 'token'} mode`, () => {
     for (const amountMode of ['manual', 'fixed'])
-      for (const amount of [undefined, '', '0', '0.000'])
+      for (const amount of [undefined, '', 0, '0', '0.000'])
         assert.equal(validate({ amount, amountMode }, { isUsdMode }).message, 'Enter an amount')
   })
 
@@ -28,14 +28,17 @@ for (const isUsdMode of [false, true]) {
   })
 }
 
-test('the minimum falls back to token units without a USD limit and rounds up to a valid token unit', () => {
+test('excess decimals count against the limits, while trailing zeros do not', () => {
+  assert.equal(validate({ amount: '100.0000001' }).code, FORM_VALIDATION_ERROR_CODES.MAX_AMOUNT_ERROR)
+  assert.equal(validate({ amount: '100.000000' }).message, '')
+  assert.equal(validate({ amount: '0.0890119' }).code, FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR)
+})
+
+test('the minimum falls back to token units without a USD limit and keeps small amounts plain', () => {
   assert.equal(validate({ amount: '0.01' }, { isUsdMode: true, minAllowedAmountInUsd: undefined }).message,
     'Minimum is 0.089012 USDC')
-  assert.equal(validate({ amount: '0.01' }, { minAllowedAmount: 0.0890121 }).message,
-    'Minimum is 0.089013 USDC')
-  assert.equal(validate({ amount: '0.089013' }, { minAllowedAmount: 0.0890121 }).message, '')
   assert.equal(validate({ amount: '0.00000001', fromAsset: { symbol: 'ETH', decimals: 18 } },
-    { minAllowedAmount: 0.00000012 }).message, 'Minimum is 0.00000012 ETH')
+    { minAllowedAmount: units(0.00000012), maxAllowedAmount: units(100) }).message, 'Minimum is 0.00000012 ETH')
 })
 
 test('exchange shortcuts use normal amount validation; manual deposit amounts remain optional', () => {

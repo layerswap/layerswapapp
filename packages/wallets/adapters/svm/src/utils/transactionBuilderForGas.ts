@@ -31,7 +31,7 @@ export const transactionBuilderForGas = async (network: LayerswapNetwork, token:
     }
     else {
         const transaction = new Transaction();
-        const amountInLamports = 20000 * Math.pow(10, Number(token?.decimals));
+        const amountInLamports = 20_000n * 10n ** BigInt(Number(token.decimals));
 
         const transferInstruction = SystemProgram.transfer({
             fromPubkey: walletPublicKey,

@@ -1,5 +1,5 @@
 import { TokenBalance, BalanceProvider, NetworkType } from "@layerswap/widget-types";
-import { retry, isTestnetApi, baseUnitsToNumber } from "@layerswap/utils";
+import { retry, isTestnetApi } from "@layerswap/utils";
 import { bitcoinExplorer } from './bitcoinExplorer.js'
 
 export class BitcoinBalanceProvider extends BalanceProvider {
@@ -22,7 +22,7 @@ export class BitcoinBalanceProvider extends BalanceProvider {
 
             const balanceObj: TokenBalance = {
                 network: network.name,
-                amount: baseUnitsToNumber(balanceSats, token.decimals),
+                amount: balanceSats,
                 decimals: token.decimals,
                 isNativeCurrency: network.token?.symbol === token.symbol,
                 token: token.symbol,

@@ -2,11 +2,10 @@ import { useField, useFormikContext } from "formik";
 import { ChangeEvent, FC, forwardRef } from "react";
 import type { JSX } from 'react';
 import { classNames } from '../utils/classNames'
-import { isScientific } from "@layerswap/utils";
 import { SwapFormValues } from "../Pages/Swap/Form/SwapFormValues";
 
 type Input = {
-    tempValue?: number;
+    tempValue?: string;
     label?: JSX.Element | JSX.Element[]
     disabled?: boolean;
     placeholder: string;
@@ -29,13 +28,6 @@ const NumericInput: FC<Input> = forwardRef<HTMLInputElement, Input>(
         const { handleChange } = useFormikContext<SwapFormValues>();
         const [field] = useField(name)
 
-        const formattedTempValue = Number(tempValue) >= 0 ? isScientific(tempValue)
-            ? (!isNaN(Number(tempValue))
-                ? Number(tempValue).toFixed(precision ?? 0).replace(/\.?0+$/, '')
-                : '')
-            : tempValue?.toString()
-            : '';
-            
         return <div>
             {label &&
                 <label htmlFor={name} className="block font-semibold text-secondary-text text-sm mb-1.5 w-full">
@@ -44,18 +36,18 @@ const NumericInput: FC<Input> = forwardRef<HTMLInputElement, Input>(
             }
             <div className="flex relative w-full">
                 {
-                    !isNaN(Number(tempValue)) &&
+                    tempValue !== undefined &&
                     <span className={classNames(
                         'py-2 flex text-secondary-text/45 items-center h-12 leading-4 bg-secondary-700 min-w-0 rounded-lg font-semibold border-0 ',
                         className
                     )}
                         ref={ref}
                     >
-                        <span>{formattedTempValue}</span>
+                        <span>{tempValue}</span>
                     </span>
                 }
                 {
-                    isNaN(Number(tempValue)) &&
+                    tempValue === undefined &&
                     <input
                         {...field}
                         inputMode="decimal"
@@ -87,16 +79,10 @@ const NumericInput: FC<Input> = forwardRef<HTMLInputElement, Input>(
     });
 
 function limitDecimalPlaces(e, count) {
-    if (e.target.value.indexOf('.') == -1) { return; }
-    if ((e.target.value.length - e.target.value.indexOf('.')) > count) {
-        e.target.value = ParseFloat(e.target.value, count);
+    const point = e.target.value.indexOf('.');
+    if (point !== -1 && e.target.value.length - point - 1 > count) {
+        e.target.value = e.target.value.slice(0, point + count + 1);
     }
-}
-
-function ParseFloat(str, val) {
-    str = str.toString();
-    str = str.slice(0, (str.indexOf(".")) + val + 1);
-    return Number(str);
 }
 
 function replaceComma(e) {

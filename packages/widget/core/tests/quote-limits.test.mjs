@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import { loadSource } from './helpers/source.mjs'
+import { loadSource, routeTransforms } from './helpers/source.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -13,11 +13,10 @@ function harness() {
     react: require('react'), swr: require('swr'), zustand: require('zustand'),
     '@/components/utils/numbers': {},
     '@/stores/slippageStore': {},
-    '@layerswap/utils': {},
     '@/context/settings': {},
     '@/lib/extendedRoutes/registry': {},
     '@layerswap/widget-types': {},
-    '@/lib/extendedRoutes/transforms': {},
+    '@/lib/extendedRoutes/transforms': routeTransforms,
     '@/lib/extendedRoutes/amounts': {},
     '@/context/swapAccounts': {},
     '@/stores/gaslessPreferenceStore': {},
@@ -42,13 +41,25 @@ function harness() {
     '@/hooks/useFee': fees,
     './Presentation/QuoteUpdatedView': { QuoteUpdated: () => null },
   })
-  return { handleLimitsUpdate, requests }
+  return { handleLimitsUpdate, requests, transformSwapDataToQuoteArgs: fees.transformSwapDataToQuoteArgs }
 }
+
+test('swap quote arguments preserve the exact requested amount and source decimals', () => {
+  const { transformSwapDataToQuoteArgs } = harness()
+  const swap = {
+    source_network: { name: 'ETHEREUM_MAINNET' }, source_token: { symbol: 'ETH', decimals: 18 },
+    destination_network: { name: 'BASE_MAINNET' }, destination_token: { symbol: 'ETH' },
+    requested_amount: '0.040628320751147058',
+  }
+  const args = transformSwapDataToQuoteArgs(swap, false)
+  assert.equal(args.amount, swap.requested_amount)
+  assert.equal(args.sourceDecimals, 18)
+})
 
 const valuesFor = (amount, depositMethod = 'wallet') => ({
   amount,
   from: { name: 'BASE_MAINNET' },
-  fromAsset: { symbol: 'USDC' },
+  fromAsset: { symbol: 'USDC', decimals: 6 },
   to: { name: 'ARBITRUM_MAINNET' },
   toAsset: { symbol: 'USDC' },
   destination_address: 'destination',
@@ -62,6 +73,9 @@ for (const scenario of [
   { name: 'standard minimum adjustment', useGasless: false, amount: '15', expected: '20' },
   { name: 'valid standard amount above the gasless maximum', useGasless: false, amount: '150', expected: '150' },
   { name: 'manual deposit minimum adjustment', useGasless: false, depositMethod: 'deposit_address', amount: '15', expected: '20' },
+  { name: 'just below the minimum', useGasless: false, depositMethod: 'deposit_address', amount: '19.9999999', expected: '20' },
+  { name: 'excess decimals above the maximum', useGasless: false, depositMethod: 'deposit_address', amount: '200.0000001', expected: '200' },
+  { name: 'exact maximum with trailing zeros', useGasless: false, depositMethod: 'deposit_address', amount: '200.0000000', expected: '200.0000000' },
 ]) {
   test(`limit recheck uses the requested execution mode for ${scenario.name}`, async () => {
     const { handleLimitsUpdate, requests } = harness()
@@ -80,8 +94,7 @@ for (const scenario of [
     assert.equal(swapValues.amount, scenario.expected)
     assert.equal(confirmations.length, Number(scenario.amount !== scenario.expected))
     if (confirmations.length) {
-      assert.equal(confirmations[0].content.props.minAllowedAmount, scenario.useGasless ? 10 : 20)
-      assert.equal(confirmations[0].content.props.maxAllowedAmount, scenario.useGasless ? 100 : 200)
+      assert.equal(confirmations[0].content.props.limit, scenario.expected)
     }
   })
 }

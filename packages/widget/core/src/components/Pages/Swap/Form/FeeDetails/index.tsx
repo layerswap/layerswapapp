@@ -1,3 +1,4 @@
+import { baseUnitsToNumber, tryParseUnits } from '@layerswap/utils';
 import { useSelectedAccount } from '@/context/swapAccounts';
 import { isGaslessCapableRoute } from '@/helpers/gasless';
 import { resolveTokenUsdPrice } from '@/helpers/tokenHelper';
@@ -98,13 +99,13 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
         selectedSourceAccount?.address,
         values.from,
         values.fromAsset,
-        values.amount,
+        values.fromAsset && tryParseUnits(values.amount, values.fromAsset.decimals),
         wallet,
         { enabled, keepPreviousData: true },
     );
     const gasTokenPriceInUsd = resolveTokenUsdPrice(gasData?.token, quote);
     const gasFeeInUsd =
-        gasData && gasTokenPriceInUsd ? gasData.gas * gasTokenPriceInUsd : null;
+        gasData && gasTokenPriceInUsd ? baseUnitsToNumber(gasData.gas, gasData.token.decimals) * gasTokenPriceInUsd : null;
     const averageCompletionTime = quote?.avg_completion_time;
 
     const gaslessEnabled = useGaslessPreferenceStore((s) => s.gaslessEnabled);

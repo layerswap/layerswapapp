@@ -3,7 +3,8 @@ import { InferGetServerSidePropsType } from 'next';
 import React, { useMemo } from 'react';
 import { getThemeData } from '../../helpers/settingsHelper';
 import { SwapWithdrawal, inflateSettings, encodeSettingsForSSR } from '@layerswap/widget';
-import { LayerswapApiClient, formatTokenAmount } from '@layerswap/widget/internal';
+import { LayerswapApiClient } from '@layerswap/widget/internal';
+import { formatDecimalAmount } from '@layerswap/utils/common';
 import Layout from '../../components/layout';
 import { useRouter } from 'next/router';
 import { resolvePersistantQueryParams } from '../../helpers/querryHelper';
@@ -76,7 +77,7 @@ export const getServerSideProps = async (ctx) => {
       to: swapData.swap.destination_network.name,
       fromAsset: swapData.swap.source_token.symbol,
       toAsset: swapData.swap.destination_token.symbol,
-      amount: formatTokenAmount(swapData.swap.requested_amount, swapData.swap.source_token.decimals),
+      amount: formatDecimalAmount(swapData.swap.requested_amount, swapData.swap.source_token.decimals),
     })
     const defaultTab = ctx.query?.defaultTab
     if (typeof defaultTab === 'string' && defaultTab) {

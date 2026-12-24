@@ -12,13 +12,14 @@ function resolvePublication(action: BatchTransferDepositAction): BatchTransferDe
     if (action.calls.length !== 1) return action
     const call = action.calls[0]
     if (!call || !isValidPublicationCall(call.to, call.data)
-        || typeof call.value !== 'string' || !/^0x[0-9a-fA-F]+$/.test(call.value)
-        || BigInt(call.value) >= 2n ** 256n) {
+        || typeof call.value !== 'string' || !/^0x[0-9a-fA-F]+$/.test(call.value)) {
         throw new Error('Invalid single-call publication')
     }
+    const value = BigInt(call.value)
+    if (value >= 2n ** 256n) throw new Error('Invalid single-call publication')
     const { calls: _, ...publication } = action
-    return { ...publication, type: 'transfer', amount: publication.amount ?? 0, to_address: call.to, call_data: call.data,
-        amount_in_base_units: BigInt(call.value).toString() }
+    return { ...publication, type: 'transfer', to_address: call.to, call_data: call.data,
+        amount_in_base_units: value.toString() }
 }
 
 /** Combine only a complete, simultaneously actionable approval/publication plan. */
@@ -50,9 +51,13 @@ export function resolveAtomicDepositActions(actions: DepositAction[]): DepositAc
         // Publication must invoke the swap contract, including after signing or approval.
         // Native deposits can omit calldata; an actionable ERC-20 publication cannot.
         if (action.type === 'transfer' && action.step === 'publish' && action.status === 'action_required'
-            && action.network?.type === 'evm' && action.token?.contract
-            && !isValidPublicationCall(action.to_address, action.call_data)) {
-            throw new Error('Invalid publication target or calldata')
+            && action.network?.type === 'evm' && action.token?.contract) {
+            if (!isValidPublicationCall(action.to_address, action.call_data)) {
+                throw new Error('Invalid publication target or calldata')
+            }
+            if (action.amount_in_base_units == null) {
+                throw new Error('The publication is missing its transaction value')
+            }
         }
     }
     if (actions.length === 1 && actions[0].type === 'send_calls') {
@@ -80,13 +85,5 @@ export function resolveAtomicDepositActions(actions: DepositAction[]): DepositAc
         if (sequentialApproval) return actions
         return [combineAtomicDepositActions(actions)]
     }
-    // A single publication is already executable, including with sufficient allowance.
-    // EVM execution requires a display amount. ERC-20 publications currently send zero native value.
-    const publish = actions.length === 1 ? actions[0] : undefined
-    if (publish?.type !== 'transfer' || publish.step !== 'publish' || publish.status !== 'action_required'
-        || publish.network?.type !== 'evm' || !publish.token?.contract) return actions
-    if (publish.amount === undefined && publish.amount_in_base_units === undefined) {
-        throw new Error('The publication is missing its transaction value')
-    }
-    return [{ ...publish, amount: publish.amount ?? 0 }]
+    return actions
 }

@@ -11,7 +11,7 @@ import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 interface ExchangeAmountFieldProps {
     fee: ReturnType<typeof useQuoteData>["quote"];
     quoteTokenPrices?: QuoteTokenPrices;
-    actionValue?: number;
+    actionValue?: string;
     className?: string;
 }
 
@@ -49,7 +49,7 @@ const ExchangeAmountField = forwardRef(function ExchangeAmountField(
         if (!input || !suffix) return;
 
         const font = getFontFromElement(input);
-        const width = getTextWidth(actionValue?.toString() || amount || "0", font);
+        const width = getTextWidth(actionValue || amount || "0", font);
         suffix.style.left = `${width + 16}px`;
     }, [amount, requestedAmountInUsd, actionValue]);
 
