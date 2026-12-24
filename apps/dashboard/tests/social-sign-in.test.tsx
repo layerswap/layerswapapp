@@ -71,6 +71,18 @@ it("renders an dashboard-requested email challenge and can return to normal sign
     expect(fetcher.mock.calls[2][0]).toBe("/api/auth/social/cancel")
 })
 
+it("keeps the pending social verification available during a code cooldown", async () => {
+    const fetcher = vi.fn()
+        .mockResolvedValueOnce(Response.json({ providers: ["github"], pending: { provider: "github", email: "person@example.com" } }))
+        .mockResolvedValueOnce(Response.json({ retry_after_seconds: 21 }, { status: 429 }))
+    vi.stubGlobal("fetch", (url: string) => url === "/api/auth/session" ? Promise.resolve(new Response(null, { status: 401 })) : fetcher(url))
+    renderForm()
+    fireEvent.click(await screen.findByRole("button", { name: "Send verification code" }))
+    expect(await screen.findByRole("button", { name: "Resend code (21s)" })).toBeDisabled()
+    expect(screen.getByLabelText("Verification code")).toBeEnabled()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+})
+
 it("returns to the provider buttons when a rejected code ends the social sign-in", async () => {
     const fetcher = vi.fn()
         .mockResolvedValueOnce(new Response(JSON.stringify({ providers: ["github"], pending: { provider: "github", email: "person@example.com" } }), { status: 200 }))

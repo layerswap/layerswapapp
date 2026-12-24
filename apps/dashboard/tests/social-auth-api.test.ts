@@ -286,11 +286,13 @@ describe.each(["", "/dashboard"])("OAuth server flow with base path %s", basePat
         const pendingCookies = cookies(callback)
         const origin = { "sec-fetch-site": "same-origin" }
 
-        fetcher.mockResolvedValueOnce(new Response(null, { status: 429 }))
+        fetcher.mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "14" } }))
         const limited = response()
         await socialAuth(request(["code"], { method: "POST", cookies: pendingCookies, headers: origin, body: {} }), limited.api)
         expect(limited.result.statusCode).toBe(429)
-        expect(limited.result.body).toEqual({ error: "Please wait a minute before requesting another code." })
+        expect(limited.headers.get("Retry-After")).toBe("14")
+        expect(limited.result.body).toEqual({ retry_after_seconds: 14, error: "You can request another code in 14 seconds." })
+        expect(limited.headers.has("Set-Cookie")).toBe(false)
 
         fetcher.mockResolvedValueOnce(new Response(null, { status: 400 }))
         const rejected = response()
