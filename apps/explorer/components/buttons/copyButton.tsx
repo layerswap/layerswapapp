@@ -1,6 +1,6 @@
 import { Check, Copy } from 'lucide-react'
 import { classNames } from '../utils/classNames'
-import useCopyClipboard from '../../hooks/useCopyClipboard'
+import { useCopyClipboard } from '@layerswap/utils/react'
 import React, { FC } from 'react'
 
 interface CopyButtonProps {

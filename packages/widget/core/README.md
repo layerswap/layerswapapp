@@ -1,57 +1,56 @@
+# @layerswap/widget
 
-<div align="center">
+Bundle the Layerswap swap and deposit forms with your React application. Use this package when the host supplies wallet adapters or needs direct access to widget components. For a CDN-loaded React embed, see [@layerswap/widget-react](../react/README.md).
 
-[![npm latest package](https://img.shields.io/npm/v/@layerswap/widget/latest.svg)](https://www.npmjs.com/package/@layerswap/widget)
-[![Follow on X](https://img.shields.io/twitter/follow/layerswap.svg?label=follow+Layerswap)](https://x.com/layerswap)
+## Render a swap form
 
-</div>
-
-<h1 align="center">Layerswap Widget</h1>
-
-<img alt="layerswap" src="https://layerswap.io/app/opengraph.jpg" />
-
-## Installation
-
-### Layerswap Widget
-
-Layerswap Widget is available as an [npm package](https://www.npmjs.com/package/@layerswap/widget).
-
-**pnpm:**
+In a React app, install the widget and its Zustand peer. Import the stylesheet once from your app layout or client entry module.
 
 ```sh
-pnpm add @layerswap/widget zustand
+pnpm add @layerswap/widget zustand@4
 ```
-
-**npm:**
-
-```sh
-npm install @layerswap/widget zustand
-```
-
-**yarn:**
-
-```sh
-yarn add @layerswap/widget zustand
-```
-
-- [**Zustand**](https://zustand.docs.pmnd.rs/getting-started/introduction) is a lightweight state management library for React applications.
-
-## Getting started with Layerswap Widget
-
-Here is an example of a basic app using Layerswap Widget:
 
 ```tsx
-import { LayerswapProvider, Swap } from '@layerswap/widget';
+'use client';
 
-export const WidgetPage = () => {
+import { LayerswapProvider, Swap } from '@layerswap/widget';
+import '@layerswap/widget/index.css';
+
+export function SwapPage() {
   return (
-    <LayerswapProvider>
+    <LayerswapProvider config={{ version: 'testnet' }}>
       <Swap />
     </LayerswapProvider>
   );
-};
+}
 ```
 
-## Examples
+The provider fetches network and token settings. To enable wallet connections, pass its `walletProviders` prop one or more adapter instances or lazy descriptors. The form starts with an empty provider list when you omit it. See the [wallet setup guide](../../wallets/all/README.md) for a multi-chain configuration. If your package manager installs peers manually, supply matching versions of `@layerswap/wallet-core`, `@layerswap/widget-types` and `@layerswap/utils` alongside your adapters.
 
-See [examples](/examples) folder in this repository.
+## Fund a fixed destination
+
+`Deposit` includes its own `LayerswapProvider`. Supply a recipient address and the tokens accepted on that network. Use `DepositComponent` when rendering inside a provider you already mounted. Keep one provider mounted per page.
+
+```tsx
+import { Deposit } from '@layerswap/widget/deposit';
+import '@layerswap/widget/index.css';
+
+export function DepositPage({ recipientAddress }: { recipientAddress: string }) {
+  return (
+    <Deposit
+      config={{ version: 'mainnet' }}
+      destination={{ network: 'BASE_MAINNET', tokens: ['USDC'] }}
+      destinationAddress={recipientAddress}
+      methods={['deposit_address']}
+    />
+  );
+}
+```
+
+## Configure the host
+
+- Pass `config.apiKey` for your integration and set `config.version` to `mainnet` or `testnet`. Use `config.theme` for colors and `config.initialValues` for form defaults.
+- Pass `callbacks` alongside `config` to observe swaps, telemetry and errors.
+- If the host already fetches settings, pass them as `config.settings` to skip the initial settings request.
+
+See the [Next.js App Router example](../../../examples/nextjs-app-router/README.md) or the [Vite example](../../../examples/vite/README.md) for a full host application.

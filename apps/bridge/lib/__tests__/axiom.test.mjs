@@ -1,20 +1,23 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import ts from 'typescript'
+import { buildSync } from 'esbuild'
 
-const compiled = ts.transpileModule(readFileSync(new URL('../../pages/api/axiom.ts', import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText
-function harness(fetch, env = {}) {
-    const exports = {}
-    vm.runInNewContext(compiled, { exports, require: createRequire(import.meta.url), URL, AbortSignal, console: { error() {} },
-        process: { env: { NEXT_PUBLIC_TELEMETRY_PROVIDER: 'axiom', AXIOM_TOKEN: 'secret', AXIOM_DATASET: 'frontend', ...env } }, fetch })
+const compile = route => buildSync({
+    entryPoints: [fileURLToPath(new URL(route, import.meta.url))],
+    bundle: true, platform: 'node', packages: 'external', write: false,
+    alias: { '@layerswap/telemetry/server': fileURLToPath(new URL('../../../../packages/telemetry/src/server.ts', import.meta.url)) },
+}).outputFiles[0].text
+const compiled = compile('../../pages/api/axiom.ts')
+function harness(fetch, env = {}, source = compiled) {
+    const module = { exports: {} }
+    vm.runInNewContext(source, { module, require: createRequire(import.meta.url), URL, AbortSignal, console: { error() {} },
+        process: { env: { AXIOM_TOKEN: 'secret', AXIOM_DATASET: 'frontend', ...env } }, fetch })
     return async (body, overrides = {}) => {
         const res = { setHeader() {}, status(code) { this.statusCode = code; return this }, end() {}, json(body) { this.body = body } }
-        await exports.default({ method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body, ...overrides }, res)
+        await module.exports.default({ method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body, ...overrides }, res)
         return res
     }
 }
@@ -36,9 +39,32 @@ test('forwards correlated events to Axiom using server credentials and original 
     })
     assert.equal((await post(batch)).statusCode, 204)
 })
-test('rejects disabled, unconfigured, cross-site, malformed and oversized batches before forwarding', async () => {
+test('all signals carry browser diagnostics in the existing metadata field', async () => {
+    const userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+    const headers = { 'content-type': 'application/json', 'user-agent': userAgent }
+    const olderClient = { name: 'Firefox', version: '132.0', language: 'en-US' }
+    for (const [input, hints, expected] of [
+        [{}, {}, { name: 'Chrome', version: '130.0.0.0', os: 'Linux x86_64' }],
+        [{}, { 'sec-ch-ua': '"Chromium";v="130", "Brave";v="130"' }, { name: 'Brave', version: '130', os: 'Linux x86_64' }],
+        [{ browser: olderClient }, {}, olderClient],
+    ]) {
+        let records
+        const post = harness(async (_url, options) => {
+            records = JSON.parse(options.body)
+            return Response.json({ ingested: records.length, failed: 0 })
+        })
+        const res = await post({ ...batch, meta: input, exceptions: [{ value: 'Signing failed' }] }, { headers: { ...headers, ...hints } })
+        assert.equal(res.statusCode, 204)
+        assert.equal(records.length, 2)
+        for (const row of records) {
+            assert.deepEqual(JSON.parse(row.meta_json).browser, expected)
+            assert.equal(row.browser, undefined)
+        }
+    }
+})
+
+test('rejects unconfigured, cross-site, malformed and oversized batches before forwarding', async () => {
     const unexpected = () => assert.fail('must not forward')
-    assert.equal((await harness(unexpected, { NEXT_PUBLIC_TELEMETRY_PROVIDER: '' })(batch)).statusCode, 404)
     assert.equal((await harness(unexpected, { AXIOM_TOKEN: '' })(batch)).statusCode, 503)
     const post = harness(unexpected)
     assert.equal((await post(batch, { headers: { 'sec-fetch-site': 'cross-site' } })).statusCode, 403)
@@ -66,7 +92,7 @@ test('ambient blocked state cannot label unrelated operations as blocked', async
     })
     assert.equal((await post({
         meta: { session: { attributes: { journey_id: 'journey-1', outcome: 'blocked', step: 'transfer_blocked' } } },
-        events: [{ name: 'faro.performance.resource', attributes: { duration: 12 } }],
+        events: [{ name: 'browser_request', attributes: { duration: 12 } }],
     })).statusCode, 204)
 })
 
@@ -150,3 +176,24 @@ test('browser same-origin telemetry survives a reverse proxy host rewrite', asyn
     assert.equal((await post(batch, { headers: { ...headers, 'sec-fetch-site': 'same-site' } })).statusCode, 403)
     assert.equal((await post(batch, { headers: { ...headers, 'sec-fetch-site': undefined } })).statusCode, 403)
 })
+
+for (const [app, route] of [
+    ['landing', '../../../landing/src/pages/api/axiom.ts'],
+    ['dashboard', '../../../dashboard/pages/api/axiom.ts'],
+    ['explorer', '../../../explorer/pages/api/axiom.ts'],
+]) {
+    test(`${app} accepts a full client batch but not metadata repeated past the output limit`, async () => {
+        const forwarded = []
+        const post = harness(async (_url, options) => {
+            const records = JSON.parse(options.body)
+            forwarded.push(records.length)
+            return Response.json({ ingested: records.length, failed: 0 })
+        }, {}, compile(route))
+        const measurement = { type: 'web-vitals', values: { cls: 0.1 }, timestamp: '2026-10-26T12:00:00Z' }
+        const full = Math.floor(48 * 1024 / (JSON.stringify(measurement).length + 1))
+
+        assert.equal((await post({ ...batch, events: undefined, measurements: Array(full).fill(measurement) })).statusCode, 204)
+        assert.equal((await post({ meta: { padding: 'a'.repeat(60 * 1024) }, events: Array(20).fill({}) })).statusCode, 413)
+        assert.deepEqual(forwarded, [full])
+    })
+}

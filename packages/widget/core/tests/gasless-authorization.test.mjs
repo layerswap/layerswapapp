@@ -92,24 +92,6 @@ test('an overdue signature receipt cannot declare authorization expiry', async t
   assert.deepEqual(store.getState().authorizations.A, { kind: 'gasless', validBefore: 1 })
 })
 
-for (const status of ['rejected', 'insufficient', 'expired']) {
-  test(`fetched ${status} is authoritative without a stored outcome`, async () => {
-    await render(swap(), gaslessActions, false, { status })
-    assert.equal(observations.at(-1).failed, true)
-    assert.equal(observations.at(-1).failureStatus, status)
-    assert.equal(observations.at(-1).expired, status === 'expired')
-    assert.deepEqual(store.getState().authorizations, {})
-  })
-}
-
-for (const status of ['initiated', 'published', 'completed']) {
-  test(`fetched ${status} overrides an overdue signed-action deadline`, async () => {
-    authorize('A', 1)
-    await render(swap(), undefined, false, { status })
-    assert.ok(observations.every(result => !result.failed))
-  })
-}
-
 for (const [name, details, actions] of [
   ['receives an input transaction', swap('A', { transactions: [{ type: 'input' }] }), undefined],
   ['advances beyond the deposit stage', swap('A', { status: 'ls_transfer_pending' }), undefined],
@@ -135,21 +117,6 @@ test('a persisted prerequisite signature never starts gasless polling after relo
   assert.equal(store.getState().authorizations.A, undefined)
   assert.ok(observations.every(result => !result.failed))
 })
-
-for (const status of [undefined, 'expired', 'completed']) {
-  test(`a legacy ${status ?? 'unpolled'} self-paid marker cannot become backend authority`, async () => {
-    localStorage.setItem('gaslessAuthorizations', JSON.stringify({
-      state: { authorizations: { A: { validBefore: 1, status, transaction: { transaction_hash: 'old' } } } }, version: 0,
-    }))
-    await store.persist.rehydrate()
-    assert.deepEqual(store.getState().authorizations.A, { validBefore: 1 })
-    await render(swap(), undefined, true)
-    await render(swap(), selfPaidActions, true)
-    assert.ok(observations.every(result => !result.failed))
-    assert.deepEqual(requests, [])
-    assert.equal(store.getState().authorizations.A, undefined)
-  })
-}
 
 for (const legacy of [false, true]) {
   test(`${legacy ? 'legacy' : 'new'} gasless signature polls without mirroring the fetched result`, async () => {

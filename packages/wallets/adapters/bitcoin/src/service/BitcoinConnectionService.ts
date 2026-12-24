@@ -1,6 +1,7 @@
-import { type InternalConnector, type Wallet } from '@layerswap/widget-types';
+import { isTestnetApi, isValidAddress } from '@layerswap/utils';
+import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types';
 import type { WalletConnectionProvider, WalletConnectionService, WalletModalConnector } from "@layerswap/wallet-core/types";
-import { walletIconResolver, type AppNetworkAdapter } from "@layerswap/wallet-core";
+import { createNetworkNamesGate, networkNamesOfType, walletIconResolver } from "@layerswap/wallet-core";
 import {
     connect,
     disconnect,
@@ -8,7 +9,6 @@ import {
     type Connector,
 } from '@bigmi/client'
 import { name as PROVIDER_NAME, id as PROVIDER_ID } from '../constants'
-import { isBitcoinAddressValid } from '../utils/isValidAddress'
 import { getBitcoinConfig, hasBitcoinConfig } from './getBitcoinConfig'
 import { useBitcoinStore } from './bitcoinStore'
 
@@ -18,18 +18,14 @@ type RuntimeDeps = {
     setSelectedConnector?: (connector: unknown) => void
 }
 
-export class BitcoinConnectionService<Network> implements WalletConnectionService<RuntimeDeps, Network> {
+export class BitcoinConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<RuntimeDeps, Network> {
     private _networks: Network[] = []
-    private _networkAdapter: AppNetworkAdapter<Network> | undefined
-    private _networksKey = ''
+    private readonly _networksChanged = createNetworkNamesGate()
     private _deps: RuntimeDeps = {}
 
-    setNetworks(networks: Network[], networkAdapter: AppNetworkAdapter<Network>): void {
-        const key = networks.map(network => networkAdapter.getId(network)).join('|')
-        if (this._networksKey === key) return
+    setNetworks(networks: Network[]): void {
+        if (!this._networksChanged(networks)) return
         this._networks = networks
-        this._networkAdapter = networkAdapter
-        this._networksKey = key
     }
 
     configure(deps: RuntimeDeps): void {
@@ -37,16 +33,13 @@ export class BitcoinConnectionService<Network> implements WalletConnectionServic
     }
 
     getCommonSupportedNetworks(): string[] {
-        return this._networks
-            .filter(network => this._networkAdapter?.isBitcoinNetwork(network))
-            .map(network => this._networkAdapter?.getId(network))
-            .filter((id): id is string => !!id)
+        return networkNamesOfType(this._networks, NetworkType.Bitcoin)
     }
 
     getProviderIcon(): string | undefined {
         const supported = this.getCommonSupportedNetworks()
-        const network = this._networks.find(item => supported.includes(this._networkAdapter?.getId(item) ?? ''))
-        return network && this._networkAdapter ? this._networkAdapter.getIcon(network) : undefined
+        const network = this._networks.find(item => supported.includes(item.name ?? ''))
+        return network?.logo
     }
 
     getNetworkIcon(): string | undefined {
@@ -121,12 +114,11 @@ export class BitcoinConnectionService<Network> implements WalletConnectionServic
 
             const address = result.accounts[0].address
             const supported = this.getCommonSupportedNetworks()
-            const network = this._networks.find(item => supported.includes(this._networkAdapter?.getId(item) ?? ''))
+            const network = this._networks.find(item => supported.includes(item.name ?? ''))
             if (!network) throw new Error('Network not found')
 
-            const networkId = this._networkAdapter?.getId(network).toLowerCase() ?? ''
-            const isTestnet = networkId.includes('testnet') || networkId.includes('signet')
-            if (address && !isBitcoinAddressValid(address, isTestnet)) {
+            const isTestnet = isTestnetApi()
+            if (address && !isValidAddress({ address, network })) {
                 await disconnect(config, { connector })
                 throw new Error(`Please switch the network in your wallet to ${isTestnet ? 'Testnet' : 'Mainnet'} and click connect again`)
             }

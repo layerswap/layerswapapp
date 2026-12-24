@@ -1,5 +1,7 @@
 import { formatUnits } from './formatUnits.js'
 
+export { parseUnits } from './parseUnits.js'
+
 export type StorageType = 'localStorage' | 'sessionStorage'
 
 /** Skip browser persistence while creating stores during server rendering.
@@ -15,6 +17,15 @@ export function browserOnlyMiddleware<T extends (...args: any[]) => any>(middlew
 
 export function bytesToHex(value: Uint8Array): string {
     return Array.from(value, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export function hexToBytes(hex: string): Uint8Array {
+    if (hex.length % 2 !== 0 || !/^[\da-f]*$/i.test(hex)) throw new Error('Invalid hex string')
+    return Uint8Array.from(hex.match(/../g) ?? [], byte => parseInt(byte, 16))
+}
+
+export function sameBytes(left: Uint8Array | undefined, right: Uint8Array): boolean {
+    return !!left && left.length === right.length && left.every((byte, index) => byte === right[index])
 }
 
 export function baseUnitsToNumber(value: bigint, decimals: number): number {

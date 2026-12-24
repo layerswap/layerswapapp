@@ -1,9 +1,9 @@
-import { KnownInternalNames, formatUnits, retryWithExponentialBackoff, AppSettings } from "@layerswap/utils";
-import { insertIfNotExists } from "@layerswap/widget-types";
+import { formatUnits, retryWithExponentialBackoff } from "@layerswap/utils";
+import { insertIfNotExists, LayerswapNetwork, LayerswapToken } from "@layerswap/widget-types";
 import { createTonClient } from "./client";
-import { Network, Token } from "@layerswap/widget-types";
 import { BalanceProvider, TokenBalance } from "@layerswap/widget-types";
 import { TonClient } from "@ton/ton";
+import { supportsTonBalance } from "./constants";
 
 export class TonBalanceProvider extends BalanceProvider {
     private apiKey?: string;
@@ -13,9 +13,7 @@ export class TonBalanceProvider extends BalanceProvider {
         this.apiKey = apiKey;
     }
 
-    supportsNetwork: BalanceProvider['supportsNetwork'] = (network) => {
-        return KnownInternalNames.Networks.TONMainnet.includes(network.name)
-    }
+    supportsNetwork: BalanceProvider['supportsNetwork'] = supportsTonBalance
 
     fetchBalance: BalanceProvider['fetchBalance'] = async (address, network) => {
         let balances: TokenBalance[] = []
@@ -23,7 +21,7 @@ export class TonBalanceProvider extends BalanceProvider {
 
         for (const token of tokens) {
             try {
-                const balance = await resolveBalance({ network, address, token, apiKey: this.apiKey || AppSettings.TonClientConfig?.tonApiKey })
+                const balance = await resolveBalance({ network, address, token, apiKey: this.apiKey })
 
                 balances.push(balance)
 
@@ -40,8 +38,8 @@ export class TonBalanceProvider extends BalanceProvider {
 
 
 export const resolveBalance = async ({ address, network, token, apiKey }: {
-    network: Network,
-    token: Token,
+    network: LayerswapNetwork,
+    token: LayerswapToken,
     address: string,
     apiKey?: string
 }
@@ -58,7 +56,7 @@ export const resolveBalance = async ({ address, network, token, apiKey }: {
     }
 }
 
-const getNativeAssetBalance = async ({ network, token, address, tonClient }: { network: Network, token: Token, address: string, tonClient: TonClient }) => {
+const getNativeAssetBalance = async ({ network, token, address, tonClient }: { network: LayerswapNetwork, token: LayerswapToken, address: string, tonClient: TonClient }) => {
     const { Address } = await import("@ton/ton");
 
     const getBalance = async () => {
@@ -77,7 +75,7 @@ const getNativeAssetBalance = async ({ network, token, address, tonClient }: { n
 
 }
 
-const getJettonBalance = async ({ network, token, address, tonClient }: { network: Network, token: Token, address: string, tonClient: TonClient }) => {
+const getJettonBalance = async ({ network, token, address, tonClient }: { network: LayerswapNetwork, token: LayerswapToken, address: string, tonClient: TonClient }) => {
     const { JettonMaster, JettonWallet, Address } = await import("@ton/ton");
 
     const jettonMasterAddress = Address.parse(token.contract!)

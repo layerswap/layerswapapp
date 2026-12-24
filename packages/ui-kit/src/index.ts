@@ -1,2 +1,8 @@
-export { default as useCopyClipboard } from "@/hooks/useCopyClipboard";
-export { default as useWindowDimensions } from "@/hooks/useWindowDimensions";
+export { LayerswapConnect } from "./connect/LayerswapConnect"
+export type { LayerswapConnectProps, LayerswapConnectHandle, LayerswapConnectMode } from "./connect/LayerswapConnect"
+export { useLayerswapConnect } from "./connect/connectStore"
+export type { LayerswapConnectState, LayerswapConnectActions } from "./connect/connectStore"
+export { defineChain, fromViemChain } from "./connect/chains"
+export type { ConnectChain, ViemChainLike } from "./connect/chains"
+export { THEME_COLORS } from "./theme/themeColors"
+export type { ThemeData } from "@layerswap/widget-types"

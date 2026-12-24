@@ -7,11 +7,10 @@ runtime delivery from **Azure Blob Storage**.
 - `filename`: `remoteEntry.js`
 - `exposes`: `./Widget`, `./mount` (swap widget), `./DepositWidget`,
   `./mountDeposit` (deposit widget — fixed-destination funding flow)
-- Shared singletons: `react`, `react-dom`, `wagmi`, `viem`,
-  `@tanstack/react-query`, `zustand`
+- Shared singletons include `react`, its JSX runtimes, `react-dom`, `wagmi`,
+  `viem`, `@tanstack/react-query` and `zustand`.
 
-Consumed by `@layerswap/widget-react` (React hosts) and
-`@layerswap/widget-js` (framework-agnostic hosts).
+For host integration, see the [React loader](../../packages/widget/react/README.md) or the [JavaScript loader](../../packages/widget/js/README.md).
 
 See [AZURE_SETUP.md](./AZURE_SETUP.md) for the storage-account setup and the
 production follow-up checklist.
@@ -82,9 +81,15 @@ changes continue rolling within `/v1/`.
 
 ## Dev
 
+From the repository root, install dependencies, build the workspace libraries and start the remote.
+
 ```bash
-pnpm dev
+pnpm install
+pnpm build:packages
+pnpm --filter @layerswap/widget-cdn dev
 ```
+
+Run the build, verification and deploy commands below from `apps/widget-cdn/`.
 
 Serves the remote on `http://127.0.0.1:3100/remoteEntry.js`, plus an unsigned
 `http://127.0.0.1:3100/manifest.json` pointing at it. The published loader is

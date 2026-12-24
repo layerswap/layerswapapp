@@ -20,6 +20,7 @@ import {
     chainsToNetworkTypes,
 } from '../dist/esm/lib/walletConnect/types.js'
 import { defaultWalletConnectChainRegistry } from '../dist/esm/lib/walletConnect/chainRegistry.js'
+import { providersForChains } from '../dist/esm/lib/networks.js'
 
 defaultWalletConnectChainRegistry.register({ namespace: 'eip155', networkType: 'evm', explorerChainIds: ['eip155:1'] })
 defaultWalletConnectChainRegistry.register({ namespace: 'solana', networkType: 'solana', explorerChainIds: ['solana:mainnet'] })
@@ -132,4 +133,24 @@ test('maps Stellar WalletConnect chains into registry capabilities', () => {
         chainsToNetworkTypes(['stellar:pubnet', 'stellar:testnet']),
         ['stellar'],
     )
+})
+
+test('providers that need a missing chain type are left out', () => {
+    const evm = { id: 'evm', requiresNetworkTypes: ['evm'] }
+    const ownConfig = { id: 'evm' }
+    const solana = { id: 'solana' }
+    const solanaOnly = [{ name: 'SOLANA_MAINNET', type: 'solana' }]
+    assert.deepEqual(providersForChains([evm, solana], solanaOnly), [solana])
+    assert.deepEqual(providersForChains([ownConfig, solana], solanaOnly), [ownConfig, solana])
+    assert.deepEqual(providersForChains([evm], [{ name: 'ETHEREUM_MAINNET', type: 'evm' }]), [evm])
+})
+
+test('lazy providers are kept only when their declared chain types match', () => {
+    const loadProvider = async () => {}
+    const evm = { id: 'evm', supportedNetworkTypes: ['evm'], loadProvider }
+    const solana = { id: 'solana', supportedNetworkTypes: ['solana'], loadProvider }
+    const connectorOnly = { id: 'connector-only', loadProvider }
+    const chains = [{ name: 'ETHEREUM_MAINNET', type: 'evm' }]
+
+    assert.deepEqual(providersForChains([evm, solana, connectorOnly], chains), [evm, connectorOnly])
 })

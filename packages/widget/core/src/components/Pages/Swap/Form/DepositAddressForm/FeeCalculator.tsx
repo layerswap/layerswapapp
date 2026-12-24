@@ -4,7 +4,7 @@ import { Network, Token } from "@layerswap/widget-types";
 import { useQuoteData, validDestinationAddress } from "@/hooks/useFee";
 import NumFlowWithFallback from "@/components/Common/NumFlowWithFallback";
 import TokenChainBadge from "@/components/Pages/Deposit/_shared/TokenChainBadge";
-import VaulDrawer from "@/components/Modal/vaulModal";
+import { VaulDrawer } from "@layerswap/ui-kit/internal";
 
 type FeeCalculatorProps = {
     show: boolean;

@@ -1,5 +1,5 @@
 import { FC, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NetworkRoute, NetworkRouteToken } from "@layerswap/widget-types";
+import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { NetworkBalance } from "@layerswap/widget-types";
 import { SwapDirection } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { useVirtualizer } from "@/lib/virtual";
@@ -9,7 +9,7 @@ import { useSelectorState } from "@/components/Select/Selector/Index";
 import NavigatableList, { NavigatableItem } from "@/components/NavigatableList";
 import useWallet from "@/hooks/useWallet";
 import { useProvidersConnectReady } from "@layerswap/wallet-core";
-import ConnectWalletButton from "@/components/Common/ConnectWalletButton";
+import { ConnectWalletButton } from "@layerswap/ui-kit/internal";
 import { CurrencySelectItemDisplay } from "./Routes";
 import { SelectItem } from "@/components/Select/Selector/SelectItem";
 import clsx from "clsx";
@@ -22,7 +22,7 @@ type Props = {
     direction: SwapDirection;
     selectedRoute: string | undefined;
     selectedToken: string | undefined;
-    onSelect: (route: NetworkRoute, token: NetworkRouteToken) => Promise<void> | void;
+    onSelect: (route: NetworkRoute, token: Token) => Promise<void> | void;
     hideBalances?: boolean;
     /** Show only tokens the connected wallet actually holds (balance > 0). */
     onlyWithBalance?: boolean;
@@ -54,6 +54,8 @@ export const FlatContent: FC<Props> = ({
     const { shouldFocus } = useSelectorState();
 
     const items = useMemo(() => {
+        // Deposit SourceStep advances directly to amount entry for the selected
+        // destination, so this list only offers usable routes.
         const flattened = extractTokenElementsAsSuggested(routes).filter(
             e => e.route.token.status === "active"
         );

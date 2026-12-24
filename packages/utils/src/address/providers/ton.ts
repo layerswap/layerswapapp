@@ -1,5 +1,4 @@
-import { NetworkType, type Network } from '@layerswap/widget-types';
-import KnownInternalNames from "@/knownIds";
+import { NetworkType } from '@layerswap/widget-types';
 import { AddressSelectionMode, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
 
 export const name = 'Ton';
@@ -101,10 +100,6 @@ export class TonAddressUtilsProvider implements AddressUtilsProvider {
     readonly networkType = NetworkType.TON;
     readonly label = 'TON';
     readonly selection = AddressSelectionMode.Auto;
-
-    supportsNetwork(network: Network): boolean {
-        return KnownInternalNames.Networks.TONMainnet.includes(network.name) || KnownInternalNames.Networks.TONTestnet.includes(network.name)
-    }
 
     isValidAddress(props: AddressUtilsProviderProps): boolean {
         const { address } = props;

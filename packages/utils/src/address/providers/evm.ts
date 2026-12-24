@@ -1,7 +1,6 @@
-import { NetworkType, type Network } from '@layerswap/widget-types';
+import { NetworkType } from '@layerswap/widget-types';
 import sha3 from "js-sha3";
-import KnownInternalNames from "@/knownIds";
-import { AddressSelectionMode, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
+import { AddressNetwork, AddressSelectionMode, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
 
 export const name = 'EVM';
 const { keccak256 } = sha3;
@@ -39,11 +38,8 @@ export class EVMAddressUtilsProvider implements AddressUtilsProvider {
     readonly selection = AddressSelectionMode.Networks;
     readonly defaultScope = 'all' as const;
 
-    supportsNetwork(network: Network): boolean {
-        return (network.type === NetworkType.EVM && !!network.token)
-            || KnownInternalNames.Networks.HyperliquidMainnet.includes(network.name)
-            || KnownInternalNames.Networks.HyperliquidTestnet.includes(network.name)
-            || KnownInternalNames.Networks.PolymarketMainnet.includes(network.name);
+    supportsNetwork(network: AddressNetwork): boolean {
+        return network.type === NetworkType.Hyperliquid || network.type === NetworkType.Polymarket;
     }
 
     isValidAddress(props: AddressUtilsProviderProps): boolean {

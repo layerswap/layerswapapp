@@ -1,6 +1,6 @@
 {
   "name": "@layerswap/wallet-paradex",
-  "version": "2.6.0",
+  "version": "2.7.1",
   "description": "Paradex Wallet Provider for Layerswap Widget",
   "type": "module",
   "main": "dist/esm/index.js",
@@ -57,6 +57,8 @@
     "@layerswap/wallet-core": "workspace:^",
     "@layerswap/utils": "workspace:^",
     "@layerswap/widget-types": "workspace:^",
+    "@wagmi/core": "catalog:",
+    "viem": "catalog:",
     "zustand": "catalog:"
   },
   "engines": {

@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../sha
 import { getTimeDifferenceFromNow } from "../utils/CalcTime";
 import { SwapStatus } from "@/models/SwapStatus";
 import { Transaction } from "@/models/Swap";
+import { roundDecimals } from "@/helpers/formatAmount";
 
 interface SwapStatusHeaderProps {
     status: SwapStatus;
@@ -30,15 +31,6 @@ const dateOptionsWithoutYear = {
     hour: 'numeric' as const,
     minute: 'numeric' as const,
 };
-
-function truncateDecimals(value: number | undefined, decimals: number | undefined) {
-    if (value === undefined || decimals === undefined) return value;
-    const truncated = Number(value.toFixed(decimals));
-    if (truncated.toString().includes('e')) {
-        return truncated.toFixed(decimals);
-    }
-    return truncated;
-}
 
 export default function SwapStatusHeader({
     status,
@@ -84,7 +76,7 @@ export default function SwapStatusHeader({
                     <span className="whitespace-nowrap">
                         <span className="text-secondary-300 mx-1 hidden sm:inline">|</span>
                         <span className="text-primary-text-tertiary">Cost:</span>
-                        <span className="text-primary-text ml-0.5">{truncateDecimals(totalFee, sourceTokenPrecision)} {sourceTokenSymbol}</span>
+                        <span className="text-primary-text ml-0.5">{roundDecimals(totalFee, sourceTokenPrecision)} {sourceTokenSymbol}</span>
                     </span>
                 </div>
             </div>

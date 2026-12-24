@@ -1,4 +1,4 @@
-import { NetworkType, type Network } from '@layerswap/widget-types';
+import { NetworkType } from '@layerswap/widget-types';
 import bs58 from 'bs58';
 import { AddressSelectionMode, AddressUtilsProvider, AddressUtilsProviderProps } from "@/types";
 
@@ -10,10 +10,6 @@ export class SolanaAddressUtilsProvider implements AddressUtilsProvider {
     readonly label = 'Solana';
     readonly selection = AddressSelectionMode.Networks;
     readonly defaultScope = 'primary' as const;
-
-    supportsNetwork(network: Network): boolean {
-        return network.type === NetworkType.Solana
-    }
 
     isValidAddress(props: AddressUtilsProviderProps): boolean {
         const { address } = props;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, afterEach, beforeEach } from 'node:test'
 import { registerHooks } from 'node:module'
+import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { act, createElement, StrictMode } from 'react'
@@ -22,6 +23,24 @@ for (const [key, value] of Object.entries(globals)) {
 const mockUrl = `data:text/javascript,${encodeURIComponent(`
   import { createElement } from ${JSON.stringify(import.meta.resolve('react'))}
   export const state = {}
+  export const useSelectSwapAccount = () => account => {
+    state.selections.push(account)
+    state.account = { ...state.account, ...account }
+  }
+  export const ButtonWrapper = ({ children, onClick }) => createElement('button', { onClick }, children)
+  export const WalletsList = ({ wallets, onSelect }) => createElement('div', null,
+    ...wallets.map(wallet => createElement('button', {
+      key: wallet.id,
+      onClick: () => onSelect({ walletId: wallet.id, address: wallet.address, providerName: wallet.providerName }),
+    }, wallet.id)),
+    createElement('button', { onClick: () => {
+      if (!state.connectedWallet) return
+      state.walletState.wallets.push(state.connectedWallet)
+      onSelect({ walletId: state.connectedWallet.id, address: state.connectedWallet.address, providerName: state.connectedWallet.providerName })
+    } }, 'Connect new wallet'))
+  export const Drawer = ({ show, children, setShow }) => show ? createElement('div', { role: 'dialog' }, children, createElement('button', { onClick: () => setShow(false) }, 'Close picker')) : null
+  Drawer.Snap = ({ children }) => children
+
   export default function useWallet() { return state.walletState }
   export const useSelectedAccount = () => state.account
   export const useSwapDataState = () => state.swapState
@@ -36,6 +55,7 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const useSwapDataUpdate = () => ({ reportWalletActionFeedback: () => () => {} })
   export const useWalletWithdrawalState = () => ({ showProgress: false })
   export const useConnectWalletController = () => ({})
+  export const useReconnectWalletController = () => ({})
   export const useConnectModal = () => ({})
   export const useSendTransactionController = () => ({})
   export const getSendTransactionPresentation = () => ({ controls: createElement('button', null, 'Send transaction') })
@@ -72,15 +92,26 @@ const hooks = registerHooks({
       return { url: 'data:text/javascript,export const TransactionType = { Input: "input" }; export const BackendTransactionStatus = { Failed: "failed" };', shortCircuit: true }
     }
     if (['/TransferBlock.js', '/useHasSubmittedTransfer.js'].some(path => context.parentURL?.endsWith(path)) && specifier.endsWith('/context/swap')) return { url: mockUrl, shortCircuit: true }
+    if (context.parentURL?.endsWith('/UnsupportedSourceWallet.js')) {
+      if (specifier.endsWith('/Presentation/WalletActionsView')) return { url: mockUrl, shortCircuit: true }
+      if (specifier.endsWith('/messages/Message')) return { url: 'data:text/javascript,export default ({ details }) => details', shortCircuit: true }
+      if (specifier.endsWith('/context/swapAccounts')) return { url: mockUrl, shortCircuit: true }
+    }
+    if (context.parentURL?.endsWith('/SourceWalletDrawer.js')) {
+      if (specifier === '@layerswap/ui-kit/internal') return { url: 'data:text/javascript,' + encodeURIComponent(`export { Drawer as VaulDrawer } from ${JSON.stringify(mockUrl)}`), shortCircuit: true }
+      if (specifier.endsWith('/WalletsList')) return { url: 'data:text/javascript,' + encodeURIComponent(`import { WalletsList } from ${JSON.stringify(mockUrl)}; export default WalletsList`), shortCircuit: true }
+      if (specifier.endsWith('/hooks/useWallet')) return { url: mockUrl, shortCircuit: true }
+    }
     if (context.parentURL?.endsWith('/components/Pages/Swap/Withdraw/Wallet/index.js')) {
       if (specifier.endsWith('/RPCUnhealthyMessage')) return { url: 'data:text/javascript,export default () => %22RPC unhealthy%22', shortCircuit: true }
       if (specifier === '@layerswap/wallet-core') return { url: providerReadinessUrl, shortCircuit: true }
-      if (specifier === '@layerswap/ui-kit/components' || mockedDependencies.some(path => specifier.endsWith(path))) {
+      if (specifier === '@layerswap/ui-kit/internal' || mockedDependencies.some(path => specifier.endsWith(path))) {
         return { url: mockUrl, shortCircuit: true }
       }
     }
     if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
-      return nextResolve(`${specifier}.js`, context)
+      const file = new URL(`${specifier}.js`, context.parentURL)
+      return nextResolve(existsSync(file) ? `${specifier}.js` : `${specifier}/index.js`, context)
     }
     return nextResolve(specifier, context)
   },
@@ -111,6 +142,8 @@ beforeEach(() => {
   document.body.append(container)
   root = createRoot(container)
   events = []
+  state.selections = []
+  state.connectedWallet = undefined
   state.account = {
     id: 'selected-wallet', address: 'source', providerName: 'selected-provider',
     provider: { id: 'selected-provider', name: 'selected-provider', ready: false },
@@ -175,7 +208,8 @@ test('a ready selected provider reports a truly unsupported wallet once regardle
   await render()
   await render()
 
-  assert.equal(container.textContent, 'Connect wallet')
+  assert.match(container.textContent, /selected-provider cannot send from ETHEREUM_MAINNET/)
+  assert.equal(container.querySelector('button').textContent, 'Choose source wallet')
   assert.equal(events.length, 1)
   assert.equal(events[0].step, 'transfer_blocked')
   assert.equal(events[0].reasonCode, 'wallet_unsupported_for_network')
@@ -214,7 +248,7 @@ for (const reason of ['rpc_unhealthy', 'wallet_unsupported_for_network', 'same_a
       await act(() => useSwapTransactionStore.setState({ swapTransactions: {}, pendingSubmissions: {} }))
       await render()
       const expectedText = reason === 'rpc_unhealthy' ? 'RPC unhealthy'
-        : reason === 'same_account_required' ? 'Accounts must match' : 'Connect wallet'
+        : reason === 'same_account_required' ? 'Accounts must match' : 'selected-provider cannot send from ETHEREUM_MAINNET. Choose a compatible source wallet or connect another one.Choose source wallet'
       assert.equal(container.textContent, expectedText)
       assert.deepEqual(events.map(event => event.reasonCode), [reason])
       if (reason === 'rpc_unhealthy') assert.equal(events[0].reason, 'RPC probe failed')
@@ -253,4 +287,123 @@ test('changing a mounted boundary reason reports the new visible block once', as
     ['rpc_unhealthy', 'RPC probe failed'],
     ['gasless_unavailable', 'Paymaster unavailable'],
   ])
+})
+
+for (const newlyConnected of [false, true]) {
+  test(`unsupported Passport recovers through explicit ${newlyConnected ? 'new connection' : 'connected wallet'} selection`, async () => {
+    const compatibleWallet = {
+      id: 'MetaMask', address: 'compatible-source', providerName: 'EVM',
+      withdrawalSupportedNetworks: [sourceNetwork.name],
+    }
+    const passport = { id: 'Passport', address: 'passport-source', isNotAvailable: true }
+    state.account = { id: passport.id, address: passport.address, displayName: 'Immutable Passport', providerName: 'EVM', provider: { ready: true } }
+    state.walletState = {
+      wallets: newlyConnected ? [] : [compatibleWallet],
+      provider: { ready: true, connectedWallets: newlyConnected ? [passport] : [passport, compatibleWallet] },
+    }
+    if (newlyConnected) state.connectedWallet = compatibleWallet
+    await render()
+    assert.match(container.textContent, /Immutable Passport cannot send from ETHEREUM_MAINNET/)
+    assert.equal(state.account.id, 'Passport', 'never silently changes the funding wallet')
+    assert.equal(events[0].reason, 'Immutable Passport cannot send from ETHEREUM_MAINNET')
+
+    await act(() => container.querySelector('button').click())
+    const dialog = container.querySelector('[role=dialog]')
+    assert.ok(dialog)
+    assert.equal(dialog.textContent.includes('Passport'), false, 'unsupported wallet is excluded')
+    assert.deepEqual(state.selections, [])
+    const choice = [...dialog.querySelectorAll('button')].find(button => button.textContent === (newlyConnected ? 'Connect new wallet' : 'MetaMask'))
+    await act(() => choice.click())
+    await render()
+    assert.deepEqual(state.selections, [{ id: 'MetaMask', address: 'compatible-source', providerName: 'EVM' }])
+    assert.equal(container.querySelector('[role=dialog]'), null)
+    assert.equal(container.textContent, 'Send transaction')
+  })
+}
+
+test('dismissing recovery leaves the unsupported source selected', async () => {
+  state.account.provider.ready = true
+  await render()
+  await act(() => container.querySelector('button').click())
+  assert.ok(container.querySelector('[role=dialog]'))
+  const close = [...container.querySelectorAll('button')].find(button => button.textContent === 'Close picker')
+  await act(() => close.click())
+  assert.equal(container.querySelector('[role=dialog]'), null)
+  assert.deepEqual(state.selections, [])
+  assert.equal(state.account.id, 'selected-wallet')
+})
+
+test('unsupported wallet without a network provider falls back to connect', async () => {
+  state.account.provider.ready = true
+  state.walletState = { wallets: [], provider: undefined }
+  await render()
+  assert.equal(container.textContent, 'Connect wallet')
+  assert.deepEqual(events.map(event => event.reasonCode), ['wallet_unsupported_for_network'])
+})
+
+test('the same mounted block is recorded independently for a replacement swap', async () => {
+  await renderBoundary()
+  state.swapState = { ...state.swapState, swapDetails: { id: 'second-swap' } }
+  await renderBoundary()
+  await renderBoundary()
+  assert.deepEqual(events.map(event => event.swapId), ['swap-readiness', 'second-swap'])
+})
+
+test('a draft receiving its first swap ID does not repeat the block', async () => {
+  state.swapState = { swapBasicData }
+  await renderBoundary()
+  state.swapState = { swapBasicData, swapDetails: { id: 'created-swap' } }
+  await renderBoundary()
+  state.swapState = { ...state.swapState, swapDetails: { id: 'created-swap', source_address: 'late-address' } }
+  await renderBoundary()
+  assert.equal(events.length, 1)
+})
+
+test('returning from a swap to a draft rearms the mounted block', async () => {
+  await renderBoundary()
+  state.swapState = { swapBasicData }
+  await renderBoundary()
+  assert.deepEqual(events.map(event => event.swapId), ['swap-readiness', undefined])
+})
+
+test('A to draft to B records the same block for all three committed scopes', async () => {
+  await renderBoundary()
+  state.swapState = { swapBasicData }
+  await renderBoundary()
+  state.swapState = { swapBasicData, swapDetails: { id: 'swap-b' } }
+  await renderBoundary()
+  await renderBoundary()
+  assert.deepEqual(events.map(event => event.swapId), ['swap-readiness', undefined, 'swap-b'])
+})
+
+const { useLifecycleObservation } = await import('../dist/esm/hooks/useLifecycleObservation.js')
+function PhaseObservation() {
+  useLifecycleObservation({ step: 'awaiting_wallet_action', stage: 'wallet_action', outcome: 'pending', path: 'ReviewRegression' },
+    { swapId: state.swapState.swapDetails?.id })
+  return null
+}
+const renderPhase = () => act(() => root.render(createElement(StrictMode, null,
+  createElement(CallbackProvider, { callbacks: { onSwapLifecycle: event => events.push(event) } }, createElement(PhaseObservation)),
+)))
+
+test('shared phase observations re-arm for B without replaying the phase while clearing A', async () => {
+  await renderPhase()
+  state.swapState = { swapBasicData }
+  await renderPhase()
+  state.swapState = { swapBasicData, swapDetails: { id: 'swap-b' } }
+  await renderPhase()
+  await renderPhase()
+  assert.deepEqual(events.map(event => event.swapId), ['swap-readiness', 'swap-b'])
+})
+
+test('shared phase observations preserve initial draft enrichment and re-arm for a direct replacement', async () => {
+  state.swapState = { swapBasicData }
+  await renderPhase()
+  state.swapState = { swapBasicData, swapDetails: { id: 'first-swap' } }
+  await renderPhase()
+  assert.equal(events.length, 1)
+  state.swapState = { swapBasicData, swapDetails: { id: 'second-swap' } }
+  await renderPhase()
+  await renderPhase()
+  assert.deepEqual(events.map(event => event.swapId), [undefined, 'second-swap'])
 })

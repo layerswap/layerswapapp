@@ -1,6 +1,6 @@
 {
   "name": "@layerswap/wallet-imtbl-passport",
-  "version": "2.6.0",
+  "version": "2.7.1",
   "description": "ImmutablePassport Wallet Provider for Layerswap Widget",
   "type": "module",
   "main": "dist/esm/index.js",
@@ -38,6 +38,7 @@
   "license": "MIT",
   "peerDependencies": {
     "@layerswap/wallet-core": "workspace:^",
+    "@layerswap/widget-types": "workspace:^",
     "zustand": "catalog:"
   },
   "dependencies": {
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@layerswap/wallet-core": "workspace:^",
+    "@layerswap/widget-types": "workspace:^",
     "zustand": "catalog:"
   },
   "engines": {

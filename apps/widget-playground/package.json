@@ -10,6 +10,8 @@
     "check:types": "tsc --noEmit"
   },
   "dependencies": {
+    "@layerswap/ui-kit": "workspace:^",
+    "@layerswap/utils": "workspace:^",
     "@layerswap/wallets": "workspace:^",
     "@layerswap/widget": "workspace:^",
     "@radix-ui/react-accordion": "^1.2.11",

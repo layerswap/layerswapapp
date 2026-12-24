@@ -1,5 +1,5 @@
 export { Deposit, DepositComponent, type DepositProps, type DepositMode } from '../components/Pages/Deposit';
-export { type SupportedDestination } from '../components/Pages/Deposit/DestinationTokenPicker';
+export type { SupportedDestination } from '@layerswap/widget-types';
 export { LayerswapProvider, type LayerswapWidgetConfig } from '../context/LayerswapProvider';
 export { LayerSwapSettings } from '../Models/LayerSwapSettings';
 export { type ThemeData, THEME_COLORS, type ThemeColor } from '../Models/Theme';

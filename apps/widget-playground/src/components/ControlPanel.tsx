@@ -10,6 +10,7 @@ import {
     DepositDestinationsButton,
     DepositDestinationsButtonTrigger,
     DepositModeSwitcher,
+    ConnectModeSwitcher,
 } from "./buttons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import clsx from "clsx";
@@ -39,6 +40,13 @@ export function ControlPanel() {
                 { trigger: <ThemeButtonTrigger />, content: <ThemeButton /> },
             ],
         };
+
+        if (widgetType === 'connect') {
+            return {
+                "Connect configs": { extras: <ConnectModeSwitcher />, items: [] },
+                "Theme": themeGroup,
+            };
+        }
 
         const widgetGroup: AccordionGroup = widgetType === 'deposit'
             ? {

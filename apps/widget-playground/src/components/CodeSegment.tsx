@@ -1,5 +1,5 @@
 "use client";
-import { useWidgetContext, type PlaygroundDepositProps } from "@/context/ConfigContext";
+import { useWidgetContext, type ConnectMode, type PlaygroundDepositProps, type WidgetType } from "@/context/ConfigContext";
 import hljs from "highlight.js";
 import { useEffect, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -47,7 +47,6 @@ function formatJS(value: any, indent = 2, depth = 0): string {
     return String(value);
 }
 
-type WidgetType = 'swap' | 'deposit';
 
 function buildSwapSnippet(
     theme: Record<string, any> | undefined,
@@ -74,13 +73,21 @@ function buildDepositSnippet(
     return `const config = ${formatJS(configObj, 2, 0)};\n\nconst depositProps = ${formatJS(prunedDeposit, 2, 0)};`;
 }
 
+function buildConnectSnippet(theme: Record<string, any> | undefined, connectMode: ConnectMode): string {
+    const configObj: Record<string, any> = {};
+    if (theme) configObj.theme = pruneUndefinedDeep(theme);
+    return `const config = ${formatJS(configObj, 2, 0)};\n\nconst connectProps = ${formatJS({ mode: connectMode }, 2, 0)};`;
+}
+
 function buildConfigSnippet(
     widgetType: WidgetType,
     theme: Record<string, any> | undefined,
     actionText: string | undefined,
     initialValues: InitialSettings | undefined,
     depositProps: PlaygroundDepositProps,
+    connectMode: ConnectMode,
 ): string {
+    if (widgetType === 'connect') return buildConnectSnippet(theme, connectMode);
     return widgetType === 'deposit'
         ? buildDepositSnippet(theme, depositProps)
         : buildSwapSnippet(theme, actionText, initialValues);
@@ -129,11 +136,11 @@ function parseNamedObject(code: string, name: string): Record<string, any> | nul
 export function CodeSegment() {
     const ctx = useWidgetContext();
     const {
-        themeData, actionText, initialValues, widgetType, depositProps,
-        updateWholeTheme, updateActionText, updateInitialValues, updateDepositProps,
+        themeData, actionText, initialValues, widgetType, depositProps, connectMode,
+        updateWholeTheme, updateActionText, updateInitialValues, updateDepositProps, updateConnectMode,
     } = ctx;
 
-    const generatedCode = buildConfigSnippet(widgetType, themeData, actionText, initialValues, depositProps);
+    const generatedCode = buildConfigSnippet(widgetType, themeData, actionText, initialValues, depositProps, connectMode);
 
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -160,7 +167,7 @@ export function CodeSegment() {
             setLastAppliedState(null);
             setError(null);
         }
-    }, [themeData, actionText, initialValues, widgetType, depositProps]);
+    }, [themeData, actionText, initialValues, widgetType, depositProps, connectMode]);
 
     const handleCopy = async () => {
         const text = codeRef.current?.textContent || generatedCode;
@@ -200,6 +207,10 @@ export function CodeSegment() {
                 });
             }
 
+            if (widgetType === 'connect') {
+                const mode = parseNamedObject(code, "connectProps")?.mode;
+                if (mode === 'modal' || mode === 'drawer' || mode === 'inline') updateConnectMode(mode);
+            }
             if (widgetType === 'deposit') {
                 const parsedDeposit = parseNamedObject(code, "depositProps");
                 if (parsedDeposit) {

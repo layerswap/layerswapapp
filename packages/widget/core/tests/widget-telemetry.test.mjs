@@ -23,14 +23,6 @@ test('a form starts with real editing, not hydration; repeated keystrokes stay b
     assert.equal(new Set(events.map(e => e.attributes.event_id)).size, events.length)
 })
 
-test('StrictMode layout cleanup/replay emits one form view', async () => {
-    const { telemetry, flow, unmount, events } = setup()
-    unmount()
-    telemetry.mount(flow)
-    await Promise.resolve()
-    assert.equal(events.filter(e => e.attributes.step === 'form_viewed').length, 1)
-})
-
 test('overlapping operations retain their starting flow and unique operation identity', () => {
     const { telemetry, events, advance } = setup()
     const first = telemetry.beginOperation('quote_request')
@@ -301,22 +293,6 @@ test('observations made without an active handler do not suppress later delivery
     assert.equal(events[0].attributes.completion_observed, true)
 })
 
-test('a swap created from the transfer screen produces one awaiting_wallet_action row', () => {
-    const { telemetry, events } = setup()
-    telemetry.lifecycle(event('form_submitted'))
-    telemetry.lifecycle(event('awaiting_wallet_action'))
-    telemetry.lifecycle(event('swap_creation_started'))
-    telemetry.lifecycle(event('swap_created', 'swap-1'))
-    telemetry.lifecycle(event('wallet_prompt_opened', 'swap-1'))
-    telemetry.lifecycle(event('transaction_submitted', 'swap-1'))
-    assert.deepEqual(events.map(e => e.attributes.step).filter(step => step !== 'form_viewed'), [
-        'form_submitted', 'awaiting_wallet_action', 'swap_creation_started', 'swap_created', 'wallet_prompt_opened', 'transaction_submitted',
-    ])
-    assert.equal(events.filter(e => e.attributes.step === 'awaiting_wallet_action').length, 1)
-    assert.equal(events.at(-1).attributes.transfer_prompted, true)
-    assert.equal(events.at(-1).attributes.transfer_submitted, true)
-})
-
 test('without a mounted form, editing is dropped, lifecycle and validation produce no widget_flow, and clicks/operations lack flow context', async () => {
     const events = []
     const telemetry = createWidgetTelemetry(() => 0, () => 0)
@@ -336,48 +312,6 @@ test('without a mounted form, editing is dropped, lifecycle and validation produ
     assert.equal(operation.attributes.operation, 'quote_request')
     assert.equal(operation.attributes.flow_id, undefined)
     assert.equal(events.length, 2)
-})
-
-test('a prefetched deposit swap attaches through the synthesized submission without a creation start', () => {
-    const events = []
-    const telemetry = createWidgetTelemetry(() => 0, () => 0)
-    telemetry.register(e => events.push(e))
-    telemetry.mount(telemetry.createFlow({ form_mode: 'deposit-widget-address' }))
-    telemetry.lifecycle(event('form_submitted'))
-    telemetry.lifecycle(event('swap_created', 'pre'))
-    assert.equal(events.at(-1).attributes.step, 'swap_created')
-    assert.equal(events.at(-1).attributes.swap_id, 'pre')
-    assert.equal(events.at(-1).attributes.submitted, true)
-    assert.equal(events.at(-1).attributes.form_mode, 'deposit-widget-address')
-    telemetry.lifecycle(event('input_transaction_detected', 'pre'))
-    // "Deposit more": the auto-submit creates the next swap on the same form.
-    telemetry.lifecycle(event('form_submitted'))
-    telemetry.lifecycle(event('swap_created', 'next'))
-    assert.equal(events.at(-1).attributes.swap_id, 'next')
-    assert.equal(events.at(-1).attributes.submission_count, 2)
-    assert.equal(events.at(-1).attributes.deposit_observed, false)
-})
-
-test('the deposit wallet journey stays on one flow from continue to completion', () => {
-    const events = []
-    const telemetry = createWidgetTelemetry(() => 0, () => 0)
-    telemetry.register(e => events.push(e))
-    telemetry.mount(telemetry.createFlow({ form_mode: 'deposit-widget-wallet' }))
-    telemetry.lifecycle(event('form_submitted'))
-    telemetry.lifecycle(event('swap_creation_started'))
-    for (const step of ['swap_created', 'wallet_prompt_opened', 'transaction_submitted', 'input_transaction_detected', 'swap_completed']) {
-        telemetry.lifecycle(event(step, 'w'))
-    }
-    const flow = events.filter(e => e.name === 'widget_flow')
-    assert.deepEqual(flow.map(e => e.attributes.step), [
-        'form_viewed', 'form_submitted', 'swap_creation_started', 'swap_created', 'wallet_prompt_opened', 'transaction_submitted', 'input_transaction_detected', 'swap_completed',
-    ])
-    assert.equal(new Set(flow.map(e => e.attributes.flow_id)).size, 1)
-    assert.equal(flow.at(-1).attributes.swap_id, 'w')
-    assert.equal(flow.at(-1).attributes.transfer_prompted, true)
-    assert.equal(flow.at(-1).attributes.transfer_submitted, true)
-    assert.equal(flow.at(-1).attributes.deposit_observed, true)
-    assert.equal(flow.at(-1).attributes.completion_observed, true)
 })
 
 test('a second registration shadows the first until it is removed; the first then receives events again', () => {

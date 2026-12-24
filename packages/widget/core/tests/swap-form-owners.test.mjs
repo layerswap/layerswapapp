@@ -7,8 +7,8 @@ import { join, relative } from 'node:path'
 // SwapFormValues and silently loses the widget_flow journey: no FormTelemetry, no
 // [data-ls-form] interaction boundary, no form_submitted, so every later lifecycle
 // step is dropped by widgetTelemetry. SwapForm.tsx is the single owner of those
-// three; Feedback.tsx is the unrelated contact form. Regex-based: `import * as
-// formik` or a re-export would bypass it, so keep imports named.
+// three. Keep imports named because `import * as formik` or a re-export would
+// bypass this regex-based check.
 const srcDir = new URL('../src/', import.meta.url).pathname
 const SWAP_FORM = 'components/Pages/Swap/Form/SwapForm.tsx'
 
@@ -27,10 +27,7 @@ function filesContaining(pattern) {
 }
 
 test('Formik is instantiated for SwapFormValues only by SwapForm', () => {
-  assert.deepEqual(filesContaining(/import[^;]*\bFormik\b[^;]*from ['"]formik['"]/), [
-    'components/Menu/Feedback.tsx',
-    SWAP_FORM,
-  ])
+  assert.deepEqual(filesContaining(/import[^;]*\bFormik\b[^;]*from ['"]formik['"]/), [SWAP_FORM])
 })
 
 test('FormTelemetry is imported only by SwapForm', () => {

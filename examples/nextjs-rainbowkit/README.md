@@ -22,10 +22,12 @@ yarn install
 Create a `.env.local` file in the root directory and add your API keys:
 
 ```env
-NEXT_PUBLIC_API_KEY = YOUR_API_KEY
+NEXT_PUBLIC_API_KEY=YOUR_API_KEY
 ```
 
-YOUR_API_KEY is used for accessing the widget. You can generate and input the API key from the [Partner Dashboard](https://docs.layerswap.io/api-reference/api-keys)
+The widget uses the production API at `https://api.layerswap.io`. Set
+`NEXT_PUBLIC_API_KEY` to your mainnet app key from the Partner Dashboard.
+[API keys and environments](https://docs.layerswap.io/get-started/api-keys)
 
 The example uses a default WalletConnect projectId. For production, you should get your own projectId from [WalletConnect Cloud](https://cloud.walletconnect.com). Update it in [src/components/PageComponent.tsx:15](src/components/PageComponent.tsx#L15).
 

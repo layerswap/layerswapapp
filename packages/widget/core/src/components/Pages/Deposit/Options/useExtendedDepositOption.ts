@@ -1,14 +1,13 @@
-import { type Wallet } from '@layerswap/widget-types';
+import { type ExtendedRouteProvider, type Wallet } from "@layerswap/widget-types";
 import { useMemo } from "react";
 import useFormRoutes from "@/hooks/useFormRoutes";
 import useWallet from "@/hooks/useWallet";
 import { getExtendedProviderForNetwork, getSourceProviders, resolveExtendedRoutePlan } from "@/lib/extendedRoutes/registry";
 import { depositMethodForFunding } from "@layerswap/widget-types";
 import { getKey, useBalanceStore } from "@/stores/balanceStore";
-import { NetworkRoute, NetworkRouteToken } from "@layerswap/widget-types";
+import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { useDepositSelection } from "../depositSelectionContext";
-import { DepositMethodId } from "../depositMethods";
 import { pickSourceToken, useMergedSourceRoutes } from "./useSourceRoute";
 
 type ExtendedDepositOption = {
@@ -22,7 +21,7 @@ type ExtendedDepositOption = {
      * meaningful once `loading` is false; the card is enabled only when true. */
     available: boolean;
     network?: NetworkRoute;
-    token?: NetworkRouteToken;
+    token?: Token;
     /** The configured extended network name. */
     networkName?: string;
     /** An already-connected wallet that can sign this source's withdrawals (EVM),
@@ -46,13 +45,13 @@ type ExtendedDepositOption = {
  * card whenever `present` — showing a loading state, then enabling or disabling
  * it — so it is never hidden by reachability.
  */
-export function useExtendedDepositOption(providerId: DepositMethodId): ExtendedDepositOption {
+export function useExtendedDepositOption(providerId: ExtendedRouteProvider["id"]): ExtendedDepositOption {
     const mergedSources = useMergedSourceRoutes();
     const { destination, destinationToken } = useDepositSelection();
     const { wallets } = useWallet();
 
     // The deposit method of the real backend route this provider funds through:
-    // 'deposit_address' for CCTP-style sources, 'wallet' for depository sources.
+    // 'deposit_address' for CCTP-style sources, 'wallet' for wallet-transfer sources like Polymarket.
     const provider = useMemo(() => getSourceProviders().find(p => p.id === providerId), [providerId]);
     const depositMethod = depositMethodForFunding(provider?.funding);
 

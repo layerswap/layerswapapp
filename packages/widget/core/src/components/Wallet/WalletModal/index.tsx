@@ -1,17 +1,13 @@
 "use client";
 import { type Wallet } from '@layerswap/widget-types';
-import { Context, createContext, type Dispatch, type ReactNode, type SetStateAction, useCallback, useContext, useEffect, useMemo, useState, } from "react"
-import { connectModalStore } from "@layerswap/wallet-core"
-import * as UiKit from "@layerswap/ui-kit/components"
-import type { ModalWalletProvider } from "@layerswap/ui-kit/components"
-import type { WalletConnectionProvider, WalletModalConnector } from "@layerswap/wallet-core/types";
-import type { DrawerPlacement } from '@/components/Modal/vaulModal';
+import { Context, createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, } from "react"
+import * as UiKit from "@layerswap/ui-kit/internal"
+import type { WalletConnectionProvider } from "@layerswap/wallet-core/types";
+import type { DrawerPlacement } from '@layerswap/ui-kit/internal';
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 
 export type { WalletModalConnector } from "@layerswap/wallet-core/types"
-export type { ModalWalletProvider } from "@layerswap/ui-kit/components"
-
-export type ConnectPresentation = "modal" | "inline"
+export type { ModalWalletProvider, ConnectPresentation } from "@layerswap/ui-kit/internal"
 
 type ConnectOptions = {
     title?: string
@@ -23,22 +19,8 @@ type ConnectOptions = {
     hideHeader?: boolean
 }
 
-type ConnectModalContextType = {
+type ConnectModalContextType = Omit<ReturnType<typeof UiKit.useConnectModal>, 'connect'> & {
     connect: (provider?: WalletConnectionProvider, options?: ConnectOptions) => Promise<Wallet | undefined>
-    cancel: () => void
-    selectedProvider: ModalWalletProvider | undefined
-    setSelectedProvider: (provider: ModalWalletProvider | undefined) => void
-    selectedConnector: WalletModalConnector | undefined
-    setSelectedConnector: Dispatch<SetStateAction<WalletModalConnector | undefined>>
-    selectedMultiChainConnector: WalletModalConnector | undefined
-    setSelectedMultiChainConnector: (connector: WalletModalConnector | undefined) => void
-    goBack: () => void
-    onFinish: (wallet?: Wallet) => void
-    setOpen: (open: boolean) => void
-    open: boolean
-    isWalletModalOpen: boolean
-    presentation: ConnectPresentation
-    setPresentation: (presentation: ConnectPresentation) => void
     title: string | undefined
     bottomContent: ReactNode
     placement: DrawerPlacement
@@ -58,24 +40,12 @@ export function WalletModalProvider({ children }: { children: ReactNode }) {
     )
 }
 
+// Widget-only presentation options and telemetry on top of the shared ui-kit connect flow.
 function WalletModalShell({ children }: { children: ReactNode }) {
-    const {
-        selectedProvider,
-        setSelectedProvider,
-        selectedConnector,
-        setSelectedConnector,
-        selectedMultiChainConnector,
-        setSelectedMultiChainConnector,
-        start,
-        cancel: cancelFlow,
-        finish,
-        goBack,
-    } = UiKit.useConnectModal()
+    const flow = UiKit.useConnectModal()
+    const { connect: connectFlow, open } = flow
     const [title, setTitle] = useState<string>();
     const [bottomContent, setBottomContent] = useState<ReactNode>(null);
-    const [open, setOpen] = useState(false)
-    const [isWalletModalOpen, setIsWalletModalOpen] = useState(false)
-    const [presentation, setPresentation] = useState<ConnectPresentation>("modal")
     const [placement, setPlacement] = useState<DrawerPlacement>("default")
     const [dismissible, setDismissible] = useState(true)
     const [topContent, setTopContent] = useState<ReactNode>(null)
@@ -88,96 +58,44 @@ function WalletModalShell({ children }: { children: ReactNode }) {
     ) => {
         setTitle(options.title)
         setBottomContent(options.bottomContent ?? null)
-        setPresentation("modal")
         setPlacement(options.placement ?? "default")
         setDismissible(options.dismissible ?? true)
         setTopContent(options.topContent ?? null)
         setFullHeight(options.fullHeight ?? false)
         setHideHeader(options.hideHeader ?? false)
-        setOpen(true)
         const finishTelemetry = widgetTelemetry.beginOperation('wallet_connection', { timing_kind: 'user_wait_included' })
         try {
-            const wallet = await start(provider)
+            const wallet = await connectFlow(provider)
             finishTelemetry(wallet ? 'succeeded' : 'cancelled')
             return wallet
         } catch (error) {
             finishTelemetry('failed')
             throw error
         }
-    }, [start])
-
-    const cancel = useCallback(() => {
-        cancelFlow()
-        setOpen(false)
-    }, [cancelFlow])
-
-    const onFinish = useCallback((wallet?: Wallet) => {
-        finish(wallet)
-        setOpen(false)
-    }, [finish])
+    }, [connectFlow])
 
     useEffect(() => {
-        if (!open && (selectedConnector || selectedMultiChainConnector)) {
-            setSelectedConnector(undefined)
-            setSelectedMultiChainConnector(undefined)
-            setSelectedProvider(undefined)
-        }
-        if (!open) {
-            setTitle(undefined)
-            setBottomContent(null)
-            setPlacement("default")
-            setDismissible(true)
-            setTopContent(null)
-            setFullHeight(false)
-            setHideHeader(false)
-            setPresentation("modal")
-        }
-        setIsWalletModalOpen(open)
-        connectModalStore._syncOpen(open)
+        if (open) return
+        setTitle(undefined)
+        setBottomContent(null)
+        setPlacement("default")
+        setDismissible(true)
+        setTopContent(null)
+        setFullHeight(false)
+        setHideHeader(false)
     }, [open])
 
     const value = useMemo<ConnectModalContextType>(() => ({
-        connect,
-        cancel,
-        selectedProvider,
-        setSelectedProvider,
-        selectedConnector,
-        setSelectedConnector,
-        selectedMultiChainConnector,
-        setSelectedMultiChainConnector,
-        goBack,
-        onFinish,
-        setOpen,
-        open,
-        isWalletModalOpen,
-        presentation,
-        setPresentation,
+        ...flow,
         title,
         bottomContent,
+        connect,
         placement,
         dismissible,
         topContent,
         fullHeight,
         hideHeader,
-    }), [
-        cancel,
-        connect,
-        title,
-        bottomContent,
-        placement,
-        dismissible,
-        fullHeight,
-        goBack,
-        hideHeader,
-        isWalletModalOpen,
-        onFinish,
-        open,
-        presentation,
-        selectedConnector,
-        selectedMultiChainConnector,
-        selectedProvider,
-        topContent,
-    ])
+    }), [flow, connect, title, bottomContent, placement, dismissible, topContent, fullHeight, hideHeader])
 
     return <ConnectModalContext.Provider value={value}>{children}</ConnectModalContext.Provider>
 }

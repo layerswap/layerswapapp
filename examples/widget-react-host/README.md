@@ -1,9 +1,7 @@
 # widget-react-host example
 
 Demonstrates a host app integrating `@layerswap/widget-react`, which loads
-the Layerswap widget at runtime from a Module-Federation remote. The host
-bundle contains **only** `@layerswap/widget-react` (no widget code, no
-wallet adapters, no `framer-motion`, etc.).
+the Layerswap widget at runtime from a Module-Federation remote. The host supplies React and can share an existing wagmi config.
 
 ## Run locally
 
@@ -28,7 +26,4 @@ widget keeps process-global state.
 
 ## What's in the host bundle
 
-Only `@layerswap/widget-react` (a few KB plus `@module-federation/runtime`).
-React, react-dom, wagmi, viem, react-query, and zustand stay as the host's
-own copies (declared peer-deps on `@layerswap/widget-react`) and are fed
-into the MF shared scope so the remote uses those exact instances.
+The host bundles the React loader and its JavaScript loading runtime. The CDN supplies the widget and its wallet adapters. The React loader shares the host's React and React DOM with the remote. This example also passes its [wagmi config](src/wagmi.ts) so a wallet connected in the host is available inside the widget.

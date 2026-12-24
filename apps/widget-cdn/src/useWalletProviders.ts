@@ -4,13 +4,10 @@ import {
   createEVMProvider,
   type DefaultWalletConfig,
 } from '@layerswap/wallets';
-import type { WalletProviderId } from '@layerswap/widget-types';
+import { DEFAULT_WALLET_PROVIDER_IDS, type WidgetProps } from '@layerswap/widget-types';
 import type { Config as WagmiConfig } from 'wagmi';
 
-export type WalletProvidersConfig = {
-  include?: Array<WalletProviderId>;
-  exclude?: Array<WalletProviderId>;
-};
+export type WalletProvidersConfig = NonNullable<WidgetProps['walletProvidersConfig']>;
 
 /**
  * Resolve the wallet provider set for a remote widget mount from the shared
@@ -25,6 +22,7 @@ export function useWalletProviders(
 ): ReturnType<typeof getDefaultProviders> {
   return useMemo(() => {
     let providers = getDefaultProviders(walletDefaults ?? {});
+    warnOnUnmatchedIds(providers.map((p) => p.id), walletProvidersConfig);
 
     // Allowlist — keep only the requested ids. Filtering here (before any
     // `loadProvider()` call) means dropped chains never dynamic-import their
@@ -59,4 +57,20 @@ export function useWalletProviders(
 
     return providers;
   }, [wagmiConfig, walletDefaults, walletProvidersConfig]);
+}
+
+// The vanilla loader has no type checking, so a misspelled or unavailable id
+// would otherwise just drop wallets silently.
+function warnOnUnmatchedIds(availableIds: string[], config: WalletProvidersConfig | undefined) {
+  const known = new Set<string>(DEFAULT_WALLET_PROVIDER_IDS);
+  const available = new Set(availableIds);
+  for (const key of ['include', 'exclude'] as const) {
+    for (const id of (config?.[key] ?? []) as string[]) {
+      if (!known.has(id)) {
+        console.warn(`[layerswap/widget] Unknown wallet provider id "${id}" in walletProvidersConfig.${key}. Valid ids: ${DEFAULT_WALLET_PROVIDER_IDS.join(', ')}.`);
+      } else if (key === 'include' && !available.has(id)) {
+        console.warn(`[layerswap/widget] Wallet provider "${id}" in walletProvidersConfig.include is not available. Providers that need configuration (e.g. TON, Immutable Passport) are only added when their walletDefaults entry is passed.`);
+      }
+    }
+  }
 }

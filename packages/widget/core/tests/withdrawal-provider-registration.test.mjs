@@ -26,12 +26,18 @@ function createRegistry() {
     const descriptors = { isWalletProviderDescriptor: provider => 'loadProvider' in provider }
     const walletContext = loadSource(`${wallets}context/WalletProvidersRegistryProvider.tsx`, {
         react: React,
+        '@layerswap/utils': { registerAddressProviders() {} },
         '@/types/wallet': descriptors,
         '@/lib/walletConnect/walletProvidersRegistry': loadSource(`${wallets}lib/walletConnect/walletProvidersRegistry.ts`),
         '@/lib/walletConnect/descriptorStubStore': loadSource(`${wallets}lib/walletConnect/descriptorStubStore.ts`, {
             'zustand/vanilla': { createStore },
+            '@/lib/networks': loadSource(`${wallets}lib/networks.ts`, { '@/types/wallet': descriptors }),
         }),
         '@/lib/walletConnect/walletDescriptorLoader': { WalletDescriptorLoaderContext: React.createContext(null) },
+        '@/lib/walletConnect/scheduleWalletPreload': loadSource(`${wallets}lib/walletConnect/scheduleWalletPreload.ts`),
+        '@/lib/chunkLoadRecovery': loadSource(`${wallets}lib/chunkLoadRecovery.ts`, {
+            './walletConnect/connectModalStore': loadSource(`${wallets}lib/walletConnect/connectModalStore.ts`),
+        }),
     })
     const { TransferResolver } = loadSource('lib/transfers/transferResolver.ts')
     const { GaslessResolver } = loadSource('lib/gasless/gaslessResolver.ts')
@@ -69,7 +75,7 @@ function createRegistry() {
     })
     const wrap = (walletProviders, children) => createElement(
         walletContext.WalletProvidersRegistryProvider,
-        { walletProviders, networks: [], networkAdapter: {} },
+        { walletProviders, networks: [] },
         createElement(context.ResolverProviders, { walletProviders }, children),
     )
     const root = createRoot(document.createElement('div'))
@@ -78,7 +84,7 @@ function createRegistry() {
         useGasless,
         renderServer: (walletProviders, children) => renderToString(wrap(walletProviders, children)),
         render: (walletProviders, children) => act(() => root.render(
-            createElement(walletContext.WalletProvidersRegistryProvider, { walletProviders, networks: [], networkAdapter: {} },
+            createElement(walletContext.WalletProvidersRegistryProvider, { walletProviders, networks: [] },
                 createElement(context.ResolverProviders, { walletProviders }, children)),
         )),
         unmount: () => act(() => root.unmount()),

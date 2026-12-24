@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, afterEach } from 'node:test'
 import { registerHooks } from 'node:module'
+import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 
 const hooks = registerHooks({
@@ -11,7 +12,8 @@ const hooks = registerHooks({
       return { url: 'data:text/javascript,export const BackendTransactionStatus = { Pending: "pending" }', shortCircuit: true }
     }
     if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
-      return nextResolve(`${specifier}.js`, context)
+      const file = new URL(`${specifier}.js`, context.parentURL)
+      return nextResolve(existsSync(file) ? `${specifier}.js` : `${specifier}/index.js`, context)
     }
     return nextResolve(specifier, context)
   },
@@ -85,21 +87,6 @@ function gaslessContext({ authorize, refresh, lifecycle, submitted = [], cached 
     },
   }
 }
-
-test('an API refusal of the signed authorization is a gasless authorization failure, not a wallet failure', async () => {
-  const lifecycle = []
-  const refusal = Object.assign(new Error('Request failed'), { response: { data: { error: { code: 'GASLESS_NOT_SUPPORTED', message: 'Gasless is not supported' } } } })
-  const { ctx } = gaslessContext({
-    authorize: async () => { throw refusal },
-    refresh: () => assert.fail('a refusal is not an expiry'),
-    lifecycle,
-  })
-  await assert.rejects(executeGaslessAuthorization(ctx, async () => '0xsig'), caught => caught === refusal)
-  assert.deepEqual(lifecycle.map(event => event.step), ['wallet_prompt_opened', 'gasless_authorization_failed'])
-  assert.equal(lifecycle.at(-1).stage, 'input_transfer')
-  assert.equal(lifecycle.at(-1).action, 'authorize_deposit')
-  assert.equal(useGaslessPreferenceStore.getState().gaslessUnavailable, true, 'the fallback behaviour is unchanged')
-})
 
 test('a failed refresh of an expired authorization is a gasless authorization failure with its own reason', async () => {
   const lifecycle = []

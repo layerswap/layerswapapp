@@ -1,5 +1,4 @@
 import { BalanceProvider, insertIfNotExists } from '@layerswap/widget-types'
-import { NetworkType } from '@layerswap/widget-types'
 import {
     createStellarZeroBalance,
     createUnfundedStellarBalances,
@@ -7,6 +6,7 @@ import {
 } from './stellarBalances'
 import { resolveStellarAsset, resolveStellarNetworkPassphrase } from './stellarNetwork'
 import { getStellarHorizonServer } from './stellarServers'
+import { isStellarNetwork } from './constants'
 
 function statusOf(error: unknown): number | undefined {
     const candidate = error as {
@@ -18,7 +18,7 @@ function statusOf(error: unknown): number | undefined {
 }
 
 export class StellarBalanceProvider extends BalanceProvider {
-    supportsNetwork: BalanceProvider['supportsNetwork'] = network => network.type === NetworkType.Stellar
+    supportsNetwork: BalanceProvider['supportsNetwork'] = isStellarNetwork
 
     fetchBalance: BalanceProvider['fetchBalance'] = async (address, network) => {
         const tokens = insertIfNotExists(network.tokens, network.token)

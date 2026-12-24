@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react';
 import { ArrowLeft, MenuIcon } from 'lucide-react';
-import { WalletIcon } from '@layerswap/ui-kit/components';
-import IconButton from '../Buttons/iconButton';
+import { WalletIcon } from '@layerswap/ui-kit/internal';
+import { IconButton } from "@layerswap/ui-kit/internal";
 export function WidgetBackButton({ onClick }: { onClick?: () => void }) {
     return (
         <div className="ml-0">
@@ -23,30 +22,6 @@ export function WidgetMenuButton({ onClick }: { onClick?: () => void }) {
                 icon={<MenuIcon strokeWidth={2} />}
             />
         </div>
-    );
-}
-export function ConnectButtonView({
-    children,
-    className,
-    disabled,
-    onClick,
-}: {
-    children?: ReactNode;
-    className?: string;
-    disabled?: boolean;
-    onClick?: () => void;
-}) {
-    return (
-        <button
-            onClick={onClick}
-            data-attr="connect-wallet"
-            type="button"
-            aria-label="Connect wallet"
-            disabled={disabled}
-            className={`${className} disabled:opacity-50 disabled:cursor-not-allowed enabled:active:animate-press-down`}
-        >
-            {children}
-        </button>
     );
 }
 export function WalletHeaderIcon() {

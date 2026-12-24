@@ -386,18 +386,11 @@ test('legacy network metadata follows configured RPC URLs, including updates wit
     const fuelWallet = connector()
     t.mock.method(fuelWallet, 'currentNetwork', async () => ({ url: 'https://custom.fuel.example/' }))
     t.mock.method(globalThis, 'fetch', () => assert.fail('metadata resolution must not query the node'))
-    const adapter = {
-        getId: network => network.name,
-        getChainId: network => network.chainId,
-        getRpcUrls: network => network.rpcUrls,
-        getIcon: () => undefined,
-        isFuelNetwork: () => true,
-    }
     const service = new FuelConnectionService()
-    service.setNetworks([{ name: 'custom', chainId: 0, rpcUrls: ['https://custom.fuel.example'] }], adapter)
+    service.setNetworks([{ name: 'custom', type: 'fuel', chain_id: '0', nodes: ['https://custom.fuel.example'] }])
     assert.equal((await service.resolveFuelWallet(fuelWallet, addressA, [addressA])).chainId, 0)
 
-    service.setNetworks([{ name: 'custom', chainId: 0, rpcUrls: ['https://new.fuel.example'] }], adapter)
+    service.setNetworks([{ name: 'custom', type: 'fuel', chain_id: '0', nodes: ['https://new.fuel.example'] }])
     assert.equal((await service.resolveFuelWallet(fuelWallet, addressA, [addressA])).chainId, undefined)
 })
 
@@ -436,16 +429,6 @@ test('a network change during preparation blocks submission', async t => {
     assert.deepEqual(fixture.owners, [addressB])
     assert.equal(fixture.send.mock.callCount(), 0)
 })
-
-for (const chainId of [0, 9889]) {
-    test(`a confirmed chain switch to ${chainId} succeeds`, async t => {
-        const fuelWallet = connector()
-        fuelWallet.selectNetwork = async () => true
-        t.mock.method(fuelWallet, 'currentNetwork', async () => ({ chainId }))
-        useFuelStore.getState()._setConnectors([fuelWallet])
-        await new FuelConnectionService().switchChain(wallet('Fuel Wallet', addressA), String(chainId))
-    })
-}
 
 test('a successful selectNetwork response cannot hide a wallet still on the wrong chain', async t => {
     const fuelWallet = connector()

@@ -5,7 +5,7 @@ import { Home } from "lucide-react";
 import NotFoundIcon from "../components/Icons/NotFoundIcon";
 import { useRouter } from "next/router";
 import { useIntercom } from "react-use-intercom";
-import { captureEvent } from "../lib/faro";
+import { captureEvent } from "../lib/telemetry";
 export default function Custom404() {
     useEffect(() => {
         captureEvent("page_not_found", { path: window.location.pathname });

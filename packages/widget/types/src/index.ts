@@ -5,21 +5,25 @@ export type {
   WidgetProps,
   WalletDefaults,
   WalletProviderId,
+  DefaultWalletProviderId,
   DepositWidgetProps,
   DepositConfig,
   DepositMethodId,
+  BuiltInDepositMethodId,
   SupportedDestination,
 } from './config';
+export { BUILT_IN_DEPOSIT_METHODS, DEFAULT_WALLET_PROVIDER_IDS } from './config';
 export { NetworkType } from './network';
 export type { Refuel, AvailableSourceNetworkTypes, GaslessStandard } from './network';
 export { SwapStatus } from './SwapStatus';
 export { LSAPIKnownErrorCode, type ApiError } from './ApiError';
 export { ApiResponse, EmptyApiResponse } from './ApiResponse';
 export {
+  SwapLifecycleStep,
   SWAP_LIFECYCLE_PHASE_STEPS, SWAP_LIFECYCLE_TRANSACTION_STEPS, SWAP_LIFECYCLE_REPEATABLE_STEPS,
   SWAP_LIFECYCLE_ATTEMPT_START_STEPS, SWAP_LIFECYCLE_TRACKING_STEPS,
 } from './logEvents';
-export { lifecycleObservationKey, lifecycleObservationFingerprint } from './lifecycleObservation';
+export { lifecycleObservationKey, lifecycleObservationFingerprint, isStaleWaitingObservation } from './lifecycleObservation';
 export type { SwapLifecycleObservationKey } from './lifecycleObservation';
 export type {
   BaseErrorProps,
@@ -45,17 +49,19 @@ export type {
   SwapLifecycleEvent,
   SwapLifecycleOutcome,
   SwapLifecycleStage,
-  SwapLifecycleStep,
   SwapLifecyclePhaseStep,
   SwapLifecycleTransactionStep,
   SwapLifecycleRepeatableStep,
   TransferBlockedReasonCode,
   WalletErrorReasonCode,
 } from './logEvents';
-export type { InternalConnector, Wallet, WalletConnectConfig, WalletConnectLink } from './wallet';
+export type { ChainCapabilities, InternalConnector, Wallet, WalletCapabilities, WalletConnectConfig, WalletConnectLink } from './wallet';
+export type { TonClientConfig, ImtblPassportConfig } from './walletProviderConfigs';
+export { capabilitiesForChain } from './walletCapabilities';
 export { ActionMessageType } from './actionMessage';
 export { GasCalculation } from './GasCalculation';
-export { Network, NetworkWithTokens, Token, Metadata, NetworkRoute, NetworkRouteToken } from './types';
+export { LayerswapNetwork, LayerswapToken, LayerswapNetworkMetadata, Network, NetworkWithTokens, Token, Metadata, NetworkRoute, getNetworkRpcUrls } from './types';
+export type { LayerswapNetworkWithTokens } from './types';
 export { ErrorHandler, setErrorLogger, setErrorClassifier, createSafeErrorLogger, defaultErrorLogger, reportErrorLoggerFailure } from './errorHandler';
 export type { ErrorLogger, ErrorClassifier } from './errorHandler';
 export { getErrorOccurrenceId } from './errorOccurrence';
@@ -79,7 +85,7 @@ export type {
   ResolvedExtendedMapping,
   ExtendedRoutePlan,
 } from './resolvers/extendedRoutes';
-export { usesDepository, depositMethodForFunding, requiredDepositMethod } from './resolvers/extendedRoutes';
+export { depositMethodForFunding, requiredDepositMethod } from './resolvers/extendedRoutes';
 export type { GasProvider, GasWithToken } from './resolvers/gas';
 export type { GaslessSignParams, GaslessProvider } from './resolvers/gasless';
 export { LazyBalanceProvider, LazyGasProvider } from './resolvers/lazyProviders';

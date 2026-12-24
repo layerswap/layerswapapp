@@ -1,6 +1,6 @@
 {
   "name": "@layerswap/wallet-bitcoin",
-  "version": "2.6.0",
+  "version": "2.7.1",
   "description": "Bitcoin Wallet Provider for Layerswap Widget",
   "type": "module",
   "main": "dist/esm/index.js",
@@ -47,6 +47,7 @@
   },
   "dependencies": {
     "@bitcoinerlab/secp256k1": "^1.2.0",
+    "@metamask/multichain-api-client": "0.12.0",
     "@wallet-standard/app": "^1.1.1",
     "axios": "catalog:",
     "bitcoin-address-validation": "^3.0.0",

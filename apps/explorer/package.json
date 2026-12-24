@@ -10,6 +10,7 @@
     "check:types": "tsc --noEmit"
   },
   "dependencies": {
+    "@layerswap/telemetry": "workspace:*",
     "@layerswap/utils": "workspace:^",
     "@layerswap/widget-types": "workspace:^",
     "@radix-ui/react-accordion": "^1.1.2",
@@ -32,7 +33,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.15",
-    "@types/node": "^20",
+    "@types/node": "^24",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "autoprefixer": "^10.4.5",

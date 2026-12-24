@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
-import type { Network, NetworkRouteToken } from '@layerswap/widget-types';
+import type { Network, Token } from '@layerswap/widget-types';
 import type {
     SwapQuote,
     QuoteReward,
 } from '@/lib/apiClients/layerSwapApiClient';
 import { Address } from '@/lib/address/Address';
-import shortenString from '@/components/utils/ShortenString';
-import { AddressDetailsView } from '@/components/Common/AddressDetailsView';
+import { shortenString } from '@layerswap/utils';
+import { AddressDetailsView } from '@layerswap/ui-kit/internal';
 import type { SwapValues } from '..';
 import {
     Fees,
@@ -69,7 +69,7 @@ export const ExchangeTokenContractView = ({
     network,
     addressContent,
 }: {
-    fromAsset: NetworkRouteToken | undefined;
+    fromAsset: Token | undefined;
     network: Network | undefined;
     addressContent?: ReactNode;
 }) => {

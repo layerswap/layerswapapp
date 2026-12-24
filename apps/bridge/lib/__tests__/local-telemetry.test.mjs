@@ -1,55 +1,46 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import ts from 'typescript'
-import { FetchTransport, TransportItemType } from '@grafana/faro-web-sdk'
+import { buildSync } from 'esbuild'
 
 const require = createRequire(import.meta.url)
-const compiled = ts.transpileModule(readFileSync(new URL('../../pages/api/local-telemetry.ts', import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText
+const compiled = buildSync({
+    entryPoints: [fileURLToPath(new URL('../../pages/api/local-telemetry.ts', import.meta.url))],
+    bundle: true, platform: 'node', packages: 'external', write: false,
+}).outputFiles[0].text
 
 async function harness(t, nodeEnv = 'development') {
     const directory = await mkdtemp(join(tmpdir(), 'layerswap-telemetry-'))
     t.after(() => rm(directory, { recursive: true, force: true }))
-    const exports = {}
-    vm.runInNewContext(compiled, { exports, require, URL, process: { env: { NODE_ENV: nodeEnv }, cwd: () => directory }, console: { error() {} } })
+    const module = { exports: {} }
+    vm.runInNewContext(compiled, { module, require, URL, process: { env: { NODE_ENV: nodeEnv }, cwd: () => directory }, console: { error() {} } })
     const post = async (body, overrides = {}) => {
         // Node's response methods return the response object; the handler must not.
         const res = { headers: {}, setHeader(key, value) { this.headers[key] = value }, status(code) { this.statusCode = code; return this }, end() { return this }, json(value) { this.body = value; return this } }
-        const result = await exports.default({ method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body, ...overrides }, res)
+        const result = await module.exports.default({ method: 'POST', headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' }, body, ...overrides }, res)
         assert.equal(result, undefined, 'Pages API handlers must not return the response object')
         return res
     }
     return { directory, post, read: async () => (await readFile(join(directory, '.next/local-logs/browser.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse) }
 }
 
-test('installed Faro transport writes every signal with its metadata and appends concurrent batches', async t => {
+test('local collector writes every signal with its metadata and appends concurrent batches', async t => {
     const h = await harness(t)
     const meta = { session: { id: 'local-session', attributes: { swap_id: 'swap-1' } } }
-    const transport = new FetchTransport({ url: 'http://localhost:3000/api/local-telemetry' })
-    transport.metas = { value: meta }
-    transport.config = {}
-    transport.internalLogger = { error: assert.fail, warn: assert.fail, debug() {} }
-    t.mock.method(globalThis, 'fetch', async (url, options) => {
-        assert.equal(url, 'http://localhost:3000/api/local-telemetry')
-        const res = await h.post(JSON.parse(options.body))
-        assert.equal(res.statusCode, 204)
-        return new Response(null, { status: res.statusCode })
+    const result = await h.post({
+        meta,
+        logs: [{ message: 'hello\nworld', level: 'info' }],
+        events: [{ name: 'widget_operation' }],
+        exceptions: [{ value: 'failed' }],
+        measurements: [{ type: 'web-vitals', values: { lcp: 100 } }],
+        traces: { resourceSpans: [{ resource: {}, scopeSpans: [] }] },
     })
-    assert(transport.getIgnoreUrls().includes('http://localhost:3000/api/local-telemetry'), 'collector requests must not produce recursive telemetry')
-    await transport.send([
-        { type: TransportItemType.LOG, payload: { message: 'hello\nworld', level: 'info' }, meta },
-        { type: TransportItemType.EVENT, payload: { name: 'widget_operation' }, meta },
-        { type: TransportItemType.EXCEPTION, payload: { value: 'failed' }, meta },
-        { type: TransportItemType.MEASUREMENT, payload: { type: 'web-vitals', values: { lcp: 100 } }, meta },
-        { type: TransportItemType.TRACE, payload: { resourceSpans: [{ resource: {}, scopeSpans: [] }] }, meta },
-    ])
+    assert.equal(result.statusCode, 204)
     await Promise.all(Array.from({ length: 5 }, (_, i) => h.post({ meta, events: [{ name: `extra-${i}` }] })))
     const records = await h.read()
     assert.equal(records.length, 10)
@@ -59,6 +50,15 @@ test('installed Faro transport writes every signal with its metadata and appends
         assert.deepEqual(record.meta, meta)
         assert(Number.isFinite(Date.parse(record.receivedAt)))
     }
+})
+
+test('local records use the same browser fields for mobile Safari', async t => {
+    const h = await harness(t)
+    const userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+    const res = await h.post({ meta: {}, events: [{}] }, { headers: { 'content-type': 'application/json', 'user-agent': userAgent } })
+    assert.equal(res.statusCode, 204)
+    const [record] = await h.read()
+    assert.deepEqual(record.meta.browser, { name: 'Mobile Safari', version: '18.5', os: 'iOS 18.5' })
 })
 
 test('collector rejects production access, other sites, non-JSON and malformed batches without writing', async t => {

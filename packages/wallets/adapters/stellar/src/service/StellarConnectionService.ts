@@ -1,4 +1,4 @@
-import { type InternalConnector, type Wallet } from '@layerswap/widget-types'
+import { NetworkType, type InternalConnector, type Wallet, type LayerswapNetwork } from '@layerswap/widget-types'
 import type {
     RequestAdditionalConnectorsParams,
     RequestAdditionalConnectorsResult,
@@ -8,17 +8,20 @@ import type {
 } from '@layerswap/wallet-core/types'
 import {
     buildDeepLink,
+    chainsToNetworkTypes,
     clearPendingDynamicWcMetadata,
+    createNetworkNamesGate,
     createRegistryConnector,
     getDynamicWcMetadata,
     getPendingDynamicWcMetadata,
-    isWalletConnectRegistryConnector,
+    networkNamesOfType,
+    resolveWalletConnectConnection,
     setDynamicWcMetadata,
     setPendingMetadataForRegistry,
     subscribeDisplayUri,
     walletIconResolver,
-    type AppNetworkAdapter,
-    type WalletConnectWalletBase,
+    walletKey,
+    type WalletConnectServiceDeps,
 } from '@layerswap/wallet-core'
 import { id as PROVIDER_ID, name as PROVIDER_NAME, stellarWalletConnectChain } from '../constants'
 import { STELLAR_APPKIT_WALLET_CONNECT_ID } from './StellarWalletConnectModule'
@@ -26,44 +29,24 @@ import { stellarKitManager } from './stellarKitManager'
 import { stellarStore, type StellarWalletSnapshot } from './stellarStore'
 import { toStellarConnector } from './stellarConnector'
 
-type RegistryRequestFn = (params?: RequestAdditionalConnectorsParams) => Promise<{
-    connectors: WalletConnectWalletBase[]
-    nextPage: number | null
-    totalCount: number
-}>
-
-type RuntimeDeps = {
-    setSelectedConnector?: (connector: WalletModalConnector) => void
-    getSelectedConnector?: () => WalletModalConnector | undefined
-    addRecentConnector?: (connector: InternalConnector) => void
-    requestRegistryConnectors?: RegistryRequestFn
-    registryConnectors?: readonly WalletConnectWalletBase[]
-    recentConnectors?: readonly InternalConnector[]
-    isMobilePlatform?: boolean
-}
-
 type StellarKitConnectionManager = Pick<
     typeof stellarKitManager,
     'connect' | 'disconnect' | 'onDisplayUri'
 >
 
-export class StellarConnectionService<Network> implements WalletConnectionService<RuntimeDeps, Network> {
+export class StellarConnectionService<Network extends LayerswapNetwork = LayerswapNetwork> implements WalletConnectionService<WalletConnectServiceDeps, Network> {
     private networks: Network[] = []
-    private networkAdapter: AppNetworkAdapter<Network> | undefined
-    private networksKey = ''
-    private deps: RuntimeDeps = {}
+    private readonly networksChanged = createNetworkNamesGate()
+    private deps: WalletConnectServiceDeps = {}
 
     constructor(private readonly kitManager: StellarKitConnectionManager = stellarKitManager) { }
 
-    setNetworks(networks: Network[], networkAdapter: AppNetworkAdapter<Network>): void {
-        const key = networks.map(network => networkAdapter.getId(network)).join('|')
-        if (this.networksKey === key) return
+    setNetworks(networks: Network[]): void {
+        if (!this.networksChanged(networks)) return
         this.networks = networks
-        this.networkAdapter = networkAdapter
-        this.networksKey = key
     }
 
-    configure(deps: RuntimeDeps): void {
+    configure(deps: WalletConnectServiceDeps): void {
         this.deps = { ...this.deps, ...deps }
     }
 
@@ -71,7 +54,20 @@ export class StellarConnectionService<Network> implements WalletConnectionServic
         const isMobilePlatform = this.deps.isMobilePlatform ?? false
         const configured = stellarStore.getState().wallets
             .filter(wallet => wallet.id !== STELLAR_APPKIT_WALLET_CONNECT_ID)
-            .map(toStellarConnector)
+            .map(wallet => {
+                const connector = toStellarConnector(wallet)
+                const registryMatch = this.deps.registryConnectors?.find(registryWallet =>
+                    walletKey(registryWallet.name) === walletKey(wallet.name)
+                    || walletKey(registryWallet.id) === walletKey(wallet.name),
+                )
+                return {
+                    ...connector,
+                    hasBrowserExtension: connector.hasBrowserExtension ?? (registryMatch ? true : undefined),
+                    networkTypes: chainsToNetworkTypes(registryMatch?.chains ?? []),
+                    mobile: registryMatch?.mobile,
+                    isMobileSupported: connector.isMobileSupported || registryMatch?.isMobileSupported,
+                }
+            })
             .filter(connector => !isMobilePlatform || connector.isMobileSupported)
         const recent = (this.deps.recentConnectors ?? [])
             .filter(connector => !isMobilePlatform || connector.isMobileSupported)
@@ -95,16 +91,17 @@ export class StellarConnectionService<Network> implements WalletConnectionServic
 
     async connectWallet({ connector }: { connector: WalletModalConnector }): Promise<Wallet | undefined> {
         const wallets = stellarStore.getState().wallets
-        const registryConnector = isWalletConnectRegistryConnector(connector) ? connector : undefined
-        const wallet = registryConnector
+        const isMobilePlatform = this.deps.isMobilePlatform ?? false
+        const configuredWallet = wallets.find(item => item.id === connector.id)
+        const canResolveRegistry = !!configuredWallet && !!connector.extensionNotFound
+        const selectWalletConnect = (registryMatched: boolean, phoneRequested: boolean) => registryMatched || phoneRequested
+        const { useWalletConnect, registryConnector, mobile, deepLink } = await resolveWalletConnectConnection(connector, PROVIDER_NAME, this.deps, canResolveRegistry, selectWalletConnect)
+        const wallet = useWalletConnect
             ? wallets.find(item => item.type === 'BRIDGE_WALLET')
-            : wallets.find(item => item.id === connector.id)
+            : configuredWallet
         if (!wallet) throw new Error('Stellar wallet connector not found')
 
         const isWalletConnect = wallet.type === 'BRIDGE_WALLET'
-        const isMobilePlatform = this.deps.isMobilePlatform ?? false
-        const mobile = registryConnector?.mobile
-        const deepLink = mobile?.native || mobile?.universal || undefined
         const resolveURI = registryConnector && mobile && deepLink
             ? (uri: string) => buildDeepLink({ id: registryConnector.id, mobile }, uri)
             : undefined
@@ -247,14 +244,11 @@ export class StellarConnectionService<Network> implements WalletConnectionServic
     }
 
     private getNetworkLogo(): string | undefined {
-        const network = this.networks.find(item => this.networkAdapter?.isStellarNetwork(item))
-        return network && this.networkAdapter ? this.networkAdapter.getIcon(network) : undefined
+        const network = this.networks.find(item => item.type === NetworkType.Stellar)
+        return network?.logo
     }
 
     private getSupportedNetworks(): string[] {
-        if (!this.networkAdapter) return []
-        return this.networks
-            .filter(network => this.networkAdapter?.isStellarNetwork(network))
-            .map(network => this.networkAdapter!.getId(network))
+        return networkNamesOfType(this.networks, NetworkType.Stellar)
     }
 }

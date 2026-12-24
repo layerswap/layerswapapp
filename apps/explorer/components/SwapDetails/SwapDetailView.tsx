@@ -5,6 +5,7 @@ import TransactionCard, { RefuelCard } from "./TransactionCard";
 import SwapStatusHeader from "./SwapStatusHeader";
 import { SwapStatus } from "@/models/SwapStatus";
 import { Swap, Transaction, TransactionType } from "@/models/Swap";
+import { getExplorerUrl } from "@layerswap/utils";
 
 interface SwapDetailViewProps {
     swap: Swap;
@@ -47,6 +48,9 @@ export default function SwapDetailView({
     } = swap;
 
     const sourceAccountAddress = swap.source_address || inputTransaction.from || '';
+    const destinationTransaction = outputTransaction || refundedTransaction;
+    const destinationAccountAddress = destinationTransaction?.to || swap.destination_address || '';
+    const destinationAccountNetwork = destinationTransaction?.network || destination_network;
 
     const isPending = status === SwapStatus.LsTransferPending || status === SwapStatus.UserTransferPending;
     const isFailed = status === SwapStatus.Failed || status === SwapStatus.Refunded;
@@ -87,13 +91,14 @@ export default function SwapDetailView({
                                 amount={inputTransaction.amount}
                                 tokenLogo={source_token?.logo}
                                 tokenSymbol={source_token?.asset}
+                                tokenPrecision={source_token?.precision}
                                 networkLogo={source_network?.logo}
                                 networkName={source_exchange ? source_network?.display_name : undefined}
                                 exchangeLogo={source_exchange?.logo}
                                 exchangeName={source_exchange?.display_name || source_network?.display_name}
                                 fromAddress={sourceAccountAddress}
-                                accountExplorerUrl={source_network?.account_explorer_template?.replace('{0}', sourceAccountAddress)}
-                                txExplorerUrl={source_network?.transaction_explorer_template?.replace('{0}', inputTransaction.transaction_hash)}
+                                accountExplorerUrl={getExplorerUrl(source_network?.account_explorer_template, sourceAccountAddress)}
+                                txExplorerUrl={getExplorerUrl(source_network?.transaction_explorer_template, inputTransaction.transaction_hash)}
                                 showConfirmations={true}
                             />
 
@@ -111,12 +116,14 @@ export default function SwapDetailView({
                                 amount={(outputTransaction || refundedTransaction)?.amount}
                                 tokenLogo={(refundToken || destination_token)?.logo}
                                 tokenSymbol={(refundToken || destination_token)?.asset}
+                                tokenPrecision={(refundToken || destination_token)?.precision}
                                 networkLogo={(refundNetwork || destination_network)?.logo}
                                 networkName={destination_exchange ? destination_network?.display_name : undefined}
                                 exchangeLogo={destination_exchange?.logo}
                                 exchangeName={destination_exchange?.display_name || (refundNetwork || destination_network)?.display_name}
-                                accountExplorerUrl={(refundNetwork || destination_network)?.account_explorer_template?.replace('{0}', (outputTransaction || refundedTransaction)?.to || '')}
-                                txExplorerUrl={(refundNetwork || destination_network)?.transaction_explorer_template?.replace('{0}', (outputTransaction || refundedTransaction)?.transaction_hash || '')}
+                                toAddress={destinationAccountAddress}
+                                accountExplorerUrl={getExplorerUrl(destinationAccountNetwork?.account_explorer_template, destinationAccountAddress)}
+                                txExplorerUrl={getExplorerUrl((refundNetwork || destination_network)?.transaction_explorer_template, (outputTransaction || refundedTransaction)?.transaction_hash)}
                                 isPending={isPending}
                                 isRefunded={!!refundedTransaction}
                             >

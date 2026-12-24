@@ -5,6 +5,14 @@ on:
     branches: [dev, main]
     paths:
       - "apps/bridge/**"
+      # The bridge suite covers these collectors and browser telemetry clients.
+      - "apps/landing/src/pages/api/axiom.ts"
+      - "apps/landing/src/lib/telemetry.ts"
+      - "apps/dashboard/pages/api/axiom.ts"
+      - "apps/explorer/pages/api/axiom.ts"
+      - "apps/explorer/lib/apiClient.ts"
+      - "apps/explorer/lib/telemetry.ts"
+      - "apps/explorer/components/Telemetry.tsx"
       - "packages/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -35,8 +43,10 @@ jobs:
       - run: pnpm build:packages
       - name: Validate telemetry and widget contracts
         run: |
+          pnpm --filter @layerswap/utils test
           pnpm --filter @layerswap/widget-types test
           pnpm --filter @layerswap/wallet-core test
+          pnpm --filter @layerswap/ui-kit test
           pnpm --filter @layerswap/wallet-evm test
           pnpm --filter @layerswap/wallet-starknet test
           pnpm --filter @layerswap/wallet-paradex test

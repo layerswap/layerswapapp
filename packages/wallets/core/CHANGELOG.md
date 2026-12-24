@@ -1,5 +1,34 @@
 # @layerswap/wallet-core
 
+## 2.7.1
+
+### Patch Changes
+
+- Added Outis as a supported Starknet wallet.
+- Upgraded Stellar Wallets Kit to 2.8.0 (Freighter is now Varial, Ghostsig added), with WalletConnect still reachable from merged wallet tiles. Solana and Stellar share WalletConnect connect resolution through wallet-core. The WalletConnect QR now offers a plain QR fallback after 7 seconds.
+- Updated dependencies
+- Updated dependencies [acaa41b]
+  - @layerswap/widget-types@2.7.1
+  - @layerswap/utils@2.7.1
+
+## 2.7.0
+
+### Minor Changes
+
+- Preload wallet providers once the page is idle, so the connect dialog opens with them ready.
+- Resolve multi-chain wallet registry entries in one batched request instead of one lookup per wallet.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [8f004b1]
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @layerswap/widget-types@2.7.0
+  - @layerswap/utils@2.7.0
+
 ## 2.6.0
 
 ### Patch Changes
@@ -105,7 +134,7 @@
   - `@layerswap/wallet-evm` resolves user rejections through the shared helper. The Hyperliquid and Polymarket transfer providers use the common `evmUtils/resolveError` instead of private copies, and the adapter keeps its legacy nested `-1` / `data.code` cancellation handling at the adapter boundary.
   - Classification precedence is by evidence, not by which field a signal came from: a definitive code/name (4001, 5000, `ACTION_REJECTED`, `UserRejectedRequestError`, …) or descriptive message text (`user rejected`, `denied by the user`, `insufficient funds`, …) anywhere in the error tree beats the `-32603` / `SERVER_ERROR` / `InternalRpcError` / `internal error` buckets. viem bucket classes (`InternalRpcError`, `InvalidInputRpcError`, `UnknownRpcError`) contribute no text of their own, so a wrapper can never change what it wraps.
   - `cause`, `data`, `originalError` and `error` are inspected (bounded), covering viem/ethers wrappers, JSON-RPC `data`, MetaMask's `-32603` serializer fallback and ethers v5 `SERVER_ERROR` bodies.
-  - Host-visible `reason_code` shifts: wrapped declines that were `internal_rpc_error` become `user_rejected` (Faro impact `expected` via `widget_diagnostic` instead of `user` via `captureException`; `onSwapLifecycle` emits `wallet_action_rejected` instead of `wallet_action_failed`), and viem-wrapped node `-32000` errors report the underlying reason (`insufficient_funds`, `nonce_or_replacement`, `contract_reverted`, `timeout`, `unknown_error`) instead of `invalid_parameters`.
+  - Host-visible `reason_code` shifts: wrapped declines that were `internal_rpc_error` become `user_rejected` (telemetry impact `expected` via `widget_diagnostic` instead of `user` via `captureException`; `onSwapLifecycle` emits `wallet_action_rejected` instead of `wallet_action_failed`), and viem-wrapped node `-32000` errors report the underlying reason (`insufficient_funds`, `nonce_or_replacement`, `contract_reverted`, `timeout`, `unknown_error`) instead of `invalid_parameters`.
 
 ### Patch Changes
 

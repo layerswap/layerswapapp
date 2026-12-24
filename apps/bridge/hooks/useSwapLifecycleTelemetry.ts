@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useClientLayoutEffect } from '@layerswap/widget/internal'
-import { captureEvent, setSwapContext } from '../lib/faro'
-import { createSwapLifecycleTelemetry } from '../lib/faro-swap-lifecycle'
+import { captureEvent, setSwapContext } from '../lib/telemetry'
+import { createSwapLifecycleTelemetry } from '../lib/telemetry-swap-lifecycle'
 
 export function useSwapLifecycleTelemetry() {
     const controllerRef = useRef<ReturnType<typeof createSwapLifecycleTelemetry> | null>(null)

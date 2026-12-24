@@ -1,13 +1,9 @@
 import type { WalletInitContext, WalletWrapper } from "@layerswap/wallet-core/types"
 import { imtblPassportService } from "./service/ImtblPassportService"
 import { id } from "./constants"
+import type { ImtblPassportConfig } from "@layerswap/widget-types"
 
-export type ImtblPassportConfig = {
-    publishableKey: string
-    clientId: string
-    redirectUri: string
-    logoutRedirectUri: string
-}
+export type { ImtblPassportConfig }
 
 export type ImmutablePassportProviderConfig = {
     imtblPassportConfig?: ImtblPassportConfig

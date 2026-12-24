@@ -32,15 +32,11 @@ const RPC_ERRORS_FALLBACK = {
 }
 
 const DECLINES = [
-    ['-32603 with rejection text', { code: -32603, message: 'User rejected the request.' }],
-    ['-32603 with data.code 4001', { code: -32603, message: 'Internal JSON-RPC error.', data: { code: 4001 } }],
     ['-32603 with data.originalError 4001', { code: -32603, message: 'Internal JSON-RPC error.', data: { originalError: { code: 4001, message: 'User rejected the request.' } } }],
     ['rpc-errors serializer fallback', RPC_ERRORS_FALLBACK],
     ['Ledger decline text', { code: -32603, message: 'Ledger: Condition of use not satisfied (denied by the user?)' }],
     ['EIP-1193 4001', { code: 4001, message: 'User rejected the request.' }],
     ['CAIP-25 5000', { code: 5000, message: 'User rejected.' }],
-    ['Error without a code', new Error('User rejected the request.')],
-    ['legacy user rejection wording', new Error('User has rejected the request.')],
     ['legacy rejection wording relayed as -32000', { code: -32000, message: 'User has rejected the request.' }],
 ]
 

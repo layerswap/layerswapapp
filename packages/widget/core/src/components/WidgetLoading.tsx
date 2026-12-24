@@ -1,15 +1,15 @@
 import { MenuIcon } from "lucide-react";
-import ColorSchema from "./ColorSchema";
+import { ThemeStyle } from "@layerswap/ui-kit/internal";
 import AppSettings from "../lib/AppSettings";
 import { FC } from "react";
-import { WalletIcon } from "@layerswap/ui-kit/components";
+import { WalletIcon } from "@layerswap/ui-kit/internal";
 import { PoweredByFooter } from "./Widget/Footer";
 import clsx from "clsx";
 export const WidgetLoading: FC = () => {
     const isFooterSticky = (AppSettings.ThemeData?.enablePortal && AppSettings.ThemeData?.enablePortal == true) ?? false
     return (
         <>
-            <ColorSchema themeData={AppSettings.ThemeData} />
+            <ThemeStyle theme={AppSettings.ThemeData} />
             <div className="relative w-fit h-fit max-w-lg mx-auto">
                 {
                     AppSettings.ThemeData?.enableWideVersion &&
@@ -20,7 +20,9 @@ export const WidgetLoading: FC = () => {
                         <div className="invisible sm:visible absolute inset-0 rounded-[25px] sm:pb-4 bg-gradient-to-t from-secondary-800 to-secondary-300 pointer-events-none" />
                     </>
                 }
-                <div className="layerswap-styles w-full sm:pb-4 z-[1] mx-auto rounded-3xl md:shadow-lg relative bg-gradient-to-b from-secondary-700 to-secondary-700 ">
+                <div className={clsx("layerswap-styles w-full sm:pb-4 z-[1] mx-auto rounded-3xl md:shadow-lg relative bg-gradient-to-b from-secondary-700 to-secondary-700", {
+                    'max-sm:pb-3': !isFooterSticky,
+                })}>
                     <div className="flex h-full content-center items-center justify-center flex-col container mx-auto">
                         <div className="flex h-full flex-col w-wit">
                             <div className="w-full overflow-visible relative text-left">
@@ -31,7 +33,8 @@ export const WidgetLoading: FC = () => {
                                                 <div className="flex flex-col">
                                                     <div className="w-full grid grid-cols-5 px-4 pb-2 mt-2">
                                                         {
-                                                            !AppSettings.ThemeData?.header?.hideTabs && <div className="col-start-1 justify-self-start self-center flex items-center w-[76px] h-[40px] bg-secondary-500 rounded-lg p-1.5">
+                                                            !AppSettings.ThemeData?.header?.hideTabs && <div className="col-start-1 col-span-2 justify-self-start self-center flex items-center w-[112px] h-[40px] bg-secondary-500 rounded-lg p-1.5">
+                                                                <div className="w-7 h-7 bg-secondary-300 rounded-md mr-2" />
                                                                 <div className="w-7 h-7 bg-secondary-300 rounded-md mr-2" />
                                                                 <div className="w-7 h-7 bg-secondary-300 rounded-md" />
                                                             </div>
@@ -49,7 +52,7 @@ export const WidgetLoading: FC = () => {
                                                             }
                                                         </div>
                                                     </div>
-                                                    <div className="px-4 h-full grow flex flex-col flex-1 justify-between w-full gap-3">
+                                                    <div className="px-4 h-full grow flex flex-col flex-1 justify-between w-full gap-2">
                                                         <div className="flex-col relative flex justify-between gap-2 w-full leading-4">
                                                             <div className="flex flex-col bg-secondary-500 rounded-2xl p-4 pb-[15px] space-y-[27px] w-[438px] max-sm:w-full h-[156px] group animate-pulse">
                                                                 <div className="grid grid-cols-9 gap-2 items-center h-7">
@@ -88,7 +91,6 @@ export const WidgetLoading: FC = () => {
                                                             !AppSettings.ThemeData?.hidePoweredBy &&
                                                             <PoweredByFooter className={clsx({
                                                                 'mt-3 sm:!mb-0': isFooterSticky,
-                                                                'mb-3 sm:!mb-0': !isFooterSticky,
                                                             })} />
                                                         }
                                                     </div>

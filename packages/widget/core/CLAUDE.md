@@ -10,13 +10,13 @@ Wallet connection/provider contracts are defined in `@layerswap/wallet-core` (im
 
 Wallet data models (`Wallet`, `InternalConnector`, network/resolver models) live in `@layerswap/widget-types` and must be imported from there. Wallet-core consumes those models but does not re-export them.
 
-**Layering invariant:** `@layerswap/wallet-core` is the headless foundation (contracts, provider registry, WalletConnect plumbing, icon strings); `@layerswap/ui-kit` is presentational only (connect modal, connectors list) and depends on wallet-core. Chain packages (`packages/wallets/adapters/*`) must depend only on wallet-core, `@layerswap/utils`, and `@layerswap/widget-types` — **never on `@layerswap/ui-kit`**.
+**Layering invariant:** `@layerswap/wallet-core` is the headless foundation (contracts, provider registry, WalletConnect plumbing, icon strings); `@layerswap/ui-kit` depends on wallet-core: its root entry is the public `<LayerswapConnect>` component, and its presentational building blocks (connectors list, drawer, modal, panel views, theme) are exported from `@layerswap/ui-kit/internal`, which the widget imports. Chain packages (`packages/wallets/adapters/*`) must depend only on wallet-core, `@layerswap/utils`, and `@layerswap/widget-types` — **never on `@layerswap/ui-kit`**.
 
 ### Wallet icons — `Wallet.icon` is a `string` URL, not a component
 
 `Wallet.icon` (and `InternalConnector.icon`) is a URL / `data:` URI (`icon?: string`) — both types are defined in `@layerswap/widget-types`. It is **not** a React component.
 
-- **Render wallet icons via `@/components/Wallet/WalletIconView`** — it wraps `ImageWithFallback` and falls back to `AddressIcon`/`WalletIcon` when no icon URL is present.
+- **Render wallet icons via `WalletIconView` from `@layerswap/ui-kit/internal`** — it wraps `ImageWithFallback` and falls back to `AddressIcon`/`WalletIcon` when no icon URL is present.
 - For a custom fallback (e.g. a network-aware `AddressIcon`), guard on `wallet?.icon` and render `WalletIconView` (or `ImageWithFallback` directly, as in `SummaryRow.tsx`) in the truthy branch.
 - **Never** write `<wallet.icon />` (treats a string as a component) or a raw `<img>` (no broken-URL fallback, no `alt`).
 

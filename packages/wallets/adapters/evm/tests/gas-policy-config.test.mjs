@@ -19,7 +19,6 @@ const { resolveEVMGasPolicy } = await import('../dist/esm/gasProviders/evmGasPol
 const { resolveEVMFeeData } = await import('../dist/esm/gasProviders/resolveEVMFeeData.js')
 const { default: resolveChain } = await import('../dist/esm/evmUtils/resolveChain.js')
 const { default: NetworkSettings } = await import('../dist/esm/NetworkSettings.js')
-const { KnownInternalNames } = await import('@layerswap/utils')
 
 // Snapshot of the former NetworkSettings overrides. These must not change
 // merely because fee settings move from network names into chain policies.
@@ -29,18 +28,17 @@ const migrated = [
     [59144, 1.7], [8453, 1.7], [169, 1.7], [570, 1.7], [204, 1.7],
     [424, 2.1], [43114, 1.7], [7777777, 1.7], [690, 1.7],
 ]
+const explicitGasModes = { 1: 'explicit-eip1559', 56: 'explicit-legacy', 8453: 'explicit-eip1559' }
 const network = chainId => ({
     chain_id: String(chainId), name: `CUSTOM_NAME_${chainId}`, display_name: 'Test network',
-    token: { symbol: 'ETH', decimals: 18 }, nodes: [], node_url: 'https://rpc.example',
+    token: { symbol: 'ETH', asset: 'ETH', decimals: 18 }, nodes: [], node_url: 'https://rpc.example',
 })
 
 for (const [chainId, multiplier] of migrated) {
     test(`chain ${chainId} preserves its price multiplier independently of network name`, () => {
         assert.equal(resolveEVMGasPolicy(chainId).baseFeeMultiplier, multiplier)
         assert.equal(resolveChain(network(chainId)).fees.baseFeeMultiplier(), multiplier)
-        if (chainId !== 1 && chainId !== 56) {
-            assert.equal(resolveEVMGasPolicy(chainId).transactionGasMode, 'wallet')
-        }
+        assert.equal(resolveEVMGasPolicy(chainId).transactionGasMode, explicitGasModes[chainId] ?? 'wallet')
     })
 }
 
@@ -54,9 +52,9 @@ test('unknown chains retain the default policy', () => {
 
 test('unit-conversion and ordering overrides remain in NetworkSettings', () => {
     const settings = NetworkSettings.KnownSettings
-    assert.equal(settings[KnownInternalNames.Networks.EthereumSepolia].ChainOrder, 1)
-    assert.equal(settings[KnownInternalNames.Networks.TempoMainnet].FeeParsingDecimalPlaces, 18)
-    assert.equal(settings[KnownInternalNames.Networks.TempoTestnet].FeeParsingDecimalPlaces, 18)
+    assert.equal(settings[11155111].ChainOrder, 1)
+    assert.equal(settings[4217].FeeParsingDecimalPlaces, 18)
+    assert.equal(settings[42431].FeeParsingDecimalPlaces, 18)
 })
 
 const feeClient = chainId => createPublicClient({
@@ -89,3 +87,10 @@ for (const [chainId, priority, cap] of [[10, 100000n, 100150n], [43114, 15000000
         assert.equal(fees.maxFeePerGas, cap)
     })
 }
+
+test('Base sandbox shares mainnet execution and rollup policies', () => {
+    const mainnet = resolveEVMGasPolicy(8453)
+    assert.equal(resolveEVMGasPolicy(84532), mainnet)
+    assert.equal(mainnet.transactionGasMode, 'explicit-eip1559')
+    assert.equal(mainnet.opStack.operatorFee, true)
+})

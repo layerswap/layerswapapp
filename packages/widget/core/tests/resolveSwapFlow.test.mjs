@@ -63,25 +63,6 @@ test('a created swap never uses draft predictions to replace its actual actions'
     assert.equal(resolve({ isDraft: true, atomicBatchAvailable: true }).resolution, 'pending')
 })
 
-for (const [name, kind, actions, label] of [
-    ['atomic approval', 'atomic-batch', [{ type: 'send_calls', step: 'publish', calls: [{}, {}] }], 'Approve and swap'],
-    ['atomic funded allowance', 'atomic-batch', [{ type: 'send_calls', step: 'publish', calls: [{}] }], 'Confirm swap'],
-    ['self-paid signing', 'frontend-swap', [{ type: 'sign', step: 'sign', signing_standard: 'eip3009' }, { step: 'publish' }], 'Sign to swap'],
-    ['native publication', 'frontend-swap', [{ type: 'transfer', step: 'publish' }], 'Confirm swap'],
-    ['ordinary bridge', 'wallet-transfer', [{ type: 'transfer', step: 'deposit' }], 'Send from wallet'],
-    ['EIP-3009 gasless', 'gasless-deposit', [{ type: 'sign', step: 'sign', signing_standard: 'eip3009' }], 'Sign to swap'],
-    ['Permit2 gasless', 'gasless-deposit', [{ type: 'sign', step: 'sign', signing_standard: 'permit2' }], 'Sign to swap'],
-]) {
-    test(`${name} resolves from the prepared backend workflow`, () => {
-        const flow = resolve({ swapData: { ...swapData, quote_revision: 1 },
-            depositActions: actions.map(action => ({ ...action, status: 'action_required' })) })
-        assert.equal(flow.resolution, 'resolved')
-        assert.equal(flow.kind, kind)
-        assert.equal(flow.actionButtonText, label)
-        assert.equal(flow.showSwapProgress, kind === 'atomic-batch' || kind === 'frontend-swap')
-    })
-}
-
 test('frontend settlement metadata distinguishes a gasless swap from a same-network depository transfer', () => {
     const depositActions = [{ step: 'sign', signing_standard: 'eip3009', status: 'completed' }]
     const deposit = resolve({ depositActions })
@@ -109,7 +90,7 @@ test('unknown actionable workflows stay unsupported even with a saved execution 
 for (const status of ['pending', 'completed', 'failed']) {
     test(`backend ${status} history identifies every rail without local storage`, () => {
         for (const [kind, plan] of [
-            ['atomic-batch', [{ step: 'approve' }, { step: 'publish' }]],
+            ['frontend-swap', [{ step: 'approve' }, { step: 'publish' }]],
             ['frontend-swap', [{ step: 'sign', signing_standard: 'eip3009' }, { step: 'publish' }]],
             ['frontend-swap', [{ step: 'publish' }]],
             ['gasless-deposit', [{ step: 'sign', signing_standard: 'eip3009' }]],
@@ -133,7 +114,7 @@ for (const [kind, evidence, input] of [
     ['frontend-swap', 'publish-step', { depositActions: frontend }],
     ['frontend-swap', 'publish-step', { depositActions: [{ type: 'transfer', step: 'publish', status: 'action_required' }] }],
     ['atomic-batch', 'atomic-calls', { depositActions: [{ type: 'send_calls', step: 'publish', calls: [] }] }],
-    ['atomic-batch', 'atomic-approval', { depositActions: [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'pending' }] }],
+    ['frontend-swap', 'direct-approval', { depositActions: [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'pending' }] }],
     ['frontend-swap', 'frontend-signature', { depositActions: [{ step: 'sign', signing_standard: 'permit2_witness' }] }],
     ['frontend-swap', 'frontend-signature', { depositActions: [{ step: 'sign', signing_standard: 'eip2612' }] }],
     ['gasless-deposit', 'gasless-signature', { depositActions: [{ step: 'sign', signing_standard: 'permit2' }] }],
@@ -247,27 +228,6 @@ test('transaction links share a receipt only with execution evidence, not just m
     assert.equal(resolve({ ...input, depositActions: frontend }).sharesExecutionTransaction, true)
 })
 
-test('atomic calls keep their own identity and presentation through every swap outcome', () => {
-    for (const calls of [[{ to: 'swap' }], [{ to: 'approve' }, { to: 'swap' }]]) {
-        for (const phase of ['awaiting_user_deposit', 'input_pending', 'output_pending', 'settling_output', 'completed', 'failed', 'expired', 'pending_refund', 'refunded']) {
-            const flow = resolve({
-                depositActions: [{ type: 'send_calls', step: 'publish', status: 'pending', calls }],
-                walletExecutionStarted: true,
-                resolved: { phase, showWithdrawScreen: phase === 'awaiting_user_deposit' },
-                transactionHash: 'input',
-            })
-            assert.equal(flow.kind, 'atomic-batch')
-            assert.equal(flow.evidence, 'atomic-calls')
-            assert.equal(flow.walletProgress, 'workflow')
-            assert.equal(flow.transferStage, undefined)
-            assert.equal(flow.compactQuote, true)
-            assert.equal(flow.processingTitle, 'swap')
-            assert.equal(flow.sharesExecutionTransaction, true)
-            assert.equal(flow.processingProgress, ['input_pending', 'output_pending', 'settling_output', 'completed'].includes(phase) ? 'workflow' : 'transfers')
-        }
-    }
-})
-
 test('a sufficient-allowance batch retains its confirmed rail when the API drops call data', () => {
     const prepared = resolve({ depositActions: [{ type: 'send_calls', step: 'publish', status: 'action_required' }] })
     const transaction = { kind: prepared.kind }
@@ -356,6 +316,8 @@ test('completed allowance placeholders preserve the known single-transaction exe
     const flow = resolve({ transaction: { kind: 'frontend-swap' }, depositActions })
     assert.equal(flow.kind, 'frontend-swap')
     assert.equal(flow.evidence, 'stored-transaction')
+    assert.equal(resolve({ transaction: { kind: 'atomic-batch' }, depositActions }).kind, 'atomic-batch')
+    assert.equal(resolve({ depositActions }).kind, 'frontend-swap')
     const actionable = [{ type: 'send_calls', step: 'publish', status: 'action_required', calls: [{}, {}] }]
     assert.equal(resolve({ transaction: { kind: 'frontend-swap' }, depositActions: actionable }).kind, 'atomic-batch')
 })

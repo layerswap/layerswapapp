@@ -30,7 +30,7 @@ const { default: SubmitButton } = loadSource('components/Buttons/submitButton.ts
 })
 const { default: AddressButton } = loadSource('components/Input/Address/AddressPicker/AddressButton.tsx', { '@radix-ui/react-slot': { Slot } })
 const { default: ManualTransferOption } = loadSource('components/Input/ManualTransferOption.tsx', {
-    'lucide-react': { QrCode: empty }, '@/components/Icons/FilledCheck': { default: empty },
+    'lucide-react': { QrCode: empty }, '@layerswap/ui-kit/internal': { FilledCheck: empty },
 })
 let root, container, values, initialSettings, provider, providersReady, connectOptions, finishConnect, selectedAccount, addressOpened
 const connect = (_provider, options) => {
@@ -45,9 +45,12 @@ const { FormSourceWalletButton, default: SourceWalletPicker } = loadSource('comp
     '@/hooks/useWallet': { default: () => ({ provider }) },
     '@layerswap/wallet-core': { useProvidersConnectReady: () => providersReady },
     'lucide-react': { ChevronDown: empty },
-    '@/components/Modal/vaulModal': { default: Drawer },
-    '@layerswap/ui-kit/components': { WalletIcon: empty },
-    '@/components/Wallet/WalletIconView': { default: empty },
+    '@layerswap/ui-kit/internal': { WalletIcon: empty, WalletIconView: empty },
+    '@/components/Wallet/WalletComponents/SourceWalletDrawer': loadSource('components/Wallet/WalletComponents/SourceWalletDrawer.tsx', {
+        '@/hooks/useWallet': { default: () => ({ provider }) },
+        '@layerswap/ui-kit/internal': { VaulDrawer: Drawer },
+        '@/components/Wallet/WalletComponents/WalletsList': { default: ({ wallets, onSelect }) => wallets.map(wallet => h('button', { key: wallet.id, onClick: () => onSelect({ walletId: wallet.id, address: wallet.address, providerName: wallet.providerName }) }, wallet.id)) },
+    }),
     '@/components/Buttons/submitButton': { default: SubmitButton },
     '@/components/Wallet/WalletModal': { useConnectModal: () => ({ connect, cancel: () => finishConnect?.() }) },
     '@/components/Wallet/WalletComponents/WalletsList': { default: ({ wallets, onSelect }) => wallets.map(wallet => h('button', { key: wallet.id, onClick: () => onSelect({ walletId: wallet.id, address: wallet.address, providerName: wallet.providerName }) }, wallet.id)) },

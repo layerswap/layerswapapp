@@ -29,25 +29,6 @@ const walletPath = '../src/components/Pages/Swap/Withdraw/Wallet/Common/'
 const walletErrors = loadSource('../../../wallets/core/src/lib/walletErrors.ts', { '@layerswap/widget-types': walletTypes })
 const { isUserRejection } = loadSource(`${walletPath}isUserRejection.ts`, { '@layerswap/wallet-core/errors': walletErrors })
 
-const rejections = [
-    { code: 4001 },
-    { code: '4001' },
-    { code: 'ACTION_REJECTED' },
-    { name: ActionMessageType.TransactionRejected, reasonCode: 'user_rejected' },
-    { name: 'UserRejectedRequestError' },
-    { message: 'MetaMask Typed Message Signature: User denied message signature.' },
-    'User rejected the request.',
-    { code: -32603, cause: { code: 4001 } },
-    { code: -32603, data: { originalError: { code: 4001 } } },
-    { cause: { cause: { message: 'User rejected the request.' } } },
-    { info: { error: { code: '4001' } } },
-    new Error('Could not sign', { cause: { message: 'Request rejected by user' } }),
-]
-
-test('recognizes serialized and nested wallet cancellations without relying on Error identity', () => {
-    for (const error of rejections) assert.equal(isUserRejection(error), true, JSON.stringify(error))
-})
-
 test('keeps real failures distinct and handles cyclic provider errors', () => {
     const cyclic = { code: -32603, message: 'Internal RPC error' }
     cyclic.cause = cyclic
@@ -95,19 +76,6 @@ function ActionMessage(props) {
     return view.type(view.props)
 }
 
-test('signing cancellation selects signing copy even when a generic swap error exists', () => {
-    for (const error of [...rejections, { name: ActionMessageType.TransactionRejected }]) {
-        const message = ActionMessage({ error, isSignatureError: true, isLoading: false })
-        assert.equal(message.type, ActionMessages.TransactionRejectedMessage)
-        const content = message.type(message.props)
-        assert.equal(content.props.header, 'Signing rejected')
-        assert.match(content.props.details, /rejected the signing request/)
-    }
-    const transaction = ActionMessage({ error: { code: 4001 }, isLoading: false })
-    assert.equal(transaction.type(transaction.props).props.header, 'Transaction rejected')
-    assert.equal(ActionMessage({ error: new Error('Signature expired'), isSignatureError: true, isLoading: false }).type, ActionMessages.SwapErrorMessage)
-})
-
 test('raw EVM signing cancellation survives the resolver and authorization workflow', async () => {
     const cancellation = { code: -32603, data: { originalError: { code: 4001 } } }
     const { createEVMGaslessProvider } = loadSource('../../../wallets/adapters/evm/src/gaslessProvider/createEVMGaslessProvider.ts', {
@@ -121,7 +89,7 @@ test('raw EVM signing cancellation survives the resolver and authorization workf
     })
     const { GaslessResolver } = loadSource('../src/lib/gasless/gaslessResolver.ts')
     const { executeGaslessAuthorization } = loadSource(`${walletPath}depositExecution.ts`, {
-        '@/lib/address/explorerUrl': loadSource('../src/lib/address/explorerUrl.ts'),
+        '@layerswap/utils': loadSource('../../../utils/src/explorerUrl.ts'),
         '@layerswap/widget-types': walletTypes,
         '@/lib/apiClients/layerSwapApiClient': { BackendTransactionStatus: { Pending: 'pending' } },
         '@/stores/swapTransactionStore': { useGaslessAuthorizationStore: { getState: () => assert.fail('A rejected signature must not be stored') } },

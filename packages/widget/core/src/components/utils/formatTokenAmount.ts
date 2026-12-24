@@ -10,3 +10,9 @@ export function formatTokenAmount(value: number, precision?: number): string {
     else maximumFractionDigits = 6;
     return value.toLocaleString('en-US', { maximumFractionDigits: precision ?? maximumFractionDigits, useGrouping: precision === undefined, });
 }
+
+/** Token amount worth `usd`, truncated (not rounded) to `precision` decimals. */
+export function usdToTokenAmount(usd: number, priceInUsd: number, precision: number): number {
+    const factor = Math.pow(10, precision);
+    return Math.trunc((usd / priceInUsd) * factor) / factor;
+}

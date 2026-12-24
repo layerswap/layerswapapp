@@ -12,7 +12,7 @@ import ExchangeAmountField from "@/components/Input/Amount/ExchangeAmountField";
 import Address from "@/components/Input/Address";
 import { ChevronDown } from "lucide-react";
 import { Address as AddressClass } from "@/lib/address/Address";
-import { ExtendedAddress } from "@/components/Input/Address/AddressPicker/AddressWithIcon";
+import { ExtendedAddress, walletAddressProps } from "@layerswap/ui-kit/internal";
 import MinMax from "@/components/Input/Amount/MinMax";
 import { transformFormValuesToQuoteArgs, useQuoteData } from "@/hooks/useFee";
 import { useReportFormQuote } from "@/context/formQuote";
@@ -26,9 +26,9 @@ import { useCallbacks } from "@/context/callbackProvider";
 import QuoteDetails from "./FeeDetails";
 import DepositMethodComponent from "./FeeDetails/DepositMethod";
 import { AddressGroup } from "@/components/Input/Address/AddressPicker";
-import { ImageWithFallback } from "@layerswap/ui-kit/components";
+import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 import { ExchangeReceiveAmount } from "@/components/Input/Amount/ExchangeReceiveAmount";
-import AddressIcon from "@/components/Common/AddressIcon";
+import { AddressIcon } from "@layerswap/ui-kit/internal";
 
 type Props = {
     partner?: Partner;
@@ -110,18 +110,15 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
                                 }</Address>
                             </div>
                             <div className="bg-secondary-500 rounded-2xl p-3 group space-y-2" onClick={setShowQuickActions} ref={parentRef}>
-                                <div className="flex justify-between items-center">
+                                <div className="flex min-h-6 justify-between items-center">
                                     <label htmlFor="From" className="block font-normal text-secondary-text text-base ml-2 leading-5">
                                         Enter amount
                                     </label>
                                     {
                                         from && fromCurrency && minAllowedAmount && maxAmountFromApi &&
-                                        <div className={clsx({
-                                            "hidden": !showQuickActions && !isAmountPreset(values.amountMode),
-                                            "block": showQuickActions || isAmountPreset(values.amountMode),
-                                        },
-                                            "group-hover:block"
-                                        )}>
+                                        <div className={clsx("flex group-hover:visible", {
+                                            invisible: !showQuickActions && !isAmountPreset(values.amountMode),
+                                        })}>
                                             <MinMax from={from} fromCurrency={fromCurrency} limitsMinAmount={minAllowedAmount} limitsMaxAmount={maxAmountFromApi} limitsMinAmountInUsd={minAllowedAmountInUsd} limitsMaxAmountInUsd={maxAllowedAmountInUsd} onActionHover={handleActionHover} depositMethod="deposit_address" />
                                         </div>
                                     }
@@ -193,7 +190,7 @@ const AddressButton = ({ address, network, wallet, addressProviderIcon }: { addr
                     )
                 }
             </div>
-            <ExtendedAddress address={address} network={network} providerName={wallet?.providerName} showDetails={wallet ? true : false} title={wallet?.displayName?.split("-")[0]} description={wallet?.providerName} logo={wallet?.icon} />
+            <ExtendedAddress address={address} network={network} providerName={wallet?.providerName} {...walletAddressProps(wallet)} />
         </div>
         <span className="justify-self-end right-0 flex items-center pointer-events-none  text-primary-text">
             <span className="absolute right-0 pr-2 pointer-events-none text-primary-text">

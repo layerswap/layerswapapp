@@ -1,5 +1,5 @@
 import { QrCode } from 'lucide-react';
-import FilledCheck from '@/components/Icons/FilledCheck';
+import { FilledCheck } from '@layerswap/ui-kit/internal';
 
 type Props = {
     onSelect: () => void;

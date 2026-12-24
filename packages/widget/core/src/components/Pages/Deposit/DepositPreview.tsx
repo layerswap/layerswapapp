@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { QrCode } from 'lucide-react';
-import { ImageWithFallback, WalletIcon } from '@layerswap/ui-kit/components';
-import { ResolveConnectorIcon } from '@/components/Icons/ConnectorIcons';
-import { WidgetFrame } from '@/components/Widget/WidgetFrame';
+import { ImageWithFallback, WalletIcon } from '@layerswap/ui-kit/internal';
+import { ResolveConnectorIcon } from '@layerswap/ui-kit/internal';
+import { WidgetFrame } from '@layerswap/ui-kit/internal';
 import { PoweredByFooter } from '@/components/Widget/Footer';
 import { ElapsedTime } from '@/components/Common/ElapsedTime';
 import { resolveSwapPhase } from '@/components/utils/resolveSwapPhase';
@@ -21,8 +21,7 @@ import {
     PayFromTriggerContent,
     payFromTriggerClassName,
 } from '../Swap/Form/DepositAddressForm/PayFromTriggerView';
-import { DepositHeaderView } from './DepositHeaderView';
-import { DepositLayoutView } from './DepositLayoutView';
+import { PanelHeaderView, PanelLayoutView } from '@layerswap/ui-kit/internal';
 import { DestinationTokenPickerView } from './DestinationTokenPickerView';
 import { MethodCard, MethodPickerView } from './Options/MethodPickerView';
 import type { DepositSnapshot } from './DepositSnapshot';
@@ -208,10 +207,10 @@ export function DepositPreview({
 
     const card = (
         <WidgetFrame fitHeight id={`deposit-preview-widget-${id}`}>
-            <DepositLayoutView
+            <PanelLayoutView
                 header={
-                    <DepositHeaderView
-                        title={snapshot.title}
+                    <PanelHeaderView
+                        title={snapshot.title ?? 'Deposit'}
                         canGoBack={snapshot.step !== 'methods'}
                         showClose={mode === 'modal' && !closeLocked}
                     />
@@ -241,7 +240,7 @@ export function DepositPreview({
                 ) : (
                     content
                 )}
-            </DepositLayoutView>
+            </PanelLayoutView>
         </WidgetFrame>
     );
 

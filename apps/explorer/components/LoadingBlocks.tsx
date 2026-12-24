@@ -124,9 +124,16 @@ function SwapCardSkeleton({ destination = false }: { destination?: boolean }) {
 function SwapCardsSkeleton() {
     return (
         <div className="w-full pb-2 pt-3 sm:px-6 lg:px-8 lg:pb-10">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-                <div className="h-7 w-28 rounded-lg bg-secondary-300" />
-                <div className="h-4 w-52 rounded-md bg-secondary-300" />
+            <div className="mb-[18px] flex flex-col gap-1 md:mb-[26px] lg:flex-row lg:items-center lg:gap-2">
+                <div className="h-8 w-28 rounded-lg bg-secondary-300 md:h-7" />
+                <div className="flex flex-col">
+                    <div className="flex h-6 items-center sm:h-7">
+                        <div className="h-4 w-52 rounded-md bg-secondary-300" />
+                    </div>
+                    <div className="flex h-6 items-center sm:hidden">
+                        <div className="h-4 w-36 rounded-md bg-secondary-300" />
+                    </div>
+                </div>
             </div>
             <div className="flex flex-col items-start gap-2 lg:flex-row">
                 <SwapCardSkeleton />

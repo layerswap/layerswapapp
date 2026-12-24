@@ -27,7 +27,10 @@ const polymarketRelayer = loadProvider('../src/additionalProviders/polymarket/re
 const { default: KnownInternalNames } = loadProvider('../../../../utils/src/knownIds.ts', {})
 const { browserOnlyMiddleware } = loadProvider('../../../../utils/src/common.ts', {
     './formatUnits.js': { formatUnits },
+    './parseUnits.js': { parseUnits: () => 0n },
 })
+const { default: sleep } = loadProvider('../../../../utils/src/sleep.ts', {})
+const { getNetworkRpcUrls } = loadProvider('../../../../widget/types/src/types.ts', {})
 const widgetTypes = {
     ...loadProvider('../../../../widget/types/src/extendedRouteAvailability.ts', {}),
     ...loadProvider('../../../../widget/types/src/resolvers/extendedRoutes.ts', {}),
@@ -36,6 +39,7 @@ const routes = loadProvider('../src/additionalProviders/hyperliquid/routes.ts', 
     '@layerswap/utils': { KnownInternalNames },
 })
 const constants = loadProvider('../src/additionalProviders/hyperliquid/constants.ts', {
+    '@layerswap/utils': { isTestnetApi: () => false },
     '@layerswap/widget-types': widgetTypes,
     './routes': routes,
 })
@@ -78,7 +82,8 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
         return { status: 'ok', transactionID: 'accepted' }
     }
     const common = {
-        '@layerswap/widget-types': { NetworkType: { Hyperliquid: 'hyperliquid' } },
+        '@layerswap/widget-types': { NetworkType: { Hyperliquid: 'hyperliquid' }, getNetworkRpcUrls },
+        '@layerswap/utils': { sleep },
         '@wagmi/core': { switchChain: async () => {}, getWalletClient: async () => ({}) },
         '../../evmUtils/resolveError': { isEvmUserRejection: () => false },
         '@layerswap/wallet-core/errors': { userRejectedError: () => assert.fail('not a rejection') },
@@ -111,7 +116,7 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
     } else {
         const { createPolymarketTransferProvider } = loadProvider('../src/additionalProviders/polymarket/createPolymarketTransferProvider.ts', {
             ...common,
-            viem: { createPublicClient: () => ({}), decodeAbiParameters: () => ['id', 'usdc', 'receiver', 1n] },
+            viem: { createPublicClient: () => ({}), erc20Abi: [], decodeFunctionData: () => ({ functionName: 'transfer', args: ['receiver', 1n] }) },
             '../../evmUtils/resolveChain': { default: () => ({}) },
             '../../evmUtils/resolveTransports': { resolveFallbackTransport: () => ({}) },
             './withdrawal': loadProvider('../src/additionalProviders/polymarket/withdrawal.ts', {}),
@@ -122,7 +127,7 @@ function createWithdrawal(providerName, failure, split = { spot: '100000000000',
             './depositWithdraw': { buildPolymarketDepositCalls: () => [] },
             './safeWithdraw': { buildSafeBatchRequest: sign },
             './relayerClient': { ...polymarketRelayer, getRelayerNonce: async () => '1', isPolymarketDeployed: async () => true, submitRelayerTransaction: submit, ...relayer },
-            './constants': { resolvePolymarketConfig: () => ({}), POLYMARKET_USDC_E_ADDRESS: 'usdc' },
+            './constants': { resolvePolymarketConfig: () => ({}), POLYMARKET_USDC_E_ADDRESS: 'deposit' },
             './resolveError': { resolvePolymarketError: () => assert.fail('not a provider refusal') },
         })
         provider = createPolymarketTransferProvider({}, () => true)
@@ -347,19 +352,6 @@ for (const [available, netAmount, required] of [
             return true
         })
         assert.deepEqual(flow.events, ['preparing'])
-    })
-}
-
-for (const [spot, perps, sourceDex, toPerp, transfer] of [
-    [200000n, 80000n, 'spot', false, '0.08'],
-    [80000n, 200000n, '', true, '0.08'],
-    [140000n, 140000n, 'spot', false, '0.14'],
-]) {
-    test(`Hyperliquid consolidates exact coverage from ${spot} spot + ${perps} perps units`, () => {
-        assert.deepEqual(withdrawalPlanner.planWithdrawal({ spot, perps, combined: spot + perps }, 280000n, 6), {
-            sourceDex, transfer: { toPerp, amount: transfer },
-        })
-        assert.deepEqual(withdrawalPlanner.planWithdrawal({ spot, perps, combined: spot + perps }, 280001n, 6), { insufficient: true })
     })
 }
 

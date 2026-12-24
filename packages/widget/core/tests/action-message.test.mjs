@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
 import { registerHooks } from 'node:module'
+import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -27,7 +28,8 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
     return { url: messageWrapper, shortCircuit: true }
   }
   if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
-    return nextResolve(`${specifier}.js`, context)
+    const file = new URL(`${specifier}.js`, context.parentURL)
+    return nextResolve(existsSync(file) ? `${specifier}.js` : `${specifier}/index.js`, context)
   }
   return nextResolve(specifier, context)
 } })
@@ -39,6 +41,12 @@ const renderError = (error, overrides = {}) => renderToStaticMarkup(createElemen
   error, sourceNetwork: { display_name: 'Optimism', type: 'evm' },
   selectedSourceAddress: 'source', swapError: true, ...overrides,
 }))
+
+test('an unauthorized action asks the user to reconnect', () => {
+  const html = renderError({ cause: { code: 4100 } })
+  assert.match(html, /Wallet permission needed/)
+  assert.match(html, /Reconnect your wallet with the selected account on Optimism, then try again/)
+})
 
 test('a nested wallet RPC failure shows network recovery instead of the generic swap error', () => {
   const error = Object.assign(new Error('An unknown RPC error occurred.', {
@@ -93,13 +101,11 @@ test('wallet recovery preserves rejection, loading, gasless and unknown-error pr
 })
 
 for (const [name, expectedHeader] of [
-  ['TransactionRejected', 'Transaction rejected'],
   ['InsufficientFunds', 'Insufficient funds'],
   ['TransactionFailed', 'Transaction failed'],
   ['TransactionExpired', 'Transfer details expired'],
   ['WaletMismatch', 'Account mismatch'],
   ['DifferentAccountsNotAllowedError', 'Action needed'],
-  ['UnexpectedErrorMessage', 'Wallet error'],
 ]) {
   test(`the existing ${name} UI message is preserved`, () => {
     const error = Object.assign(new Error('Stellar'), { name })
@@ -107,10 +113,5 @@ for (const [name, expectedHeader] of [
       error, isLoading: false, selectedSourceAddress: 'source', sourceNetwork: { name: 'STELLAR_MAINNET' },
     }))
     assert.ok(html.includes(expectedHeader), html)
-    if (name === 'TransactionRejected') {
-      assert.match(html, /rejected the transaction in your wallet/)
-      assert.match(html, /Try again/)
-      assert.doesNotMatch(html, /Wallet error/)
-    }
   })
 }

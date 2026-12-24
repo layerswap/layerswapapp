@@ -1,5 +1,7 @@
 import { isValidAddress } from './validator';
 import { addressFormat } from './formatter';
+import { shortenString } from '@/shortenString';
+import type { AddressNetwork } from '@/types';
 
 export type AddressDisplayFormat = 'short' | 'ending' | 'full' | 'emphasized';
 
@@ -16,13 +18,13 @@ export interface AddressFormatOptions {
  * ```typescript
  * const addr = new Address('0x1234...', network);
  * addr.toShortString(); // "0x123...5678"
- * Address.isValid('0x1234...', { name: 'ETHEREUM_MAINNET' }); // true
+ * Address.isValid('0x1234...', { name: 'ETHEREUM_MAINNET', type: 'evm' }); // true
  * ```
  */
 export class Address {
   private readonly _raw: string;
   private readonly _normalized: string;
-  private readonly _network: { name: string } | null | undefined;
+  private readonly _network: AddressNetwork | null | undefined;
   private readonly _providerName: string | undefined;
 
   /**
@@ -31,7 +33,7 @@ export class Address {
    * @param network - Network context for network-specific formatting
    * @param providerName - Optional provider name for additional context
    */
-  constructor(address: string, network: { name: string }, providerName?: string);
+  constructor(address: string, network: AddressNetwork, providerName?: string);
 
   /**
    * Creates a new Address instance with provider name only
@@ -48,9 +50,9 @@ export class Address {
    * @param network - Optional network context (can be null or undefined)
    * @param providerName - Provider name for provider-specific formatting
    */
-  constructor(address: string, network: { name: string } | null | undefined, providerName: string);
+  constructor(address: string, network: AddressNetwork | null | undefined, providerName: string);
 
-  constructor(address: string, network: { name: string } | null | undefined, providerName?: string) {
+  constructor(address: string, network: AddressNetwork | null | undefined, providerName?: string) {
     if (!network && !providerName) {
       throw new Error('Address requires either network or providerName');
     }
@@ -87,32 +89,26 @@ export class Address {
   /**
    * Get the associated network
    */
-  get network(): { name: string } | null | undefined {
+  get network(): AddressNetwork | null | undefined {
     return this._network;
   }
 
   /**
    * Check if this address is valid for its network
    */
-  static isValid(address: string, network: { name: string } | null = null, providerName?: string): boolean {
+  static isValid(address: string, network: AddressNetwork | null = null, providerName?: string): boolean {
     return isValidAddress({ address, network, providerName });
   }
 
   /**
    * Return the first network in the list that `address` is valid for, or undefined.
-   * Dedupes probes by NetworkType so we only validate once per chain family.
    */
-  static resolveNetwork<T extends { name: string; type: string }>(
+  static resolveNetwork<T extends AddressNetwork>(
     address: string,
     networks: T[]
   ): T | undefined {
     if (!address) return undefined;
-    const seen = new Set<string>();
-    return networks.find(n => {
-      if (seen.has(n.type)) return false;
-      seen.add(n.type);
-      return Address.isValid(address, n);
-    });
+    return networks.find(network => Address.isValid(address, network));
   }
 
   /**
@@ -120,14 +116,7 @@ export class Address {
    * @returns Shortened address (e.g., "0x123...5678")
    */
   toShortString(): string {
-    const addr = this._normalized;
-
-    if (!addr || addr.length < 13) {
-      return this.full;
-    }
-
-    const shortened = `${addr.substring(0, 5)}...${addr.substring(addr.length - 4)}`;
-    return shortened;
+    return shortenString(this._normalized);
   }
 
   /**
@@ -197,7 +186,7 @@ export class Address {
   static equals(
     addr1: string,
     addr2: string,
-    network?: { name: string } | null,
+    network?: AddressNetwork | null,
     providerName?: string
   ): boolean {
     if (!addr1 || !addr2) return false;

@@ -1,8 +1,9 @@
+import { bridgeApiUrl, getBridgeApiKey } from "../../lib/apiConfig";
 import { InferGetServerSidePropsType } from 'next';
 import React, { useMemo } from 'react';
 import { getThemeData } from '../../helpers/settingsHelper';
 import { SwapWithdrawal, inflateSettings, encodeSettingsForSSR } from '@layerswap/widget';
-import { AppSettings, LayerswapApiClient, formatTokenAmount } from '@layerswap/widget/internal';
+import { LayerswapApiClient, formatTokenAmount } from '@layerswap/widget/internal';
 import Layout from '../../components/layout';
 import { useRouter } from 'next/router';
 import { resolvePersistantQueryParams } from '../../helpers/querryHelper';
@@ -10,6 +11,7 @@ import WidgetWrapper from '../../components/WidgetWrapper';
 import MaintananceContent from '../../components/maintanance/maintanance';
 import { resolveExtendedRouteFlags } from '../../flags';
 import { resolveSwapPageRedirect } from '../../lib/swapPageRedirect';
+import { setSettingsResponseHeaders } from '../../helpers/settingsResponse';
 
 const SwapDetails = ({ settings, themeData, apiKey, swapData }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
   const router = useRouter()
@@ -53,9 +55,9 @@ export const getServerSideProps = async (ctx) => {
     }
   }
   const app = ctx.query?.appName || ctx.query?.addressSource
-  const apiKey = JSON.parse(process.env.API_KEYS || "{ }")?.[app] || process.env.NEXT_PUBLIC_API_KEY
+  const apiKey = getBridgeApiKey(app)
   LayerswapApiClient.apiKey = apiKey
-  LayerswapApiClient.apiBaseEndpoint = process.env.NEXT_PUBLIC_LS_API || AppSettings.LayerswapApiUri
+  LayerswapApiClient.apiBaseEndpoint = bridgeApiUrl
   const apiClient = new LayerswapApiClient()
 
   const [networkData, swapData] = await Promise.all([
@@ -83,10 +85,12 @@ export const getServerSideProps = async (ctx) => {
   } : null
 
   const themeData = await getThemeData(ctx.query)
+  const compressedSettings = encodeSettingsForSSR(settings)
+  setSettingsResponseHeaders(ctx.res, !!compressedSettings, false)
 
   return {
     props: {
-      settings: encodeSettingsForSSR(settings),
+      settings: compressedSettings,
       themeData,
       apiKey,
       swapData: swapData || null,

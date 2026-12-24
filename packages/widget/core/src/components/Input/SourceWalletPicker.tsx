@@ -3,13 +3,12 @@ import { FC, useCallback, useState } from "react";
 import useWallet from "@/hooks/useWallet";
 import { useProvidersConnectReady } from "@layerswap/wallet-core";
 import { ChevronDown } from "lucide-react";
-import VaulDrawer from "@/components/Modal/vaulModal";
 import { SelectAccountProps } from "@layerswap/wallet-core/types";
-import { WalletIcon } from "@layerswap/ui-kit/components";
-import WalletIconView from "@/components/Wallet/WalletIconView";
+import { WalletIcon } from "@layerswap/ui-kit/internal";
+import { WalletIconView } from "@layerswap/ui-kit/internal";
 import SubmitButton from "@/components/Buttons/submitButton";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
-import WalletsList from "@/components/Wallet/WalletComponents/WalletsList";
+import { SourceWalletDrawer } from "@/components/Wallet/WalletComponents/SourceWalletDrawer";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { useSelectedAccount, useSelectSwapAccount } from "@/context/swapAccounts";
 import { useNamedAddress } from "@/stores/addressBookStore";
@@ -41,7 +40,6 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
     const sourceLabel = useNamedAddress(selectedSourceAccount?.address, values.from)
 
     const { selectedConnector, selectedMultiChainConnector } = useConnectModal()
-    const availableWallets = provider?.connectedWallets?.filter(w => !w.isNotAvailable) || []
 
     const handleWalletChange = () => {
         setOpenModal(true)
@@ -100,35 +98,24 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
                     </button>
             }
         </span>
-        <VaulDrawer
+        <SourceWalletDrawer
+            network={values.from}
+            token={source_token}
             show={openModal}
             setShow={setOpenModal}
-            header='Select swap method'
-            modalId="connectedWallets"
+            header="Select swap method"
+            onSelect={handleSelectWallet}
+            selectedDepositMethod={values.depositMethod}
+            snapClassName="pb-4 flex flex-col gap-3"
+            listClassName="w-full"
         >
-            <VaulDrawer.Snap
-                id="item-1"
-                className="pb-4 flex flex-col gap-3"
-            >
-                <div className="w-full">
-                    <WalletsList
-                        provider={provider}
-                        wallets={availableWallets}
-                        onSelect={handleSelectWallet}
-                        token={source_token}
-                        network={values.from}
-                        selectedDepositMethod={values.depositMethod}
-                        selectable
-                    />
-                </div>
-                {canTransferManually && !selectedConnector && !selectedMultiChainConnector ? (
-                    <ManualTransferOption
-                        onSelect={() => handleSelectWallet()}
-                        selected={values.depositMethod === 'deposit_address'}
-                    />
-                ) : null}
-            </VaulDrawer.Snap >
-        </VaulDrawer>
+            {canTransferManually && !selectedConnector && !selectedMultiChainConnector ? (
+                <ManualTransferOption
+                    onSelect={() => handleSelectWallet()}
+                    selected={values.depositMethod === 'deposit_address'}
+                />
+            ) : null}
+        </SourceWalletDrawer>
     </>
 }
 
@@ -186,20 +173,18 @@ export const FormSourceWalletButton: FC<{ isDisabled?: boolean }> = ({ isDisable
         >
             {actionLabel}
         </SubmitButton>
-        <VaulDrawer show={openModal} setShow={setOpenModal} header={actionLabel} modalId="connectedWallets">
-            <VaulDrawer.Snap id="item-1" className="space-y-3 pb-3">
-                <WalletsList
-                    provider={provider}
-                    wallets={availableWallets}
-                    onSelect={handleSelectWallet}
-                    token={values.fromAsset}
-                    network={walletNetwork}
-                    selectedDepositMethod={values.depositMethod}
-                    selectable
-                />
-                {canTransferManually ? <ManualTransferOption onSelect={handleManualTransfer} /> : null}
-            </VaulDrawer.Snap>
-        </VaulDrawer>
+        <SourceWalletDrawer
+            network={walletNetwork}
+            token={values.fromAsset}
+            show={openModal}
+            setShow={setOpenModal}
+            header={actionLabel}
+            onSelect={handleSelectWallet}
+            selectedDepositMethod={values.depositMethod}
+            snapClassName="space-y-3 pb-3"
+        >
+            {canTransferManually ? <ManualTransferOption onSelect={handleManualTransfer} /> : null}
+        </SourceWalletDrawer>
     </>;
 };
 

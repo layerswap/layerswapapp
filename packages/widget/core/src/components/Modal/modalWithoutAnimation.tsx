@@ -2,7 +2,7 @@ import { createContext, DetailedHTMLProps, forwardRef, HTMLAttributes, ReactNode
 import type { JSX } from 'react';
 import { createPortal } from "react-dom";
 import useWindowDimensions from "@/hooks/useWindowDimensions";
-import IconButton from "@/components/Buttons/iconButton";
+import { IconButton } from "@layerswap/ui-kit/internal";
 import { X } from 'lucide-react';
 import clsx from "clsx";
 import AppSettings from "@/lib/AppSettings";

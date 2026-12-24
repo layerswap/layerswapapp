@@ -1,7 +1,4 @@
-import {
-    WalletsHeaderView,
-    type WalletsIconsProps,
-} from '@/components/Wallet/WalletComponents/WalletsHeaderView';
+import { WalletsHeaderView } from '@/components/Wallet/WalletComponents/WalletsHeaderView';
 import { Page2Contained } from './Page2Contained';
 import {
     DrawerSurfaceView,
@@ -11,8 +8,8 @@ import {
     DrawerBodyView,
     DrawerBackdropView,
     DrawerHandleView,
-} from '@/components/Modal/DrawerPresentation';
-import { WidgetFrame, WidgetHeaderView } from '@/components/Widget/WidgetFrame';
+} from '@layerswap/ui-kit/internal';
+import { WidgetFrame, WidgetHeaderView, type WalletsIconsProps } from '@layerswap/ui-kit/internal';
 import {
     WidgetBackButton,
     WidgetMenuButton,

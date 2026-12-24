@@ -34,6 +34,7 @@ export type {
   WidgetOperationOutcome,
   WalletDefaults,
   WalletProviderId,
+  DefaultWalletProviderId,
   DepositConfig,
   DepositMethodId,
   SupportedDestination,

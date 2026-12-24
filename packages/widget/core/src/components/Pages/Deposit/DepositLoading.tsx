@@ -1,6 +1,6 @@
 import { FC } from "react";
 import clsx from "clsx";
-import ColorSchema from "@/components/ColorSchema";
+import { ThemeStyle } from "@layerswap/ui-kit/internal";
 import { PoweredByFooter } from "@/components/Widget/Footer";
 import AppSettings from "@/lib/AppSettings";
 
@@ -28,7 +28,7 @@ const MethodCardSkeleton: FC = () => (
 export const DepositLoading: FC = () => {
     return (
         <>
-            <ColorSchema themeData={AppSettings.ThemeData} />
+            <ThemeStyle theme={AppSettings.ThemeData} />
             <main className="styled-scroll h-full">
                 <div className="flex flex-col items-center overflow-hidden relative font-robo h-full">
                     <div className="w-full h-full sm:max-w-[472px] z-auto">

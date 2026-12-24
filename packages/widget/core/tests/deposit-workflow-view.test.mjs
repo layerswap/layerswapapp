@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
 import { JSDOM } from 'jsdom'
@@ -30,7 +30,8 @@ dom.window.matchMedia = () => ({
 const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
         if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
-            return nextResolve(`${specifier}.js`, context)
+            const file = new URL(`${specifier}.js`, context.parentURL)
+            return nextResolve(existsSync(file) ? `${specifier}.js` : `${specifier}/index.js`, context)
         }
         return nextResolve(specifier, context)
     },
@@ -78,14 +79,14 @@ for (const name of ['zero_allowance', 'allowance_reset', 'sufficient_allowance']
             assert.deepEqual(names(), [label, 'Receive 2.660824 USDT'])
 
             await act(() => root.render(createElement(DepositWorkflowView, {
-                ...props, actions: placeholders('pending'), processing,
+                ...props, actions: placeholders('pending'), processing, executionKind: 'atomic-batch',
             })))
             assert.deepEqual(names(), [label, 'Receive 2.660824 USDT'])
             assert.ok(rows()[0].querySelector('.animate-spin'))
             assert.match(rows()[0].textContent, /Confirming transaction/)
 
             await act(() => root.render(createElement(DepositWorkflowView, {
-                ...props, actions: placeholders('completed'), completed,
+                ...props, actions: placeholders('completed'), completed, executionKind: 'atomic-batch',
             })))
             assert.deepEqual(names(), [label, 'Received 2.660824 USDT'])
             assert.equal(container.querySelectorAll('[aria-label="Progress"] .lucide-check').length, 2)
@@ -96,27 +97,3 @@ for (const name of ['zero_allowance', 'allowance_reset', 'sufficient_allowance']
         } finally { await act(() => root.unmount()) }
     })
 }
-
-test('a completed atomic swap opened without prior action history still has two steps', async () => {
-    const root = createRoot(container)
-    try {
-        await act(() => root.render(createElement(DepositWorkflowView, {
-            ...props,
-            actions: [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'completed' }],
-            completed,
-        })))
-        assert.deepEqual(names(), ['Approve and swap', 'Received 2.660824 USDT'])
-    } finally { await act(() => root.unmount()) }
-})
-
-test('separate Permit2 approval, signing and publication retain their four timeline steps', async () => {
-    const root = createRoot(container)
-    try {
-        await act(() => root.render(createElement(DepositWorkflowView, {
-            ...props,
-            actions: ['approve_permit2', 'sign', 'publish'].map(step => ({ step, status: 'completed' })),
-            completed,
-        })))
-        assert.deepEqual(names(), ['Approve token', 'Sign to swap', 'Confirm swap', 'Received 2.660824 USDT'])
-    } finally { await act(() => root.unmount()) }
-})

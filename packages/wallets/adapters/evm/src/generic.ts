@@ -1,21 +1,20 @@
-import { NetworkType } from '@layerswap/widget-types';
 import type { WalletConnectionStore, WalletConnectionProviderProps } from "@layerswap/wallet-core/types"
 import type { WalletProvider, WalletInitContext } from "@layerswap/wallet-core/types"
-import { LazyBalanceProvider, LazyGasProvider } from "@layerswap/widget-types";
+import { LazyBalanceProvider, LazyGasProvider, NetworkType } from "@layerswap/widget-types";
 import { createEvmConnection } from "./service/createEvmConnection"
 import { initEvmProvider } from "./EVMProvider/init"
 import { createEvmTransfer } from "./transferProvider/createEvmTransfer"
 import { EVMContractAddressProvider } from "./evmContractAddressProvider"
 import type { EVMProviderConfig, WalletConnectConfig } from "./types"
 import { getEvmConfig } from "./service/getEvmConfig"
-import type { Network, NetworkWithTokens } from "@layerswap/widget-types";
+import type { LayerswapNetwork } from "@layerswap/widget-types";
 import type { GaslessProvider } from "@layerswap/widget-types";
 import { createEVMGaslessProvider } from "./gaslessProvider/createEVMGaslessProvider"
-import { id } from "./constants"
+import { id, isEvmTokenNetwork } from "./constants"
 
 export type { EVMProviderConfig, WalletConnectConfig }
 
-export function createEVMProvider<TNetwork = NetworkWithTokens>(
+export function createEVMProvider<TNetwork extends LayerswapNetwork = LayerswapNetwork>(
     config: EVMProviderConfig<TNetwork> = {},
 ): WalletProvider<TNetwork> & { id: typeof id } {
     const {
@@ -30,7 +29,6 @@ export function createEVMProvider<TNetwork = NetworkWithTokens>(
         rpcHealthCheckProviders,
         wagmiConfig,
         additionalSupportedNetworks,
-        ethereumChainIds,
     } = config
 
     const moduleMultiStepHandlers = walletProviderModules
@@ -45,7 +43,6 @@ export function createEVMProvider<TNetwork = NetworkWithTokens>(
     ): WalletConnectionStore<TNetwork> => {
         initEvmProvider({
             networks: props.networks,
-            networkAdapter: props.networkAdapter,
             walletConnectConfigs,
             externalWagmiConfig: wagmiConfig ?? null,
         })
@@ -56,7 +53,7 @@ export function createEVMProvider<TNetwork = NetworkWithTokens>(
             walletConnectProjectId: walletConnectConfigs?.projectId,
             extraMultiStepHandlers: moduleMultiStepHandlers,
             additionalSupportedNetworks,
-            ethereumChainIds,
+
         })
     }
 
@@ -70,7 +67,7 @@ export function createEVMProvider<TNetwork = NetworkWithTokens>(
 
     const defaultBalanceProviders = [
         new LazyBalanceProvider(
-            network => network.type === NetworkType.EVM && !!network.token,
+            isEvmTokenNetwork,
             () => import("./balanceProviders/evmBalanceProvider")
                 .then(module => new module.EVMBalanceProvider()),
         ),
@@ -82,7 +79,7 @@ export function createEVMProvider<TNetwork = NetworkWithTokens>(
 
     const defaultGasProviders = [
         new LazyGasProvider(
-            network => network.type === NetworkType.EVM && !!network.token,
+            isEvmTokenNetwork,
             () => import("./gasProviders/evmGasProvider")
                 .then(module => new module.EVMGasProvider()),
         ),
@@ -104,12 +101,10 @@ export function createEVMProvider<TNetwork = NetworkWithTokens>(
 
     const defaultGaslessProviders = [
         (): GaslessProvider => {
-            const supportsNetwork = (network: Network) =>
-                network.type === NetworkType.EVM && !!network.token
             return {
-                supportsNetwork,
+                supportsNetwork: isEvmTokenNetwork,
                 signGaslessDeposit(params) {
-                    return createEVMGaslessProvider(getEvmConfig(), supportsNetwork)
+                    return createEVMGaslessProvider(getEvmConfig(), isEvmTokenNetwork)
                         .signGaslessDeposit(params)
                 },
             }
@@ -129,6 +124,8 @@ export function createEVMProvider<TNetwork = NetworkWithTokens>(
         id,
         init,
         createConnection,
+        // Wagmi needs at least one chain; a host config brings its own.
+        requiresNetworkTypes: wagmiConfig ? undefined : [NetworkType.EVM],
         gasProvider: finalGasProviders,
         balanceProvider: finalBalanceProviders,
         transferProvider: finalTransferProviders,

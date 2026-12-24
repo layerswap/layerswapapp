@@ -10,7 +10,7 @@ import { useInitialSettings } from "@/context/settings";
 import useWallet from "@/hooks/useWallet";
 import { useAsyncModal } from "@/context/asyncModal";
 import { InitialSettings } from "@/Models/InitialSettings";
-import VaulDrawer from "@/components/Modal/vaulModal";
+import { VaulDrawer } from "@layerswap/ui-kit/internal";
 import { useBalance } from "@/lib/balances/useBalance";
 import { useSelectedAccount } from "@/context/swapAccounts";
 // SwapDetails is the post-submit modal content. It transitively imports every
