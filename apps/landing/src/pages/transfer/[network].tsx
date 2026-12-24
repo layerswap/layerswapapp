@@ -1,3 +1,4 @@
+import type { WidgetConfig } from '@layerswap/widget-js'
 import type { GetStaticPaths, GetStaticProps, InferGetStaticPropsType } from 'next'
 import { useMemo, useState } from 'react'
 import TransferLayout from '@/components/pageComponents/TransferPage/TransferLayout'
@@ -7,7 +8,7 @@ import { chooseRoute, openPicker } from '@/components/pageComponents/TransferPag
 import { transferInitialValues, type NetworkPage } from '@/lib/networkSeo/catalogue'
 import { networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
 import { fetchNetworkCatalogue, fetchNetworkRoutes, refreshSeconds } from '@/lib/networkSeo/server'
-import { routeInitialValues, routeKey, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
+import { routeInitialValues, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
 
 type Props = { network: NetworkPage; content: NetworkPageContent; routes: NetworkRoutes }
 
@@ -26,20 +27,24 @@ export default function NetworkBridgePage(props: InferGetStaticPropsType<typeof 
 }
 
 function NetworkBridgeContent({ network, content, routes }: Props) {
-    const [selectedRoute, setSelectedRoute] = useState<{ key: string } | null>(null)
+    const [selectedValues, setSelectedValues] = useState<WidgetConfig['initialValues'] | null>(null)
     const initialValues = useMemo(() => {
-        const route = routes.groups.flatMap(group => group.routes).find(route => routeKey(route) === selectedRoute?.key)
-        if (route) return routeInitialValues(route)
+        if (selectedValues) return selectedValues
         const values = transferInitialValues(network)
         const token = (direction: 'to' | 'from') => routes.groups.find(group => group.direction === direction)?.routes[0]?.[direction].symbol
         return values && ('to' in values ? { ...values, toAsset: token('to') } : { ...values, fromAsset: token('from') })
-    }, [network, routes, selectedRoute])
+    }, [network, routes, selectedValues])
     async function selectRoute(route: BridgeRoute, direction: 'to' | 'from') {
-        if (!await chooseRoute(network.name, direction, route)) setSelectedRoute({ key: routeKey(route) })
+        if (!await chooseRoute(network.name, direction, route)) setSelectedValues(routeInitialValues(route))
+    }
+    async function selectToken({ symbol, canReceive }: NetworkPage['tokens'][number]) {
+        const direction = canReceive ? 'to' : 'from'
+        if (!await chooseRoute(network.name, direction, { [direction]: { name: network.name, symbol } })) setSelectedValues(canReceive ? { to: network.id, toAsset: symbol } : { from: network.id, fromAsset: symbol })
     }
     return (
         <TransferLayout canonicalUrl={`https://layerswap.io/transfer/${network.slug}`} metadata={content}>
             <NetworkTransfer network={network} content={content} routes={routes} onSelectRoute={selectRoute} onMoreRoutes={direction => openPicker(network.name, direction)}
+                onSelectToken={selectToken}
                 widget={initialValues ? <div className="lg:min-h-[677px]">
                     <div id="transfer-widget" role="group" tabIndex={-1} aria-label={`${content.name} bridge widget`} className="min-h-[460px] w-full scroll-mt-24 rounded-[20px] outline-none">
                         <WidgetWrapper initialValues={initialValues} />

@@ -1,14 +1,19 @@
 import { useState } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { ArrowUp, ChevronRight } from 'lucide-react'
-import { routeKey, type BridgeRoute, type NetworkRoutes as Routes } from '@/lib/networkSeo/routes'
+import type { NetworkPage } from '@/lib/networkSeo/catalogue'
+import { listWithMore, routeKey, type BridgeRoute, type NetworkRoutes as Routes } from '@/lib/networkSeo/routes'
 import NetworkIcon, { LogoStack } from './NetworkIcon'
 import useLogoColor from './useLogoColor'
 
-function RouteCard({ route, peer, onSelect }: { route: BridgeRoute; peer: BridgeRoute['from']; onSelect: () => void }) {
+function RouteCard({ route, peer, onlyToken, onSelect }: { route: BridgeRoute; peer: BridgeRoute['from']; onlyToken: string | null; onSelect: () => void }) {
     const { from, to } = route
     const color = useLogoColor(peer.logo)
     const more = route.tokenCount - route.tokens.length
+    const tokenList = listWithMore(route.tokens.map(token => token.symbol), more, 'token')
+    const summary = peer === to
+        ? `Send ${onlyToken ?? 'crypto'} from ${from.name} and get ${tokenList} on ${to.name}.`
+        : `Send ${tokenList} from ${from.name} ${onlyToken ? `and get ${onlyToken} on` : 'to'} ${to.name}.`
     const title = (endpoint: BridgeRoute['from']) => endpoint === peer
         ? <span className="text-primary-text transition-colors duration-200" style={color ? { color } : undefined}>{endpoint.name}</span>
         : endpoint.name
@@ -19,8 +24,8 @@ function RouteCard({ route, peer, onSelect }: { route: BridgeRoute; peer: Bridge
                 <span className="flex -space-x-1">
                     {route.tokens.map(token => <NetworkIcon key={token.symbol} name={token.symbol} logo={token.logo} size={24} className="rounded-full bg-secondary-400 ring-secondary-500 ring-2" />)}
                 </span>
-                <span className="sr-only">Tokens: {route.tokens.map(token => token.symbol).join(', ')}</span>
-                {more > 0 ? <span>+{more}<span className="sr-only"> more</span></span> : null}
+                <span className="sr-only">{summary}</span>
+                {more > 0 ? <span aria-hidden="true">+{more} {more === 1 ? 'token' : 'tokens'}</span> : null}
             </div>
         </div>
         <h4 className="text-secondary-text text-balance text-xl font-semibold">
@@ -44,8 +49,8 @@ function MoreNetworks({ networks, count, className, onClick }: {
     </a>
 }
 
-export default function NetworkRoutes({ name, routes, onSelect, onMore }: {
-    name: string; routes: Routes; onSelect: (route: BridgeRoute, direction: 'to' | 'from') => void; onMore: (direction: 'to' | 'from') => void
+export default function NetworkRoutes({ name, tokens, routes, onSelect, onMore }: {
+    name: string; tokens: NetworkPage['tokens']; routes: Routes; onSelect: (route: BridgeRoute, direction: 'to' | 'from') => void; onMore: (direction: 'to' | 'from') => void
 }) {
     const [direction, setDirection] = useState(routes.groups[0]?.direction)
     if (!routes.groups.length) return null
@@ -70,12 +75,13 @@ export default function NetworkRoutes({ name, routes, onSelect, onMore }: {
                 </div>
                 {routes.groups.map(group => {
                     const peer = (route: BridgeRoute) => group.direction === 'to' ? route.from : route.to
+                    const local = tokens.filter(token => group.direction === 'to' ? token.canReceive : token.canSend)
                     const phoneMore = group.total - Math.min(group.routes.length, 3)
                     const desktopMore = group.total - group.routes.length
                     return <Tabs.Content key={group.direction} value={group.direction} forceMount tabIndex={-1}
                         className="outline-none data-[state=inactive]:hidden">
                         {group.routes.length ? <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                            {group.routes.map(route => <RouteCard key={routeKey(route)} route={route} peer={peer(route)}
+                            {group.routes.map(route => <RouteCard key={routeKey(route)} route={route} peer={peer(route)} onlyToken={local.length === 1 ? local[0].symbol : null}
                                 onSelect={() => onSelect(route, group.direction)} />)}
                         </ul> : null}
                         {group.total ? null : <p className="text-secondary-text">No routes were available at the last check. Use the bridge to check current routes.</p>}

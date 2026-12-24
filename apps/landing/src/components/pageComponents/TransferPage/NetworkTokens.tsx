@@ -8,7 +8,9 @@ import { LogoStack } from './NetworkIcon'
 const firstShown = 8
 const moreShown = 32
 
-export default function NetworkTokens({ name, logo, tokens }: { name: string; logo: string | null; tokens: NetworkPage['tokens'] }) {
+export default function NetworkTokens({ name, logo, tokens, onSelect }: {
+    name: string; logo: string | null; tokens: NetworkPage['tokens']; onSelect: (token: NetworkPage['tokens'][number]) => void
+}) {
     const [shown, setShown] = useState(firstShown)
     const [search, setSearch] = useState('')
     const heading = useRef<HTMLHeadingElement>(null)
@@ -41,8 +43,10 @@ export default function NetworkTokens({ name, logo, tokens }: { name: string; lo
             {bridgeable.length ? <>
                 <ul id="network-tokens-list" className={`mt-12 ${searchable ? 'max-md:mt-2' : ''} ${matches.length ? 'grid' : 'hidden'} gap-2 sm:grid-cols-2 lg:grid-cols-4`}>
                     {bridgeable.map(token => <li key={token.symbol} title={`${token.label}${token.contract ? `: ${token.contract}` : ''}`}
-                        className={`${visible.has(token.symbol) ? '' : 'hidden'} rounded-[14px] bg-secondary-500`}>
-                        <TokenRow name={name} logo={logo} symbol={token.symbol} tokenLogo={token.logo} />
+                        className={visible.has(token.symbol) ? '' : 'hidden'}>
+                        <a href="#transfer-widget" onClick={event => { event.preventDefault(); onSelect(token) }} className="block rounded-[14px] bg-secondary-500 transition-colors hover:bg-secondary-400">
+                            <TokenRow name={name} logo={logo} symbol={token.symbol} tokenLogo={token.logo} />
+                        </a>
                     </li>)}
                 </ul>
                 {matches.length ? null : <p className="text-secondary-text mt-12">No tokens found. Try another token name.</p>}

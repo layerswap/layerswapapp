@@ -90,6 +90,11 @@ export function routeInitialValues(route: BridgeRoute) {
     return { from: route.from.id, fromAsset: route.from.symbol, to: route.to.id, toAsset: route.to.symbol }
 }
 
+export function listWithMore(names: string[], more: number, noun: string, type: 'conjunction' | 'disjunction' = 'disjunction') {
+    const rest = more > 0 ? [`${more.toLocaleString('en-US')} other ${noun}${more === 1 ? '' : 's'}`] : []
+    return new Intl.ListFormat('en-GB', { type }).format([...names, ...rest])
+}
+
 export function routeKey(route: BridgeRoute) {
     return JSON.stringify([route.from.id, route.from.symbol, route.to.id, route.to.symbol])
 }

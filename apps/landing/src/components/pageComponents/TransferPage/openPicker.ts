@@ -1,6 +1,7 @@
 import type { BridgeRoute } from '@/lib/networkSeo/routes'
 
 type Side = 'to' | 'from'
+type Choice = Partial<Record<Side, Pick<BridgeRoute['from'], 'name' | 'symbol'>>>
 
 const picker = (widget: HTMLElement, side: Side) => widget.querySelector<HTMLButtonElement>(`[data-attr="${side}-route-picker"] button`)
 const holdsNetwork = (widget: HTMLElement, side: Side, name: string) => Boolean(picker(widget, side)?.textContent?.trim().endsWith(name))
@@ -51,7 +52,7 @@ async function showNetwork(widget: HTMLElement, name: string, direction: Side) {
     await waitFor(widget, () => holdsNetwork(widget, direction, name))
 }
 
-async function chooseToken(widget: HTMLElement, side: Side, { name, symbol }: BridgeRoute['from']) {
+async function chooseToken(widget: HTMLElement, side: Side, { name, symbol }: Choice[Side]) {
     const chosen = () => picker(widget, side)?.textContent?.trim() === `${symbol}${name}`
     if (chosen()) return true
     const open = picker(widget, side)
@@ -78,12 +79,12 @@ export async function openPicker(name: string, direction: Side) {
 }
 
 let lastChoice = Promise.resolve(false)
-export function chooseRoute(name: string, direction: Side, route: BridgeRoute) {
+export function chooseRoute(name: string, direction: Side, route: Choice) {
     const choose = () => setRoute(name, direction, route)
     return lastChoice = lastChoice.then(choose, choose)
 }
 
-async function setRoute(name: string, direction: Side, route: BridgeRoute) {
+async function setRoute(name: string, direction: Side, route: Choice) {
     const widget = document.getElementById('transfer-widget')
     if (!widget) return false
     widget.style.height = `${widget.offsetHeight}px`
@@ -92,7 +93,7 @@ async function setRoute(name: string, direction: Side, route: BridgeRoute) {
     scrollToWidget(widget).then(() => widget.focus({ preventScroll: true }))
     const other = direction === 'to' ? 'from' : 'to'
     await showNetwork(widget, name, direction)
-    const done = await chooseToken(widget, other, route[other]) && await chooseToken(widget, direction, route[direction])
+    const done = (!route[other] || await chooseToken(widget, other, route[other])) && await chooseToken(widget, direction, route[direction])
     widget.style.height = widget.style.overflow = ''
     widget.inert = false
     return done

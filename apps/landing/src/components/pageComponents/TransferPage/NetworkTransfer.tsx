@@ -5,7 +5,7 @@ import { Content as AccordionContent } from '@radix-ui/react-accordion'
 import { Accordion, AccordionItem, AccordionTrigger } from '@/components/ui/AccordionPrimitive'
 import type { NetworkPage } from '@/lib/networkSeo/catalogue'
 import type { NetworkPageContent } from '@/lib/networkSeo/content'
-import type { BridgeRoute, NetworkRoutes as Routes } from '@/lib/networkSeo/routes'
+import { listWithMore, type BridgeRoute, type NetworkRoutes as Routes } from '@/lib/networkSeo/routes'
 import NetworkRoutes from './NetworkRoutes'
 import NetworkTokens from './NetworkTokens'
 import NetworkIcon from './NetworkIcon'
@@ -22,13 +22,13 @@ function PickerIllustration({ name, logo, tokens }: { name: string; logo: string
         <div className="flex h-10 items-center gap-2 rounded-lg bg-secondary-500 px-2 text-primary-text-placeholder">
             <Search className="size-4 shrink-0" /><span className="truncate">Search by token and network</span>
         </div>
-        <div className="pl-1 pt-1 text-base leading-5 text-primary-text-muted">All Networks</div>
-        <div className="relative flex items-center gap-2 overflow-hidden rounded-[14px] bg-secondary-500 py-2 pl-2 pr-7">
+        <div className="pl-1 pt-1 text-base leading-5 text-primary-text-placeholder">All Networks</div>
+        <div className="relative flex items-center gap-2 overflow-hidden rounded-xl bg-secondary-500 py-2 pl-2 pr-7">
             <NetworkIcon name={name} logo={logo} size={36} className="rounded-md" />
             <span className="truncate text-base">{name}</span>
             <ChevronDown className="absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-secondary-text" />
         </div>
-        <div className="rounded-[14px] bg-secondary-500 p-2">
+        <div className="rounded-xl bg-secondary-500 p-2">
             {tokens.slice(0, 5).map(token => <TokenRow key={token.symbol} name={name} logo={logo} symbol={token.symbol} tokenLogo={token.logo} />)}
         </div>
     </AppShell>
@@ -49,14 +49,23 @@ function HistoryIllustration({ transfers }: { transfers: Transfer[] }) {
     </AppShell>
 }
 
-export default function NetworkTransfer({ network, content, routes, onSelectRoute, onMoreRoutes, widget }: {
+export default function NetworkTransfer({ network, content, routes, onSelectRoute, onMoreRoutes, onSelectToken, widget }: {
     network: NetworkPage; content: NetworkPageContent; routes: Routes
-    onSelectRoute: (route: BridgeRoute, direction: 'to' | 'from') => void; onMoreRoutes: (direction: 'to' | 'from') => void; widget: ReactNode
+    onSelectRoute: (route: BridgeRoute, direction: 'to' | 'from') => void; onMoreRoutes: (direction: 'to' | 'from') => void
+    onSelectToken: (token: NetworkPage['tokens'][number]) => void; widget: ReactNode
 }) {
     const { name, direction } = content
     const available = network.canSend || network.canReceive
     const tokens = network.tokens.filter(token => direction === 'to' ? token.canReceive : token.canSend)
-    const examples = routes.groups.find(group => group.direction === direction)?.routes ?? []
+    const group = routes.groups.find(group => group.direction === direction)
+    const examples = group?.routes ?? []
+    const peers = [...examples.map(route => direction === 'to' ? route.from.name : route.to.name), ...(group?.next ?? []).map(peer => peer.name)].slice(0, 3)
+    const others = (group?.total ?? 0) - peers.length
+    const peerList = listWithMore(peers, others, 'network', others ? 'conjunction' : 'disjunction')
+    const onlyToken = tokens.length === 1 ? tokens[0].symbol : null
+    const summary = direction === 'to'
+        ? `Send crypto to ${name}${peerList && ` from ${peerList}`}.${onlyToken ? ` It arrives as ${onlyToken}.` : ''}`
+        : `Send ${onlyToken ?? 'crypto'} from ${name}${peerList && ` to ${peerList}`}.`
     const route = examples[0]
     const token = ['USDC', 'USDT'].map(symbol => tokens.find(token => token.symbol === symbol)).find(Boolean) ?? tokens[0]
     const endpoint = (token: NetworkPage['tokens'][number]): Endpoint => ({ name, logo: network.logo, symbol: token.symbol, tokenLogo: token.logo })
@@ -97,7 +106,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                         <div className="mb-6 flex h-12 max-lg:justify-center"><NetworkIcon name={name} logo={network.logo} size={48} className="rounded-lg" priority /></div>
                         <h1 id="network-heading" className="text-balance text-4xl font-semibold md:text-6xl">{available ? `Bridge ${direction} ${name}` : `${name} bridge`}</h1>
                         <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{available
-                            ? 'Pick a route and check the fees before you send.'
+                            ? summary
                             : content.introduction}</p>
                         {tokens.length ? <div className="mt-12 grid max-w-sm grid-cols-[2fr_3fr] max-lg:mx-auto sm:grid-cols-2">
                             <div className="space-y-2 *:block">
@@ -134,8 +143,8 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 </div>
             </div>
         </section>
-        <NetworkRoutes name={name} routes={routes} onSelect={onSelectRoute} onMore={onMoreRoutes} />
-        <NetworkTokens name={name} logo={network.logo} tokens={network.tokens} />
+        <NetworkRoutes name={name} tokens={network.tokens} routes={routes} onSelect={onSelectRoute} onMore={onMoreRoutes} />
+        <NetworkTokens name={name} logo={network.logo} tokens={network.tokens} onSelect={onSelectToken} />
         {content.sections.length ? <section className="py-16 md:py-32" aria-labelledby="network-guide-heading">
             <div className="mx-auto w-full max-w-356 px-4 md:px-8">
                 <div className="grid gap-6 md:grid-cols-2 md:gap-12 lg:grid-cols-3 lg:gap-24">

@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Menu, Wallet, X } from 'lucide-react'
 import NetworkIcon from './NetworkIcon'
 
 export type Endpoint = { name: string; logo: string | null; symbol: string; tokenLogo: string | null }
 
 export function AppShell({ className = '', children }: { className?: string; children: ReactNode }) {
+    const [mounted, setMounted] = useState(false)
+    useEffect(() => setMounted(true), [])
     return <div className="h-[316px] rounded-[25px] bg-linear-to-t from-secondary-800 to-secondary-300 p-px">
-        <div className={`h-full overflow-hidden rounded-3xl bg-secondary-700 p-4 ${className}`}>{children}</div>
+        <div className={`h-full overflow-hidden rounded-3xl bg-secondary-700 p-4 ${className}`}>{mounted ? children : null}</div>
     </div>
 }
 
@@ -35,14 +37,14 @@ function RouteDisplay({ endpoint }: { endpoint: Endpoint }) {
 }
 
 function TokenPill({ endpoint }: { endpoint: Endpoint }) {
-    return <div className="flex min-w-0 items-center rounded-[20px] bg-secondary-300 py-1.5 pl-2 font-semibold">
+    return <div className="flex min-w-0 items-center rounded-2xl bg-secondary-300 py-1.5 pl-2 font-semibold">
         <RouteDisplay endpoint={endpoint} />
         <span className="ml-auto px-2"><ChevronDown className="size-4 text-secondary-text" /></span>
     </div>
 }
 
 function SwapPanel({ label, endpoint, action }: { label: string; endpoint: Endpoint; action?: ReactNode }) {
-    return <div className="flex w-full flex-col space-y-6.75 rounded-[20px] bg-secondary-500 p-4 pb-3.75">
+    return <div className="flex w-full flex-col space-y-6.75 rounded-2xl bg-secondary-500 p-4 pb-3.75">
         <div className="flex h-7 items-center justify-between gap-2">
             <span className="text-base font-normal leading-5 text-secondary-text">{label}</span>
             {action}
@@ -72,7 +74,7 @@ export function SwapForm({ from, to }: { from: Endpoint | null; to: Endpoint | n
             </span> : null}
             {to ? <SwapPanel label="Receive at" endpoint={to} action={<AddAddress />} /> : null}
         </div>
-        <div className="relative flex min-h-12 w-full items-center justify-center rounded-[14px] bg-primary-500 px-2 py-3 font-medium text-primary-buttonTextColor md:px-3">
+        <div className="relative flex min-h-12 w-full items-center justify-center rounded-xl bg-primary-500 px-2 py-3 font-medium text-primary-buttonTextColor md:px-3">
             <span className="absolute inset-y-0 left-0 flex items-center pl-3"><Wallet className="size-6" /></span>
             <span className="grow text-center">Connect a wallet</span>
         </div>
@@ -94,8 +96,8 @@ function HistorySide({ endpoint, className = '' }: { endpoint: Endpoint | null; 
             </span>
         </span>
         <span className="flex min-w-0 flex-col space-y-0.5">
-            <span className="truncate text-base leading-5 text-primary-text">{endpoint.symbol}</span>
-            <span className="truncate text-sm leading-4 text-secondary-text">{endpoint.name}</span>
+            <span className="truncate text-lg leading-5 text-primary-text">{endpoint.symbol}</span>
+            <span className="truncate text-sm leading-3.5 text-secondary-text">{endpoint.name}</span>
         </span>
     </div>
 }
@@ -107,14 +109,14 @@ export function TransferHistory({ transfers }: { transfers: Transfer[] }) {
         </div>
         <div className="mt-2 space-y-3">
             {transfers.map(({ from, to }, index) => <div key={index}>
-                <div className="relative z-10 grid grid-cols-2 overflow-hidden rounded-[14px] bg-secondary-500">
+                <div className="relative z-10 grid grid-cols-2 overflow-hidden rounded-xl bg-secondary-500">
                     <HistorySide endpoint={from} className="pr-4" />
-                    <HistorySide endpoint={to} className="flex-row-reverse rounded-[14px] bg-secondary-400 pl-4 text-right" />
+                    <HistorySide endpoint={to} className="flex-row-reverse rounded-xl bg-secondary-400 pl-4 text-right" />
                     <span className="absolute left-1/2 top-1/2 flex h-7 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md bg-secondary-400">
                         <ChevronRight className="size-5 text-primary-text" />
                     </span>
                 </div>
-                {index === 0 ? <div className="-mt-2 flex items-center justify-center gap-1.5 rounded-b-[20px] bg-[#2f2b1d] pb-1.5 pt-3.5 text-sm font-bold text-[#ffc94a]">
+                {index === 0 ? <div className="-mt-2 flex items-center justify-center gap-1 rounded-b-2xl bg-[#2f2b1d] pb-1.5 pt-3.5 text-sm font-bold text-[#ffc94a]">
                     <span className="size-4 rounded-full bg-[#DF8B16]" />In Progress
                 </div> : null}
             </div>)}
