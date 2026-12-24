@@ -106,7 +106,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
             header="Select swap method"
             onSelect={handleSelectWallet}
             selectedDepositMethod={values.depositMethod}
-            snapClassName="pb-4 flex flex-col gap-3"
+            snapClassName="pb-4 flex flex-col gap-2"
             listClassName="w-full"
         >
             {canTransferManually && !selectedConnector && !selectedMultiChainConnector ? (
@@ -181,7 +181,7 @@ export const FormSourceWalletButton: FC<{ isDisabled?: boolean }> = ({ isDisable
             header={actionLabel}
             onSelect={handleSelectWallet}
             selectedDepositMethod={values.depositMethod}
-            snapClassName="space-y-3 pb-3"
+            snapClassName="space-y-2 pb-3"
         >
             {canTransferManually ? <ManualTransferOption onSelect={handleManualTransfer} /> : null}
         </SourceWalletDrawer>

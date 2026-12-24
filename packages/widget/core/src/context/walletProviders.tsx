@@ -55,7 +55,7 @@ export const ConnectModalHost: React.FC = () => {
             header={<ConnectDrawerHeaderView header={hideHeader ? { ...header, title: "" } : header} onBack={goBack} />}>
             <VaulDrawer.Snap openFullHeight id='item-1' className={clsx("h-full max-h-[83svh] sm:max-h-full", fullHeight && "openpicker")}>
                 {open ? (
-                    <div className="flex flex-col gap-3 h-full">
+                    <div className="flex flex-col gap-2 h-full">
                         {!selectedConnector && !selectedMultiChainConnector ? topContent : null}
                         <div className="flex-1 min-h-0">
                             <Suspense fallback={<ConnectorsListFallback />}>
