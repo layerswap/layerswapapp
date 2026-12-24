@@ -140,6 +140,7 @@ export type SendTransactionViewProps = SubmitButtonProps & {
     /** A wallet receipt keeps confirmation visible without advancing the API swap phase. */
     submissionAccepted?: boolean;
     networkSwitch?: ActionData;
+    retryNetworkSwitch?: () => void;
     walletRequestRecovery?: ReactNode;
     sourceNetworkName?: string;
     actionStateText?: string;
@@ -178,6 +179,7 @@ export function getSendTransactionPresentation({
     submissionAccepted,
     walletExecutionStarted,
     networkSwitch,
+    retryNetworkSwitch,
     walletRequestRecovery,
     sourceNetworkName,
     actionStateText,
@@ -251,7 +253,7 @@ export function getSendTransactionPresentation({
     }
     if ((quoteIsLoading && !pendingSubmission) || loading || resolvingFlow || (confirmingSubmission && !pendingSubmission))
         return { walletProgress, controls: (
-                    progress && (loading || confirmingSubmission) ? (
+                    progress && (loading || confirmingSubmission) && !retryNetworkSwitch ? (
                         message || walletRequestRecovery ? <div className="flex flex-col gap-2">{message}{walletRequestRecovery}</div> : null
                     ) : (
                         <>
@@ -259,10 +261,11 @@ export function getSendTransactionPresentation({
                             <ButtonWrapper
                                 icon={icon}
                                 {...props}
-                                isSubmitting={true}
-                                isDisabled={true}
+                                onClick={retryNetworkSwitch}
+                                isSubmitting={!retryNetworkSwitch}
+                                isDisabled={!retryNetworkSwitch}
                             >
-                                {actionStateText || 'Preparing…'}
+                                {retryNetworkSwitch ? 'Try again' : actionStateText || 'Preparing…'}
                             </ButtonWrapper>
                             {walletRequestRecovery}
                         </>
