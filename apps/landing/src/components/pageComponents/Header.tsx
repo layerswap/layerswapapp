@@ -53,7 +53,7 @@ export default function Header() {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </nav>
-                {pathname === '/' ? null : <LaunchAppButton className="max-[821px]:hidden" />}
+                {pathname === '/' ? null : <LaunchAppButton compact className="max-[821px]:hidden" />}
                 <button type="button" className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-500 text-secondary-text hover:text-primary-text max-[821px]:flex" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>{menuOpen ? <X size={24} /> : <Menu size={24} />}</button>
             </div>
         </header>
