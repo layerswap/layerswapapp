@@ -44,16 +44,13 @@ export function networkPageContent(network: NetworkPage) {
     const copy = editorial[network.id] || {}
     const name = copy.name || network.name
     const direction = !network.canReceive && network.canSend ? 'from' : 'to'
-    const available = network.canSend || network.canReceive
     const walletNote = !network.canReceive && network.canSend
         ? `Use a wallet compatible with ${name} to send your tokens. Use a receiving address compatible with the destination network you select in the widget.`
         : copy.walletNote || `Use a wallet and receiving address compatible with ${name}. Check the network selected in your wallet before transferring.`
     const genericFaqs = [
         {
             question: `How do I bridge ${direction} ${name} with Layerswap?`,
-            answer: available
-                ? `Select ${name} as the ${direction === 'to' ? 'destination' : 'source'}, then choose a supported route, tokens, and amount. Enter the receiving address, review the quote, and follow the deposit instructions in the widget.`
-                : `Transfers involving ${name} are currently unavailable. Check back for availability before sending funds.`,
+            answer: `Select ${name} as the ${direction === 'to' ? 'destination' : 'source'}, then choose a supported route, tokens, and amount. Enter the receiving address, review the quote, and follow the deposit instructions in the widget.`,
         },
         { question: `Which tokens can I bridge on ${name}?`, answer: 'The supported-token table shows the catalogue and transfer directions at the last page refresh. Select a route and amount in the widget to confirm current availability and the exact token you will receive.' },
         { question: `Which wallet should I use for ${name}?`, answer: walletNote },
@@ -69,12 +66,8 @@ export function networkPageContent(network: NetworkPage) {
         name,
         direction,
         title: `${name} Bridge | How to Bridge ${direction} ${name} | Layerswap`,
-        description: !available ? `Explore ${name} bridge tokens and guides on Layerswap. Transfers are currently unavailable; check back for availability.`
-            : (bidirectional && copy.description) || `Bridge ${direction} ${name} with Layerswap. Explore supported tokens, check transfer availability, and review your route, fees, and receiving amount before sending.`,
-        introduction: !available ? `Transfers to and from ${name} are currently unavailable. Check back for availability before sending funds.`
-            : (bidirectional && copy.introduction) || `Use Layerswap to move supported assets ${direction} ${name}. Choose your tokens and amount, then review the available route and quote in the bridge widget.`,
-        overview: (available && bidirectional && copy.introduction) || null,
-        walletNote,
+        description: (bidirectional && copy.description) || `Bridge ${direction} ${name} with Layerswap. Explore supported tokens, check transfer availability, and review your route, fees, and receiving amount before sending.`,
+        overview: (bidirectional && copy.introduction) || null,
         sections: (copy.sections || []).filter(isAvailable),
         faqs: [...genericFaqs, ...(copy.faqs || []).filter(faq => isAvailable(faq) && !questions.has(faq.question))],
         resources: copy.resources || [],

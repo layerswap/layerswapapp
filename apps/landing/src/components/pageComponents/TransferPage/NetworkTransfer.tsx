@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { ArrowRight, ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, Search } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, Search } from 'lucide-react'
 import { Content as AccordionContent } from '@radix-ui/react-accordion'
 import { Accordion, AccordionItem, AccordionTrigger } from '@/components/ui/AccordionPrimitive'
 import type { NetworkSummary, PageToken } from '@/lib/networkSeo/catalogue'
@@ -35,7 +35,6 @@ function PickerIllustration({ name, logo, tokens }: { name: string; logo: string
 }
 
 function ReviewIllustration({ from, to }: { from: Endpoint | null; to: Endpoint | null }) {
-    if (!from && !to) return null
     return <AppShell className="space-y-2">
         <AppHeader />
         <SwapForm from={from} to={to} />
@@ -43,7 +42,6 @@ function ReviewIllustration({ from, to }: { from: Endpoint | null; to: Endpoint 
 }
 
 function HistoryIllustration({ transfers }: { transfers: Transfer[] }) {
-    if (!transfers.length) return null
     return <AppShell>
         <TransferHistory transfers={transfers} />
     </AppShell>
@@ -55,7 +53,6 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
     onSelectToken: (token: PageToken) => void; widget: ReactNode
 }) {
     const { name, direction } = content
-    const available = network.canSend || network.canReceive
     const { count: tokenCount, tokens } = network.tokens[direction]
     const group = routes.groups.find(group => group.direction === direction)
     const examples = group?.routes ?? []
@@ -69,7 +66,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
     const route = examples[0]
     const token = ['USDC', 'USDT'].map(symbol => tokens.find(token => token.symbol === symbol)).find(Boolean) ?? tokens[0]
     const endpoint = (token: PageToken): Endpoint => ({ name, logo: network.logo, symbol: token.symbol, tokenLogo: token.logo })
-    const local = token ? endpoint(token) : null
+    const local = endpoint(token)
     const from = route ? route.from : direction === 'from' ? local : null
     const to = route ? route.to : direction === 'to' ? local : null
     const transfers: Transfer[] = examples.length ? examples.slice(0, 4)
@@ -104,10 +101,8 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 <div className="grid items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,488px)] lg:gap-24">
                     <div className="max-w-xl max-lg:mx-auto max-lg:text-center">
                         <div className="mb-6 flex h-12 max-lg:justify-center"><NetworkIcon name={name} logo={network.logo} size={48} className="rounded-lg" priority /></div>
-                        <h1 id="network-heading" className="text-balance text-4xl font-semibold md:text-6xl">{available ? `Bridge ${direction} ${name}` : `${name} bridge`}</h1>
-                        <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{available
-                            ? summary
-                            : content.introduction}</p>
+                        <h1 id="network-heading" className="text-balance text-4xl font-semibold md:text-6xl">Bridge {direction} {name}</h1>
+                        <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{summary}</p>
                         {tokenCount ? <div className="mt-12 grid max-w-sm grid-cols-[2fr_3fr] max-lg:mx-auto sm:grid-cols-2">
                             <div className="space-y-2 *:block">
                                 <span className="text-base font-semibold sm:text-lg">{tokenCount} <span className="text-secondary-text">{tokenCount === 1 ? 'token' : 'tokens'}</span></span>
@@ -198,10 +193,10 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 <div className="relative overflow-hidden px-0 py-16 md:px-32 md:py-24">
                     <div className="relative text-center">
                         <NetworkIcon name={name} logo={network.logo} size={48} className="mb-6 rounded-lg" />
-                        <h2 id="closing-heading" className="text-balance text-4xl font-semibold tracking-tight md:text-5xl">{available ? `Bridge ${direction} ${name}` : 'Explore another network'}</h2>
-                        <p className="text-secondary-text mb-6 mt-4 text-balance">{available ? 'Choose your tokens, review the fees, and start your transfer.' : `Transfers involving ${name} are currently unavailable.`}</p>
-                        <a className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl bg-primary-500 px-3 py-2 text-base font-medium text-primary-buttonTextColor transition-[filter] duration-200 hover:brightness-125" href={available ? '#transfer-widget' : '/networks'}>
-                            {available ? <>Back to bridge <ArrowUp size={18} aria-hidden="true" /></> : <>Browse networks <ArrowRight size={18} aria-hidden="true" /></>}
+                        <h2 id="closing-heading" className="text-balance text-4xl font-semibold tracking-tight md:text-5xl">Bridge {direction} {name}</h2>
+                        <p className="text-secondary-text mb-6 mt-4 text-balance">Choose your tokens, review the fees, and start your transfer.</p>
+                        <a className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl bg-primary-500 px-3 py-2 text-base font-medium text-primary-buttonTextColor transition-[filter] duration-200 hover:brightness-125" href="#transfer-widget">
+                            Back to bridge <ArrowUp size={18} aria-hidden="true" />
                         </a>
                     </div>
                 </div>
