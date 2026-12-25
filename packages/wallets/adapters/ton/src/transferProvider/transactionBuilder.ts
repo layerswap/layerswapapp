@@ -2,7 +2,7 @@ import { Address, JettonMaster, beginCell, toNano } from '@ton/ton'
 import { LayerswapToken } from "@layerswap/widget-types";
 import { createTonClient } from '../client';
 
-export const transactionBuilder = async (amount: number, token: LayerswapToken, depositAddress: string, sourceAddress: string, callData: string, apiKey?: string) => {
+export const transactionBuilder = async (amount: bigint, token: LayerswapToken, depositAddress: string, sourceAddress: string, callData: string, apiKey?: string) => {
     const parsedCallData = JSON.parse(callData)
 
     if (token.contract) {
@@ -53,7 +53,7 @@ export const transactionBuilder = async (amount: number, token: LayerswapToken, 
             messages: [
                 {
                     address: depositAddress,
-                    amount: toNano(amount).toString(),
+                    amount: amount.toString(),
                     payload: body.toBoc().toString("base64") // payload with comment in body
                 }
             ]

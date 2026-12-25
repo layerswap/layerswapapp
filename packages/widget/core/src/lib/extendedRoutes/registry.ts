@@ -1,5 +1,5 @@
-import { NetworkRoute, NetworkWithTokens } from "@layerswap/widget-types";
-import { DecimalInput, addDecimal, subtractDecimal } from "./amounts";
+import { DecimalInput, NetworkRoute, NetworkWithTokens } from "@layerswap/widget-types";
+import { addDecimal, subtractDecimal } from "./amounts";
 import { ExtendedRouteFlags, ExtendedRoutePlan, ExtendedRouteProvider, ResolvedExtendedMapping, requiredDepositMethod } from "@layerswap/widget-types";
 import { realRoutePresent } from "@layerswap/widget-types";
 

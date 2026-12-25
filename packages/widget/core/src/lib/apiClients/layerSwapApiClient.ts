@@ -1,4 +1,4 @@
-import type { GasWithToken } from '@layerswap/widget-types';
+import type { DecimalInput, GasWithToken } from '@layerswap/widget-types';
 import type { AmountMode } from '@/lib/amountPresets';
 import { SwapStatus, type Refuel } from '@layerswap/widget-types';
 import AppSettings from "../AppSettings";
@@ -230,7 +230,7 @@ export type SwapBasicData = {
     amountPresetSource?: string
     amountPresetError?: string
     amountPresetPending?: boolean
-    amountPresetBalance?: number
+    amountPresetBalance?: bigint
     amountPresetGas?: GasWithToken
     source_network: Network,
     source_token: Token,
@@ -271,7 +271,8 @@ export type SwapItem = {
     destination_token: Token,
     destination_address: string,
     source_address?: string,
-    requested_amount: number,
+    /** Source token amount. A wallet call has its own amount_in_base_units. */
+    requested_amount: DecimalInput,
     use_deposit_address: boolean
 
 

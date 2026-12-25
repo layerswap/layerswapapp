@@ -12,18 +12,18 @@ import useWallet from "@/hooks/useWallet";
 import { useUsdModeStore } from "@/stores/usdModeStore";
 import { skipNextUsdSync } from "@/hooks/useUsdTokenSync";
 import { ceilUsd, floorUsd } from "@/components/utils/formatUsdAmount";
-import { truncateToDecimals, isScientific } from "@layerswap/utils";
+import { formatUnits, minBigInt, tryParseUnits } from "@layerswap/utils";
 
-import { amountPresetSource, isAmountPreset, isWalletAmountFlow, resolvePresetAmount, supportsLiveAmountPreset, type AmountPreset } from '@/lib/amountPresets';
+import { amountPresetSource, isAmountPreset, isWalletAmountFlow, presetUnits, supportsLiveAmountPreset, type AmountPreset } from '@/lib/amountPresets';
 
 type MinMaxProps = {
     fromCurrency: Token,
     from: NetworkRoute,
-    limitsMaxAmount: number | undefined,
-    limitsMinAmount: number | undefined,
+    limitsMaxAmount: bigint | undefined,
+    limitsMinAmount: bigint | undefined,
     limitsMinAmountInUsd: number | undefined,
     limitsMaxAmountInUsd: number | undefined,
-    onActionHover: (value: number | undefined, usdValue?: string) => void,
+    onActionHover: (value: string | undefined, usdValue?: string) => void,
     depositMethod: 'wallet' | 'deposit_address' | undefined
 }
 
@@ -48,11 +48,8 @@ const MinMax = (props: MinMaxProps) => {
     }, [isWalletConnected, selectedSourceAccount?.address, balances, from?.name, fromCurrency?.symbol])
 
     // Max must be able to correct an amount that exceeds the available balance.
-    const enteredAmount = Number(values.amount)
-    const balanceAmount = walletBalance?.amount
-    const maxEstimationAmount = enteredAmount > 0
-        ? Math.min(enteredAmount, balanceAmount != null && Number.isFinite(balanceAmount) && balanceAmount >= 0 ? balanceAmount : enteredAmount)
-        : undefined
+    const enteredAmount = tryParseUnits(values.amount, fromCurrency.decimals)
+    const maxEstimationAmount = enteredAmount ? minBigInt(enteredAmount, walletBalance?.amount ?? enteredAmount) : undefined
     const hasLivePreset = live && isAmountPreset(selectedPreset)
         && values.amountPresetSource === amountPresetSource(from?.name, fromCurrency?.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address)
     const { gasData: previewEstimate, gasError: previewError, isGasLoading: previewLoading } = useSWRGas(selectedSourceAccount?.address, from, fromCurrency, maxEstimationAmount, wallet, { enabled: !hasLivePreset })
@@ -87,10 +84,11 @@ const MinMax = (props: MinMaxProps) => {
         return resolveMaxAllowedAmount({ fromCurrency, limitsMaxAmount, walletBalance, gasAmount, gasReserve, native_currency, depositMethod: walletFlow ? 'wallet' : 'deposit_address' });
     }, [fromCurrency, limitsMaxAmount, walletBalance, gasAmount, gasReserve, native_currency, walletFlow])
 
-    const minValue = limitsMinAmount === undefined ? undefined : resolvePresetAmount('min', 0, limitsMinAmount, fromCurrency.decimals);
-    const maxValue = maxAllowedAmount === undefined ? undefined : resolvePresetAmount('max', maxAllowedAmount, 0, fromCurrency.decimals);
+    const toText = (units: bigint) => formatUnits(units, fromCurrency.decimals)
+    const minValue = limitsMinAmount === undefined ? undefined : toText(limitsMinAmount);
+    const maxValue = maxAllowedAmount === undefined ? undefined : toText(maxAllowedAmount);
     const halfUsesRouteLimit = !walletFlow || !isWalletConnected;
-    let halfBase: number | undefined;
+    let halfBase: bigint | undefined;
     if (halfUsesRouteLimit) {
         // Manual transfers cannot rely on a connected wallet's balance.
         halfBase = limitsMaxAmount;
@@ -98,11 +96,9 @@ const MinMax = (props: MinMaxProps) => {
         halfBase = walletBalance ? maxAllowedAmount : undefined;
     } else {
         // Keep the existing one-time shortcut for adapters without live presets.
-        halfBase = walletBalance?.amount || maxAllowedAmount || 0;
+        halfBase = walletBalance?.amount || maxAllowedAmount || 0n;
     }
-    const halfValue = halfBase === undefined || !Number.isFinite(halfBase) || halfBase < 0
-        ? undefined
-        : resolvePresetAmount('half', halfBase, 0, fromCurrency.decimals);
+    const halfValue = halfBase === undefined ? undefined : toText(presetUnits('half', halfBase, 0n));
     const halfDescription = halfUsesRouteLimit
         ? 'Set 50% of the route maximum once. Available when the route maximum has loaded.'
         : live ? undefined : 'Set 50% once, using your wallet balance when available or the maximum amount otherwise.';
@@ -115,27 +111,21 @@ const MinMax = (props: MinMaxProps) => {
 
     const handleSetValue = (mode: AmountPreset, value: string, usdValue?: string) => {
         if (walletFlow && isWalletConnected) void Promise.resolve(mutateBalances()).catch(() => undefined)
-        const truncatedValue = truncateToDecimals(value, fromCurrency.decimals)
-        const sanitizedValue = value !== '' && Number.isFinite(Number(value))
-            ? (isScientific(truncatedValue)
-                ? Number(truncatedValue).toFixed(fromCurrency.decimals).replace(/\.?0+$/, '')
-                : truncatedValue)
-            : value
         if (isUsdMode && usdValue) {
             // Only skip sync if the amount will actually change,
             // otherwise the sync effect won't fire to clear the flag.
-            if (values.amount !== sanitizedValue) {
+            if (values.amount !== value) {
                 skipNextUsdSync();
             }
             setUsdAmount(usdValue);
         }
-        void setValues({ ...values, amount: sanitizedValue, amountMode: live ? mode : 'fixed',
+        void setValues({ ...values, amount: value, amountMode: live ? mode : 'fixed',
             amountPresetSource: live ? amountPresetSource(from.name, fromCurrency.symbol, selectedSourceAccount?.id, selectedSourceAccount?.address) : undefined,
             amountPresetPending: live, amountPresetError: undefined, amountPresetBalance: undefined, amountPresetGas: undefined }, true)
         onActionHover(undefined)
     }
 
-    const maxIsFromLimits = limitsMaxAmount !== undefined && maxAllowedAmount !== undefined && Math.abs(maxAllowedAmount - limitsMaxAmount) < 1e-10;
+    const maxIsFromLimits = limitsMaxAmount !== undefined && maxAllowedAmount === limitsMaxAmount;
     const minUsdFormatted = limitsMinAmountInUsd != undefined ? ceilUsd(limitsMinAmountInUsd) : undefined;
     const maxUsdFormatted = maxIsFromLimits && limitsMaxAmountInUsd != undefined ? floorUsd(limitsMaxAmountInUsd) : undefined;
 
@@ -166,7 +156,7 @@ const MinMax = (props: MinMaxProps) => {
                     aria-label={live ? undefined : 'Set minimum amount'}
                     description={live ? undefined : 'Set the current minimum once. The amount will not update automatically.'}
                     disabled={minDisabled}
-                    onMouseEnter={() => onActionHover(minValue === undefined ? undefined : Number(minValue), minUsdFormatted)}
+                    onMouseEnter={() => onActionHover(minValue, minUsdFormatted)}
                     onMouseLeave={() => onActionHover(undefined)}
                     onClick={e => selectPreset(e, 'min', minValue, minUsdFormatted)}
                 />
@@ -176,7 +166,7 @@ const MinMax = (props: MinMaxProps) => {
                     aria-pressed={live ? selectedPreset === 'half' : undefined}
                     description={halfDescription}
                     disabled={halfDisabled}
-                    onMouseEnter={() => onActionHover(halfValue === undefined ? undefined : Number(halfValue))}
+                    onMouseEnter={() => onActionHover(halfValue)}
                     onMouseLeave={() => onActionHover(undefined)}
                     onClick={e => selectPreset(e, 'half', halfValue)}
                 />
@@ -187,7 +177,7 @@ const MinMax = (props: MinMaxProps) => {
                     aria-label={live ? undefined : 'Set maximum amount'}
                     description={!live ? 'Set the current maximum once. The amount will not update automatically.' : showMaxTooltip ? 'Network fees are reserved from your balance.' : undefined}
                     disabled={maxDisabled}
-                    onMouseEnter={() => onActionHover(maxValue === undefined ? undefined : Number(maxValue), maxUsdFormatted)}
+                    onMouseEnter={() => onActionHover(maxValue, maxUsdFormatted)}
                     onMouseLeave={() => onActionHover(undefined)}
                     onClick={e => selectPreset(e, 'max', maxValue, maxUsdFormatted)}
                 />

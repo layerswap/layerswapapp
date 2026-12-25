@@ -331,7 +331,7 @@ test('prepares, signs and submits a deposit without API call_data or from_addres
             node_url: 'https://deposit-flow.example',
         },
         token: fixture.token,
-        amountInBaseUnits: fixture.amount,
+        amount: BigInt(fixture.amount),
         encodedArgs: fixture.encodedArgs,
         sequenceNumber: fixture.depositId,
         callData: '',
@@ -427,9 +427,9 @@ test('maps spendable Horizon balances like the backend', () => {
         account: { subentry_count: 1, num_sponsoring: 0, num_sponsored: 0 },
         baseReserveInStroops: 5_000_000,
     }
-    assert.equal(resolveStellarBalanceAmount(nativeToken, balances, reserve), 10)
-    assert.equal(resolveStellarBalanceAmount(issuedToken, balances), 9.5)
-    assert.equal(resolveStellarBalanceAmount({ ...issuedToken, symbol: 'EURC' }, balances), 0)
+    assert.equal(resolveStellarBalanceAmount(nativeToken, balances, reserve), 100_000_000n)
+    assert.equal(resolveStellarBalanceAmount(issuedToken, balances), 95_000_000n)
+    assert.equal(resolveStellarBalanceAmount({ ...issuedToken, symbol: 'EURC' }, balances), 0n)
     assert.throws(() => resolveStellarBalanceAmount(issuedToken, [
         { ...balances[1], is_authorized: false },
     ]), /not authorized/)
@@ -443,7 +443,7 @@ test('maps spendable Horizon balances like the backend', () => {
         token: nativeToken,
     }
     const unfunded = createUnfundedStellarBalances([nativeToken, issuedToken], network)
-    assert.deepEqual(unfunded.map(balance => balance.amount), [0, 0])
+    assert.deepEqual(unfunded.map(balance => balance.amount), [0n, 0n])
     assert.ok(unfunded.every(balance => balance.error === undefined))
 })
 
@@ -835,7 +835,7 @@ test('only a declined wallet prompt is a rejection; pre-flight and submit failur
             node_url: 'https://error-stage.example',
         },
         token: fixture.token,
-        amountInBaseUnits: fixture.amount,
+        amount: BigInt(fixture.amount),
         encodedArgs: fixture.encodedArgs,
         sequenceNumber: fixture.depositId,
         callData: '',

@@ -1,7 +1,7 @@
 import type { BitcoinNetwork } from '../../explorers/BitcoinDataProvider.js'
 
 export type TransactionBuilderParams = {
-    amount: number,
+    amount: bigint,
     depositAddress: string,
     userAddress: string,
     publicKey?: string,

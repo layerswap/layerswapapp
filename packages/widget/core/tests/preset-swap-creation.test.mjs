@@ -4,7 +4,7 @@ import React, { act, createElement } from 'react'
 import { JSDOM } from 'jsdom'
 import { create } from 'zustand'
 import { createSwapContext } from './helpers/swap-context.mjs'
-import { loadSource, amountPresets } from './helpers/source.mjs'
+import { loadSource, amountPresets, routeTransforms } from './helpers/source.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://widget.example' })
 const previous = Object.getOwnPropertyDescriptors(globalThis)
@@ -29,7 +29,7 @@ const { preparePresetAmount } = loadSource('lib/preparePresetAmount.ts', {
   '@/hooks/useFee': { buildLimitsUrl: () => '/limits' },
   './apiClients/layerSwapApiClient': { default: class { async fetcher() { return { data: state.limits } } } },
   './extendedRoutes/registry': { resolveExtendedRoutePlan: () => undefined },
-  './extendedRoutes/transforms': {}, '@/stores/balanceStore': {}, './resolvers/resolverService': {},
+  './extendedRoutes/transforms': routeTransforms, '@/stores/balanceStore': {}, './resolvers/resolverService': {},
   './amountPresets': amountPresets,
 })
 const context = createSwapContext({
@@ -41,8 +41,9 @@ const context = createSwapContext({
   },
   getSwapId: () => undefined, getAccount: () => state.account,
   stores,
-  swr: { default: () => ({}), useSWRConfig: () => ({ mutate: async (key, response) => { state.publishedLimits.push({ key, response }) } }) },
+  swr: { default: key => String(key).includes('/deposit_actions') ? { data: state.depositActions } : {}, useSWRConfig: () => ({ mutate: async (key, response) => { state.publishedLimits.push({ key, response }) } }) },
   overrides: {
+    '@/hooks/useSwapPolling': { useSwapPolling: id => ({ data: id ? state.createdSwap : undefined }) },
     '@/stores/contractAddressStore': { useContractAddressStore: () => ({ checkContractStatus: async () => ({ sourceIsContract: false }) }) },
     '@/lib/preparePresetAmount': { preparePresetAmount: async (...args) => {
       state.prepares++
@@ -66,11 +67,37 @@ const render = key => act(() => root.render(createElement(context.SwapDataProvid
 beforeEach(async () => {
   transactionStore.setState({ swapTransactions: {}, pendingSubmissions: {} })
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
-  Object.assign(state, { account: { id: 'wallet', address: 'source' }, created: [], prepares: 0, preparation: Promise.withResolvers(), limits: undefined, publishedLimits: [] })
+  Object.assign(state, { account: { id: 'wallet', address: 'source' }, created: [], prepares: 0, preparation: Promise.withResolvers(), limits: undefined, publishedLimits: [],
+    depositActions: undefined, createdSwap: { data: { swap: { id: 'created', source_network: network, source_token: token, destination_network: network, destination_token: token,
+      requested_amount: 1, transactions: [], use_deposit_address: false } } } })
   values = { from: network, to: network, fromAsset: token, toAsset: token, amount: '0.9', destination_address: 'destination',
     depositMethod: 'wallet', amountMode: 'max', amountPresetSource: amountPresets.amountPresetSource(network.name, token.symbol, 'wallet', 'source') }
   await render()
   await act(() => { updates.setSubmitedFormValues(values); updates.setSwapViewMounted(true) })
+})
+
+test('Max detects a one-base-unit decrease in the reviewed amount', async () => {
+  const submitted = { ...values, amount: '1.000000000000000001' }
+  state.preparation.resolve('1')
+  await act(async () => {
+    updates.setSubmitedFormValues(submitted)
+    await assert.rejects(updates.createSwap(submitted, {}), amountPresets.AmountPresetChangedError)
+  })
+  assert.equal(state.created.length, 0)
+  assert.equal(data.swapBasicData.requested_amount, '1')
+})
+
+test('a restored swap keeps the exact request across wallet actions and retry', async () => {
+  const exact = '0.040628320751147058'
+  state.createdSwap.data.swap.requested_amount = exact
+  state.depositActions = { data: [{ type: 'sign', step: 'sign' }] }
+  await act(() => updates.setSwapId('created'))
+  assert.equal(data.swapBasicData.requested_amount, exact)
+  state.depositActions = { data: [{ type: 'transfer', step: 'publish', amount_in_base_units: '0' }] }
+  await render()
+  assert.equal(data.swapBasicData.requested_amount, exact)
+  await act(() => updates.startFreshSwapAttempt())
+  assert.equal(data.swapBasicData.requested_amount, exact)
 })
 
 for (const mode of ['min', 'max']) {
@@ -100,7 +127,7 @@ for (const mode of ['min', 'max']) {
 test('non-wallet submissions discard stale preset metadata without changing the submitted amount', async () => {
   const submitted = { ...values, depositMethod: 'deposit_address',
     amountPresetSource: amountPresets.amountPresetSource('OTHER_MAINNET', token.symbol),
-    amountPresetPending: true, amountPresetError: 'old error', amountPresetBalance: 1 }
+    amountPresetPending: true, amountPresetError: 'old error', amountPresetBalance: 1n }
   await act(async () => {
     updates.setSubmitedFormValues(submitted)
     await updates.createSwap(submitted, {})

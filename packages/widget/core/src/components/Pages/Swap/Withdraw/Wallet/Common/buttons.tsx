@@ -1,3 +1,4 @@
+import { baseUnitsToNumber, tryParseUnits } from '@layerswap/utils';
 import { AmountPresetChangedError } from '@/lib/amountPresets';
 import { useCallbacks } from '@/context/callbackProvider';
 import { lifecycleContextFromSwap, lifecycleErrorDetails } from '@/lib/swapLifecycle';
@@ -228,9 +229,10 @@ export function useSendTransactionController({
     const { begin: beginExecution, loading, inFlight: executionInFlight, scope: executionScope } = useWithdrawalExecution(selectionKey, acquireWalletExecution)
     const selectedWalletRef = useRef(selectedWallet)
     useClientLayoutEffect(() => { selectedWalletRef.current = selectedWallet }, [selectedWallet])
+    const requestedAmount = tryParseUnits(swapBasicData.requested_amount, swapBasicData.source_token.decimals)
     const depositTransfer = resolveDepositTransfer(getActionableDepositAction(depositActionsResponse), networkWithTokens, swapBasicData.source_token, selectedSourceAccount?.address)
     const { gasData } = useSWRGas(selectedSourceAccount?.address, networkWithTokens, swapBasicData.source_token,
-        depositTransfer?.amount ?? swapBasicData.requested_amount, undefined, { enabled: active, transaction: depositTransfer?.transaction })
+        depositTransfer?.amount ?? requestedAmount, undefined, { enabled: active, transaction: depositTransfer?.transaction })
     const [actionStateText, setActionStateText] = useState<string | undefined>()
     const [observationNow, setObservationNow] = useState(Date.now)
     const firstObservedAt = useMemo(() => Date.now(), [swapId])
@@ -697,19 +699,19 @@ export function useSendTransactionController({
 
             const walletBalance = balances?.find(b => b?.network === swapBasicData.source_network?.name && b?.token === swapBasicData.source_token?.symbol)
             const gasFee = gasData?.maxFee ?? gasData?.gas
-            if (walletBalance?.isNativeCurrency && gasFee && walletBalance?.amount != null) {
-                const requestedAmount = Number(swapBasicData.requested_amount)
+            if (walletBalance?.isNativeCurrency && gasFee && walletBalance.amount != null && requestedAmount !== undefined) {
+                const toNumber = (units: bigint) => baseUnitsToNumber(units, walletBalance.decimals)
                 const difference = walletBalance.amount - requestedAmount
-                if (difference >= 0 && difference < 5 * gasFee) {
+                if (difference >= 0n && difference < 5n * gasFee) {
                     ErrorHandler({
                         type: 'GasMiscalculation',
                         cause: error,
                         message: (e as Error)?.message,
                         name: (e as Error)?.name,
-                        requestedAmount,
-                        walletBalance: walletBalance.amount,
-                        calculatedGas: gasFee,
-                        difference,
+                        requestedAmount: toNumber(requestedAmount),
+                        walletBalance: toNumber(walletBalance.amount),
+                        calculatedGas: toNumber(gasFee),
+                        difference: toNumber(difference),
                         network: swapBasicData.source_network?.name,
                         token: swapBasicData.source_token?.symbol,
                     })

@@ -1,3 +1,4 @@
+import { formatDecimalAmount, parseUnits, tryParseUnits } from '@layerswap/utils'
 import { SwapStatus, type Refuel, type Wallet } from '@layerswap/widget-types';
 import { Context, useCallback, useEffect, useState, createContext, useContext, useMemo, useRef } from 'react'
 import LayerSwapApiClient, { BackendTransactionStatus, CreateSwapParams, TransactionStatus, WithdrawType, GaslessAuthorizationResult, SwapResponse, DepositAction, SwapBasicData, SwapQuote, SwapDetails, TransactionType } from '@/lib/apiClients/layerSwapApiClient';
@@ -45,7 +46,6 @@ import { useAtomicBatchCapability } from '@/hooks/useAtomicBatchCapability';
 import { resolverService } from '@/lib/resolvers/resolverService';
 import { useClientLayoutEffect } from '@/hooks/useClientLayoutEffect';
 import { hasSwapExecutionProgress, hasUnacknowledgedWalletAction } from '@/helpers/swapProgress';
-import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 import { preparePresetAmount } from '@/lib/preparePresetAmount';
 import { isAmountPreset, isWalletAmountFlow, amountPresetSource, AmountPresetChangedError } from '@/lib/amountPresets';
 
@@ -286,7 +286,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         return {
             ...swap,
             source_token,
-            requested_amount: formatTokenAmount(swap.requested_amount, source_token.decimals),
+            requested_amount: formatDecimalAmount(swap.requested_amount, source_token.decimals),
             refuel: !!data.data.refuel,
         }
     }, [data, swapId, sourceRoutes])
@@ -720,7 +720,10 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             (key, response) => mutateCache(key, response, { revalidate: false }))
             .then(amount => {
                 if (source !== latestPresetSource.current) throw new Error('The source account changed. Select an amount preset again.')
-                if (Number(amount) < Number(values.amount) || (values.amountMode === 'min' && Number(amount) > Number(values.amount))) {
+                const decimals = values.fromAsset!.decimals
+                const prepared = parseUnits(amount, decimals)
+                const reviewed = tryParseUnits(values.amount, decimals) ?? 0n
+                if (prepared < reviewed || (values.amountMode === 'min' && prepared > reviewed)) {
                     setSwapBasicFormData(current => current ? { ...current, requested_amount: amount, amountPresetPending: true } : current)
                     throw new AmountPresetChangedError()
                 }

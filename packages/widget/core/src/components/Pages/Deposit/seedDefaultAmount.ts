@@ -1,5 +1,5 @@
 import { Token } from "@layerswap/widget-types";
-import { formatTokenAmount, usdToTokenAmount } from "@/components/utils/formatTokenAmount";
+import { usdToTokenAmount } from "@/components/utils/formatTokenAmount";
 
 /**
  * Token amount equivalent to `defaultAmountUsd` worth of `token`, truncated to
@@ -17,6 +17,6 @@ export function seedDefaultAmount(
     const price = token?.price_in_usd;
     if (!token || defaultAmountUsd <= 0 || !price || price <= 0) return undefined;
     const precision = token.precision || 6;
-    const truncated = usdToTokenAmount(defaultAmountUsd, price, precision);
-    return truncated > 0 ? formatTokenAmount(truncated, precision) : undefined;
+    const amount = usdToTokenAmount(defaultAmountUsd, price, precision);
+    return amount === '0' ? undefined : amount;
 }
