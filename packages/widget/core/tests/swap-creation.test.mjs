@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, afterEach } from 'node:test'
 import { registerHooks } from 'node:module'
+import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { getErrorOccurrenceId, setErrorLogger } from '@layerswap/widget-types'
 
@@ -8,7 +9,8 @@ import { getErrorOccurrenceId, setErrorLogger } from '@layerswap/widget-types'
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
-      return nextResolve(`${specifier}.js`, context)
+      const file = new URL(`${specifier}.js`, context.parentURL)
+      return nextResolve(existsSync(file) ? `${specifier}.js` : `${specifier}/index.js`, context)
     }
     return nextResolve(specifier, context)
   },
@@ -30,12 +32,15 @@ function harness({ useGasless = false, request = async () => ({ data: swap }), o
   let gaslessUnavailable = 0
   setErrorLogger(event => reported.push(event))
   const attempt = createSwapAttempt(
-    prepare ?? (async () => ({ request, useGasless, onCreated })),
+    async () => {
+      const prepared = prepare ? await prepare() : { request, useGasless, onCreated }
+      const created = await requestSwap(prepared, () => { gaslessUnavailable++ })
+      return { swap: created, onCreated: prepared.onCreated }
+    },
     {
       path: 'test.createSwap',
       lifecycleContext,
       onLifecycle: event => lifecycle.push(event),
-      onGaslessUnavailable: () => { gaslessUnavailable++ },
     },
   )
   return { attempt, lifecycle, reported, steps: () => lifecycle.map(e => e.step), gaslessUnavailable: () => gaslessUnavailable }
@@ -137,12 +142,11 @@ test('a throwing swap_created listener is a side-effect failure too: the swap is
   setErrorLogger(event => reported.push(event))
   const lifecycle = []
   const result = await createSwapAttempt(
-    async () => ({ request: async () => ({ data: swap }), useGasless: false, onCreated: [{ name: 'onSwapCreate', run: () => calls.push('onSwapCreate') }] }),
+    async () => ({ swap, onCreated: [{ name: 'onSwapCreate', run: () => calls.push('onSwapCreate') }] }),
     {
       path: 'test.createSwap',
       lifecycleContext,
       onLifecycle: event => { lifecycle.push(event.step); if (event.step === 'swap_created') throw new Error('listener broke') },
-      onGaslessUnavailable: () => assert.fail('not a request failure'),
     },
   )
   assert.equal(result, swap)

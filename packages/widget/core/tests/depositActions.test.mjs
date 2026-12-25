@@ -257,7 +257,7 @@ function createWorkflow({
         './DepositWorkflowView': workflowView,
         '../messages/Message': { WalletMessageDetails: ({ children }) => children },
     })
-    const ErrorDisplay = () => null
+    const ErrorDisplay = ({ title, message, action }) => createElement('div', null, title, message, action)
     const walletViews = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/WalletActionsView.tsx', {
         '../TransferBlock': { TransferBlock: props => mounted
             ? createElement(blockBoundary.TransferBlock, props)
@@ -277,6 +277,11 @@ function createWorkflow({
         '../../Form/SecondaryComponents/validationError/constants': {},
         '../../Form/SecondaryComponents/validationError/ErrorDismissButton': { default: noop },
         '../../Form/SecondaryComponents/validationError/ErrorDisplay': { ErrorDisplay },
+        './AmountRevisionNotice': loadSource('../src/components/Pages/Swap/Withdraw/Presentation/AmountRevisionNotice.tsx', {
+            '@/components/Icons/InfoIcon': { default: noop },
+            '../../Form/SecondaryComponents/validationError/constants': {},
+            '../../Form/SecondaryComponents/validationError/ErrorDisplay': { ErrorDisplay },
+        }),
         '../messages/Message': { default: ({ header, details }) => createElement('div', null, header, details) },
         '../messages/walletErrorMessage': loadSource('../src/components/Pages/Swap/Withdraw/messages/walletErrorMessage.ts', {
             '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
@@ -2623,6 +2628,7 @@ for (const scenario of [
 
 for (const scenario of [
     { name: 'wrong provider account', isConnected: true, accountMismatch: true, reason: 'wallet_account_mismatch', text: /Wrong account/ },
+    { name: 'provider amount revision', isConnected: true, amountRevisionNotice: 'Review the updated amount', text: /Review the updated amount/ },
     { name: 'normal provider connection', isConnected: false, accountMismatch: true, text: /Connect wallet/ },
     { name: 'submitted provider transfer after account change', isConnected: true, accountMismatch: true, submissionAccepted: true, loading: true, text: /Withdrawing/ },
     { name: 'submitted provider transfer after disconnect', isConnected: false, accountMismatch: true, submissionAccepted: true, loading: true, progress: { title: 'Provider progress' }, text: /Provider progress/ },
@@ -2648,6 +2654,7 @@ for (const scenario of [
             '../messages/Message': { default: ({ header }) => createElement('p', null, header) },
             '../messages/TransactionMessages': { ActionMessages: { WalletMismatchMessage: () => createElement('p', null, 'Wrong account') } },
             './WalletActionsView': flow.walletViews,
+            './AmountRevisionNotice': { AmountRevisionNotice: ({ message }) => createElement('p', null, message) },
         })
         await act(() => root.render(createElement(SpecializedWithdrawalView, {
             ...scenario, provider: 'Provider', network: flow.network,
@@ -2710,3 +2717,30 @@ for (const signatureState of ['completed sign-only action', 'saved signature bef
         })
     }
 }
+
+test('the send action displays the revised amount and submits only on the next confirmation', async () => {
+    const flow = createWorkflow()
+    flow.network.chain_id = '8453'
+    flow.wallet.chainId = 8453
+    Object.assign(flow.state, {
+        resolveCurrentFlow: true, swapId: undefined, swapDetails: undefined, depositActionsResponse: undefined,
+        swapBasicData: { ...atomicFixtures.swap, source_network: flow.network, destination_network: { name: 'ARBITRUM_MAINNET' } },
+    })
+    const amounts = []
+    flow.state.createSwap = async values => {
+        amounts.push(values.amount)
+        flow.state.swapBasicData = { ...flow.state.swapBasicData, requested_amount: '0.65' }
+        flow.state.presetRevisionNotice = 'The amount was reduced to cover the deposit fee. Confirm again.'
+        throw new amountPresets.AmountPresetChangedError()
+    }
+    const reviewed = String(flow.state.swapBasicData.requested_amount)
+    await flow.render().viewProps.handleClick()
+    const revised = flow.render()
+    assert.equal(revised.warning, flow.state.presetRevisionNotice)
+    assert.ok(revised.button, 'the normal confirmation action stays available')
+    assert.deepEqual(flow.calls.errors, [])
+    assert.deepEqual(flow.calls.transfer, [])
+    assert.deepEqual(amounts, [reviewed], 'updating the draft does not submit')
+    await revised.button.props.onClick()
+    assert.deepEqual(amounts, [reviewed, '0.65'])
+})
