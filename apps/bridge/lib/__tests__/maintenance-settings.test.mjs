@@ -18,7 +18,7 @@ function load(path, imports, globals = {}) {
     }).outputText
     const exports = {}
     vm.runInNewContext(compiled, {
-        exports, Buffer, URLSearchParams, AbortController, setTimeout, clearTimeout,
+        exports, Buffer, URLSearchParams, AbortController, AbortSignal, setTimeout, clearTimeout,
         console: { error() {} }, process: { env: ENV }, ...globals,
         require: name => name in imports ? imports[name] : require(name),
     })
@@ -223,4 +223,41 @@ test('aborting getSettings cancels every backend request without reporting error
     assert.equal(await settings, null)
     assert.ok(requests.every(request => request.aborted))
     assert.deepEqual(reported, [])
+})
+
+test('widget settings serve built-in keys only and cache only complete catalogs', async () => {
+    const { compactSettings } = load('../../packages/widget/core/src/helpers/settingsCompression.ts', { fflate: widgetRequire('fflate') })
+    const networks = [{ name: 'ETHEREUM_MAINNET', tokens: [{ symbol: 'ETH' }] }]
+    const unmatched = [{ name: 'ETHEREUM_MAINNET', tokens: [{ symbol: 'OTHER' }] }]
+    const complete = { networks, sourceRoutes: networks, destinationRoutes: networks }
+    const probe = async (settings, query = { version: 'testnet' }) => {
+        const keys = []
+        const { default: handler } = load('pages/api/widget-settings.ts', {
+            '@layerswap/utils': { LAYERSWAP_API_KEYS: { mainnet: 'mainnet', testnet: 'testnet' } },
+            '@layerswap/widget': { compactSettings, getSettings: async key => { keys.push(key); return settings } },
+            '@layerswap/widget/internal': { LayerswapApiClient: class {} },
+            '../../lib/apiConfig': apiConfig,
+            '../../helpers/settingsResponse': load('helpers/settingsResponse.ts', {}),
+        })
+        const res = Object.assign(response(), { json(body) { this.end(body) } })
+        await handler({ query, method: 'GET' }, res)
+        return { res, keys }
+    }
+
+    const ok = await probe(complete)
+    assert.deepEqual(ok.keys, ['testnet'])
+    assert.deepEqual(ok.res.body, compactSettings(complete))
+    assert.equal(ok.res.headers['Cache-Control'], 'public, max-age=0, s-maxage=60, stale-while-revalidate=180, stale-if-error=300')
+
+    for (const settings of [null, { ...complete, sourceRoutes: [] }, { ...complete, destinationRoutes: unmatched }]) {
+        const { res } = await probe(settings)
+        assert.equal(res.statusCode, 503)
+        assert.match(res.headers['Cache-Control'], /no-store/)
+    }
+
+    const unknown = await probe(complete, { version: 'mainnet', appName: 'partner' })
+    assert.deepEqual(unknown.keys, ['mainnet'])
+    const invalid = await probe(complete, { version: 'partner-key' })
+    assert.equal(invalid.res.statusCode, 400)
+    assert.deepEqual(invalid.keys, [])
 })

@@ -4,27 +4,38 @@ import { NetworkRoute, Token, NetworkWithTokens } from "@layerswap/widget-types"
 import { ExtendedRouteFlags } from "@layerswap/widget-types";
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from "fflate";
 
-type CompactRouteToken = {
-    symbol: string;
-    status?: Token["status"];
-    supports_gasless_deposit?: Token["supports_gasless_deposit"];
-    gasless_standard?: Token["gasless_standard"];
-    source_rank?: number;
-    destination_rank?: number;
-};
+const ROUTE_TOKEN_FIELDS = ["status", "supports_gasless_deposit", "gasless_standard", "source_rank", "destination_rank"] as const;
+type RouteTokenField = typeof ROUTE_TOKEN_FIELDS[number];
+
+/** Consecutive tokens sharing a value: `[count, value]`, or `[count]` when the value is undefined. */
+type ValueRun = [count: number, value?: unknown];
 
 type CompactRoute = {
     name: string;
     refuel_asset?: NetworkRoute["refuel_asset"];
     source_rank?: number;
     destination_rank?: number;
-    tokens: CompactRouteToken[];
+    /** Ranges of the network's own token list, in route order. */
+    tokens: [start: number, count: number][];
+    /** Only the fields that differ from the network's tokens. */
+    overrides: Partial<Record<RouteTokenField, ValueRun[]>>;
     deposit_methods?: string[];
 };
 
+type CompactNetwork = Omit<NetworkWithTokens, "tokens"> & { token_count: number };
+
+type TokenColumn = {
+    key: string;
+    values: unknown[];
+    /** Tokens without this key, so an absent field is not restored as null. */
+    absent?: number[];
+};
+
 export type CompressedLayerSwapSettings = {
-    __compressedSettingsV1: true;
-    networks: NetworkWithTokens[];
+    __compressedSettingsV2: true;
+    networks: CompactNetwork[];
+    /** Tokens of every network, concatenated in network order and stored per field. */
+    tokenColumns: TokenColumn[];
     sourceExchanges: Exchange[];
     sourceRoutes: CompactRoute[];
     destinationRoutes: CompactRoute[];
@@ -68,31 +79,76 @@ function base64ToBytes(value: string): Uint8Array {
     return bytes;
 }
 
-function compactRouteToken(token: Token): CompactRouteToken {
-    return {
-        symbol: token.symbol,
-        status: token.status,
-        supports_gasless_deposit: token.supports_gasless_deposit,
-        gasless_standard: token.gasless_standard,
-        source_rank: token.source_rank,
-        destination_rank: token.destination_rank,
-    };
-}
-
-function compactRoute(route: NetworkRoute): CompactRoute {
-    const compact: CompactRoute = {
-        name: route.name,
-        refuel_asset: route.refuel_asset,
-        source_rank: route.source_rank,
-        destination_rank: route.destination_rank,
-        tokens: (route.tokens || []).map(compactRouteToken),
-    };
-
-    if (route.deposit_methods && route.deposit_methods.length > 0) {
-        compact.deposit_methods = route.deposit_methods;
+function toTokenColumns(tokens: Token[]): TokenColumn[] {
+    const keys = new Set<string>();
+    for (const token of tokens) {
+        for (const key in token) keys.add(key);
     }
 
-    return compact;
+    return [...keys].map(key => {
+        const values = tokens.map(token => token[key as keyof Token]);
+        const absent = values.flatMap((value, index) => value === undefined ? [index] : []);
+        return absent.length ? { key, values, absent } : { key, values };
+    });
+}
+
+function fromTokenColumns(columns: TokenColumn[]): Token[] {
+    const tokens: Record<string, unknown>[] = Array.from({ length: columns[0]?.values.length ?? 0 }, () => ({}));
+    for (const { key, values, absent } of columns) {
+        const absentIndexes = absent && new Set(absent);
+        for (let i = 0; i < tokens.length; i++) {
+            if (!absentIndexes?.has(i)) tokens[i][key] = values[i];
+        }
+    }
+    return tokens as unknown as Token[];
+}
+
+function toRuns(values: unknown[]): ValueRun[] {
+    const runs: ValueRun[] = [];
+    values.forEach((value, index) => {
+        if (index > 0 && value === values[index - 1]) runs[runs.length - 1][0]++;
+        else runs.push(value === undefined ? [1] : [1, value]);
+    });
+    return runs;
+}
+
+function compactRoutes(routes: NetworkRoute[] | undefined, networks: NetworkWithTokens[]): CompactRoute[] {
+    const networksByName = new Map(networks.map(network => [network.name, network]));
+
+    return (routes || []).flatMap(route => {
+        const networkTokens = networksByName.get(route.name)?.tokens || [];
+        const indexBySymbol = new Map(networkTokens.map((token, index) => [token.symbol, index]));
+        const routeTokens = (route.tokens || []).filter(token => indexBySymbol.has(token.symbol));
+        if (routeTokens.length === 0) return [];
+
+        const indexes = routeTokens.map(token => indexBySymbol.get(token.symbol)!);
+        const tokens: CompactRoute["tokens"] = [];
+        for (const index of indexes) {
+            const last = tokens[tokens.length - 1];
+            if (last && last[0] + last[1] === index) last[1]++;
+            else tokens.push([index, 1]);
+        }
+
+        const overrides: CompactRoute["overrides"] = {};
+        for (const field of ROUTE_TOKEN_FIELDS) {
+            const networkValues = indexes.map(index => networkTokens[index][field]);
+            const values = routeTokens.map((token, i) => token[field] === undefined ? networkValues[i] : token[field]);
+            if (values.some((value, i) => value !== networkValues[i])) overrides[field] = toRuns(values);
+        }
+
+        const compact: CompactRoute = {
+            name: route.name,
+            refuel_asset: route.refuel_asset,
+            source_rank: route.source_rank,
+            destination_rank: route.destination_rank,
+            tokens,
+            overrides,
+        };
+        if (route.deposit_methods && route.deposit_methods.length > 0) {
+            compact.deposit_methods = route.deposit_methods;
+        }
+        return [compact];
+    });
 }
 
 export function compactSettings(settings: LayerSwapSettings | null | undefined): MaybeCompressedSettings | null {
@@ -101,11 +157,12 @@ export function compactSettings(settings: LayerSwapSettings | null | undefined):
     }
 
     return {
-        __compressedSettingsV1: true,
-        networks: settings.networks || [],
+        __compressedSettingsV2: true,
+        networks: settings.networks.map(({ tokens, ...network }) => ({ ...network, token_count: tokens?.length ?? 0 })),
+        tokenColumns: toTokenColumns(settings.networks.flatMap(network => network.tokens || [])),
         sourceExchanges: settings.sourceExchanges || [],
-        sourceRoutes: (settings.sourceRoutes || []).map(compactRoute),
-        destinationRoutes: (settings.destinationRoutes || []).map(compactRoute),
+        sourceRoutes: compactRoutes(settings.sourceRoutes, settings.networks),
+        destinationRoutes: compactRoutes(settings.destinationRoutes, settings.networks),
         featureFlags: settings.featureFlags,
     };
 }
@@ -139,77 +196,34 @@ export function encodeSettingsForSSR(settings: LayerSwapSettings | null | undefi
 }
 
 function isCompressedSettings(settings: MaybeCompressedSettings | null | undefined): settings is CompressedLayerSwapSettings {
-    return !!settings && "__compressedSettingsV1" in settings;
+    return !!settings && "__compressedSettingsV2" in settings;
 }
 
-function inflateRouteToken(
-    compactToken: CompactRouteToken,
-    baseToken: Token
-): Token {
-    const resolvedToken = { ...baseToken };
+function inflateRoutes(compactRoutes: CompactRoute[], networksByName: Map<string, NetworkWithTokens>): NetworkRoute[] {
+    return compactRoutes.flatMap(compactRoute => {
+        const network = networksByName.get(compactRoute.name);
+        if (!network) return [];
 
-    if (compactToken.status !== undefined) {
-        resolvedToken.status = compactToken.status;
-    }
-    if (compactToken.supports_gasless_deposit !== undefined) {
-        resolvedToken.supports_gasless_deposit = compactToken.supports_gasless_deposit;
-    }
-    if (compactToken.gasless_standard !== undefined) {
-        resolvedToken.gasless_standard = compactToken.gasless_standard;
-    }
-    if (compactToken.source_rank !== undefined) {
-        resolvedToken.source_rank = compactToken.source_rank;
-    }
-    if (compactToken.destination_rank !== undefined) {
-        resolvedToken.destination_rank = compactToken.destination_rank;
-    }
-
-    return resolvedToken;
-}
-
-function inflateRoutes(
-    compactRoutes: CompactRoute[],
-    networksByName: Map<string, NetworkWithTokens>
-): NetworkRoute[] {
-    return compactRoutes.reduce<NetworkRoute[]>((routes, compactRoute) => {
-        const baseNetwork = networksByName.get(compactRoute.name);
-        if (!baseNetwork) {
-            return routes;
-        }
-
-        const baseTokensBySymbol = new Map<string, Token>(
-            (baseNetwork.tokens || []).map((token) => [token.symbol, token])
+        const tokens = compactRoute.tokens.flatMap(([start, count]) =>
+            network.tokens.slice(start, start + count).map(token => ({ ...token }))
         );
-
-        const tokens: Token[] = [];
-        for (const compactToken of compactRoute.tokens || []) {
-            const baseToken = baseTokensBySymbol.get(compactToken.symbol);
-            if (baseToken) tokens.push(inflateRouteToken(compactToken, baseToken));
-        }
-        if (tokens.length === 0) return routes;
-
-        const inflatedRoute: NetworkRoute = {
-            ...baseNetwork,
-            name: compactRoute.name,
-            tokens,
-        };
-
-        if (compactRoute.source_rank !== undefined) {
-            inflatedRoute.source_rank = compactRoute.source_rank;
-        }
-        if (compactRoute.destination_rank !== undefined) {
-            inflatedRoute.destination_rank = compactRoute.destination_rank;
-        }
-        if (compactRoute.refuel_asset !== undefined) {
-            inflatedRoute.refuel_asset = compactRoute.refuel_asset;
-        }
-        if (compactRoute.deposit_methods !== undefined) {
-            inflatedRoute.deposit_methods = compactRoute.deposit_methods;
+        for (const field of ROUTE_TOKEN_FIELDS) {
+            let index = 0;
+            for (const [count, value] of compactRoute.overrides[field] || []) {
+                const end = index + count;
+                for (; index < end; index++) {
+                    if (value !== undefined) Object.assign(tokens[index], { [field]: value });
+                }
+            }
         }
 
-        routes.push(inflatedRoute);
-        return routes;
-    }, []);
+        const route: NetworkRoute = { ...network, tokens };
+        if (compactRoute.source_rank !== undefined) route.source_rank = compactRoute.source_rank;
+        if (compactRoute.destination_rank !== undefined) route.destination_rank = compactRoute.destination_rank;
+        if (compactRoute.refuel_asset !== undefined) route.refuel_asset = compactRoute.refuel_asset;
+        if (compactRoute.deposit_methods !== undefined) route.deposit_methods = compactRoute.deposit_methods;
+        return [route];
+    });
 }
 
 export function inflateSettings(settings: MaybeCompressedSettings | null | undefined): LayerSwapSettings | null {
@@ -248,10 +262,16 @@ export function inflateSettings(settings: MaybeCompressedSettings | null | undef
     }
 
     if (!isCompressedSettings(settings)) {
+        if ("__compressedSettingsV1" in settings) return inflateSettings(compactSettings(settings));
         return settings;
     }
 
-    const networks = settings.networks || [];
+    const allTokens = fromTokenColumns(settings.tokenColumns);
+    let tokenOffset = 0;
+    const networks = settings.networks.map(({ token_count, ...network }) => {
+        const tokens = allTokens.slice(tokenOffset, tokenOffset += token_count);
+        return { ...network, tokens } as NetworkWithTokens;
+    });
     const networksByName = new Map<string, NetworkWithTokens>(networks.map((network) => [network.name, network]));
 
     return {

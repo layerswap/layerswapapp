@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { mock } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import ts from 'typescript'
@@ -22,7 +22,7 @@ const { compactSettings, encodeSettingsForSSR, inflateSettings } = loadSource('h
 const { gzipSync, strToU8 } = require('fflate')
 const emptySettings = { networks: [], sourceExchanges: [], sourceRoutes: [], destinationRoutes: [] }
 
-function encodeLegacySettings(settings) {
+function encodeSettings(settings) {
     return {
         __encodedSettingsV1: true,
         algorithm: 'gzip-base64',
@@ -34,9 +34,9 @@ test('empty network settings remain unavailable across SSR encoding and inflatio
     assert.equal(compactSettings(emptySettings), null)
     assert.equal(encodeSettingsForSSR(emptySettings), null)
     assert.equal(inflateSettings(emptySettings), null)
-    const compressed = { ...emptySettings, __compressedSettingsV1: true }
+    const compressed = { ...emptySettings, tokenColumns: [], __compressedSettingsV2: true }
     assert.equal(inflateSettings(compressed), null)
-    const encoded = encodeLegacySettings(compressed)
+    const encoded = encodeSettings(compressed)
     assert.equal(inflateSettings(encoded), null)
     assert.equal(inflateSettings(encoded), null) // Cached results retain the maintenance state.
     assert.equal(inflateSettings(null), null)
@@ -75,5 +75,146 @@ test('SSR drops tokens missing from the network catalog and keeps their siblings
         const sorted = [...list[0].tokens].sort((a, b) => a.asset.localeCompare(b.asset))
         assert.deepEqual(sorted, [bnb, usdc])
         assert.deepEqual(list.map(route => route.name), ['BSC_MAINNET'])
+    }
+})
+
+test('settings keep absent fields, route order and per-route token values', () => {
+    const eth = { symbol: 'ETH', contract: null, source_rank: 1 }
+    const usdc = { symbol: 'USDC', contract: '0x1', source_rank: 2, group: 'USDC' }
+    const dai = { symbol: 'DAI', contract: '0x2' }
+    const base = { name: 'BASE_MAINNET', tokens: [eth, usdc] }
+    const bsc = { name: 'BSC_MAINNET', tokens: [dai] }
+    const sourceRoutes = [
+        { ...bsc, tokens: [{ ...dai, status: 'active' }], deposit_methods: ['wallet'] },
+        { ...base, source_rank: 3, tokens: [{ ...usdc, status: 'active' }, { ...eth, status: 'inactive', source_rank: null }] },
+    ]
+    const destinationRoutes = [{ ...base, refuel_asset: null, tokens: [eth, { ...usdc, status: 'not_found' }] }]
+    const settings = { ...emptySettings, networks: [base, bsc], sourceRoutes, destinationRoutes, featureFlags: {} }
+    assert.deepEqual(inflateSettings(encodeSettingsForSSR(settings)), settings)
+})
+
+function clientSettings({ apiUrl = 'https://api.layerswap.io', catalog }) {
+    const calls = []
+    class ApiClient { static apiBaseEndpoint = apiUrl }
+    const { getClientSettings } = loadSource('helpers/getSettings/getClientSettings.ts', {
+        '@layerswap/utils': { LAYERSWAP_API_URL: 'https://api.layerswap.io', LAYERSWAP_API_KEYS: { mainnet: 'mainnet-key', testnet: 'testnet-key' } },
+        '../../lib/apiClients/layerSwapApiClient': { default: ApiClient },
+        '../../lib/extendedRoutes/remoteFlags': { fetchExtendedRouteFlags: async () => ({ polymarket: true }) },
+        '../settingsCompression': { inflateSettings },
+        './getSettings': { getSettings: async (key) => { calls.push(key); ApiClient.apiKey = key; return { source: 'api' } } },
+    })
+    const load = async (key, signal) => {
+        const originalFetch = globalThis.fetch
+        globalThis.fetch = async (url, init) => { calls.push(new URL(url).search); return catalog(init) }
+        try { return await getClientSettings(key, signal) } finally { globalThis.fetch = originalFetch }
+    }
+    return { load, calls, ApiClient }
+}
+
+test('built-in keys load the cached catalog and fall back to the API', async () => {
+    const settings = { ...emptySettings, networks: [{ name: 'ETHEREUM_MAINNET', tokens: [] }] }
+    const cached = clientSettings({ catalog: () => Response.json(compactSettings(settings)) })
+    assert.deepEqual(await cached.load('testnet-key'), { ...settings, featureFlags: { polymarket: true } })
+    assert.deepEqual(cached.calls, ['?version=testnet'])
+    assert.equal(cached.ApiClient.apiKey, 'testnet-key')
+
+    for (const catalog of [() => new Response(null, { status: 503 }), () => { throw new TypeError('blocked') }]) {
+        const failed = clientSettings({ catalog })
+        assert.deepEqual(await failed.load('mainnet-key'), { source: 'api', featureFlags: { polymarket: true } })
+        assert.deepEqual(failed.calls, ['?version=mainnet', 'mainnet-key'])
+    }
+})
+
+test('partner keys and custom API hosts never use the shared catalog', async () => {
+    const partner = clientSettings({})
+    await partner.load('partner-key')
+    assert.deepEqual(partner.calls, ['partner-key'])
+    const customHost = clientSettings({ apiUrl: 'https://api.test' })
+    await customHost.load('mainnet-key')
+    assert.deepEqual(customHost.calls, ['mainnet-key'])
+})
+
+const untilAborted = ({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+
+test('an aborted catalog load never falls back or touches the active API key', async () => {
+    const retired = clientSettings({ catalog: untilAborted })
+    const controller = new AbortController()
+    const load = retired.load('mainnet-key', controller.signal)
+    retired.ApiClient.apiKey = 'active-key'
+    controller.abort()
+    assert.equal(await load, null)
+    assert.deepEqual(retired.calls, ['?version=mainnet'])
+    assert.equal(retired.ApiClient.apiKey, 'active-key')
+})
+
+test('the catalog deadline covers the response start, not a slow download', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+        const settings = { ...emptySettings, networks: [{ name: 'ETHEREUM_MAINNET', tokens: [] }] }
+        let finishDownload
+        const slow = clientSettings({
+            catalog: ({ signal }) => ({
+                ok: true,
+                json: () => new Promise((resolve, reject) => {
+                    signal.addEventListener('abort', () => reject(signal.reason))
+                    finishDownload = () => resolve(compactSettings(settings))
+                }),
+            }),
+        })
+        const download = slow.load('mainnet-key')
+        while (!finishDownload) await Promise.resolve()
+        mock.timers.tick(60_000)
+        finishDownload()
+        assert.deepEqual((await download).networks, settings.networks)
+        assert.deepEqual(slow.calls, ['?version=mainnet'])
+
+        const unresponsive = clientSettings({ catalog: untilAborted })
+        const fallback = unresponsive.load('mainnet-key')
+        mock.timers.tick(5_000)
+        assert.equal((await fallback).source, 'api')
+        assert.deepEqual(unresponsive.calls, ['?version=mainnet', 'mainnet-key'])
+    } finally {
+        mock.timers.reset()
+    }
+})
+
+test('overlapping settings loads each send their own API key', async () => {
+    class ApiClient {
+        constructor() {
+            this.http = InitializeUnauthInstance()
+            this.http.defaults.adapter = async config => ({
+                data: { data: [{ name: config.headers['X-LS-APIKEY'], tokens: [] }] }, status: 200, headers: {}, config,
+            })
+        }
+        request = async () => (await this.http('/')).data
+        GetLSNetworksAsync = this.request
+        GetSourceExchangesAsync = this.request
+        GetRoutesAsync = this.request
+    }
+    const { InitializeUnauthInstance } = loadSource('lib/axiosInterceptor.ts', { './apiClients/layerSwapApiClient': { default: ApiClient } })
+    const { getSettings } = loadSource('helpers/getSettings/getSettings.ts', {
+        '../../lib/apiClients/layerSwapApiClient': { default: ApiClient },
+        '../../lib/extendedRoutes/remoteFlags': { fetchExtendedRouteFlags: async () => undefined },
+    })
+    const loads = await Promise.all(['mainnet', 'testnet'].map(key => getSettings(key, { includeFeatureFlags: false })))
+    loads.forEach((settings, index) => {
+        const names = [settings.networks, settings.sourceExchanges, settings.sourceRoutes, settings.destinationRoutes].map(list => list[0].name)
+        assert.deepEqual(names, Array(4).fill(['mainnet', 'testnet'][index]))
+    })
+
+    ApiClient.apiKey = ''
+    await assert.rejects(new ApiClient().request(), /Api key is not provided/)
+})
+
+test('V1 settings cached by a host still inflate completely', () => {
+    const token = { symbol: 'ETH', asset: 'ETH' }
+    const network = { name: 'ETHEREUM_MAINNET', type: 'evm', tokens: [token] }
+    const route = { name: network.name, source_rank: 1, tokens: [{ symbol: 'ETH', status: 'active' }], deposit_methods: ['wallet'] }
+    const v1 = { ...emptySettings, __compressedSettingsV1: true, networks: [network], sourceRoutes: [route], destinationRoutes: [route] }
+    const inflated = { ...network, ...route, tokens: [{ ...token, status: 'active' }] }
+    for (const settings of [v1, encodeSettings(v1)]) {
+        const { networks, sourceRoutes, destinationRoutes } = inflateSettings(settings)
+        assert.deepEqual(networks, [network])
+        assert.deepEqual([sourceRoutes, destinationRoutes], [[inflated], [inflated]])
     }
 })
