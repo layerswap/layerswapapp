@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "transport": "http",
+  "url": "https://docs.layerswap.io/mcp",
+  "servers": [
+    {
+      "name": "public",
+      "url": "https://docs.layerswap.io/mcp",
+      "transport": "http",
+      "authentication": "none"
+    }
+  ]
+}
