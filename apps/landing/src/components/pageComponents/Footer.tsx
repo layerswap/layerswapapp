@@ -13,13 +13,11 @@ const columns = [
     ] },
     { name: 'Resources', links: [
         { label: 'Help Center', href: '/help/' },
-        { label: 'User guides', href: 'https://docs.layerswap.io/home' },
-        { label: 'All networks', href: '/networks' },
+        { label: 'User guides', href: '/networks' },
         { label: 'Starknet bridge', href: '/transfer/starknet' },
     ] },
     { name: 'Developers', links: [
         { label: 'Documentation', href: 'https://docs.layerswap.io/home' },
-        { label: 'Integrations', href: 'https://learn.layerswap.io/user-docs/partners-and-integrations' },
         { label: 'Testnet', href: 'https://testnet.layerswap.io/' },
         { label: 'GitHub', href: 'https://github.com/layerswap' },
     ] },
