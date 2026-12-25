@@ -50,7 +50,7 @@ function MoreNetworks({ networks, count, className, onClick }: {
 }
 
 export default function NetworkRoutes({ name, tokens, routes, onSelect, onMore }: {
-    name: string; tokens: NetworkSummary['tokens']; routes: Routes; onSelect: (route: BridgeRoute, direction: 'to' | 'from') => void; onMore: (direction: 'to' | 'from') => void
+    name: string; tokens: NetworkSummary['tokens']; routes: Routes; onSelect: (route: BridgeRoute) => void; onMore: (direction: 'to' | 'from') => void
 }) {
     const [direction, setDirection] = useState(routes.groups[0]?.direction)
     if (!routes.groups.length) return null
@@ -82,7 +82,7 @@ export default function NetworkRoutes({ name, tokens, routes, onSelect, onMore }
                         className="outline-none data-[state=inactive]:hidden">
                         {group.routes.length ? <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                             {group.routes.map(route => <RouteCard key={routeKey(route)} route={route} peer={peer(route)} onlyToken={local.count === 1 ? local.tokens[0].symbol : null}
-                                onSelect={() => onSelect(route, group.direction)} />)}
+                                onSelect={() => onSelect(route)} />)}
                         </ul> : null}
                         {group.total ? null : <p className="text-secondary-text">No routes were available at the last check. Use the bridge to check current routes.</p>}
                         {phoneMore > 0 ? <div className="mt-6 flex justify-end">

@@ -1,14 +1,14 @@
-import type { WidgetConfig } from '@layerswap/widget-js'
+import type { SwapWidgetHandle, WidgetConfig } from '@layerswap/widget-js'
 import type { GetStaticPaths, GetStaticProps, InferGetStaticPropsType } from 'next'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import TransferLayout from '@/components/pageComponents/TransferPage/TransferLayout'
 import { WidgetWrapper } from '@/components/pageComponents/TransferPage/WidgetWrapper'
 import NetworkTransfer from '@/components/pageComponents/TransferPage/NetworkTransfer'
-import { chooseRoute, openPicker } from '@/components/pageComponents/TransferPage/openPicker'
-import { networkSummary, transferInitialValues, type NetworkSummary, type PageToken } from '@/lib/networkSeo/catalogue'
+import { scrollToWidget } from '@/components/pageComponents/TransferPage/scrollToWidget'
+import { networkSummary, transferInitialValues, type NetworkSummary } from '@/lib/networkSeo/catalogue'
 import { networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
 import { fetchNetworkCatalogue, fetchNetworkRoutes, refreshSeconds } from '@/lib/networkSeo/server'
-import { routeInitialValues, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
+import { routeInitialValues, type NetworkRoutes } from '@/lib/networkSeo/routes'
 
 type Props = { network: NetworkSummary; content: NetworkPageContent; routes: NetworkRoutes }
 
@@ -27,6 +27,7 @@ export default function NetworkBridgePage(props: InferGetStaticPropsType<typeof 
 }
 
 function NetworkBridgeContent({ network, content, routes }: Props) {
+    const widgetRef = useRef<SwapWidgetHandle>(null)
     const [selectedValues, setSelectedValues] = useState<WidgetConfig['initialValues'] | null>(null)
     const initialValues = useMemo(() => {
         if (selectedValues) return selectedValues
@@ -34,20 +35,22 @@ function NetworkBridgeContent({ network, content, routes }: Props) {
         const token = (direction: 'to' | 'from') => routes.groups.find(group => group.direction === direction)?.routes[0]?.[direction].symbol
         return values && ('to' in values ? { ...values, toAsset: token('to') } : { ...values, fromAsset: token('from') })
     }, [network, routes, selectedValues])
-    async function selectRoute(route: BridgeRoute, direction: 'to' | 'from') {
-        if (!await chooseRoute(network.name, direction, route)) setSelectedValues(routeInitialValues(route))
+    function showRoute(route: WidgetConfig['initialValues']) {
+        scrollToWidget()
+        if (widgetRef.current) widgetRef.current.setRoute(route)
+        else setSelectedValues(route)
     }
-    async function selectToken({ symbol, canReceive }: PageToken) {
-        const direction = canReceive ? 'to' : 'from'
-        if (!await chooseRoute(network.name, direction, { [direction]: { name: network.name, symbol } })) setSelectedValues(canReceive ? { to: network.id, toAsset: symbol } : { from: network.id, fromAsset: symbol })
+    async function showMoreRoutes(direction: 'to' | 'from') {
+        await scrollToWidget()
+        widgetRef.current?.setRoute({ [direction]: network.id, openPicker: direction === 'to' ? 'from' : 'to' })
     }
     return (
         <TransferLayout canonicalUrl={`https://layerswap.io/transfer/${network.slug}`} metadata={content}>
-            <NetworkTransfer network={network} content={content} routes={routes} onSelectRoute={selectRoute} onMoreRoutes={direction => openPicker(network.name, direction)}
-                onSelectToken={selectToken}
+            <NetworkTransfer network={network} content={content} routes={routes} onSelectRoute={route => showRoute(routeInitialValues(route))} onMoreRoutes={showMoreRoutes}
+                onSelectToken={({ symbol, canReceive }) => showRoute(canReceive ? { to: network.id, toAsset: symbol } : { from: network.id, fromAsset: symbol })}
                 widget={initialValues ? <div className="lg:min-h-[677px]">
                     <div id="transfer-widget" role="group" tabIndex={-1} aria-label={`${content.name} bridge widget`} className="min-h-[460px] w-full scroll-mt-24 rounded-[20px] outline-none">
-                        <WidgetWrapper initialValues={initialValues} />
+                        <WidgetWrapper initialValues={initialValues} widgetRef={widgetRef} />
                     </div>
                 </div> : <div className="bg-secondary-500 ring-secondary-300 shadow-black/6.5 rounded-[20px] p-8 shadow ring" role="status">
                     <h2 className="text-2xl font-semibold tracking-tight">Transfers currently unavailable</h2>

@@ -67,6 +67,14 @@ export type WidgetConfig<TLoading = never> = {
   imtblPassport?: unknown;
 };
 
+export type WidgetRoute = {
+  from?: string;
+  fromAsset?: string;
+  to?: string;
+  toAsset?: string;
+  openPicker?: "from" | "to";
+};
+
 /**
  * Defaults for the bundled `getDefaultProviders()` call inside the remote.
  * `@layerswap/wallets`' `DefaultWalletConfig` is this same type.

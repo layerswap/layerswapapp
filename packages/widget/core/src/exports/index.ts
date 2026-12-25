@@ -15,5 +15,6 @@ export type { CallbacksContextType } from '../context/callbackProvider';
 export { useSettingsState } from '../context/settings'
 export { resolveWalletConnectorIcon, walletIconResolver } from '@layerswap/wallet-core'
 export { default as useWallet } from '../hooks/useWallet'
+export { setWidgetControl } from '../stores/widgetControlStore'
 export type { SwapFormValues, SwapDirection } from '../components/Pages/Swap/Form/SwapFormValues'
 export { compactSettings, encodeSettingsForSSR, inflateSettings } from '../helpers/settingsCompression'

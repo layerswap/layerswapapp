@@ -1,14 +1,14 @@
 "use client"
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { isChunkLoadError } from '@layerswap/wallet-core/chunkLoadRecovery'
 import { defaultErrorLogger, type ErrorEventType, type WidgetTelemetryEvent } from '@layerswap/widget-types'
-import { mountWidget, mountDepositWidget, type WidgetProps, type DepositWidgetProps } from '@layerswap/widget-js'
+import { mountWidget, mountDepositWidget, type SwapWidgetHandle, type WidgetProps, type DepositWidgetProps } from '@layerswap/widget-js'
 import WidgetLoadingState from './WidgetLoadingState'
 import { captureWidgetError, captureWidgetTelemetry, telemetry } from '@/lib/telemetry'
 
 type Props =
-    | { kind: 'swap'; options: WidgetProps }
+    | { kind: 'swap'; options: WidgetProps; widgetRef: RefObject<SwapWidgetHandle | null> }
     | { kind: 'deposit'; options: DepositWidgetProps }
 
 type LoadStatus = 'loading' | 'ready' | 'failed' | 'chunk-failed'
@@ -55,6 +55,7 @@ export default function RemoteWidget(props: Props) {
                 return
             }
             destroy = () => handle.destroy()
+            if (props.kind === 'swap' && 'setRoute' in handle) props.widgetRef.current = handle as SwapWidgetHandle
             finishLoad('succeeded')
             setStatus('ready')
         }).catch(error => {
@@ -67,6 +68,7 @@ export default function RemoteWidget(props: Props) {
 
         return () => {
             disposed = true
+            if (props.kind === 'swap') props.widgetRef.current = null
             destroy?.()
             target.remove()
         }
