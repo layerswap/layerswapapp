@@ -10,6 +10,8 @@ export type { WalletModalConnector } from "@layerswap/wallet-core/types"
 export type { ModalWalletProvider, ConnectPresentation } from "@layerswap/ui-kit/internal"
 
 type ConnectOptions = {
+    title?: string
+    bottomContent?: ReactNode
     placement?: DrawerPlacement
     dismissible?: boolean
     topContent?: ReactNode
@@ -19,6 +21,8 @@ type ConnectOptions = {
 
 type ConnectModalContextType = Omit<ReturnType<typeof UiKit.useConnectModal>, 'connect'> & {
     connect: (provider?: WalletConnectionProvider, options?: ConnectOptions) => Promise<Wallet | undefined>
+    title: string | undefined
+    bottomContent: ReactNode
     placement: DrawerPlacement
     dismissible: boolean
     topContent: ReactNode
@@ -40,6 +44,8 @@ export function WalletModalProvider({ children }: { children: ReactNode }) {
 function WalletModalShell({ children }: { children: ReactNode }) {
     const flow = UiKit.useConnectModal()
     const { connect: connectFlow, open } = flow
+    const [title, setTitle] = useState<string>();
+    const [bottomContent, setBottomContent] = useState<ReactNode>(null);
     const [placement, setPlacement] = useState<DrawerPlacement>("default")
     const [dismissible, setDismissible] = useState(true)
     const [topContent, setTopContent] = useState<ReactNode>(null)
@@ -50,6 +56,8 @@ function WalletModalShell({ children }: { children: ReactNode }) {
         provider?: WalletConnectionProvider,
         options: ConnectOptions = {},
     ) => {
+        setTitle(options.title)
+        setBottomContent(options.bottomContent ?? null)
         setPlacement(options.placement ?? "default")
         setDismissible(options.dismissible ?? true)
         setTopContent(options.topContent ?? null)
@@ -68,6 +76,8 @@ function WalletModalShell({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         if (open) return
+        setTitle(undefined)
+        setBottomContent(null)
         setPlacement("default")
         setDismissible(true)
         setTopContent(null)
@@ -77,13 +87,15 @@ function WalletModalShell({ children }: { children: ReactNode }) {
 
     const value = useMemo<ConnectModalContextType>(() => ({
         ...flow,
+        title,
+        bottomContent,
         connect,
         placement,
         dismissible,
         topContent,
         fullHeight,
         hideHeader,
-    }), [flow, connect, placement, dismissible, topContent, fullHeight, hideHeader])
+    }), [flow, connect, title, bottomContent, placement, dismissible, topContent, fullHeight, hideHeader])
 
     return <ConnectModalContext.Provider value={value}>{children}</ConnectModalContext.Provider>
 }

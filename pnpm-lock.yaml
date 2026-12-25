@@ -1509,6 +1509,9 @@ importers:
       '@radix-ui/react-context-menu':
         specifier: ^1.0.0
         version: 1.0.0(@types/react-dom@19.2.3(@types/react@19.2.3))(@types/react@19.2.3)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@radix-ui/react-slot':
+        specifier: ^1.0.2
+        version: 1.2.4(@types/react@19.2.3)(react@19.2.3)
       '@tanstack/react-virtual':
         specifier: ^3.10.8
         version: 3.13.18(react-dom@19.2.3(react@19.2.3))(react@19.2.3)

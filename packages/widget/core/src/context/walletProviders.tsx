@@ -31,13 +31,17 @@ export const AvailableSourceNetworkTypesPublisher: React.FC<PropsWithChildren> =
 
 export const ConnectModalHost: React.FC = () => {
     const { providers } = useWallet()
-    const { goBack, onFinish, open, setOpen, presentation, selectedConnector, selectedMultiChainConnector, placement, dismissible, topContent, fullHeight, hideHeader } = useConnectModal()
+    const { goBack, onFinish, open, setOpen, presentation, selectedConnector, selectedMultiChainConnector, placement, dismissible, topContent, fullHeight, hideHeader, title, bottomContent } = useConnectModal()
     const header = connectHeader({
         view: "connect",
         ecosystem: !!selectedMultiChainConnector && !selectedConnector,
         subView: !!(selectedConnector || selectedMultiChainConnector),
         canReturnToAccount: false,
     })
+
+    if (title && !selectedConnector && !selectedMultiChainConnector) {
+        header.title = title
+    }
 
     return (
         <VaulDrawer
@@ -51,7 +55,7 @@ export const ConnectModalHost: React.FC = () => {
             header={<ConnectDrawerHeaderView header={hideHeader ? { ...header, title: "" } : header} onBack={goBack} />}>
             <VaulDrawer.Snap openFullHeight id='item-1' className={clsx("h-full max-h-[83svh] sm:max-h-full", fullHeight && "openpicker")}>
                 {open ? (
-                    <div className="flex flex-col gap-3 h-full">
+                    <div className="flex flex-col gap-2 h-full">
                         {!selectedConnector && !selectedMultiChainConnector ? topContent : null}
                         <div className="flex-1 min-h-0">
                             <Suspense fallback={<ConnectorsListFallback />}>
@@ -62,6 +66,7 @@ export const ConnectModalHost: React.FC = () => {
                                 />
                             </Suspense>
                         </div>
+                        {!selectedConnector && !selectedMultiChainConnector ? bottomContent : null}
                     </div>
                 ) : null}
             </VaulDrawer.Snap>

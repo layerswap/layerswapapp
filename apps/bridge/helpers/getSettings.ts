@@ -5,9 +5,14 @@ import { resolvePersistantQueryParams } from "./querryHelper";
 import { resolveExtendedRouteFlags } from "../flags";
 import { LayerswapApiClient } from "@layerswap/widget/internal";
 
+import { resolveMonitorRedirect } from "../lib/monitorParams";
 import { setSettingsResponseHeaders } from "./settingsResponse";
 
 export async function getServerSideProps(context) {
+    const monitorRedirect = resolveMonitorRedirect(context.query, context.resolvedUrl.split('?')[0])
+    if (monitorRedirect) {
+        return { redirect: { destination: monitorRedirect, permanent: false } }
+    }
 
     context.res.setHeader('Cache-Control', 'private, no-store');
     const app = context.query?.appName || context.query?.addressSource

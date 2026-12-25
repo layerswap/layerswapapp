@@ -280,13 +280,16 @@ export function useManualWithdrawController({
                 addressCopy={
                     <CopyButton
                         toCopy={depositAddress || ''}
-                        className="flex"
-                    />
+                        iconClassName="order-2 shrink-0"
+                    >
+                        <span className="min-w-0 break-all text-left">{depositAddress}</span>
+                    </CopyButton>
                 }
                 depositAddressError={recoveryError}
                 qr={depositAddress ? (
                     <DepositQRCodeView
                         depositAddress={depositAddress}
+                        logo={(selectedFrom.network ?? swapBasicData.source_network)?.logo}
                         showQR={showQR}
                         setShowQR={setShowQR}
                     />
