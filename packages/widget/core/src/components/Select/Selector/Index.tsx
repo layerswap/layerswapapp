@@ -42,6 +42,7 @@ type SelectTriggerProps = {
     disabled: boolean;
     children: React.ReactNode | React.ReactNode[];
     className?: string;
+    'aria-label'?: string;
 }
 
 export const SelectorTrigger = (props: SelectTriggerProps) => {

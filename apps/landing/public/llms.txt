@@ -1,0 +1,42 @@
+# Layerswap
+
+> Layerswap moves assets across 60+ blockchains and from centralized exchanges (CEX) to chains.
+
+## Start here
+
+- [Docs index](https://docs.layerswap.io/llms.txt): every docs page; the full text is at [llms-full.txt](https://docs.layerswap.io/llms-full.txt), and every page has a `.md` version
+- [OpenAPI spec](https://api.layerswap.io/swagger/v2/swagger.json)
+- [Agent skill](https://docs.layerswap.io/skill.md)
+- [Docs search](https://docs.layerswap.io/.well-known/search?q={query})
+- Docs MCP: `https://docs.layerswap.io/mcp` (streamable HTTP, no auth). It searches the docs only and cannot create swaps.
+
+## API
+
+- Base URL: `https://api.layerswap.io/api/v2`
+- The `X-LS-APIKEY` header is optional. Without it you use public mainnet, and quote, create swap and status all work.
+- Networks: `<CHAIN>_<ENV>` names such as `ARBITRUM_MAINNET` (case-insensitive), or EVM chain IDs such as `42161`. Short names like `arbitrum` are rejected with `ROUTE_NOT_FOUND_ERROR`.
+- Tokens: a symbol (`USDC`) or a contract address.
+- Do not call `GET /networks` without filters: the response is about 3.4 MB (8k tokens).
+
+## Swap flow
+
+1. `GET /connections?source_network=&destination_network=` returns about 1 KB and shows which tokens the route supports.
+2. `GET /limits` and `GET /quote` take the same route params; `/quote` also takes `amount` in human units.
+3. `POST /swaps` with `destination_address`, `refund_address` (required unless `use_deposit_address=true`) and a unique `reference_id`. The response includes `deposit_actions`.
+4. Execute `deposit_actions` in order, using `to_address`, `amount` and `call_data` exactly as returned. Never rebuild calldata.
+5. Poll `GET /swaps/{id}` until it reaches a final status.
+
+## Statuses
+
+- `user_transfer_pending` → `ls_transfer_pending` → `completed`
+- Also: `failed`, `expired` (unfunded after 6h), `pending_refund`, `refunded`
+
+## Without a wallet or gas
+
+- No wallet: create the swap with `use_deposit_address=true` and give the deposit address to the sender.
+- No gas: create the swap with `use_gasless=true`, sign the returned `typed_data`, then `POST /swaps/{id}/authorize`.
+
+## Hand off to a human
+
+- Swap page: `https://layerswap.io/app/swap/{id}`
+- Prefilled form: `https://layerswap.io/app?from=ARBITRUM_MAINNET&to=BASE_MAINNET&fromAsset=USDC&toAsset=USDC&amount=10&destination_address=0x…`

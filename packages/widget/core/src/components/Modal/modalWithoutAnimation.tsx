@@ -120,7 +120,7 @@ type ModalTriggerProps = DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLD
 }
 
 export const ModalTrigger = (props: ModalTriggerProps) => {
-    const { disabled = false, children, className = "", onClick, ...rest } = props
+    const { disabled = false, children, className = "", onClick, 'aria-label': ariaLabel, ...rest } = props
     const { setIsOpen, setShouldFocus } = useContext(ModalContext);
     const { isDesktop } = useWindowDimensions();
 
@@ -139,6 +139,7 @@ export const ModalTrigger = (props: ModalTriggerProps) => {
                 type="button"
                 onClick={openModal}
                 disabled={disabled}
+                aria-label={ariaLabel}
                 className={clsx("rounded-2xl focus-peer:ring-primary focus-peer:border-secondary-400 focus-peer:border focus-peer:ring-1 focus:outline-none disabled:cursor-not-allowed relative grow flex items-center text-left justify-bottom w-full px-2 pr-0 bg-secondary-300 hover:bg-secondary-200 font-semibold", className)}
             >
                 {children}
