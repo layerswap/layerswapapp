@@ -2,23 +2,22 @@ import Link from 'next/link'
 import GitHubLogo from '@/components/icons/GitHubLogo'
 import TwitterLogo from '@/components/icons/TwitterLogo'
 import YouTubeLogo from '@/components/icons/YouTubeLogo'
+import { siteTagline } from '@/content/siteMetadata'
 import LayerswapLogo from './LayerswapLogo'
 
 const columns = [
     { name: 'Product', links: [
         { label: 'Swap & bridge', href: '/app' },
-        { label: 'All networks', href: '/networks' },
         { label: 'Explorer', href: '/explorer/' },
+        { label: 'Dashboard', href: '/dashboard/' },
     ] },
     { name: 'Resources', links: [
         { label: 'Help Center', href: '/help/' },
-        { label: 'User guides', href: 'https://docs.layerswap.io/home' },
+        { label: 'User guides', href: '/networks' },
         { label: 'Starknet bridge', href: '/transfer/starknet' },
-        { label: 'Fuel bridge', href: '/transfer/fuel' },
     ] },
     { name: 'Developers', links: [
         { label: 'Documentation', href: 'https://docs.layerswap.io/home' },
-        { label: 'Integrations', href: 'https://learn.layerswap.io/user-docs/partners-and-integrations' },
         { label: 'Testnet', href: 'https://testnet.layerswap.io/' },
         { label: 'GitHub', href: 'https://github.com/layerswap' },
     ] },
@@ -35,7 +34,7 @@ export default function Footer() {
             <div className="grid grid-cols-3 gap-x-4 gap-y-8 pb-8.75 pt-11.25 max-[381px]:grid-cols-2 md:grid-cols-[1.5fr_repeat(3,1fr)] md:gap-0 md:pb-15.5 md:pt-19">
                 <div className="max-md:col-span-full md:pr-12.5">
                     <Link href="/" aria-label="Layerswap home" className="-ml-3 inline-flex"><LayerswapLogo className="h-auto w-40 md:w-45.5" /></Link>
-                    <p className="mt-4.5 max-w-72.5 text-sm leading-[1.8] text-secondary-text md:max-w-60">Your crypto. Your destination.<br />Move between chains with Layerswap.</p>
+                    <p className="mt-4.5 max-w-72.5 text-sm leading-[1.8] text-secondary-text md:max-w-60">{siteTagline}</p>
                     <div className="mt-7 flex items-center gap-2.5">{socials.map(({ label, href, Icon }) => <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label}
                         className="flex size-10 items-center justify-center rounded-full border border-secondary-300 text-secondary-text hover:border-primary-text-placeholder hover:text-primary-text"><Icon className="size-4.25" aria-hidden="true" /></a>)}</div>
                 </div>
