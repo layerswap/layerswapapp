@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react'
+import { ChevronDown, Menu, X } from 'lucide-react'
 import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { bridgeNetworkLinks } from '@/content/bridgeNetworks'
+import LaunchAppButton from './LaunchAppButton'
 import LayerswapLogo from './LayerswapLogo'
 
 const navigation = [
@@ -52,7 +53,7 @@ export default function Header() {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </nav>
-                {pathname === '/' ? null : <Link href="/app" data-telemetry-action="launch_app" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-semibold text-primary-buttonTextColor transition-[filter] duration-200 hover:brightness-125 max-[821px]:hidden plausible-event-name=App+Launched">Launch app <ArrowUpRight size={16} aria-hidden="true" /></Link>}
+                {pathname === '/' ? null : <LaunchAppButton compact className="max-[821px]:hidden" />}
                 <button type="button" className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-500 text-secondary-text hover:text-primary-text max-[821px]:flex" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>{menuOpen ? <X size={24} /> : <Menu size={24} />}</button>
             </div>
         </header>
@@ -70,7 +71,7 @@ export default function Header() {
                     {transferPages.slice(1).map(({ href, name }) => <Link key={href} href={href} data-telemetry-action="nav_guide" onClick={closeMenu} className="flex min-h-14 items-center pl-4 text-sm text-secondary-text hover:text-primary-text">{name}</Link>)}
                 </DisclosurePanel>
             </Disclosure>
-            <Link href="/app" data-telemetry-action="launch_app" onClick={closeMenu} className="mt-auto flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl bg-primary-500 font-semibold text-primary-buttonTextColor transition-[filter] duration-200 hover:brightness-125 plausible-event-name=App+Launched">Launch app <ArrowUpRight size={16} aria-hidden="true" /></Link>
+            <LaunchAppButton className="mt-auto" onClick={closeMenu} />
         </nav> : null}
     </>
 }

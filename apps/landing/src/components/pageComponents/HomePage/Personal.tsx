@@ -1,5 +1,5 @@
 import Widget from "../WidgetAnimated"
-import { ChevronRight } from "lucide-react"
+import LaunchAppButton from "../LaunchAppButton"
 import Link from "next/link"
 import { useRouter } from "next/router"
 import { useSettingsState } from "@/context/settings"
@@ -23,19 +23,7 @@ const Personal = () => {
                         <span>Swap any token across</span> <span>{networkCount}</span> <span>chains</span>
                     </p>
                     <div className="hero-rise [--rise-delay:500ms] mt-6 flex justify-start gap-5 items-center sm:justify-center">
-                        <Link
-                            href="/app"
-                            data-telemetry-action="launch_app"
-                            className="relative group overflow-hidden px-4 w-fit h-11 font-semibold rounded-xl flex space-x-1 items-center bg-primary hover:shadow-lg hover:shadow-primary-700/50 active:scale-90 transition duration-200 plausible-event-name=App+Launched"
-                        >
-                            <span >
-                                Launch App
-                            </span>
-                            <div className="flex items-center -space-x-3 translate-x-3">
-                                <div className="w-2.5 h-0.5 rounded-full bg-white origin-left scale-x-0 transition duration-300 group-hover:scale-x-100"></div>
-                                <ChevronRight className="h-5 w-5 stroke-white -translate-x-2 transition duration-300 group-hover:translate-x-0" />
-                            </div>
-                        </Link>
+                        <LaunchAppButton />
                         <Link
                             target="_blank"
                             href="https://docs.layerswap.io/home"
