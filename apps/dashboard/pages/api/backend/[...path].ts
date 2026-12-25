@@ -7,11 +7,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const parts = req.query.path
         if (!Array.isArray(parts) || parts.some(p => !/^[A-Za-z0-9_-]+$/.test(p)))
             return res.status(404).json({ error: "Not found" })
-        const pendingFees = parts.length === 2 && parts[0] === "integrator-fees" && parts[1] === "pending"
-        if (!pendingFees && !["organizations", "tracked-addresses"].includes(parts[0]))
+        const integratorFees = parts.length === 2 && parts[0] === "integrator-fees" && ["pending", "claimed"].includes(parts[1])
+        if (!integratorFees && !["organizations", "tracked-addresses"].includes(parts[0]))
             return res.status(404).json({ error: "Not found" })
         const method = req.method || "GET"
-        if (pendingFees && method !== "GET") {
+        if (integratorFees && method !== "GET") {
             res.setHeader("Allow", "GET")
             return res.status(405).end()
         }
@@ -43,6 +43,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             headers: { Authorization: `Bearer ${token}`, ...(req.headers["content-type"] ? { "Content-Type": req.headers["content-type"] } : {}) },
             body: body ? new Uint8Array(body).buffer : undefined, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30000) })
         if (response.status === 401) clearSession(res)
+        const retryAfter = response.headers.get("retry-after")
+        if (response.status === 503 && retryAfter) res.setHeader("Retry-After", retryAfter)
         const contentType = response.headers.get("content-type")
         if (contentType) res.setHeader("Content-Type", contentType)
         return res.status(response.status).send(Buffer.from(await response.arrayBuffer()))

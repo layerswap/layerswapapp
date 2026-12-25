@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import useSWR from "swr"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
+import { shortenString } from "@layerswap/utils"
 import { useEvmStore } from "@layerswap/wallet-evm/base"
 import { formatUnits, type Address } from "viem"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { LinkSquare02Icon } from "@hugeicons/core-free-icons"
 import { Button } from "@/components/ui/button"
+import CopyButton from "@/components/ui/copy-button"
 import { RefreshButton } from "@/components/ui/refresh-button"
 import { ExtendedAddress } from "@/components/extended-address"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -19,8 +21,9 @@ import { Icons } from "@/components/icons"
 import { ClaimConnect } from "@/components/claim/claim-connect"
 import { ClaimContent } from "@/components/claim/claim-wallet"
 import { useVaultVerification, useVaultatoryClaim } from "@/hooks/useVaultatoryClaim"
+import { useClaimedFees, type ClaimHistory } from "@/hooks/useClaimedFees"
 import { usePendingFees } from "@/hooks/usePendingFees"
-import { apiClient, TRACKED_ADDRESS_LIMIT, type TrackedAddress } from "@/lib/layerSwapApiClient"
+import { apiClient, TRACKED_ADDRESS_LIMIT, type ClaimedFeeTransaction, type TrackedAddress } from "@/lib/layerSwapApiClient"
 import { claimPublicClient } from "@/lib/vaultatory/client"
 import { BASE_CHAIN_ID, formatUsdc } from "@/lib/vaultatory/contract"
 import { claimSettings as settings } from "@/lib/vaultatory/settings"
@@ -30,7 +33,9 @@ import { PendingFeeAmount } from "./pending-fee-amount"
 export function TrackedAddressTable() {
     const { data, error, isLoading, isValidating, mutate } = useSWR("/tracked-addresses", () => apiClient.GetTrackedAddressesAsync())
     const entries = data?.data ?? []
-    const pendingFees = usePendingFees(entries.map(entry => entry.address))
+    const recipients = entries.map(entry => entry.address)
+    const pendingFees = usePendingFees(recipients)
+    const claimedFees = useClaimedFees(recipients)
     const problem = !data?.data && (data?.error?.message || error?.response?.data?.error?.message || (error && "Couldn’t load your watchlist. Use Refresh to try again."))
     const [action, setAction] = useState<AddressAction | null>(null)
     const [claimBusy, setClaimBusy] = useState(false)
@@ -48,9 +53,11 @@ export function TrackedAddressTable() {
     const fetchingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault] }) > 0
     const loadingBalances = useIsFetching({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings?.vault], predicate: query => query.state.data === undefined }) > 0
     const loading = isLoading || verification.isLoading || loadingBalances || isReconnecting
+    const refreshing = isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating || claimedFees.isValidating
     function refreshBalances() {
         void mutate()
         void pendingFees.mutate()
+        void claimedFees.mutate()
         if (settings) {
             void verification.refetch()
             void queryClient.invalidateQueries({ queryKey: ["vaultatory-balance", BASE_CHAIN_ID, settings.vault] })
@@ -77,23 +84,24 @@ export function TrackedAddressTable() {
                         <PopoverContent align="start" aria-label="About tracked addresses" className="max-w-[calc(100vw-2rem)] gap-2">
                             <p><span className="font-medium">Pending:</span> Fees waiting for distribution.</p>
                             <p><span className="font-medium">Claimable:</span> USDC ready to withdraw on Base.</p>
+                            <p>Select a claimed amount to see past withdrawals.</p>
                             <p>Claim with the receiving wallet. Gas is paid in ETH on Base.</p>
                         </PopoverContent>
                     </Popover>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    {(entries.length > 0 || problem) && <RefreshButton size="default" refreshing={!loading && (isValidating || fetchingBalances || verification.isFetching || pendingFees.isValidating)} disabled={loading} aria-label="Refresh balances" onClick={refreshBalances} />}
+                    {(entries.length > 0 || problem) && <RefreshButton size="default" refreshing={!loading && refreshing} disabled={loading} aria-label="Refresh balances" onClick={refreshBalances} />}
                     {settings && <ClaimConnect disabled={loading || claimBusy} />}
                 </div>
             </div>
             <LoadingFallback isLoading={isLoading} className="h-56">
                 {problem ? <p role="alert" className="p-8 text-center text-sm text-muted-foreground">{problem}</p> : entries.length ? (
                     <Table className="min-w-[900px]">
-                        <caption className="sr-only">Claimable and pending USDC per tracked address</caption>
+                        <caption className="sr-only">Claimable, pending and claimed USDC per tracked address</caption>
                         <TableHeader className="bg-muted/40">
                             <TableRow>
-                                <TableHead className="w-[22%] pl-5">Label</TableHead>
-                                <TableHead className="w-1/4">Address</TableHead>
+                                <TableHead className="w-1/6 pl-5">Label</TableHead>
+                                <TableHead>Address</TableHead>
                                 <TableHead><span className="sr-only">Explorer</span></TableHead>
                                 <TableHead className="text-right">Claimable USDC</TableHead>
                                 <TableHead className="text-right">
@@ -114,13 +122,17 @@ export function TrackedAddressTable() {
                                         )}
                                     </span>
                                 </TableHead>
-                                <TableHead className="w-60 pr-5 text-right">Actions</TableHead>
+                                <TableHead className="text-right">Claimed USDC</TableHead>
+                                <TableHead className="pr-5 text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
-                        <TableBody>{entries.map(entry => <TrackedAddressRow key={entry.id} entry={entry} busy={claimBusy} onAction={setAction} onBusyChange={setClaimBusy}
-                            pendingAmount={pendingFees.data?.[entry.address.toLowerCase()]} pendingLoading={pendingFees.isLoading && !pendingFees.error} />)}</TableBody>
+                        <TableBody>{entries.map(entry => (
+                            <TrackedAddressRow key={entry.id} entry={entry} busy={claimBusy} onAction={setAction} onBusyChange={setClaimBusy}
+                                history={claimedFees.data?.[entry.address]} claimedLoading={claimedFees.isLoading} refreshHistory={claimedFees.mutate}
+                                pendingAmount={pendingFees.data?.[entry.address]} pendingLoading={pendingFees.isLoading && !pendingFees.error} />
+                        ))}</TableBody>
                     </Table>
-                ) : <p className="px-6 py-14 text-center text-sm text-muted-foreground">Add an EVM address to see its pending and claimable USDC.</p>}
+                ) : <p className="px-6 py-14 text-center text-sm text-muted-foreground">Add an EVM address to see its balances and claim history.</p>}
             </LoadingFallback>
             <div className="flex justify-end border-t bg-muted/20 px-5 py-4">
                 <Button variant="outline" className="self-end sm:self-auto" onClick={() => setAction({ kind: "add", entry: null })} disabled={isLoading || !!problem || entries.length >= TRACKED_ADDRESS_LIMIT}><Icons.add />Add address</Button>
@@ -131,9 +143,42 @@ export function TrackedAddressTable() {
     )
 }
 
-function TrackedAddressRow({ entry, busy, onAction, onBusyChange, pendingAmount, pendingLoading }: {
+function ClaimHistoryItem({ address, date, amount, txId }: ClaimedFeeTransaction<bigint>) {
+    return (
+        <li className="py-2 first:pt-0">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
+                <dt className="text-muted-foreground">Amount</dt>
+                <dd className="text-right tabular-nums wrap-anywhere">
+                    <PendingFeeAmount amount={amount} loading={false} showUnit />
+                </dd>
+                <dt className="text-muted-foreground">Date &amp; Time</dt>
+                <dd className="text-right">
+                    <time dateTime={date}>{new Date(date).toLocaleString()}</time>
+                </dd>
+                <dt className="text-muted-foreground">Transaction ID</dt>
+                <dd className="flex h-5 items-center justify-end gap-1">
+                    <a href={`https://basescan.org/tx/${txId}`} target="_blank" rel="noopener noreferrer"
+                        title="View transaction on BaseScan" aria-label={`View transaction ${txId} on BaseScan`}
+                        className="group flex items-center gap-1 transition-colors hover:text-muted-foreground">
+                        <span className="group-hover:underline">{shortenString(txId)}</span>
+                        <HugeiconsIcon icon={LinkSquare02Icon} className="size-4" aria-hidden="true" />
+                    </a>
+                    <CopyButton toCopy={txId} aria-label={`Copy transaction ID ${txId}`} title="Copy transaction ID"
+                        className="rounded-md p-1 hover:bg-border" />
+                </dd>
+                <dt className="text-muted-foreground">Address</dt>
+                <dd className="flex h-5 items-center justify-end"><ExtendedAddress address={address} copyable /></dd>
+            </dl>
+        </li>
+    )
+}
+
+function TrackedAddressRow({ entry, busy, onAction, onBusyChange, pendingAmount, pendingLoading, history, claimedLoading, refreshHistory }: {
     entry: TrackedAddress; busy: boolean
     pendingAmount?: bigint | null; pendingLoading: boolean
+    history?: ClaimHistory
+    claimedLoading: boolean
+    refreshHistory: () => void
     onAction: (action: AddressAction) => void; onBusyChange: (busy: boolean) => void
 }) {
     const [open, setOpen] = useState(false)
@@ -143,6 +188,17 @@ function TrackedAddressRow({ entry, busy, onAction, onBusyChange, pendingAmount,
     const connected = !!connection.address && connection.status === "connected"
     const showTransaction = !!transaction && (transaction.status === "pending" || !amount)
     const canOpen = !busy && (showTransaction || canClaim)
+    const previousTransaction = useRef(transaction)
+    useEffect(() => {
+        const previous = previousTransaction.current
+        previousTransaction.current = transaction
+        if (previous?.status !== "pending" || transaction?.status !== "confirmed" || previous.account !== transaction.account) {
+            return
+        }
+        // Allow the backend to index the confirmed claim.
+        const timer = setTimeout(refreshHistory, 30_000)
+        return () => clearTimeout(timer)
+    }, [transaction, refreshHistory])
     return (
         <>
             <TableRow>
@@ -161,6 +217,26 @@ function TrackedAddressRow({ entry, busy, onAction, onBusyChange, pendingAmount,
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                     <PendingFeeAmount amount={pendingAmount} loading={pendingLoading} />
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                    {claimedLoading ? <Skeleton className="ml-auto h-5 w-24" /> : !history ? (
+                        <span className="text-muted-foreground">Unavailable</span>
+                    ) : history.total === 0n ? (
+                        formatUsdc(history.total)
+                    ) : (
+                        <Dialog>
+                            <DialogTrigger title={`${formatUnits(history.total, 6)} USDC`} className="cursor-pointer underline underline-offset-4 hover:no-underline">
+                                <span className="sr-only">View claim history for {entry.address}, </span>{formatUsdc(history.total)}
+                            </DialogTrigger>
+                            <DialogContent aria-describedby={undefined} onOpenAutoFocus={event => event.preventDefault()}
+                                className="flex max-h-[calc(100dvh-2rem)] flex-col p-4 sm:p-6">
+                                <DialogTitle>Claim history</DialogTitle>
+                                <ul className="no-scrollbar min-h-0 divide-y overflow-x-hidden overflow-y-auto">
+                                    {history.transactions.map(transaction => <ClaimHistoryItem key={transaction.txId} {...transaction} />)}
+                                </ul>
+                            </DialogContent>
+                        </Dialog>
+                    )}
                 </TableCell>
                 <TableCell className="pr-5">
                     <div className="flex items-center justify-end gap-2">
