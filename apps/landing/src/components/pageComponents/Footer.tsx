@@ -8,12 +8,13 @@ import LayerswapLogo from './LayerswapLogo'
 const columns = [
     { name: 'Product', links: [
         { label: 'Swap & bridge', href: '/app' },
-        { label: 'All networks', href: '/networks' },
         { label: 'Explorer', href: '/explorer/' },
+        { label: 'Dashboard', href: '/dashboard/' },
     ] },
     { name: 'Resources', links: [
         { label: 'Help Center', href: '/help/' },
         { label: 'User guides', href: 'https://docs.layerswap.io/home' },
+        { label: 'All networks', href: '/networks' },
         { label: 'Starknet bridge', href: '/transfer/starknet' },
     ] },
     { name: 'Developers', links: [
