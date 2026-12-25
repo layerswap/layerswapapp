@@ -6,6 +6,8 @@ import { bridgeApiUrl } from '../../lib/apiConfig';
 import { setSettingsResponseHeaders } from '../../helpers/settingsResponse';
 
 const UPSTREAM_TIMEOUT = 8_000;
+// Stale longer than the settings pages, because a cold catalog delays every embed.
+const CATALOG_CACHE_CONTROL = 'public, max-age=0, s-maxage=60, stale-while-revalidate=180, stale-if-error=300';
 
 /** CDN-cached settings for embeds using the built-in API keys. Partner keys must never be served from here. */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -28,5 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const available = !!catalog && 'sourceRoutes' in catalog && !!catalog.sourceRoutes?.length && !!catalog.destinationRoutes?.length;
 
     setSettingsResponseHeaders(res, available);
-    return available ? res.status(200).json(catalog) : res.end();
+    if (!available) return res.end();
+    res.setHeader('Cache-Control', CATALOG_CACHE_CONTROL);
+    return res.status(200).json(catalog);
 }

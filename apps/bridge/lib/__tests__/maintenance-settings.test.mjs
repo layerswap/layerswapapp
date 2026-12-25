@@ -247,7 +247,7 @@ test('widget settings serve built-in keys only and cache only complete catalogs'
     const ok = await probe(complete)
     assert.deepEqual(ok.keys, ['testnet'])
     assert.deepEqual(ok.res.body, compactSettings(complete))
-    assert.match(ok.res.headers['Cache-Control'], /s-maxage=60/)
+    assert.equal(ok.res.headers['Cache-Control'], 'public, max-age=0, s-maxage=60, stale-while-revalidate=180, stale-if-error=300')
 
     for (const settings of [null, { ...complete, sourceRoutes: [] }, { ...complete, destinationRoutes: unmatched }]) {
         const { res } = await probe(settings)
