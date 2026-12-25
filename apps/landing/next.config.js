@@ -142,7 +142,7 @@ const nextConfig = {
     ...blog_redirects,
     {
       source: '/transfer/:slug((?:.*-)?dai(?:-.*)?|starknet_usdc|(?!starknet$)(?:.*-)?(?:starknet|usdc)(?:-.*)?)',
-      destination: '/networks',
+      destination: '/transfer/starknet',
       permanent: true
     },
     {

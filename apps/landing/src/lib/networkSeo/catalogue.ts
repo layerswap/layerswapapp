@@ -1,14 +1,23 @@
 import type { NetworkRoute, NetworkWithTokens } from '@/models/Network'
 
+export type PageToken = { symbol: string; label: string; logo: string | null; contract: string | null; canSend: boolean; canReceive: boolean }
 export type NetworkPage = {
     id: string
     slug: string
     name: string
     logo: string | null
-    tokens: { symbol: string; label: string; logo: string | null; contract: string | null; canSend: boolean; canReceive: boolean }[]
+    tokens: PageToken[]
     canSend: boolean
     canReceive: boolean
 }
+
+export type TokenGroup = { count: number; tokens: PageToken[] }
+export type NetworkSummary = Omit<NetworkPage, 'tokens'> & { tokens: Record<'all' | 'to' | 'from', TokenGroup> }
+
+export const firstShown = 8
+export const moreShown = 32
+const listedTokens = firstShown + moreShown + 2
+const exampleTokens = 5
 
 const tokenOrder = new Map([['ETH', 0], ['USDC', 1], ['USDT', 2]])
 
@@ -59,7 +68,23 @@ export function buildNetworkCatalogue(
     return pages.sort((a, b) => a.name.localeCompare(b.name, 'en'))
 }
 
-export function transferInitialValues(network: NetworkPage): { to: string } | { from: string } | null {
+export function bridgeableTokens(network: NetworkPage): PageToken[] {
+    return network.tokens.filter(token => token.canSend || token.canReceive)
+}
+
+export function networkSummary(network: NetworkPage): NetworkSummary {
+    const group = (tokens: PageToken[], size: number): TokenGroup => ({ count: tokens.length, tokens: tokens.slice(0, size) })
+    return {
+        ...network,
+        tokens: {
+            all: group(bridgeableTokens(network), listedTokens),
+            to: group(network.tokens.filter(token => token.canReceive), exampleTokens),
+            from: group(network.tokens.filter(token => token.canSend), exampleTokens),
+        },
+    }
+}
+
+export function transferInitialValues(network: Pick<NetworkPage, 'id' | 'canSend' | 'canReceive'>): { to: string } | { from: string } | null {
     if (network.canReceive) return { to: network.id }
     if (network.canSend) return { from: network.id }
     return null

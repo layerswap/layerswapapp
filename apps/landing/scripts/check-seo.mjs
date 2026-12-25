@@ -8,7 +8,8 @@ const networks = [
     { slug: 'starknet', name: 'Starknet' },
     { slug: 'fuel', name: 'Fuel' },
 ]
-const guideSlugs = ['starknet', 'fuel', 'solana', 'ton', 'sei']
+const guideSlugs = ['starknet', 'solana', 'ton', 'sei']
+const maxHtmlBytes = 500_000
 
 async function get(path) {
     return fetch(new URL(path, base), { redirect: 'manual', signal: AbortSignal.timeout(60_000) })
@@ -36,6 +37,7 @@ function checkCanonical(html, path) {
 }
 
 function checkGuideHtml(html, path) {
+    assert.ok(Buffer.byteLength(html) < maxHtmlBytes, `${path}: HTML is under ${maxHtmlBytes} bytes`)
     const body = withoutScripts(html)
     const headings = [...body.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)]
     assert.ok(headings.length > 0 && headings.every(([, heading]) => textContent(heading)), `${path}: headings are in initial HTML`)
@@ -108,14 +110,17 @@ assert.match(await robotsResponse.text(), /sitemap:\s*https:\/\/layerswap\.io\/s
 
 for (const { slug, name } of networks) {
     const path = `/transfer/${slug}`
-    assert.ok(urls.includes(`${origin}${path}`), `${path}: in sitemap`)
+    const available = urls.includes(`${origin}${path}`)
     const response = await get(path)
+    assert.equal(response.status, 200, `${path}: returns 200`)
     const html = await response.text()
+    checkGuideHtml(html, path)
     const bodyWithoutScripts = withoutScripts(html)
     assert.ok(new RegExp(`<title\\b[^>]*>${name} Bridge`).test(html), `${path}: network-specific title`)
     assert.ok(bodyWithoutScripts.includes(`How to bridge to ${name}</h2>`), `${path}: guide content in initial HTML`)
     assert.ok(bodyWithoutScripts.includes(`How do I bridge to ${name} with Layerswap?`), `${path}: FAQ questions in initial HTML`)
-    assert.ok([...bodyWithoutScripts.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)].some(([, heading]) => textContent(heading) === `Bridge to ${name}`), `${path}: network heading in initial HTML`)
+    assert.ok([...bodyWithoutScripts.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)].some(([, heading]) => textContent(heading) === (available ? `Bridge to ${name}` : `${name} bridge`)), `${path}: network heading in initial HTML`)
+    if (available) assert.ok(tags(bodyWithoutScripts.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)[1], 'a').some(({ href }) => href?.startsWith('/transfer/') && href !== path && urls.includes(`${origin}${href}`)), `${path}: links to another network page`)
     const trackedResponse = await get(`${path}?utm_source=seo-check`)
     assert.equal(trackedResponse.status, 200, `${path}: tracking query preserves guide`)
     checkCanonical(await trackedResponse.text(), path)
@@ -125,6 +130,12 @@ for (const { slug, name } of networks) {
     const trailingSlash = await get(`${path}/`)
     assert.equal(trailingSlash.status, 308, `${path}: slash variant redirects`)
     assert.equal(new URL(trailingSlash.headers.get('location'), base).pathname, path)
+}
+
+for (const slug of ['dai', 'starknet_usdc']) {
+    const response = await get(`/transfer/${slug}`)
+    assert.equal(response.status, 308, `/transfer/${slug}: old guide permanently redirects`)
+    assert.equal(new URL(response.headers.get('location'), base).pathname, '/transfer/starknet', `/transfer/${slug}: redirects to Starknet`)
 }
 
 assert.equal((await get('/bridge/not-a-real-network')).status, 404, 'unknown networks return a real 404')

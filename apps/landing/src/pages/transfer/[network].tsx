@@ -5,12 +5,12 @@ import TransferLayout from '@/components/pageComponents/TransferPage/TransferLay
 import { WidgetWrapper } from '@/components/pageComponents/TransferPage/WidgetWrapper'
 import NetworkTransfer from '@/components/pageComponents/TransferPage/NetworkTransfer'
 import { chooseRoute, openPicker } from '@/components/pageComponents/TransferPage/openPicker'
-import { transferInitialValues, type NetworkPage } from '@/lib/networkSeo/catalogue'
+import { networkSummary, transferInitialValues, type NetworkSummary, type PageToken } from '@/lib/networkSeo/catalogue'
 import { networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
 import { fetchNetworkCatalogue, fetchNetworkRoutes, refreshSeconds } from '@/lib/networkSeo/server'
 import { routeInitialValues, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
 
-type Props = { network: NetworkPage; content: NetworkPageContent; routes: NetworkRoutes }
+type Props = { network: NetworkSummary; content: NetworkPageContent; routes: NetworkRoutes }
 
 export const getStaticPaths: GetStaticPaths = async () => ({ paths: [], fallback: 'blocking' })
 
@@ -19,7 +19,7 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
     const network = networks.find(network => network.slug === params?.network)
     if (!network) return { notFound: true, revalidate: refreshSeconds }
     const routes = await fetchNetworkRoutes(network, networks)
-    return { props: { network, content: networkPageContent(network), routes }, revalidate: refreshSeconds }
+    return { props: { network: networkSummary(network), content: networkPageContent(network), routes }, revalidate: refreshSeconds }
 }
 
 export default function NetworkBridgePage(props: InferGetStaticPropsType<typeof getStaticProps>) {
@@ -37,7 +37,7 @@ function NetworkBridgeContent({ network, content, routes }: Props) {
     async function selectRoute(route: BridgeRoute, direction: 'to' | 'from') {
         if (!await chooseRoute(network.name, direction, route)) setSelectedValues(routeInitialValues(route))
     }
-    async function selectToken({ symbol, canReceive }: NetworkPage['tokens'][number]) {
+    async function selectToken({ symbol, canReceive }: PageToken) {
         const direction = canReceive ? 'to' : 'from'
         if (!await chooseRoute(network.name, direction, { [direction]: { name: network.name, symbol } })) setSelectedValues(canReceive ? { to: network.id, toAsset: symbol } : { from: network.id, fromAsset: symbol })
     }

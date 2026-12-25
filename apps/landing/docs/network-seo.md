@@ -7,7 +7,8 @@ There is nothing to add by hand for a new network.
 
 - `src/pages/transfer/[network].tsx` is the one template for all networks. The slug is the API name without `_MAINNET`,
   in lower case: `ARBITRUM_MAINNET` is `/transfer/arbitrum`.
-- Old `/transfer/dai` and `/transfer/starknet_usdc` links redirect to `/networks`.
+- Old `/transfer/dai` and `/transfer/starknet_usdc` links, and their slug variants, redirect to `/transfer/starknet`.
+- Each route card links to the other network's page. Clicking the rest of the card fills the widget.
 - `/bridge/starknet` and `/bridge/fuel` redirect to their `/transfer` pages.
 
 ## Data
@@ -18,6 +19,8 @@ There is nothing to add by hand for a new network.
 - After that, a page is refreshed when someone visits it and it is more than a minute old. That visitor still gets
   the old page and the next one gets the new page.
 - If a refresh fails, the last good page stays.
+- A page holds the token counts and its first 42 tokens, to stay well under Googlebot's 2 MB HTML limit.
+  `/api/network-tokens/[network]` serves the full list, which loads when a visitor asks for more tokens or searches.
 - The network list and the lists every page shares are fetched at most once a minute, so a page makes at most 4 API
   requests of its own.
 - If a page's route examples fail to load, it shows the last ones it had, or none.
@@ -38,5 +41,6 @@ question as a standard one, the page shows the standard answer.
 
 ## Checking
 
-`scripts/check-seo.mjs` checks the HTML of every page in the sitemap. It still looks for the text of the old Starknet and
-Fuel guides, so it fails until it is updated.
+`scripts/check-seo.mjs` checks the HTML of every page in the sitemap, including that each network page is under 500 KB. It
+also checks the Starknet and Fuel pages, links between network pages, and the old guide redirects. Previews send
+`x-robots-tag: noindex`, so it can't pass against one.

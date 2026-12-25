@@ -1,7 +1,8 @@
+import Link from 'next/link'
 import { useState } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { ArrowUp, ChevronRight } from 'lucide-react'
-import type { NetworkPage } from '@/lib/networkSeo/catalogue'
+import type { NetworkSummary } from '@/lib/networkSeo/catalogue'
 import { listWithMore, routeKey, type BridgeRoute, type NetworkRoutes as Routes } from '@/lib/networkSeo/routes'
 import NetworkIcon, { LogoStack } from './NetworkIcon'
 import useLogoColor from './useLogoColor'
@@ -15,7 +16,7 @@ function RouteCard({ route, peer, onlyToken, onSelect }: { route: BridgeRoute; p
         ? `Send ${onlyToken ?? 'crypto'} from ${from.name} and get ${tokenList} on ${to.name}.`
         : `Send ${tokenList} from ${from.name} ${onlyToken ? `and get ${onlyToken} on` : 'to'} ${to.name}.`
     const title = (endpoint: BridgeRoute['from']) => endpoint === peer
-        ? <span className="text-primary-text transition-colors duration-200" style={color ? { color } : undefined}>{endpoint.name}</span>
+        ? <Link href={`/transfer/${endpoint.slug}`} prefetch={false} className="text-primary-text relative z-10 transition-colors duration-200 hover:underline" style={color ? { color } : undefined}>{endpoint.name}</Link>
         : endpoint.name
     return <li className="ring-primary-text/6.5 bg-secondary-500 group relative row-span-3 grid grid-rows-subgrid gap-8 rounded-[14px] p-6 shadow ring-1 max-sm:nth-[n+4]:hidden lg:p-8">
         <div className="flex items-center justify-between gap-4">
@@ -29,13 +30,12 @@ function RouteCard({ route, peer, onlyToken, onSelect }: { route: BridgeRoute; p
             </div>
         </div>
         <h4 className="text-secondary-text text-balance text-xl font-semibold">
-            <a className="before:absolute before:inset-0" href="#transfer-widget" onClick={event => { event.preventDefault(); onSelect() }}>
-                {title(from)} to {title(to)}
-            </a>
+            {title(from)} to {title(to)}
         </h4>
-        <span aria-hidden="true" className="text-secondary-text group-hover:text-primary-text flex items-center text-sm font-medium transition-colors duration-200">
-            Bridge<ChevronRight className="ml-2 size-3 translate-y-px duration-200 group-hover:translate-x-0.5" />
-        </span>
+        <a href="#transfer-widget" onClick={event => { event.preventDefault(); onSelect() }} aria-label={`Bridge ${from.name} to ${to.name}`}
+            className="text-secondary-text group-hover:text-primary-text flex items-center text-sm font-medium transition-colors duration-200 before:absolute before:inset-0">
+            Bridge<ChevronRight className="ml-2 size-3 translate-y-px duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+        </a>
     </li>
 }
 
@@ -50,7 +50,7 @@ function MoreNetworks({ networks, count, className, onClick }: {
 }
 
 export default function NetworkRoutes({ name, tokens, routes, onSelect, onMore }: {
-    name: string; tokens: NetworkPage['tokens']; routes: Routes; onSelect: (route: BridgeRoute, direction: 'to' | 'from') => void; onMore: (direction: 'to' | 'from') => void
+    name: string; tokens: NetworkSummary['tokens']; routes: Routes; onSelect: (route: BridgeRoute, direction: 'to' | 'from') => void; onMore: (direction: 'to' | 'from') => void
 }) {
     const [direction, setDirection] = useState(routes.groups[0]?.direction)
     if (!routes.groups.length) return null
@@ -75,13 +75,13 @@ export default function NetworkRoutes({ name, tokens, routes, onSelect, onMore }
                 </div>
                 {routes.groups.map(group => {
                     const peer = (route: BridgeRoute) => group.direction === 'to' ? route.from : route.to
-                    const local = tokens.filter(token => group.direction === 'to' ? token.canReceive : token.canSend)
+                    const local = tokens[group.direction]
                     const phoneMore = group.total - Math.min(group.routes.length, 3)
                     const desktopMore = group.total - group.routes.length
                     return <Tabs.Content key={group.direction} value={group.direction} forceMount tabIndex={-1}
                         className="outline-none data-[state=inactive]:hidden">
                         {group.routes.length ? <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                            {group.routes.map(route => <RouteCard key={routeKey(route)} route={route} peer={peer(route)} onlyToken={local.length === 1 ? local[0].symbol : null}
+                            {group.routes.map(route => <RouteCard key={routeKey(route)} route={route} peer={peer(route)} onlyToken={local.count === 1 ? local.tokens[0].symbol : null}
                                 onSelect={() => onSelect(route, group.direction)} />)}
                         </ul> : null}
                         {group.total ? null : <p className="text-secondary-text">No routes were available at the last check. Use the bridge to check current routes.</p>}

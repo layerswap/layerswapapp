@@ -34,7 +34,7 @@ export const bridgeNetworks: BridgeNetwork[] = [
                 title: 'Choose the right token for your Starknet wallet',
                 paragraphs: [
                     'Check the exact token name on the receiving side. In particular, USDC and USDC.e on Starknet are different tokens. Select the version accepted by the wallet or application you plan to use.',
-                    'Moving funds between networks and converting tokens within Starknet are different tasks. If your funds are already on Starknet and you want to convert USDC.e to USDC, use the linked USDC migration guide.',
+                    'Moving funds between networks and converting tokens within Starknet are different tasks.',
                 ],
             },
             {

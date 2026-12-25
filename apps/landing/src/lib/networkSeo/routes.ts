@@ -1,7 +1,6 @@
 import type { NetworkRoute, Token } from '@/models/Network'
-import type { NetworkPage } from './catalogue'
+import type { NetworkPage, PageToken } from './catalogue'
 
-type PageToken = NetworkPage['tokens'][number]
 type Ranked = Pick<Token, 'source_rank' | 'destination_rank'>
 type RouteEndpoint = Pick<NetworkPage, 'id' | 'slug' | 'name' | 'logo'> & Pick<PageToken, 'symbol' | 'label'> & { tokenLogo: string | null }
 export type BridgeRoute = {

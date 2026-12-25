@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { ArrowRight, ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, Search } from 'lucide-react'
 import { Content as AccordionContent } from '@radix-ui/react-accordion'
 import { Accordion, AccordionItem, AccordionTrigger } from '@/components/ui/AccordionPrimitive'
-import type { NetworkPage } from '@/lib/networkSeo/catalogue'
+import type { NetworkSummary, PageToken } from '@/lib/networkSeo/catalogue'
 import type { NetworkPageContent } from '@/lib/networkSeo/content'
 import { listWithMore, type BridgeRoute, type NetworkRoutes as Routes } from '@/lib/networkSeo/routes'
 import NetworkRoutes from './NetworkRoutes'
@@ -50,25 +50,25 @@ function HistoryIllustration({ transfers }: { transfers: Transfer[] }) {
 }
 
 export default function NetworkTransfer({ network, content, routes, onSelectRoute, onMoreRoutes, onSelectToken, widget }: {
-    network: NetworkPage; content: NetworkPageContent; routes: Routes
+    network: NetworkSummary; content: NetworkPageContent; routes: Routes
     onSelectRoute: (route: BridgeRoute, direction: 'to' | 'from') => void; onMoreRoutes: (direction: 'to' | 'from') => void
-    onSelectToken: (token: NetworkPage['tokens'][number]) => void; widget: ReactNode
+    onSelectToken: (token: PageToken) => void; widget: ReactNode
 }) {
     const { name, direction } = content
     const available = network.canSend || network.canReceive
-    const tokens = network.tokens.filter(token => direction === 'to' ? token.canReceive : token.canSend)
+    const { count: tokenCount, tokens } = network.tokens[direction]
     const group = routes.groups.find(group => group.direction === direction)
     const examples = group?.routes ?? []
     const peers = [...examples.map(route => direction === 'to' ? route.from.name : route.to.name), ...(group?.next ?? []).map(peer => peer.name)].slice(0, 3)
     const others = (group?.total ?? 0) - peers.length
     const peerList = listWithMore(peers, others, 'network', others ? 'conjunction' : 'disjunction')
-    const onlyToken = tokens.length === 1 ? tokens[0].symbol : null
+    const onlyToken = tokenCount === 1 ? tokens[0].symbol : null
     const summary = direction === 'to'
         ? `Send crypto to ${name}${peerList && ` from ${peerList}`}.${onlyToken ? ` It arrives as ${onlyToken}.` : ''}`
         : `Send ${onlyToken ?? 'crypto'} from ${name}${peerList && ` to ${peerList}`}.`
     const route = examples[0]
     const token = ['USDC', 'USDT'].map(symbol => tokens.find(token => token.symbol === symbol)).find(Boolean) ?? tokens[0]
-    const endpoint = (token: NetworkPage['tokens'][number]): Endpoint => ({ name, logo: network.logo, symbol: token.symbol, tokenLogo: token.logo })
+    const endpoint = (token: PageToken): Endpoint => ({ name, logo: network.logo, symbol: token.symbol, tokenLogo: token.logo })
     const local = token ? endpoint(token) : null
     const from = route ? route.from : direction === 'from' ? local : null
     const to = route ? route.to : direction === 'to' ? local : null
@@ -108,15 +108,15 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                         <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{available
                             ? summary
                             : content.introduction}</p>
-                        {tokens.length ? <div className="mt-12 grid max-w-sm grid-cols-[2fr_3fr] max-lg:mx-auto sm:grid-cols-2">
+                        {tokenCount ? <div className="mt-12 grid max-w-sm grid-cols-[2fr_3fr] max-lg:mx-auto sm:grid-cols-2">
                             <div className="space-y-2 *:block">
-                                <span className="text-base font-semibold sm:text-lg">{tokens.length} <span className="text-secondary-text">{tokens.length === 1 ? 'token' : 'tokens'}</span></span>
+                                <span className="text-base font-semibold sm:text-lg">{tokenCount} <span className="text-secondary-text">{tokenCount === 1 ? 'token' : 'tokens'}</span></span>
                                 <p className="text-secondary-text text-balance text-sm"><strong className="text-primary-text font-medium">Ready to transfer</strong> {direction} {name}.</p>
                             </div>
                             <div className="space-y-2 *:block">
                                 <span className="text-base font-semibold sm:text-lg">{tokens.slice(0, 3).map(token => token.symbol).join(' · ')}</span>
-                                <p className="text-secondary-text text-balance text-sm">{tokens.length > 3
-                                    ? <><a className="text-primary-text font-medium hover:underline" href="#tokens">+{tokens.length - 3} more</a> in the token list.</>
+                                <p className="text-secondary-text text-balance text-sm">{tokenCount > 3
+                                    ? <><a className="text-primary-text font-medium hover:underline" href="#tokens">+{tokenCount - 3} more</a> in the token list.</>
                                     : <><a className="text-primary-text font-medium hover:underline" href="#tokens">See the token list</a>.</>}</p>
                             </div>
                         </div> : null}
@@ -144,7 +144,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
             </div>
         </section>
         <NetworkRoutes name={name} tokens={network.tokens} routes={routes} onSelect={onSelectRoute} onMore={onMoreRoutes} />
-        <NetworkTokens name={name} logo={network.logo} tokens={network.tokens} onSelect={onSelectToken} />
+        <NetworkTokens slug={network.slug} name={name} logo={network.logo} tokens={network.tokens.all} onSelect={onSelectToken} />
         {content.sections.length ? <section className="py-16 md:py-32" aria-labelledby="network-guide-heading">
             <div className="mx-auto w-full max-w-356 px-4 md:px-8">
                 <div className="grid gap-6 md:grid-cols-2 md:gap-12 lg:grid-cols-3 lg:gap-24">
