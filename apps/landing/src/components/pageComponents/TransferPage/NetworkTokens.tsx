@@ -44,7 +44,7 @@ export default function NetworkTokens({ name, logo, tokens, onSelect }: {
                 <ul id="network-tokens-list" className={`mt-12 ${searchable ? 'max-md:mt-2' : ''} ${matches.length ? 'grid' : 'hidden'} gap-2 sm:grid-cols-2 lg:grid-cols-4`}>
                     {bridgeable.map(token => <li key={token.symbol} title={`${token.label}${token.contract ? `: ${token.contract}` : ''}`}
                         className={visible.has(token.symbol) ? '' : 'hidden'}>
-                        <a href="#transfer-widget" onClick={event => { event.preventDefault(); onSelect(token) }} className="block rounded-[14px] bg-secondary-500 transition-colors hover:bg-secondary-400">
+                        <a href="#transfer-widget" onClick={event => { event.preventDefault(); onSelect(token) }} className="block rounded-[14px] bg-secondary-500 hover:bg-secondary-400">
                             <TokenRow name={name} logo={logo} symbol={token.symbol} tokenLogo={token.logo} />
                         </a>
                     </li>)}
