@@ -8,7 +8,7 @@
 - [OpenAPI spec](https://api.layerswap.io/swagger/v2/swagger.json)
 - [Agent skill](https://docs.layerswap.io/skill.md)
 - [Docs search](https://docs.layerswap.io/.well-known/search?q={query})
-- Docs MCP: `https://docs.layerswap.io/mcp` (streamable HTTP, no auth). It searches the docs only and cannot create swaps.
+- Docs MCP: `https://docs.layerswap.io/mcp` (streamable HTTP, no auth). It searches and reads the docs and the OpenAPI spec, and can send feedback about a docs page. It cannot quote or create swaps; call the REST API for those.
 
 ## API
 
