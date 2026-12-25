@@ -5,15 +5,11 @@ import test, { after, afterEach, beforeEach } from 'node:test'
 import { registerHooks } from 'node:module'
 import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
-import { JSDOM } from 'jsdom'
+import { createTestDom } from './helpers/dom.mjs'
 import { act, createElement, StrictMode } from 'react'
 
-const dom = new JSDOM('<!doctype html><html><body></body></html>')
-const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true }
-const previousGlobals = Object.getOwnPropertyDescriptors(globalThis)
-for (const [key, value] of Object.entries(globals)) {
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
-}
+const dom = createTestDom('localStorage')
+const { container } = dom
 
 // Keep the real Withdraw, WalletTransferButton, gas predicate and lifecycle
 // effects; replace their contexts, presentation and the wallet execution seam.
@@ -89,11 +85,10 @@ const { useSwapTransactionStore } = await import('../dist/esm/stores/swapTransac
 const { useGaslessPreferenceStore } = await import('../dist/esm/stores/gaslessPreferenceStore.js')
 const token = { symbol: 'ETH', precision: 6, decimals: 18 }
 const network = { name: 'ETHEREUM_MAINNET', type: 'evm', token }
-let root, container
+let root
 beforeEach(() => {
-  container = document.createElement('div')
-  document.body.append(container)
   root = createRoot(container)
+  localStorage.clear()
   useSwapTransactionStore.setState({ swapTransactions: {}, pendingSubmissions: {} })
   useGaslessPreferenceStore.getState().resetGaslessPreference()
   Object.assign(state, {
@@ -108,15 +103,10 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await act(() => root.unmount())
-  container.remove()
 })
 after(() => {
   hooks.deregister()
-  dom.window.close()
-  for (const key of Object.keys(globals)) {
-    if (previousGlobals[key]) Object.defineProperty(globalThis, key, previousGlobals[key])
-    else delete globalThis[key]
-  }
+  dom.cleanup()
 })
 const createWithdrawal = () => createElement(Withdraw, {
   type: 'widget',
@@ -439,7 +429,9 @@ for (const receipt of [
   test(`spent balance after ${JSON.stringify(receipt)} leaves status controls mounted without a block`, async () => {
     state.swapId = 'submitted-swap'
     await render()
-    useSwapTransactionStore.setState({ swapTransactions: { [state.swapId]: receipt } })
+    await act(() => {
+      useSwapTransactionStore.setState({ swapTransactions: { [state.swapId]: receipt } })
+    })
     state.balances = [{ ...state.balances[0], amount: 0.0000334586 }]
     await render()
     assert.ok(sendButton(), 'funding warnings must not replace the execution controls')

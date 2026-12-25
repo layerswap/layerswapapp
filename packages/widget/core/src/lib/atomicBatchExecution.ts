@@ -2,7 +2,7 @@ import type { AtomicBatchContext, AtomicBatchProvider } from '@layerswap/widget-
 import type { BatchTransferDepositAction } from '@/lib/apiClients/layerSwapApiClient'
 import type { DepositExecutionContext } from '@/components/Pages/Swap/Withdraw/Wallet/Common/depositExecution'
 import { getAtomicBatchExpiry, validateAtomicBatch } from '@/helpers/atomicBatch'
-import { getDepositActionLabel } from '@/helpers/depositActions'
+import { getAtomicApprovalCopy } from '@/helpers/depositActions'
 import { hasUnacknowledgedWalletAction } from '@/helpers/swapProgress'
 import { useSwapTransactionStore } from '@/stores/swapTransactionStore'
 import { isUserRejection } from '@/components/Pages/Swap/Withdraw/Wallet/Common/isUserRejection'
@@ -27,7 +27,7 @@ export async function executeAtomicBatch(ctx: DepositExecutionContext, action: B
         throw new Error('This swap may already be submitted. Check its status before retrying.')
     }
     try {
-        ctx.setActionStateText(`${getDepositActionLabel(action)} in your wallet`)
+        ctx.setActionStateText(getAtomicApprovalCopy(ctx.swapCopy).walletPrompt)
         // Keep deduplication after a lost response or screen closure. A batch ID
         // belongs to the wallet and must never be recorded as a transaction hash.
         store.markSubmissionPending(swapData.id)

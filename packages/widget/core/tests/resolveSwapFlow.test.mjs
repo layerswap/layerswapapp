@@ -31,13 +31,81 @@ for (const provider of ['0X', 'FLY', 'UNISWAP']) {
 }
 
 test('a regular bridge never becomes a batch because its wallet supports batching', () => {
-    for (const path of [[{ provider: 'ACROSS', order: 0 }], [{ provider: '0X', order: 0 }, { provider: 'ACROSS', order: 1 }]]) {
+    for (const path of [
+        [{ provider: 'ACROSS', order: 0 }],
+        [{ provider: '0X', order: 0 }],
+        [{ provider: '0X', order: 0 }, { provider: 'ACROSS', order: 1 }],
+    ]) {
         const flow = resolve({ isDraft: true, atomicBatchAvailable: true,
             swapData: { ...draftData, destination_network: { name: 'ARBITRUM_MAINNET', type: 'evm' } }, quote: { ...quote, path } })
         assert.equal(flow.kind, 'wallet-transfer')
         assert.equal(flow.actionButtonText, 'Send from wallet')
         assert.equal(flow.compactQuote, false)
     }
+})
+
+const bridgeData = { ...draftData, destination_network: { name: 'STARKNET_MAINNET' }, quote_revision: 1 }
+const publish = { type: 'transfer', step: 'publish', status: 'action_required' }
+const singleCall = { ...publish, type: 'send_calls', calls: [{}] }
+const approvalBatch = { ...singleCall, calls: [{}, {}] }
+
+for (const [plan, action, swapLabel] of [
+    ['an approval batch', approvalBatch, 'Approve and swap'],
+    ['a single wallet call', singleCall, 'Confirm swap'],
+    ['a publication', publish, 'Confirm swap'],
+]) {
+    test(`${plan} uses swap wording only on the same network`, () => {
+        const depositActions = [action]
+        const swap = resolve({ depositActions })
+        assert.equal(swap.swapCopy, true)
+        assert.equal(swap.actionButtonText, swapLabel)
+
+        const bridge = resolve({ swapData: bridgeData, depositActions })
+        assert.equal(bridge.swapCopy, false)
+        assert.equal(bridge.actionButtonText, 'Send from wallet')
+    })
+}
+
+test('a batch with no destination network uses transfer wording', () => {
+    const flow = resolve({ swapData: { ...draftData, destination_network: undefined }, depositActions: [approvalBatch] })
+    assert.equal(flow.swapCopy, false)
+    assert.equal(flow.actionButtonText, 'Send from wallet')
+})
+
+const depositDraft = { isDraft: true, quote: { ...quote, path: [{ provider: '0X', order: 0 }] } }
+for (const [scenario, input] of [
+    ['a batch draft', { ...depositDraft, atomicBatchAvailable: true }],
+    ['a standard draft', { ...depositDraft, atomicBatchAvailable: false }],
+    ['a native draft', { ...depositDraft, swapData: { ...draftData, source_token: { symbol: 'ETH' } } }],
+    ['a bridge batch', { swapData: bridgeData, depositActions: [approvalBatch] }],
+    ['a same-network batch', { depositActions: [approvalBatch] }],
+    ['a publication', { depositActions: [publish] }],
+    ['a wallet deposit', { depositActions: [{ ...publish, step: 'deposit' }] }],
+]) {
+    test(`the deposit widget keeps its primary label for ${scenario}`, () => {
+        const flow = resolve({ swapData: draftData, isDepositFlow: true, ...input })
+        assert.equal(flow.swapCopy, false)
+        assert.equal(flow.actionButtonText, 'Deposit')
+    })
+}
+
+test('a gasless deposit draft still asks for a signature', () => {
+    const flow = resolve({ ...depositDraft, swapData: draftData, isDepositFlow: true, gaslessEnabled: true })
+    assert.equal(flow.swapCopy, false)
+    assert.equal(flow.actionButtonText, 'Sign to swap')
+})
+
+test('a restored bridge batch keeps the transfer timeline after approval', () => {
+    const restored = resolve({
+        swapData: bridgeData,
+        transaction: { kind: 'atomic-batch' },
+        resolved: published,
+        depositActions: [{ step: 'approve', status: 'completed' }, { step: 'publish', status: 'pending' }],
+    })
+    assert.equal(restored.kind, 'atomic-batch')
+    assert.equal(restored.showSwapProgress, false)
+    assert.equal(restored.processingProgress, 'transfers')
+    assert.equal(restored.processingTitle, 'transfer')
 })
 
 test('native frontend swaps keep their single transaction even with batching support', () => {
