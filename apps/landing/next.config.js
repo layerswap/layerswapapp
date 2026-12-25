@@ -125,10 +125,6 @@ const nextConfig = {
   ],
   rewrites: async () => [
     {
-      source: '/transfer/:slug((?:.*-)?zksync(?:-.*)?)',
-      destination: '/transfer/zksync',
-    },
-    {
       source: '/transfer/:slug((?:.*-)?ton(?:-.*)?)',
       destination: '/transfer/ton',
     },
@@ -140,18 +136,15 @@ const nextConfig = {
       source: '/transfer/:slug((?:.*-)?sei(?:-.*)?)',
       destination: '/transfer/sei',
     },
-    {
-      source: '/transfer/:slug((?:.*-)?dai(?:-.*)?)',
-      destination: '/transfer/dai',
-    },
-    {
-      source: '/transfer/:slug((?:.*-)?(?:starknet|usdc)(?:-.*)?)',
-      destination: '/transfer/starknet_usdc',
-    },
   ],
   redirects: async () => [
     ...partnerRedirects,
     ...blog_redirects,
+    {
+      source: '/transfer/:slug((?:.*-)?dai(?:-.*)?|starknet_usdc|(?!starknet$)(?:.*-)?(?:starknet|usdc)(?:-.*)?)',
+      destination: '/transfer/starknet',
+      permanent: true
+    },
     {
       source: '/bridge/starknet',
       destination: '/transfer/starknet',

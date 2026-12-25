@@ -52,10 +52,12 @@ const CexPicker: FC = () => {
         });
     }, [direction, values])
 
+    const triggerLabel = fromExchange ? `Source exchange: ${fromExchange.display_name}` : 'Source exchange: not selected'
+
     return (
         <div className="flex w-full flex-col self-end relative ml-auto items-center">
             <Selector>
-                <SelectorTrigger data-attr="from-cex-picker" disabled={false} className="bg-secondary-500 !p-3">
+                <SelectorTrigger data-attr="from-cex-picker" aria-label={triggerLabel} disabled={false} className="bg-secondary-500 !p-3">
                     <SelectedExchangeDisplay exchange={fromExchange} placeholder="Select Exchange" />
                 </SelectorTrigger>
                 <SelectorContent isLoading={isLoading} searchHint="Search">

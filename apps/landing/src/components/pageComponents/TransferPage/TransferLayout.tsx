@@ -1,7 +1,8 @@
+import { siteTitle } from '@/content/siteMetadata'
 import { FC } from "react"
 import Header from '@/components/pageComponents/Header'
 import Head from 'next/head'
-import TransferFooter from './TransferFooter'
+import Footer from '@/components/pageComponents/Footer'
 
 type Props = { children: React.ReactNode, canonicalUrl: string, metadata: { title: string, description: string } }
 
@@ -9,7 +10,7 @@ const TransferLayout: FC<Props> = ({ children, canonicalUrl, metadata }) => {
     return (
         <>
             <Head>
-                <title>{metadata?.title ?? 'Layerswap I Fast, Affordable, Secure Asset Bridging & Swapping'}</title>
+                <title>{metadata?.title ?? siteTitle}</title>
                 <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96" />
                 <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
                 <link rel="shortcut icon" href="/favicon/favicon.ico" />
@@ -24,7 +25,7 @@ const TransferLayout: FC<Props> = ({ children, canonicalUrl, metadata }) => {
                 {/* Facebook Meta Tags */}
                 <meta property="og:url" content={canonicalUrl} />
                 <meta property="og:type" content="website" />
-                <meta property="og:title" content={metadata?.title ?? "Layerswap I Fast, Affordable, Secure Asset Bridging & Swapping"} />
+                <meta property="og:title" content={metadata?.title ?? siteTitle} />
                 <meta property="og:description" content={metadata?.description ?? "Layerswap Labs is an industry-leading blockchain company building innovative solutions for cross-chain asset transfers."} />
                 <meta property="og:image" content="https://layerswap.io/opengraph.jpg?v=2" />
 
@@ -32,17 +33,17 @@ const TransferLayout: FC<Props> = ({ children, canonicalUrl, metadata }) => {
                 <meta name="twitter:card" content="summary_large_image" />
                 <meta property="twitter:domain" content="layerswap.io" />
                 <meta property="twitter:url" content={canonicalUrl} />
-                <meta name="twitter:title" content={metadata?.title ?? "Layerswap I Fast, Affordable, Secure Asset Bridging & Swapping"} />
+                <meta name="twitter:title" content={metadata?.title ?? siteTitle} />
                 <meta name="twitter:description" content={metadata?.description ?? "Layerswap Labs is an industry-leading blockchain company building innovative solutions for cross-chain asset transfers."} />
                 <meta name="twitter:image" content="https://layerswap.io/opengraphtw.jpg" />
             </Head>
-            <div className={"min-h-screen flex flex-col justify-between bg-secondary-600 text-primary-text"}>
+            <div className="flex min-h-screen flex-col text-primary-text bg-secondary-700">
 
                 <Header />
                 <div className='styled-scroll'>
                     {children}
                 </div>
-                <TransferFooter />
+                <Footer />
             </div>
         </>
 

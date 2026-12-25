@@ -1,121 +1,76 @@
-import LayerswapLogo from './LayerswapLogo'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useScrollDirection } from '@/lib/utils'
-import { ChevronDown } from 'lucide-react'
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/DropdownMenu'
-import clsx from 'clsx'
-import { bridgeNetworkLinks } from '@/content/bridgeNetworks'
+import { ChevronDown, Menu, X } from 'lucide-react'
+import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
+import LaunchAppButton from './LaunchAppButton'
+import LayerswapLogo from './LayerswapLogo'
 
 const navigation = [
-    { name: 'Explorer', action: 'nav_explorer', target: '_blank', href: '/explorer/' },
-    { name: 'Help Center', action: 'nav_help', target: '_self', href: '/help/' },
-    { name: 'Testnet', action: 'nav_testnet', target: '_blank', href: 'https://testnet.layerswap.io/' },
-    { name: 'Docs', action: 'nav_docs', target: '_blank', href: 'https://docs.layerswap.io/home' }
+    { name: 'Networks', action: 'nav_networks', href: '/networks' },
+    { name: 'Explorer', action: 'nav_explorer', href: '/explorer/', external: true },
+    { name: 'Help Center', action: 'nav_help', href: '/help/' },
+    { name: 'Docs', action: 'nav_docs', href: 'https://docs.layerswap.io/home', external: true },
 ]
-
 const transferPages = [
-    ...bridgeNetworkLinks.map(({ href, label }) => ({ href, name: `${label} guide` })),
+    { href: '/networks', name: 'All guides' },
+    { href: '/transfer/starknet', name: 'Starknet bridge guide' },
     { href: '/transfer/solana', name: 'Bridging to Solana' },
     { href: '/transfer/ton', name: 'Bridging USDT to TON' },
-    { href: '/transfer/dai', name: 'Swapping old DAI to new DAI on Starknet' },
-    { href: '/transfer/starknet_usdc', name: 'Migrating USDC.e to USDC on Starknet' },
 ]
 
-type TransfersDropdownProps = {
-    variant: 'desktop' | 'mobile'
-}
-
-const TransfersDropdown = ({ variant }: TransfersDropdownProps) => {
-    const isDesktop = variant === 'desktop'
-
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                className={
-                    clsx({
-                        'text-sm font-semibold leading-6 text-white hover:opacity-70 transition-all duration-200 flex items-center gap-1 outline-none': isDesktop,
-                        'text-xs min-w-max rounded-full w-full sm:w-fit text-center px-3 py-1 border border-white/10 bg-secondary-500 bg-blur-md bg-opacity-30 outline-none flex items-center gap-1 justify-center': !isDesktop
-                    })
-                }
-            >
-                User Guides
-                <ChevronDown className={"h-3 w-3 sm:h-4 sm:w-4"} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align={isDesktop ? "end" : "start"} className={'w-fit space-y-1.5 rounded-2xl'}>
-                {transferPages.map((transfer) => (
-                    <DropdownMenuItem key={transfer.name} asChild className='bg-secondary-500 hover:bg-secondary-400! w-full rounded-lg'>
-                        <Link
-                            href={transfer.href}
-                            data-telemetry-action="nav_guide"
-                            className="cursor-pointer w-full"
-                        >
-                            <span className="text-sm text-secondary-text">{transfer.name}</span>
-                        </Link>
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    )
-}
-
-type NavigationLinksProps = {
-    variant: 'desktop' | 'mobile'
-}
-
-const NavigationLinks = ({ variant }: NavigationLinksProps) => {
-    const router = useRouter()
-    const isDesktop = variant === 'desktop'
-
-    return (
-        <>
-            {navigation.map((item, index) => (
-                <Link
-                    key={isDesktop ? item.name : index}
-                    href={item.href}
-                    target={item.target}
-                    data-telemetry-action={item.action}
-                    className={
-                        isDesktop
-                            ? `text-sm font-semibold leading-6 text-white hover:opacity-70 transition-all duartion-200 flex items-center ${item.name === 'TRAIN' && 'underline decoration-primary underline-offset-2'}`
-                            : `text-xs min-w-max rounded-full w-full sm:w-fit text-center px-3 py-1 border border-white/10 bg-secondary-500 bg-blur-md bg-opacity-30 ${router.pathname === item.href && 'brightness-200'} ${item.name === 'TRAIN' && '!border-primary/50'}`
-                    }
-                >
-                    {isDesktop ? <p>{item.name}</p> : item.name}
-                </Link>
-            ))}
-        </>
-    )
-}
-
-const Header = () => {
-
-    const scrollDirection = useScrollDirection();
-
-    return (
-        <header className={`inset-x-0 z-50 w-full mx-auto sticky border-b border-transparent lg:border-white/10 backdrop-blur-md bg-opacity-50 bg-secondary-900 ${scrollDirection === "down" ? "-top-32" : "top-0"} transition-all duration-500`}>
-            <nav className="flex justify-between items-center border-b border-white/10 lg:border-transparent px-6 py-3 lg:px-8 max-w-6xl mx-auto" aria-label="Global">
-                <div className="flex lg:flex-1">
-                    <Link href="/" aria-label='Home' className="-m-1.5 p-1.5">
-                        <LayerswapLogo className='h-8 w-auto text-primary-logoColor' />
-                    </Link>
-                </div>
-                <div className="hidden lg:flex lg:gap-x-12 col-start-3 justify-end items-center">
-                    <NavigationLinks variant="desktop" />
-                    <TransfersDropdown variant="desktop" />
-                </div>
-            </nav>
-            <nav className={`flex flex-row overflow-x-auto scrollbar:hidden gap-2 items-center border-b border-white/10 lg:border-transparent p-3 lg:px-8 max-w-6xl mx-auto lg:hidden transition-all duration-500`}>
-                <NavigationLinks variant="mobile" />
-                <TransfersDropdown variant="mobile" />
-            </nav>
+export default function Header() {
+    const [menuOpen, setMenuOpen] = useState(false)
+    const guidesFromKeyboard = useRef(false)
+    const { pathname } = useRouter()
+    const noMouseAutoFocus = (event: Event) => { if (!guidesFromKeyboard.current) event.preventDefault() }
+    const closeMenu = () => setMenuOpen(false)
+    useEffect(() => { document.body.style.overflow = menuOpen ? 'hidden' : '' }, [menuOpen])
+    return <>
+        <header className={`sticky top-0 z-50 border-b border-white/7 backdrop-blur-lg ${pathname === '/' ? 'bg-secondary-900/94' : 'bg-secondary-700/94'}`}>
+            <div className="mx-auto flex min-h-14 w-full max-w-356 items-center justify-between gap-7 px-4 md:px-8">
+                <Link href="/" aria-label="Layerswap home" className="-ml-2 shrink-0"><LayerswapLogo className="h-8 w-auto" /></Link>
+                <nav className="flex items-center gap-7 max-[821px]:hidden" aria-label="Main navigation">
+                    {navigation.map(item => <Link key={item.href} href={item.href} data-telemetry-action={item.action} className="inline-flex min-h-11 items-center gap-1.75 whitespace-nowrap text-sm font-medium text-secondary-text hover:text-primary-text aria-[current=page]:text-primary-text"
+                        target={item.external ? '_blank' : undefined} rel={item.external ? 'noreferrer' : undefined}
+                        aria-current={pathname.replace(/\/$/, '') === item.href.replace(/\/$/, '') ? 'page' : undefined}>
+                        {item.name}
+                    </Link>)}
+                    <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger className="group inline-flex min-h-11 items-center gap-1.75 whitespace-nowrap text-sm font-medium text-secondary-text hover:text-primary-text data-[state=open]:text-primary-text"
+                            onPointerDown={() => { guidesFromKeyboard.current = false }} onKeyDown={() => { guidesFromKeyboard.current = true }}>
+                            User Guides <ChevronDown size={15} className="group-data-[state=open]:rotate-180" aria-hidden="true" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="center" sideOffset={12} collisionPadding={16}
+                            className="flex flex-col gap-2 overflow-y-auto rounded-3xl bg-secondary-600 p-3 shadow-sm ring-1 ring-primary-text/10"
+                            onCloseAutoFocus={noMouseAutoFocus} {...{ onOpenAutoFocus: noMouseAutoFocus }}>
+                            {transferPages.map(({ href, name }) => <DropdownMenuItem key={href} asChild
+                                className="whitespace-nowrap rounded-xl bg-transparent py-1.5 pl-2 pr-3 text-sm text-secondary-text transition-none focus:bg-secondary-500 focus:text-primary-text">
+                                <Link href={href} data-telemetry-action="nav_guide">{name}</Link>
+                            </DropdownMenuItem>)}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </nav>
+                {pathname === '/' ? null : <LaunchAppButton compact className="max-[821px]:hidden" />}
+                <button type="button" className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-500 text-secondary-text hover:text-primary-text max-[821px]:flex" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>{menuOpen ? <X size={24} /> : <Menu size={24} />}</button>
+            </div>
         </header>
-    )
+        {menuOpen ? <nav className={`fixed inset-x-0 bottom-0 top-14 z-40 hidden flex-col overflow-y-auto px-4 pb-6 max-[821px]:flex ${pathname === '/' ? 'bg-secondary-900' : 'bg-secondary-700'}`} aria-label="Phone navigation">
+            {navigation.map(item => <Link key={item.href} href={item.href} data-telemetry-action={item.action} onClick={closeMenu} className="flex min-h-14 items-center border-b border-white/7 text-sm font-medium text-secondary-text hover:text-primary-text aria-[current=page]:text-primary-text"
+                target={item.external ? '_blank' : undefined} rel={item.external ? 'noreferrer' : undefined}
+                aria-current={pathname.replace(/\/$/, '') === item.href.replace(/\/$/, '') ? 'page' : undefined}>
+                {item.name}
+            </Link>)}
+            <Disclosure>
+                <DisclosureButton className="group flex min-h-14 items-center justify-between border-b border-white/7 text-sm font-medium text-secondary-text hover:text-primary-text data-open:text-primary-text">
+                    User Guides <ChevronDown size={15} className="group-data-open:rotate-180" aria-hidden="true" />
+                </DisclosureButton>
+                <DisclosurePanel className="flex flex-col">
+                    {transferPages.slice(1).map(({ href, name }) => <Link key={href} href={href} data-telemetry-action="nav_guide" onClick={closeMenu} className="flex min-h-14 items-center pl-4 text-sm text-secondary-text hover:text-primary-text">{name}</Link>)}
+                </DisclosurePanel>
+            </Disclosure>
+            <LaunchAppButton className="mt-auto" onClick={closeMenu} />
+        </nav> : null}
+    </>
 }
-
-export default Header
