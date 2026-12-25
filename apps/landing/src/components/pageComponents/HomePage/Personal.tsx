@@ -1,10 +1,8 @@
-import { motion } from "framer-motion"
 import Widget from "../WidgetAnimated"
 import { ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/router"
 import { useSettingsState } from "@/context/settings"
-
 
 const Personal = () => {
     const router = useRouter()
@@ -14,33 +12,17 @@ const Personal = () => {
         <main className="relative isolate flex flex-col justify-center py-12 sm:py-20 lg:min-h-[calc(100svh-57px)] lg:items-center overflow-hidden bg-linear-to-b from-secondary-900 to-secondary-500">
             <div className="mx-auto max-w-6xl px-6 lg:px-8">
                 <div className=" sm:text-center">
-                    <motion.h1
-                        initial={{ y: 10, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1, transition: { duration: 0.6, delay: 0.3 } }}
-                        exit={{ y: -10, opacity: 0 }}
-                        className="mx-auto max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-5xl xl:text-6xl 2xl:text-7xl">
+                    <h1 className="hero-rise [--rise-delay:300ms] mx-auto max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-5xl xl:text-6xl 2xl:text-7xl">
                         <span className="underline decoration-primary">Swap</span> & <span className="underline decoration-primary">Bridge</span>
-                    </motion.h1>
-                    <motion.h1
-                        initial={{ y: 10, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1, transition: { duration: 0.6, delay: 0.2 } }}
-                        exit={{ y: -10, opacity: 0 }}
-                        className="mx-auto max-w-4xl mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl xl:text-6xl 2xl:text-7xl">
+                    </h1>
+                    <h1 className="hero-rise [--rise-delay:200ms] mx-auto max-w-4xl mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl xl:text-6xl 2xl:text-7xl">
                         Across Chains
-                    </motion.h1>
+                    </h1>
 
-                    <motion.p
-                        initial={{ y: 10, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1, transition: { duration: 0.6, delay: 0.35 } }}
-                        exit={{ y: -10, opacity: 0 }}
-                        className="mt-3 xl:mt-4 2xl:mt-6 text-base xl:text-xl max-w-lg sm:mx-auto leading-6 2xl:leading-8 text-secondary-text">
+                    <p className="hero-rise [--rise-delay:350ms] mt-3 xl:mt-4 2xl:mt-6 text-base xl:text-xl max-w-lg sm:mx-auto leading-6 2xl:leading-8 text-secondary-text">
                         <span>Swap any token across</span> <span>{networkCount}</span> <span>chains</span>
-                    </motion.p>
-                    <motion.div
-                        initial={{ y: 10, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1, transition: { duration: 0.6, delay: 0.5 } }}
-                        exit={{ y: -10, opacity: 0 }}
-                        className="mt-6 flex justify-start gap-5 items-center sm:justify-center">
+                    </p>
+                    <div className="hero-rise [--rise-delay:500ms] mt-6 flex justify-start gap-5 items-center sm:justify-center">
                         <Link
                             href="/app"
                             data-telemetry-action="launch_app"
@@ -62,7 +44,7 @@ const Personal = () => {
                         >
                             Learn more
                         </Link>
-                    </motion.div>
+                    </div>
                 </div>
             </div>
             <div className="relative pt-10 overflow-hidden z-40 group">
