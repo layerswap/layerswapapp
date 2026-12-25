@@ -4,8 +4,9 @@ import { useMemo, useState } from 'react'
 import TransferLayout from '@/components/pageComponents/TransferPage/TransferLayout'
 import { WidgetWrapper } from '@/components/pageComponents/TransferPage/WidgetWrapper'
 import NetworkTransfer from '@/components/pageComponents/TransferPage/NetworkTransfer'
+import NetworkUnavailable, { type UnavailableNetwork } from '@/components/pageComponents/TransferPage/NetworkUnavailable'
 import { chooseRoute, openPicker } from '@/components/pageComponents/TransferPage/openPicker'
-import { networkSummary, transferInitialValues, type NetworkSummary, type PageToken } from '@/lib/networkSeo/catalogue'
+import { networkLink, networkSummary, transferInitialValues, type NetworkSummary, type PageToken } from '@/lib/networkSeo/catalogue'
 import { networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
 import { fetchNetworkCatalogue, fetchNetworkRoutes, refreshSeconds } from '@/lib/networkSeo/server'
 import { routeInitialValues, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
@@ -14,15 +15,21 @@ type Props = { network: NetworkSummary; content: NetworkPageContent; routes: Net
 
 export const getStaticPaths: GetStaticPaths = async () => ({ paths: [], fallback: 'blocking' })
 
-export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
+export const getStaticProps: GetStaticProps<Props | { unavailable: UnavailableNetwork }> = async ({ params }) => {
     const networks = await fetchNetworkCatalogue()
     const network = networks.find(network => network.slug === params?.network)
     if (!network) return { notFound: true, revalidate: refreshSeconds }
+    const content = networkPageContent(network)
+    if (!network.canSend && !network.canReceive) {
+        const popular = networks.filter(network => network.canReceive).sort((a, b) => a.rank - b.rank).slice(0, 6).map(networkLink)
+        return { props: { unavailable: { slug: network.slug, name: content.name, logo: network.logo, popular } }, revalidate: refreshSeconds }
+    }
     const routes = await fetchNetworkRoutes(network, networks)
-    return { props: { network: networkSummary(network), content: networkPageContent(network), routes }, revalidate: refreshSeconds }
+    return { props: { network: networkSummary(network), content, routes }, revalidate: refreshSeconds }
 }
 
 export default function NetworkBridgePage(props: InferGetStaticPropsType<typeof getStaticProps>) {
+    if ('unavailable' in props) return <NetworkUnavailable {...props.unavailable} />
     return <NetworkBridgeContent key={props.network.id} {...props} />
 }
 
@@ -32,7 +39,7 @@ function NetworkBridgeContent({ network, content, routes }: Props) {
         if (selectedValues) return selectedValues
         const values = transferInitialValues(network)
         const token = (direction: 'to' | 'from') => routes.groups.find(group => group.direction === direction)?.routes[0]?.[direction].symbol
-        return values && ('to' in values ? { ...values, toAsset: token('to') } : { ...values, fromAsset: token('from') })
+        return 'to' in values ? { ...values, toAsset: token('to') } : { ...values, fromAsset: token('from') }
     }, [network, routes, selectedValues])
     async function selectRoute(route: BridgeRoute, direction: 'to' | 'from') {
         if (!await chooseRoute(network.name, direction, route)) setSelectedValues(routeInitialValues(route))
@@ -45,13 +52,10 @@ function NetworkBridgeContent({ network, content, routes }: Props) {
         <TransferLayout canonicalUrl={`https://layerswap.io/transfer/${network.slug}`} metadata={content}>
             <NetworkTransfer network={network} content={content} routes={routes} onSelectRoute={selectRoute} onMoreRoutes={direction => openPicker(network.name, direction)}
                 onSelectToken={selectToken}
-                widget={initialValues ? <div className="lg:min-h-[677px]">
+                widget={<div className="lg:min-h-[677px]">
                     <div id="transfer-widget" role="group" tabIndex={-1} aria-label={`${content.name} bridge widget`} className="min-h-[460px] w-full scroll-mt-24 rounded-[20px] outline-none">
                         <WidgetWrapper initialValues={initialValues} />
                     </div>
-                </div> : <div className="bg-secondary-500 ring-secondary-300 shadow-black/6.5 rounded-[20px] p-8 shadow ring" role="status">
-                    <h2 className="text-2xl font-semibold tracking-tight">Transfers currently unavailable</h2>
-                    <p className="text-secondary-text mt-3">Transfers to and from {content.name} are currently unavailable. Check back before sending funds.</p>
                 </div>} />
         </TransferLayout>
     )
