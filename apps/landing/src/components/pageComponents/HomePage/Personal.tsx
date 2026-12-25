@@ -42,7 +42,7 @@ const Personal = () => {
                             data-telemetry-action="learn_more"
                             className="hover:opacity-70 transition-all font-semibold duration-200"
                         >
-                            Learn more
+                            Read the docs
                         </Link>
                     </div>
                 </div>
