@@ -41,7 +41,7 @@
   },
   "devDependencies": {
     "@types/react": "catalog:",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "react": "catalog:",
     "typescript": "^5.9.2"
   }
