@@ -16,7 +16,7 @@ export const WidgetWrapper = ({ initialValues }: WidgetWrapperProps) => {
     }), [initialValues])
 
     return (
-        <div className="sm:w-[600px]">
+        <div className="w-full">
             <RemoteWidget kind="swap" options={options} />
         </div>
     )
