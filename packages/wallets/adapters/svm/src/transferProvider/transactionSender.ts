@@ -1,6 +1,7 @@
 import { Transaction, Connection } from '@solana/web3.js';
 import { SignerWalletAdapterProps } from '@solana/wallet-adapter-base';
 import { transactionSenderAndConfirmationWaiter } from './transactionBuilder';
+import { simulateBeforeSigning } from './simulateBeforeSigning';
 
 export const configureAndSendCurrentTransaction = async (
     transaction: Transaction,
@@ -12,17 +13,13 @@ export const configureAndSendCurrentTransaction = async (
     transaction.recentBlockhash = blockHash.blockhash;
     transaction.lastValidBlockHeight = blockHash.lastValidBlockHeight;
 
+    await simulateBeforeSigning(transaction, connection);
+
     const signed = await signTransaction(transaction);
 
-    const res = await transactionSenderAndConfirmationWaiter({
+    return transactionSenderAndConfirmationWaiter({
         connection,
         serializedTransaction: signed.serialize(),
         blockhashWithExpiryBlockHeight: blockHash,
     });
-
-    if (res?.meta?.err) {
-        throw new Error(res.meta.err.toString())
-    }
-
-    return res?.transaction.signatures[0];
 };
