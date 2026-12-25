@@ -9,7 +9,6 @@ export const refreshSeconds = 60
 const api = new LayerSwapApiClient()
 api._unauthInterceptor.defaults.timeout = 10_000
 const saved = new Map<string, { time: number; data: Promise<unknown[]> }>()
-const lastRoutes = new Map<string, NetworkRoutes>()
 
 async function data<T>(load: () => Promise<ApiResponse<T[]>>): Promise<T[]> {
     const response = await load()
@@ -41,17 +40,11 @@ export async function fetchNetworkCatalogue(): Promise<NetworkPage[]> {
 }
 
 export async function fetchNetworkRoutes(network: NetworkPage, networks: NetworkPage[]): Promise<NetworkRoutes> {
-    try {
-        const groups = await Promise.all(routeRequests(network).map(async ({ direction, all, direct, own }) => {
-            const [allRoutes, directRoutes, ownRoutes] = await Promise.all([
-                data<NetworkRoute>(request(all)), data<NetworkRoute>(request(direct)), shared<NetworkRoute>(own, request(own)),
-            ])
-            return buildRouteGroup(network, networks, direction, { all: allRoutes, direct: directRoutes, own: ownRoutes })
-        }))
-        lastRoutes.set(network.id, { groups })
-        return { groups }
-    } catch (error) {
-        console.error(error)
-        return lastRoutes.get(network.id) ?? { groups: [] }
-    }
+    const groups = await Promise.all(routeRequests(network).map(async ({ direction, all, direct, own }) => {
+        const [allRoutes, directRoutes, ownRoutes] = await Promise.all([
+            data<NetworkRoute>(request(all)), data<NetworkRoute>(request(direct)), shared<NetworkRoute>(own, request(own)),
+        ])
+        return buildRouteGroup(network, networks, direction, { all: allRoutes, direct: directRoutes, own: ownRoutes })
+    }))
+    return { groups }
 }
