@@ -18,8 +18,8 @@ export default function LaunchAppButton({ className = '', compact = false, onCli
             className={`relative group flex shrink-0 items-center justify-center overflow-hidden bg-primary pr-4 font-semibold hover:shadow-lg hover:shadow-primary-700/50 active:scale-90 transition duration-200 plausible-event-name=App+Launched ${sizeClasses} ${className}`}
         >
             <span>Launch App</span>
-            <span aria-hidden="true" className="flex items-center -space-x-3 translate-x-3">
-                <span className="w-2.5 h-0.5 rounded-full bg-white origin-left scale-x-0 transition duration-300 group-hover:scale-x-100" />
+            <span aria-hidden="true" className="relative -ml-0.5 flex items-center translate-x-3">
+                <span className="absolute left-1/10 w-1/2 h-1/10 rounded-full bg-white origin-left scale-x-0 transition duration-300 group-hover:scale-x-100" />
                 <ChevronRight size={compact ? 16 : 20} className="stroke-white -translate-x-2 transition duration-300 group-hover:translate-x-0" />
             </span>
         </Link>
