@@ -24,8 +24,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         includeFeatureFlags: false,
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT),
     });
-    const available = !!settings?.networks.length && !!settings.sourceRoutes.length && !!settings.destinationRoutes.length;
+    const catalog = compactSettings(settings);
+    const available = !!catalog && 'sourceRoutes' in catalog && !!catalog.sourceRoutes?.length && !!catalog.destinationRoutes?.length;
 
     setSettingsResponseHeaders(res, available);
-    return available ? res.status(200).json(compactSettings(settings)) : res.end();
+    return available ? res.status(200).json(catalog) : res.end();
 }

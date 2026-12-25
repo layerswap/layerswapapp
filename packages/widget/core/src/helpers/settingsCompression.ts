@@ -262,6 +262,7 @@ export function inflateSettings(settings: MaybeCompressedSettings | null | undef
     }
 
     if (!isCompressedSettings(settings)) {
+        if ("__compressedSettingsV1" in settings) return inflateSettings(compactSettings(settings));
         return settings;
     }
 

@@ -115,7 +115,7 @@ const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callb
             return
         }
 
-        let cancelled = false
+        const controller = new AbortController()
         const apiVersion = version || AppSettings.ApiVersion
         const settingsApiKey = apiKey || AppSettings.LayerswapApiKeys[apiVersion]
 
@@ -124,16 +124,16 @@ const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callb
             // unhandled rejection the ErrorBoundary never sees, leaving the
             // widget on the loading skeleton forever.
             try {
-                const fetchedSettings = await getClientSettings(settingsApiKey)
+                const fetchedSettings = await getClientSettings(settingsApiKey, controller.signal)
                 if (!fetchedSettings) throw new Error('Failed to fetch settings')
-                if (!cancelled) setFetchedSettings(fetchedSettings)
+                if (!controller.signal.aborted) setFetchedSettings(fetchedSettings)
             } catch (error) {
-                if (!cancelled) setSettingsError(error instanceof Error ? error : new Error(String(error)))
+                if (!controller.signal.aborted) setSettingsError(error instanceof Error ? error : new Error(String(error)))
             }
         })()
 
         return () => {
-            cancelled = true
+            controller.abort()
         }
     }, [_settings, apiKey, version, settingsFetchAttempt, apiUri])
 

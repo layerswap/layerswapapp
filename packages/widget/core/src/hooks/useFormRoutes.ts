@@ -181,7 +181,7 @@ function useRoutes({ direction, values }: Props) {
     const { sourceRoutes, destinationRoutes, networks, extendedRouteFlags } = useSettingsState();
     const { providers } = useWallet();
     const apiClient = new LayerSwapApiClient();
-    const url = useMemo(() => resolveNetworkRoutesURL(direction, values, undefined, sourceRoutes), [direction, values, sourceRoutes]);
+    const url = useMemo(() => resolveNetworkRoutesURL(direction, values, undefined, sourceRoutes, destinationRoutes), [direction, values, sourceRoutes, destinationRoutes]);
     const settingsRoutes = useMemo(() => {
         if (direction === 'to') return destinationRoutes;
         const available = filterSourceNetworks(sourceRoutes, providers);

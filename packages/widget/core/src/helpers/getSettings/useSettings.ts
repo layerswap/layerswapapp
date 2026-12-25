@@ -9,22 +9,22 @@ export function useSettings(apiKey: string) {
     const [error, setError] = useState<Error | null>(null)
 
     useEffect(() => {
-        let cancelled = false;
+        const controller = new AbortController();
         (async () => {
             // A throw here would be an unhandled rejection (nothing above an
             // effect catches async errors) and would strand `loading: true`
             // forever — report failure through state instead.
             try {
-                const settings = await getClientSettings(apiKey)
+                const settings = await getClientSettings(apiKey, controller.signal)
                 if (!settings) throw new Error('Failed to fetch settings')
-                if (!cancelled) setSettings(settings)
+                if (!controller.signal.aborted) setSettings(settings)
             } catch (e) {
-                if (!cancelled) setError(e instanceof Error ? e : new Error(String(e)))
+                if (!controller.signal.aborted) setError(e instanceof Error ? e : new Error(String(e)))
             } finally {
-                if (!cancelled) setLoading(false)
+                if (!controller.signal.aborted) setLoading(false)
             }
         })()
-        return () => { cancelled = true }
+        return () => controller.abort()
     }, [])
 
     return { settings, loading, error }

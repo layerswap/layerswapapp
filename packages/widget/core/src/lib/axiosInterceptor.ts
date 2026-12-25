@@ -39,20 +39,16 @@ export const InitializeUnauthInstance = (baseURL?: string) => {
         },
     });
 
+    // Read the shared key before yielding, so overlapping requests cannot swap keys.
     instance.interceptors.request.use(
-        async (config) => {
+        (config) => {
             const apiKey = LayerSwapApiClient.apiKey
-
-            if (apiKey) {
-                config.headers["X-LS-APIKEY"] = apiKey
-            } else {
-                throw new Error("Api key is not provided")
-            }
+            if (!apiKey) throw new Error("Api key is not provided")
+            config.headers["X-LS-APIKEY"] = apiKey
             return config;
         },
-        (error) => {
-            return Promise.reject(error);
-        }
+        null,
+        { synchronous: true }
     );
 
     return instance;

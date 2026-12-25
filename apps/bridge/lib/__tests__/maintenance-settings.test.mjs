@@ -226,12 +226,15 @@ test('aborting getSettings cancels every backend request without reporting error
 })
 
 test('widget settings serve built-in keys only and cache only complete catalogs', async () => {
-    const complete = { networks: NETWORKS, sourceRoutes: NETWORKS, destinationRoutes: NETWORKS }
+    const { compactSettings } = load('../../packages/widget/core/src/helpers/settingsCompression.ts', { fflate: widgetRequire('fflate') })
+    const networks = [{ name: 'ETHEREUM_MAINNET', tokens: [{ symbol: 'ETH' }] }]
+    const unmatched = [{ name: 'ETHEREUM_MAINNET', tokens: [{ symbol: 'OTHER' }] }]
+    const complete = { networks, sourceRoutes: networks, destinationRoutes: networks }
     const probe = async (settings, query = { version: 'testnet' }) => {
         const keys = []
         const { default: handler } = load('pages/api/widget-settings.ts', {
             '@layerswap/utils': { LAYERSWAP_API_KEYS: { mainnet: 'mainnet', testnet: 'testnet' } },
-            '@layerswap/widget': { compactSettings: value => value, getSettings: async key => { keys.push(key); return settings } },
+            '@layerswap/widget': { compactSettings, getSettings: async key => { keys.push(key); return settings } },
             '@layerswap/widget/internal': { LayerswapApiClient: class {} },
             '../../lib/apiConfig': apiConfig,
             '../../helpers/settingsResponse': load('helpers/settingsResponse.ts', {}),
@@ -243,10 +246,10 @@ test('widget settings serve built-in keys only and cache only complete catalogs'
 
     const ok = await probe(complete)
     assert.deepEqual(ok.keys, ['testnet'])
-    assert.equal(ok.res.body, complete)
+    assert.deepEqual(ok.res.body, compactSettings(complete))
     assert.match(ok.res.headers['Cache-Control'], /s-maxage=60/)
 
-    for (const settings of [null, { ...complete, sourceRoutes: [] }]) {
+    for (const settings of [null, { ...complete, sourceRoutes: [] }, { ...complete, destinationRoutes: unmatched }]) {
         const { res } = await probe(settings)
         assert.equal(res.statusCode, 503)
         assert.match(res.headers['Cache-Control'], /no-store/)
