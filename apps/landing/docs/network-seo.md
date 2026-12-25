@@ -18,12 +18,12 @@ There is nothing to add by hand for a new network.
   visitor waits a few seconds.
 - After that, a page is refreshed when someone visits it and it is more than a minute old. That visitor still gets
   the old page and the next one gets the new page.
-- If a refresh fails, the last good page stays.
+- If a refresh fails, including the route examples, the last good page stays. If the first visit's build fails, that
+  visitor gets an error page and the next visit tries again.
 - A page holds the token counts and its first 42 tokens, to stay well under Googlebot's 2 MB HTML limit.
   `/api/network-tokens/[network]` serves the full list, which loads when a visitor asks for more tokens or searches.
 - The network list and the lists every page shares are fetched at most once a minute, so a page makes at most 4 API
   requests of its own.
-- If a page's route examples fail to load, it shows the last ones it had, or none.
 - If the network list fails to load, the sitemap lists only the fixed pages, for one minute.
 - A new network gets its page on the first visit, without a deploy. A network whose page address is already taken
   gets no page.
