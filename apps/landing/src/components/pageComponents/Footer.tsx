@@ -15,7 +15,6 @@ const columns = [
         { label: 'Help Center', href: '/help/' },
         { label: 'User guides', href: 'https://docs.layerswap.io/home' },
         { label: 'Starknet bridge', href: '/transfer/starknet' },
-        { label: 'Fuel bridge', href: '/transfer/fuel' },
     ] },
     { name: 'Developers', links: [
         { label: 'Documentation', href: 'https://docs.layerswap.io/home' },
