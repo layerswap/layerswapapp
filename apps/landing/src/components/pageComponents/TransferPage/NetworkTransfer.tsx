@@ -51,7 +51,7 @@ function HistoryIllustration({ transfers }: { transfers: Transfer[] }) {
 
 export default function NetworkTransfer({ network, content, routes, onSelectRoute, onMoreRoutes, onSelectToken, widget }: {
     network: NetworkSummary; content: NetworkPageContent; routes: Routes
-    onSelectRoute: (route: BridgeRoute, direction: 'to' | 'from') => void; onMoreRoutes: (direction: 'to' | 'from') => void
+    onSelectRoute: (route: BridgeRoute) => void; onMoreRoutes: (direction: 'to' | 'from') => void
     onSelectToken: (token: PageToken) => void; widget: ReactNode
 }) {
     const { name, direction } = content

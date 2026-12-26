@@ -27,6 +27,8 @@ import RefuelToggle from "./FeeDetails/Refuel";
 import RefuelModal from "./FeeDetails/RefuelModal";
 import { SwapFormValues } from "./SwapFormValues";
 import { useCallbacks } from "@/context/callbackProvider";
+import { setWidgetControl, useWidgetControlStore } from "@/stores/widgetControlStore";
+import { applyWidgetControl } from "@/lib/applyWidgetControl";
 import { Slippage } from "./FeeDetails/Slippage";
 
 type Props = {
@@ -72,6 +74,14 @@ const NetworkForm: FC<Props> = ({ partner }) => {
     const error = formValidation.message;
 
     const { onFormChange } = useCallbacks()
+    const settings = useSettingsState()
+    const widgetControl = useWidgetControlStore(s => s.control)
+
+    useEffect(() => {
+        if (!widgetControl) return
+        setValues(values => applyWidgetControl(values, widgetControl, settings), true)
+        setWidgetControl(undefined)
+    }, [widgetControl])
 
     useEffect(() => {
         onFormChange(values);

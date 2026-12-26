@@ -3,6 +3,7 @@ export type {
   WidgetConfig,
   WidgetCallbacks,
   WidgetProps,
+  WidgetRoute,
   WalletDefaults,
   WalletProviderId,
   DefaultWalletProviderId,

@@ -17,6 +17,7 @@ import { Partner } from "@/Models/Partner";
 import AppSettings from "@/lib/AppSettings";
 import clsx from "clsx";
 import { useCallbacks } from "@/context/callbackProvider";
+import { useWidgetControlStore } from "@/stores/widgetControlStore";
 
 export default function Form() {
     const { from, appName, defaultTab: defaultTabQueryParam, theme: themeName } = useInitialSettings()
@@ -92,8 +93,13 @@ export default function Form() {
 // every tab change. Scoped to tab changes (not unmount) so it never races with
 // real page navigation.
 const SwapPathTabSync = () => {
-    const { activeId } = useTabs()
+    const { activeId, setActiveId } = useTabs()
     const { onSwapModalStateChange } = useCallbacks()
+    const widgetControl = useWidgetControlStore(s => s.control)
+
+    useEffect(() => {
+        if (widgetControl) setActiveId("cross-chain")
+    }, [widgetControl])
 
     const prevActiveId = useRef(activeId)
     useEffect(() => {
