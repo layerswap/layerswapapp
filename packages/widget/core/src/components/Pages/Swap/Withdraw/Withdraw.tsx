@@ -51,7 +51,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // Created swaps follow their execution plan even if the draft preference changed.
     const isGaslessExecution = isGaslessDepositWorkflow(depositActionsResponse) ?? draftGasless;
 
-    const { networks, sourceRoutes, destinationRoutes } = useSettingsState();
+    const { networks, sourceRoutes, destinationRoutes, usdcFundingProvider } = useSettingsState();
     const source_network =
         swapBasicData?.source_network &&
         networks.find((n) => n.name === swapBasicData?.source_network?.name);
@@ -60,7 +60,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         source_network?.name,
     );
 
-    const { balances, mutate, isLoading } = useBalance(
+    const { balances, mutate, isLoading, error: balanceError } = useBalance(
         active ? selectedSourceAccount?.address : undefined,
         source_network,
         { refreshInterval: 20000, dedupeInterval: 20000 },
@@ -220,6 +220,12 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                   )
                 : undefined;
         const showSpinner = isLoading;
+        const offerFunding = usdcFundingProvider === 'bitpont'
+            && active && !!selectedSourceAccount?.address && !quoteIsLoading
+            && !balanceError && !!walletBalance && !walletBalance.error
+            && Number.isFinite(walletBalanceAmount) && Number(walletBalanceAmount) >= 0
+            && source_network?.type === 'evm'
+            && swapBasicData.source_token?.symbol === 'USDC';
         actionKey = 'insufficient';
         blocked = true;
         warning = (
@@ -236,6 +242,10 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                     requiredAmount={swapBasicData.requested_amount}
                     network={swapBasicData.source_network.display_name}
                     asset={swapBasicData?.source_token?.asset}
+                    funding={offerFunding ? {
+                        chainId: source_network.chain_id,
+                        contract: swapBasicData.source_token.contract,
+                    } : undefined}
                     refreshing={showSpinner}
                     refreshButton={
                         <>

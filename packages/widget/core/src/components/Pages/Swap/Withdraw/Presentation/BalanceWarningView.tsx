@@ -3,12 +3,46 @@ import type { ReactNode } from 'react';
 import { ErrorDisplay } from '../../Form/SecondaryComponents/validationError/ErrorDisplay';
 import { ICON_CLASSES_WARNING } from '../../Form/SecondaryComponents/validationError/constants';
 
+// A bridged token may have the same ticker but a different contract.
+const usdcNetworks = [
+    { chainId: '1', name: 'Ethereum', contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' },
+    { chainId: '8453', name: 'Base', contract: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' },
+    { chainId: '42161', name: 'Arbitrum', contract: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' },
+    { chainId: '10', name: 'Optimism', contract: '0x0b2c639c533813f4aa9d7837caf62653d097ff85' },
+];
+
+type FundingSource = { chainId: string | null; contract?: string | null };
+
+function UsdcFundingOptions({ chainId, contract }: FundingSource) {
+    const network = usdcNetworks.find(item =>
+        item.chainId === chainId && item.contract === contract?.toLowerCase()
+    );
+    if (!network) return null;
+
+    const slug = network.name.toLowerCase();
+    return (
+        <details className="mt-3 text-sm text-primary-text">
+            <summary className="cursor-pointer">Get USDC on {network.name} via Bitpont</summary>
+            <p className="my-2 text-xs text-secondary-text">
+                Bitpont opens in a new tab and may charge fees. Verify the receiving wallet, then return and refresh your balance.
+            </p>
+            <a className="block py-1 underline" href={`https://www.bitpont.com/swap/${slug}/eth/usdc/`} target="_blank" rel="noopener noreferrer">
+                Swap ETH for USDC on {network.name}
+            </a>
+            <a className="block py-1 underline" href={`https://www.bitpont.com/bridge/solana/usdc/${slug}/usdc/`} target="_blank" rel="noopener noreferrer">
+                Bridge USDC from Solana to {network.name}
+            </a>
+        </details>
+    );
+}
+
 export function BalanceWarningView({
     amount,
     asset,
     requiredAmount,
     network,
     refreshing,
+    funding,
     refreshButton,
 }: {
     amount?: string | number;
@@ -16,6 +50,7 @@ export function BalanceWarningView({
     requiredAmount?: string | number;
     network?: string;
     refreshing?: boolean;
+    funding?: FundingSource;
     refreshButton: ReactNode;
 }) {
     return (
@@ -54,6 +89,9 @@ export function BalanceWarningView({
             <div className="mt-3 flex flex-wrap items-center gap-2 [&>button]:flex-1">
                 {refreshButton}
             </div>
+            {funding && !refreshing && asset === 'USDC' ? (
+                <UsdcFundingOptions key={funding.chainId} {...funding} />
+            ) : null}
         </div>
     );
 }

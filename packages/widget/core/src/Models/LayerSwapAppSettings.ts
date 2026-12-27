@@ -5,8 +5,9 @@ import { mergeExtendedSourceNetworks } from "../lib/extendedRoutes/registry";
 import { ExtendedRouteFlags } from "@layerswap/widget-types";
 
 export class LayerSwapAppSettings {
-    constructor(settings: LayerSwapSettings) {
+    constructor(settings: LayerSwapSettings, usdcFundingProvider?: 'bitpont') {
         const flags = settings.featureFlags;
+        this.usdcFundingProvider = usdcFundingProvider;
 
         this.networks = mergeExtendedSourceNetworks(settings.networks, flags);
         this.sourceExchanges = settings.sourceExchanges || [];
@@ -22,5 +23,6 @@ export class LayerSwapAppSettings {
     sourceRoutes: NetworkRoute[]
     destinationRoutes: NetworkRoute[]
     extendedRouteFlags?: ExtendedRouteFlags
+    usdcFundingProvider?: 'bitpont'
 
 }
