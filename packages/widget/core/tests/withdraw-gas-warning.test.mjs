@@ -22,9 +22,9 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const state = {}
   export const useSwapDataState = () => ({ swapBasicData: state.swap, amountPresetLocked: state.locked, swapId: state.swapId, swapDetails: state.swapDetails, inputTransactionStatus: state.inputTransactionStatus, depositActionsResponse: state.actions, quoteIsLoading: state.quoteLoading })
   export const useSwapDataUpdate = () => ({ setSubmitedFormValues(values) { state.submitted = values }, startFreshSwapAttempt() { state.freshAttempts++ }, canAdjustAmount: () => !state.locked })
-  export const useSettingsState = () => ({ networks: [state.swap.source_network], sourceRoutes: [{ ...state.swap.source_network, tokens: [state.swap.source_token] }], destinationRoutes: [{ ...state.swap.destination_network, tokens: [state.swap.destination_token] }] })
+  export const useSettingsState = () => ({ usdcFundingProvider: state.usdcFundingProvider, networks: [state.swap.source_network], sourceRoutes: [{ ...state.swap.source_network, tokens: [state.swap.source_token] }], destinationRoutes: [{ ...state.swap.destination_network, tokens: [state.swap.destination_token] }] })
   export const useSelectedAccount = () => ({ id: state.walletId, address: state.walletAddress ?? 'source' })
-  export const useBalance = () => ({ balances: state.balances, mutate() {}, isLoading: false })
+  export const useBalance = () => ({ balances: state.balances, mutate() {}, isLoading: state.balanceLoading, error: state.balanceError })
   export const useOptionalCallbacks = () => ({})
   export const useCallbacks = () => ({ onSwapLifecycle: event => state.events.push(event) })
   export const useQuoteData = () => ({ minAllowedAmount: state.minAllowedAmount, maxAllowedAmount: state.maxAllowedAmount })
@@ -98,6 +98,7 @@ beforeEach(() => {
   useGaslessPreferenceStore.getState().resetGaslessPreference()
   Object.assign(state, {
     swapId: undefined, swapDetails: undefined, inputTransactionStatus: undefined,
+    usdcFundingProvider: undefined, balanceLoading: false, balanceError: undefined,
     walletId: undefined, wallets: [], alternateGasFees: undefined,
     actions: undefined, gasRequests: [], events: [], walletAddress: undefined, locked: false, freshAttempts: 0, submitted: undefined, formValues: undefined, quoteLoading: false,
     swap: { source_network: network, source_token: token, destination_network: { name: 'BASE_MAINNET' }, destination_token: token, requested_amount: '0.95', use_deposit_address: false },
@@ -253,6 +254,41 @@ test('the route maximum cutoff includes the native reserve', async () => {
   assert.match(container.textContent, /Insufficient balance for gas/)
   assert.equal(sendButton().disabled, false)
   assert.deepEqual(blocks(), [])
+})
+
+test('only a current USDC shortfall offers funding and a recovered balance removes it', async () => {
+  state.swap.source_network = { ...network, chain_id: '1', display_name: 'Ethereum' }
+  state.swap.source_token = {
+    symbol: 'USDC', asset: 'USDC', decimals: 6, precision: 6,
+    contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  }
+  const usdc = { network: network.name, token: 'USDC', amount: 0, isNativeCurrency: false }
+  const links = () => container.querySelectorAll('a[href^="https://www.bitpont.com/"]').length
+  state.balances.push(usdc)
+  await render()
+  assert.equal(links(), 0, 'disabled by default')
+
+  state.usdcFundingProvider = 'bitpont'
+  await render()
+  assert.equal(links(), 2, 'zero USDC is a known shortfall')
+  assert.equal(sendButton(), undefined)
+  for (const [field, value] of [
+    ['balanceLoading', true], ['balanceError', Error('offline')], ['quoteLoading', true],
+  ]) {
+    state[field] = value
+    await render()
+    assert.equal(links(), 0, field)
+    state[field] = undefined
+  }
+
+  state.balances.pop()
+  await render()
+  assert.equal(links(), 0, 'unknown USDC balance')
+  state.balances.push({ ...usdc, amount: Number(state.swap.requested_amount) })
+  await render()
+  assert.equal(links(), 0, 'exactly covered')
+  assert.ok(sendButton())
+  assert.equal(state.submitted, undefined)
 })
 
 test('insufficient balance still replaces Send and reports a real block once', async () => {
