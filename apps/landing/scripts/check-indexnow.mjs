@@ -3,10 +3,23 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { getCache } from '@vercel/functions'
 import { writeIndexNowKey } from './indexnow-key.js'
 import { notifyIndexNow } from '../src/lib/networkSeo/indexNow.ts'
 
+process.env.RUNTIME_CACHE_DISABLE_BUILD_CACHE = 'true'
 const key = 'indexnow-test-key'
+const minute = 60_000
+
+function mockIndexNow(t) {
+    process.env.VERCEL_ENV = 'production'
+    process.env.INDEXNOW_KEY = key
+    t.mock.method(console, 'warn', () => {})
+    let now = Date.UTC(2026, 0, 1)
+    t.mock.method(Date, 'now', () => now)
+    const post = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 202 }))
+    return { post, advance(ms) { now += ms } }
+}
 
 test('the production build publishes only the current key, with no trailing newline', t => {
     const appDir = mkdtempSync(join(tmpdir(), 'indexnow-'))
@@ -36,12 +49,9 @@ test('the production build publishes only the current key, with no trailing newl
 })
 
 test('only new or changed production pages notify IndexNow', async t => {
-    const post = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 202 }))
-    let now = Date.now()
-    t.mock.method(Date, 'now', () => now)
+    const { post, advance } = mockIndexNow(t)
     const page = { title: 'Arbitrum Bridge' }
     process.env.VERCEL_ENV = 'preview'
-    process.env.INDEXNOW_KEY = key
     await notifyIndexNow('arbitrum', page)
     process.env.VERCEL_ENV = 'production'
     delete process.env.INDEXNOW_KEY
@@ -60,22 +70,80 @@ test('only new or changed production pages notify IndexNow', async t => {
 
     const changed = { ...page, routes: ['base'] }
     await notifyIndexNow('arbitrum', changed)
-    now += 5 * 60 * 1000
+    advance(5 * minute)
     await notifyIndexNow('arbitrum', page)
     assert.equal(post.mock.callCount(), 1)
     await notifyIndexNow('arbitrum', changed)
     assert.equal(post.mock.callCount(), 2)
 })
 
-test('failed submissions do not break generation or mark the page as submitted', async t => {
-    process.env.VERCEL_ENV = 'production'
-    process.env.INDEXNOW_KEY = key
-    const post = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 200 }))
+test('timeouts and server errors can retry on the next refresh', async t => {
+    const { post } = mockIndexNow(t)
     post.mock.mockImplementationOnce(async () => { throw new Error('timeout') })
     post.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }), 1)
-    t.mock.method(console, 'warn', () => {})
     for (let i = 0; i < 4; i++) {
         await notifyIndexNow('base', { title: 'Base Bridge' })
     }
     assert.equal(post.mock.callCount(), 3)
+})
+
+test('a 403 pauses the page and preserves only its last accepted fingerprint', async t => {
+    const { post, advance } = mockIndexNow(t)
+    const accepted = { title: 'Solana' }
+    const rejected = { title: 'Solana Bridge' }
+    await notifyIndexNow('solana', accepted)
+    advance(5 * minute)
+    post.mock.mockImplementationOnce(async () => new Response(null, { status: 403 }))
+    await notifyIndexNow('solana', rejected)
+    advance(5 * minute - 1)
+    await notifyIndexNow('solana', { title: 'New routes' })
+    assert.equal(post.mock.callCount(), 2)
+    advance(1)
+    await notifyIndexNow('solana', accepted)
+    assert.equal(post.mock.callCount(), 2)
+    await notifyIndexNow('solana', rejected)
+    assert.equal(post.mock.callCount(), 3)
+})
+
+test('429 responses honor Retry-After with a five-minute minimum across instances', async t => {
+    const { post, advance } = mockIndexNow(t)
+    const otherInstance = await import('../src/lib/networkSeo/indexNow.ts?other-instance')
+    for (const [slug, header, minutes] of [
+        ['fuel', new Date(Date.now() + 20 * minute).toUTCString(), 20],
+        ['ton', '600', 10],
+        ['sei', '60', 5],
+        ['starknet', 'invalid', 5],
+    ]) {
+        const calls = post.mock.callCount()
+        const headers = { 'Retry-After': header }
+        post.mock.mockImplementationOnce(async () => new Response(null, { status: 429, headers }))
+        await notifyIndexNow(slug, { slug })
+        advance(minutes * minute - 1)
+        await otherInstance.notifyIndexNow(slug, { slug })
+        assert.equal(post.mock.callCount(), calls + 1, slug)
+        advance(1)
+        await otherInstance.notifyIndexNow(slug, { slug })
+        assert.equal(post.mock.callCount(), calls + 2, slug)
+    }
+})
+
+test('a warm instance keeps its cooldown and fingerprint through missing or stale cache reads', async t => {
+    const { post, advance } = mockIndexNow(t)
+    const cache = getCache({ namespace: 'indexnow' })
+    const changed = { title: 'Updated Ethereum Bridge' }
+    await notifyIndexNow('ethereum', { title: 'Ethereum Bridge' })
+    const original = await cache.get('ethereum')
+    await cache.delete('ethereum')
+    advance(minute)
+    await notifyIndexNow('ethereum', changed)
+    assert.equal(post.mock.callCount(), 1)
+
+    advance(4 * minute)
+    await notifyIndexNow('ethereum', changed)
+    await cache.set('ethereum', original)
+    advance(5 * minute)
+    await notifyIndexNow('ethereum', changed)
+    await cache.delete('ethereum')
+    await notifyIndexNow('ethereum', changed)
+    assert.equal(post.mock.callCount(), 2)
 })

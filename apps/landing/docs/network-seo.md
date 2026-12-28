@@ -47,8 +47,12 @@ After deployment, check that `https://layerswap.io/<key>.txt` returns the exact 
 updated network URL in [Bing Webmaster Tools](https://www.bing.com/webmasters/indexnow?siteUrl=https://layerswap.io/).
 
 The first successful generation of a network page with transfers submits its canonical URL in the background.
-Refreshes compare the page data with the last accepted submission in Vercel Runtime Cache. An unchanged page is
-skipped while the entry is cached. Changes within five minutes are picked up on the next eligible refresh.
+Each running instance keeps a local copy of the last submission in case Vercel Runtime Cache misses a read or
+write. Refreshes skip pages whose data matches the last accepted submission.
+
+After a successful submission or a 4xx rejection, the page waits at least five minutes before another attempt.
+A 429 with a longer `Retry-After` extends that wait. Rejected changes remain eligible for the next refresh after
+the wait. Timeouts and 5xx errors can retry on the next refresh.
 Preview builds and local development skip submissions.
 
 ## Checking
