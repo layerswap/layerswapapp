@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { JSDOM } from 'jsdom'
+import * as React from 'react'
 import ts from 'typescript'
 
 const require = createRequire(import.meta.url)
@@ -173,8 +175,10 @@ test('a replaced load cancels its requests and never touches the active API key'
         const started = [...calls]
         assert.deepEqual(started, delay ? [catalogCall, 'mainnet-key'] : [catalogCall])
         ApiClient.apiKey = 'active-key'
+        catalog.resolve(new Response('{}')) // Arrives just as the load is replaced.
         controller.abort()
         assert.equal(await loading, null)
+        await flush()
         mock.timers.tick(60_000)
         await flush()
         assert.deepEqual(calls, started)
@@ -194,12 +198,12 @@ test('a slow catalog is joined by the API and the first success wins', withTimer
     direct.api.resolve({ source: 'api' })
     assert.equal((await directLoad).source, 'api')
     // The losing catalog finishes, which fills the CDN cache, but is not parsed.
-    let downloaded = false
     const parse = mock.method(JSON, 'parse')
-    direct.catalog.resolve({ ok: true, text: async () => { downloaded = true; return '{}' } })
+    const response = Response.json({})
+    direct.catalog.resolve(response)
     await flush()
     parse.mock.restore()
-    assert.deepEqual([downloaded, direct.catalog.signal.aborted, parse.mock.callCount()], [true, false, 0])
+    assert.deepEqual([response.bodyUsed, direct.catalog.signal.aborted, parse.mock.callCount()], [true, false, 0])
 
     for (const apiFails of [false, true]) {
         const cached = pendingLoad()
@@ -213,17 +217,70 @@ test('a slow catalog is joined by the API and the first success wins', withTimer
     }
 }))
 
-test('a catalog that started responding never triggers the API', withTimers(async () => {
+/** Answers the pending catalog request with a body the test sends by hand. */
+async function startDownload(catalog) {
+    let body
+    catalog.resolve(new Response(new ReadableStream({ start: controller => { body = controller } })))
+    await flush()
+    const [first, ...rest] = JSON.stringify(compactSettings(catalogSettings)).match(/[^]{1,10}/g).map(part => new TextEncoder().encode(part))
+    const send = async part => { body.enqueue(part); await flush() }
+    return { body, first, rest, send }
+}
+
+test('a catalog that keeps downloading never triggers the API or the deadline', withTimers(async () => {
     const { load, calls, catalog } = pendingLoad()
     const loading = load('mainnet-key')
-    let finishDownload
-    catalog.resolve({ ok: true, text: () => new Promise(resolve => { finishDownload = resolve }) })
-    await flush()
-    mock.timers.tick(60_000)
-    finishDownload(JSON.stringify(compactSettings(catalogSettings)))
+    const { body, first, rest, send } = await startDownload(catalog)
+    assert.ok(rest.length * 4_999 > 60_000)
+    for (const part of [first, ...rest]) {
+        mock.timers.tick(4_999)
+        await send(part)
+    }
+    body.close()
     assert.deepEqual((await loading).networks, catalogSettings.networks)
     assert.deepEqual(calls, [catalogCall])
-    assert.equal(catalog.signal.aborted, false)
+}))
+
+test('a stalled catalog download is joined by the API and can still win', withTimers(async () => {
+    for (const winner of ['api', 'catalog']) {
+        const { load, calls, catalog, api } = pendingLoad()
+        const loading = load('mainnet-key')
+        const { body, first, rest, send } = await startDownload(catalog)
+        await send(first)
+        mock.timers.tick(4_999)
+        assert.deepEqual(calls, [catalogCall])
+        mock.timers.tick(1)
+        assert.deepEqual(calls, [catalogCall, 'mainnet-key'])
+        assert.equal(catalog.signal.aborted, false)
+        if (winner === 'api') {
+            api.resolve({ source: 'api' })
+            assert.equal((await loading).source, 'api')
+        } else {
+            for (const part of rest) await send(part)
+            body.close()
+            assert.deepEqual((await loading).networks, catalogSettings.networks)
+        }
+    }
+}))
+
+test('a load where the catalog and the API both hang fails after a minute without data', withTimers(async () => {
+    for (const downloading of [false, true]) {
+        const { load, catalog, api } = pendingLoad()
+        let result = 'pending'
+        load('mainnet-key').then(settings => { result = settings })
+        if (downloading) {
+            mock.timers.tick(1_000)
+            const { first, send } = await startDownload(catalog)
+            await send(first)
+        }
+        mock.timers.tick(59_999)
+        await flush()
+        assert.equal(result, 'pending')
+        mock.timers.tick(1)
+        await flush()
+        assert.equal(result, null)
+        assert.ok(catalog.signal.aborted && api.signal.aborted)
+    }
 }))
 
 test('a hanging catalog and a failed API load end in failure', withTimers(async () => {
@@ -238,6 +295,42 @@ test('a hanging catalog and a failed API load end in failure', withTimers(async 
     assert.equal(await loading, null)
     assert.deepEqual(calls, [catalogCall, 'mainnet-key'])
 }))
+
+test('useSettings follows its API key and drops the previous load', async () => {
+    const dom = new JSDOM('<!doctype html><div id="root"></div>')
+    const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true }
+    Object.assign(globalThis, globals)
+    try {
+        const { createRoot } = await import('react-dom/client')
+        const loads = {}
+        const { useSettings } = loadSource('helpers/getSettings/useSettings.ts', {
+            react: React,
+            './getClientSettings': {
+                getClientSettings: (key, signal) => new Promise(resolve => { loads[key] = { signal, resolve } }),
+            },
+        })
+        let state
+        const Host = ({ apiKey }) => { state = useSettings(apiKey); return null }
+        const root = createRoot(dom.window.document.getElementById('root'))
+        const render = apiKey => React.act(() => root.render(React.createElement(Host, { apiKey })))
+        const finish = key => React.act(async () => loads[key].resolve({ source: key }))
+
+        await render('first')
+        await finish('first')
+        assert.deepEqual(state, { settings: { source: 'first' }, loading: false, error: null })
+        await render('second')
+        assert.deepEqual(state, { settings: null, loading: true, error: null })
+        await render('third')
+        assert.ok(loads.second.signal.aborted)
+        await finish('third')
+        await finish('second')
+        assert.deepEqual(state, { settings: { source: 'third' }, loading: false, error: null })
+        await React.act(() => root.unmount())
+    } finally {
+        dom.window.close()
+        for (const key in globals) delete globalThis[key]
+    }
+})
 
 test('overlapping settings loads each send their own API key', async () => {
     class ApiClient {

@@ -9,7 +9,10 @@ export function useSettings(apiKey: string) {
     const [error, setError] = useState<Error | null>(null)
 
     useEffect(() => {
-        const controller = new AbortController();
+        const controller = new AbortController()
+        setLoading(true)
+        setSettings(null)
+        setError(null);
         (async () => {
             // A throw here would be an unhandled rejection (nothing above an
             // effect catches async errors) and would strand `loading: true`
@@ -25,7 +28,7 @@ export function useSettings(apiKey: string) {
             }
         })()
         return () => controller.abort()
-    }, [])
+    }, [apiKey])
 
     return { settings, loading, error }
 }
