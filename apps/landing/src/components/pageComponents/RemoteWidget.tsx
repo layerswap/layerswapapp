@@ -8,7 +8,7 @@ import WidgetLoadingState from './WidgetLoadingState'
 import { captureWidgetError, captureWidgetTelemetry, telemetry } from '@/lib/telemetry'
 
 type Props =
-    | { kind: 'swap'; options: WidgetProps; widgetRef: RefObject<SwapWidgetHandle | null> }
+    | { kind: 'swap'; options: WidgetProps; widgetRef?: RefObject<SwapWidgetHandle | null> }
     | { kind: 'deposit'; options: DepositWidgetProps }
 
 type LoadStatus = 'loading' | 'ready' | 'failed' | 'chunk-failed'
@@ -55,7 +55,7 @@ export default function RemoteWidget(props: Props) {
                 return
             }
             destroy = () => handle.destroy()
-            if (props.kind === 'swap' && 'setRoute' in handle) props.widgetRef.current = handle as SwapWidgetHandle
+            if (props.kind === 'swap' && props.widgetRef && 'setRoute' in handle) props.widgetRef.current = handle as SwapWidgetHandle
             finishLoad('succeeded')
             setStatus('ready')
         }).catch(error => {
@@ -68,7 +68,7 @@ export default function RemoteWidget(props: Props) {
 
         return () => {
             disposed = true
-            if (props.kind === 'swap') props.widgetRef.current = null
+            if (props.kind === 'swap' && props.widgetRef) props.widgetRef.current = null
             destroy?.()
             target.remove()
         }
