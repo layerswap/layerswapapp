@@ -18,12 +18,12 @@ There is nothing to add by hand for a new network.
   visitor waits a few seconds.
 - After that, a page is refreshed when someone visits it and it is more than a minute old. That visitor still gets
   the old page and the next one gets the new page.
-- If a refresh fails, the last good page stays.
+- If a refresh fails, including the route examples, the last good page stays. If the first visit's build fails, that
+  visitor gets an error page and the next visit tries again.
 - A page holds the token counts and its first 42 tokens, to stay well under Googlebot's 2 MB HTML limit.
   `/api/network-tokens/[network]` serves the full list, which loads when a visitor asks for more tokens or searches.
 - The network list and the lists every page shares are fetched at most once a minute, so a page makes at most 4 API
   requests of its own.
-- If a page's route examples fail to load, it shows the last ones it had, or none.
 - If the network list fails to load, the sitemap lists only the fixed pages, for one minute.
 - A new network gets its page on the first visit, without a deploy. A network whose page address is already taken
   gets no page.
@@ -39,7 +39,28 @@ question as a standard one, the page shows the standard answer.
 
 `src/pages/sitemap.xml.tsx` lists `/networks`, every network page that has transfers, and the handwritten pages.
 
+## IndexNow
+
+Set `INDEXNOW_KEY` on the landing project's Vercel Production environment and redeploy to enable or rotate it.
+The build writes only the trimmed key to `public/<key>.txt`. Keep the generated file out of Git.
+After deployment, check that `https://layerswap.io/<key>.txt` returns the exact key and look for a new or
+updated network URL in [Bing Webmaster Tools](https://www.bing.com/webmasters/indexnow?siteUrl=https://layerswap.io/).
+
+The first successful generation of a network page with transfers submits its canonical URL in the background.
+Each running instance keeps a local copy of the last submission in case Vercel Runtime Cache misses a read or
+write. Refreshes skip pages whose data matches the last accepted submission.
+
+A 429 pauses IndexNow submissions for every network on `layerswap.io` for at least five minutes, or longer
+if requested by `Retry-After`. Vercel Runtime Cache shares this deadline across instances. Each instance also
+keeps the deadline locally in case the cache becomes unavailable.
+
+Successful submissions and other 4xx responses start a five-minute cooldown for that page alone. Rejected
+changes remain eligible on the first refresh after the cooldown. Timeouts and 5xx errors can retry on the next refresh.
+Preview builds and local development skip submissions.
+
 ## Checking
+
+Run `node --test scripts/check-indexnow.mjs` from `apps/landing` with Node 24 to test the key file and mock submissions.
 
 `scripts/check-seo.mjs` checks the HTML of every page in the sitemap, including that each network page is under 500 KB. It
 also checks the Starknet and Fuel pages, links between network pages, and the old guide redirects. Previews send

@@ -4,7 +4,6 @@ import { useRouter } from 'next/router'
 import { ChevronDown, Menu, X } from 'lucide-react'
 import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
-import { bridgeNetworkLinks } from '@/content/bridgeNetworks'
 import LaunchAppButton from './LaunchAppButton'
 import LayerswapLogo from './LayerswapLogo'
 
@@ -15,8 +14,8 @@ const navigation = [
     { name: 'Docs', action: 'nav_docs', href: 'https://docs.layerswap.io/home', external: true },
 ]
 const transferPages = [
-    { href: '/networks', name: 'All networks' },
-    ...bridgeNetworkLinks.map(({ href, label }) => ({ href, name: `${label} guide` })),
+    { href: '/networks', name: 'All guides' },
+    { href: '/transfer/starknet', name: 'Starknet bridge guide' },
     { href: '/transfer/solana', name: 'Bridging to Solana' },
     { href: '/transfer/ton', name: 'Bridging USDT to TON' },
 ]

@@ -1,4 +1,5 @@
 import type { WidgetConfig } from '@layerswap/widget-js'
+import { waitUntil } from '@vercel/functions'
 import type { GetStaticPaths, GetStaticProps, InferGetStaticPropsType } from 'next'
 import { useMemo, useState } from 'react'
 import TransferLayout from '@/components/pageComponents/TransferPage/TransferLayout'
@@ -8,6 +9,7 @@ import NetworkUnavailable, { type UnavailableNetwork } from '@/components/pageCo
 import { chooseRoute, openPicker } from '@/components/pageComponents/TransferPage/openPicker'
 import { networkLink, networkSummary, transferInitialValues, type NetworkSummary, type PageToken } from '@/lib/networkSeo/catalogue'
 import { networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
+import { notifyIndexNow } from '@/lib/networkSeo/indexNow'
 import { fetchNetworkCatalogue, fetchNetworkRoutes, refreshSeconds } from '@/lib/networkSeo/server'
 import { routeInitialValues, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
 
@@ -25,7 +27,9 @@ export const getStaticProps: GetStaticProps<Props | { unavailable: UnavailableNe
         return { props: { unavailable: { slug: network.slug, name: content.name, logo: network.logo, popular } }, revalidate: refreshSeconds }
     }
     const routes = await fetchNetworkRoutes(network, networks)
-    return { props: { network: networkSummary(network), content, routes }, revalidate: refreshSeconds }
+    const props = { network: networkSummary(network), content, routes }
+    waitUntil(notifyIndexNow(network.slug, props))
+    return { props, revalidate: refreshSeconds }
 }
 
 export default function NetworkBridgePage(props: InferGetStaticPropsType<typeof getStaticProps>) {

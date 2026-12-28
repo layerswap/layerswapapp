@@ -1,4 +1,6 @@
 const { withTelemetry } = require('@layerswap/telemetry/config')
+const { PHASE_PRODUCTION_BUILD } = require('next/constants')
+const { writeIndexNowKey } = require('./scripts/indexnow-key')
 const path = require('node:path')
 const workspaceRoot = path.resolve(__dirname, '../..')
 
@@ -218,4 +220,9 @@ const nextConfig = {
   ]
 }
 
-module.exports = phase => withTelemetry(nextConfig, phase, process.env)
+module.exports = phase => {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    writeIndexNowKey(__dirname)
+  }
+  return withTelemetry(nextConfig, phase, process.env)
+}

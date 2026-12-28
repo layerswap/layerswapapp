@@ -11,6 +11,8 @@ import { resolveExchangesURLForSelectedToken, resolveNetworkRoutesURL } from "..
 import LayerSwapApiClient from "@/lib/apiClients/layerSwapApiClient";
 import { Exchange } from "@/Models/Exchange";
 import useExchangeNetworks from "./useExchangeNetworks";
+import useWallet from "./useWallet";
+import { filterSourceNetworks } from "../helpers/filterSourceNetworks";
 import { RoutesHistory, useRecentNetworksStore } from "@/stores/recentRoutesStore";
 import { useRouteTokenSwitchStore } from "@/stores/routeTokenSwitchStore";
 import { SwapDirection, SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
@@ -108,7 +110,7 @@ export function useRouteElements({ routes, direction, oppositeNetwork, search, s
         [routes, balances, direction, search, groupByToken, routesHistory, swapRecency, loadingSuggestions, suggestionsLimit, sortingOption, oppositeNetwork]);
 }
 
-function useRoutesData<T extends object>(url: string, defaultData: T[], fetcher: (url: string) => Promise<ApiResponse<T[]>>) {
+function useRoutesData<T extends object>(url: string | null, defaultData: T[], fetcher: (url: string) => Promise<ApiResponse<T[]>>) {
     const { data, isLoading } = useSWR<ApiResponse<T[]>>(url, fetcher, {
         keepPreviousData: true,
         dedupingInterval: 10000,
@@ -117,10 +119,11 @@ function useRoutesData<T extends object>(url: string, defaultData: T[], fetcher:
     const [routes, setRoutes] = useState<T[]>(defaultData);
 
     useEffect(() => {
-        if (!isLoading && data?.data) setRoutes(data.data);
-    }, [isLoading, data]);
+        if (!url) setRoutes(defaultData);
+        else if (!isLoading && data?.data) setRoutes(data.data);
+    }, [url, defaultData, isLoading, data]);
 
-    return { routes, isLoading };
+    return { routes: url ? routes : defaultData, isLoading };
 }
 
 // ---------- Query-based Filtering ----------
@@ -176,10 +179,15 @@ function filterRoutesByQuery(
 
 function useRoutes({ direction, values }: Props) {
     const { sourceRoutes, destinationRoutes, networks, extendedRouteFlags } = useSettingsState();
+    const { providers } = useWallet();
     const apiClient = new LayerSwapApiClient();
-    const url = useMemo(() => resolveNetworkRoutesURL(direction, values, undefined, sourceRoutes), [direction, values, sourceRoutes]);
-    const defaultRoutes = direction === 'from' ? sourceRoutes : destinationRoutes;
-    const { routes, isLoading } = useRoutesData<NetworkRoute>(url, defaultRoutes || [], apiClient.fetcher);
+    const url = useMemo(() => resolveNetworkRoutesURL(direction, values, undefined, sourceRoutes, destinationRoutes), [direction, values, sourceRoutes, destinationRoutes]);
+    const settingsRoutes = useMemo(() => {
+        if (direction === 'to') return destinationRoutes;
+        const available = filterSourceNetworks(sourceRoutes, providers);
+        return available.all ? sourceRoutes : sourceRoutes.filter(r => available.networks.includes(r.type));
+    }, [direction, sourceRoutes, destinationRoutes, providers]);
+    const { routes, isLoading } = useRoutesData<NetworkRoute>(url, settingsRoutes, apiClient.fetcher);
 
     // Only the opposite side's selection matters per branch; keep the other side's
     // deps inert so selection changes don't needlessly invalidate the memo.
