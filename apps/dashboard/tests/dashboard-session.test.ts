@@ -54,15 +54,34 @@ it("reports a sent code as success when DashboardAPI answers with no body", asyn
     const res = response()
     await session(request({ method: "POST", headers: fromDashboard, body: { action: "code", email: "person@example.com" } }), res.api)
     expect(res.result.statusCode).toBe(200)
-    expect(res.result.body).toEqual({ ok: true })
+    expect(res.result.body).toEqual({ ok: true, retry_after_seconds: 60 })
 })
 
-it("explains the one-code-per-minute limit instead of a generic failure", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 429 })))
+it("passes through the initial cooldown for a successful code request", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ retry_after_seconds: 42 })))
+    const res = response()
+    await session(request({ method: "POST", headers: fromDashboard, body: { action: "code", email: "person@example.com" } }), res.api)
+    expect(res.result.body).toEqual({ ok: true, retry_after_seconds: 42 })
+})
+
+it.each([
+    [JSON.stringify({ retry_after_seconds: 17 }), "17", 17],
+    [JSON.stringify({ retry_after_seconds: 9 }), null, 9],
+    [null, "1", 1],
+    [null, null, 60],
+    [JSON.stringify({ retry_after_seconds: -5 }), null, 60],
+    [null, "1.5", 60],
+    [null, "999999", 60],
+] as const)("reports the cooldown from body %s and Retry-After %s", async (body, header, seconds) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 429, headers: header ? { "Retry-After": header } : {} })))
     const res = response()
     await session(request({ method: "POST", headers: fromDashboard, body: { action: "code", email: "person@example.com" } }), res.api)
     expect(res.result.statusCode).toBe(429)
-    expect(res.result.body).toEqual({ error: "Please wait a minute before requesting another code." })
+    expect(res.headers.get("Retry-After")).toBe(String(seconds))
+    expect(res.result.body).toEqual({
+        retry_after_seconds: seconds,
+        error: `You can request another code in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+    })
 })
 
 it.each([

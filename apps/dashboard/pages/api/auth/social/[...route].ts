@@ -1,4 +1,4 @@
-import { appendCookies, authRequest, basePath, cookieAttributes, requestOrigin, sameOrigin, saveSession } from "@/lib/server/dashboardSession"
+import { appendCookies, authRequest, basePath, cookieAttributes, requestOrigin, respondToCodeRequest, sameOrigin, saveSession } from "@/lib/server/dashboardSession"
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import type { NextApiRequest, NextApiResponse } from "next"
 import { authReturnUrl } from "@/lib/authReturnUrl"
@@ -170,10 +170,8 @@ export default async function socialAuth(req: NextApiRequest, res: NextApiRespon
             const email = pending.email || req.body?.email
             if (!emailAddress(email)) return res.status(400).json({ error: "Enter a valid email address" })
             if (route[0] === "code") {
-                const result = await dashboardRequest("get_code", { email })
-                if (result.status === 429) return res.status(429).json({ error: "Please wait a minute before requesting another code." })
-                if (!result.ok || result.data.error) throw new Error("Could not send verification code")
-                return res.status(200).json({ ok: true, email })
+                const result = await authRequest("get_code", undefined, { email })
+                return await respondToCodeRequest(res, result, email)
             }
             if (typeof req.body?.code !== "string" || !/^\d{6}$/.test(req.body.code)) return res.status(400).json({ error: "Enter the six-digit code" })
             const result = await dashboardRequest("social/complete", { link_ticket: pending.ticket, email, code: req.body.code })
