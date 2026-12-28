@@ -30,7 +30,7 @@ export function useProviderWithdrawal({ swapBasicData, refuel, swapId }: Withdra
     const { networks, sourceRoutes } = useSettingsState();
     const initialSettings = useInitialSettings();
     const { onWalletWithdrawalSuccess } = useWalletWithdrawalState();
-    const { swapDetails } = useSwapDataState();
+    const { swapDetails, presetRevisionNotice } = useSwapDataState();
     const { createSwap, setSwapId, startFreshSwapAttempt, mutateSwap, acquireWalletExecution } = useSwapDataUpdate();
     const { executeTransfer } = useTransfer();
     const { onSwapLifecycle } = useCallbacks();
@@ -159,7 +159,6 @@ export function useProviderWithdrawal({ swapBasicData, refuel, swapId }: Withdra
                 return;
             }
             if (cause instanceof AmountPresetChangedError) {
-                setError({ header: 'Amount updated', details: cause.message });
                 return;
             }
             lastFailureWasUserRejection.current = isUserRejection(cause);
@@ -188,6 +187,7 @@ export function useProviderWithdrawal({ swapBasicData, refuel, swapId }: Withdra
     return {
         handleWithdraw, loading: loading || submissionAccepted, submissionAccepted, progress, error, rejected,
         isConnected: !!wallet, wallet, activeAddress: wallet?.address, sourceAddress,
+        amountRevisionNotice: presetRevisionNotice,
     };
 }
 

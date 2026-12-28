@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, afterEach } from 'node:test'
 import { registerHooks } from 'node:module'
+import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { AxiosError, CanceledError } from 'axios'
 import { ErrorHandler, setErrorLogger } from '@layerswap/widget-types'
@@ -12,7 +13,8 @@ const hooks = registerHooks({
       return { url: 'data:text/javascript,export default { LayerswapApiUri: "https://api.test", LayerswapApiKeys: { mainnet: "secret-api-key" }, ApiVersion: "mainnet" }', shortCircuit: true }
     }
     if (specifier.startsWith('.') && !extname(specifier) && context.parentURL?.includes('/dist/esm/')) {
-      return nextResolve(`${specifier}.js`, context)
+      const file = new URL(`${specifier}.js`, context.parentURL)
+      return nextResolve(existsSync(file) ? `${specifier}.js` : `${specifier}/index.js`, context)
     }
     return nextResolve(specifier, context)
   },
@@ -20,7 +22,7 @@ const hooks = registerHooks({
 after(() => hooks.deregister())
 
 const { default: LayerSwapApiClient } = await import('../dist/esm/lib/apiClients/layerSwapApiClient.js')
-const { createSwapAttempt } = await import('../dist/esm/lib/swapCreation.js')
+const { createSwapAttempt, requestSwap } = await import('../dist/esm/lib/swapCreation.js')
 const { registerWidgetErrorLogger } = await import('../dist/esm/lib/ErrorHandler.js')
 
 afterEach(() => registerWidgetErrorLogger())
@@ -121,8 +123,14 @@ test('the onError occurrence id matches the swap_creation_failed lifecycle event
   setErrorLogger(event => reported.push(event))
   const client = failingClient()
   await assert.rejects(createSwapAttempt(
-    async () => ({ request: () => client.CreateSwapAsync({ source_address: SOURCE_ADDRESS }), useGasless: false, onCreated: [] }),
-    { path: 'test.createSwap', lifecycleContext: {}, onLifecycle: event => lifecycle.push(event), onGaslessUnavailable: () => {} },
+    async () => ({
+      swap: await requestSwap({
+        request: () => client.CreateSwapAsync({ source_address: SOURCE_ADDRESS }),
+        useGasless: false,
+      }, () => {}),
+      onCreated: [],
+    }),
+    { path: 'test.createSwap', lifecycleContext: {}, onLifecycle: event => lifecycle.push(event) },
   ))
   const failed = lifecycle.find(event => event.step === 'swap_creation_failed')
   assert.ok(failed?.occurrenceId)

@@ -26,7 +26,7 @@ const imports = {
     '@/context/settings': { useSettingsState: () => ({ networks: [network], sourceRoutes: [network], destinationRoutes: [network] }) },
     '@/context/swap': {
         useSwapDataState: () => ({ swapBasicData: swap }),
-        useSwapDataUpdate: () => ({ canAdjustAmount: () => canAdjust, startFreshSwapAttempt: () => edits++, setSubmitedFormValues: noop }),
+        useSwapDataUpdate: () => ({ canAdjustAmount: () => canAdjust, startFreshSwapAttempt: () => edits++, setSubmitedFormValues: noop, recordDepositGasFloor: noop }),
     },
     '@/context/swapAccounts': { useSelectedAccount: () => ({ id: 'wallet', address: 'source' }) },
     '@/helpers/swapFlow': { isDepositAddressSwap: () => false },
@@ -34,8 +34,8 @@ const imports = {
     '@/lib/balances/useBalance': { useBalance: () => ({ balances: [{ network: network.name, token: 'ETH', amount: 1 }] }) },
     '@/lib/gases/useOutOfGas': { default: () => ({ outOfGas: true }) },
     '@/lib/gases/useSWRGas': { default: () => ({}) },
-    '@/components/Input/Amount/helpers': { resolveMaxAllowedAmount: () => 0.9 },
-    '@/lib/amountPresets': { amountPresetSource: noop, isAmountPreset: () => false },
+    '@/lib/amountPresets': { amountPresetSource: noop, amountPresetGasFloorScope: noop, isAmountPreset: () => false, resolveDepositFeeAdjustedAmount: () => '0.9' },
+    '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
     '@/lib/gases/depositTransfer': { resolveDepositTransfer: () => undefined },
     '../Form/SecondaryComponents/validationError/AdjustAmountButton': {
         AdjustAmountButton: ({ onEditAmount }) => { adjust = onEditAmount; return React.createElement('button', null, 'Adjust amount'); },

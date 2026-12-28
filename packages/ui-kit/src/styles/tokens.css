@@ -163,11 +163,11 @@
   0%, 80%, 100% { box-shadow: 0 2.5em 0 -1.3em }
   40% { box-shadow: 0 2.5em 0 0 }
 }
-    
+
 @layer utilities {
   @keyframes pulse-strong {
     50% {
-      opacity: 0.4; 
+      opacity: 0.4;
     }
   }
   .animate-pulse-strong {
@@ -176,7 +176,7 @@
 
   @keyframes pulse-stronger {
     50% {
-      opacity: 0.15; 
+      opacity: 0.15;
     }
   }
   .animate-pulse-stronger {
@@ -189,7 +189,7 @@
   .dialog-content[data-state='open'] {
     animation: fadeIn 100ms ease-out;
   }
-  
+
   .dialog-overlay[data-state='closed'],
   .dialog-content[data-state='closed'] {
     animation: fadeOut 100ms ease-in;
