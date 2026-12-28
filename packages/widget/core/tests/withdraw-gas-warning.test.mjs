@@ -291,6 +291,32 @@ test('only a current USDC shortfall offers funding and a recovered balance remov
   assert.equal(state.submitted, undefined)
 })
 
+test('a concurrent ETH gas shortage keeps the bridge but removes the ETH swap', async () => {
+  state.usdcFundingProvider = 'bitpont'
+  state.swap.source_network = { ...network, chain_id: '1', display_name: 'Ethereum' }
+  state.swap.source_token = {
+    symbol: 'USDC', asset: 'USDC', decimals: 6, precision: 6,
+    contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  }
+  state.balances.push({ network: network.name, token: 'USDC', amount: 0, isNativeCurrency: false })
+  state.gasData = { gas: 0.00001, maxFee: 0.00006, token }
+  for (const amount of [0, 0.00002]) {
+    state.balances[0].amount = amount
+    await render()
+    assert.equal(container.querySelectorAll('a[href*="/swap/"]').length, 0)
+    assert.ok(container.querySelector('a[href*="/bridge/"]'))
+    assert.match(container.textContent, /ETH for gas/)
+    assert.match(container.textContent, /Refresh balance/)
+    assert.equal(sendButton(), undefined)
+  }
+
+  state.balances[0].amount = 1
+  await render()
+  assert.ok(container.querySelector('a[href*="/swap/"]'))
+  assert.doesNotMatch(container.textContent, /ETH for gas/)
+  assert.equal(state.submitted, undefined)
+})
+
 test('insufficient balance still replaces Send and reports a real block once', async () => {
   state.balances[0].amount = 0.5
   await render()

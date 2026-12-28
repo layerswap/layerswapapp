@@ -245,6 +245,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                     funding={offerFunding ? {
                         chainId: source_network.chain_id,
                         contract: swapBasicData.source_token.contract,
+                        needsGas: !isGaslessExecution && !!shownGasShortage,
                     } : undefined}
                     refreshing={showSpinner}
                     refreshButton={

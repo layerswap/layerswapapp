@@ -11,9 +11,9 @@ const usdcNetworks = [
     { chainId: '10', name: 'Optimism', contract: '0x0b2c639c533813f4aa9d7837caf62653d097ff85' },
 ];
 
-type FundingSource = { chainId: string | null; contract?: string | null };
+type FundingSource = { chainId: string | null; contract?: string | null; needsGas: boolean };
 
-function UsdcFundingOptions({ chainId, contract }: FundingSource) {
+function UsdcFundingOptions({ chainId, contract, needsGas }: FundingSource) {
     const network = usdcNetworks.find(item =>
         item.chainId === chainId && item.contract === contract?.toLowerCase()
     );
@@ -26,9 +26,13 @@ function UsdcFundingOptions({ chainId, contract }: FundingSource) {
             <p className="my-2 text-xs text-secondary-text">
                 Bitpont opens in a new tab and may charge fees. Verify the receiving wallet, then return and refresh your balance.
             </p>
-            <a className="block py-1 underline" href={`https://www.bitpont.com/swap/${slug}/eth/usdc/`} target="_blank" rel="noopener noreferrer">
-                Swap ETH for USDC on {network.name}
-            </a>
+            {needsGas ? (
+                <p className="py-1">You also need ETH for gas on {network.name}. Bridging USDC alone won’t cover it.</p>
+            ) : (
+                <a className="block py-1 underline" href={`https://www.bitpont.com/swap/${slug}/eth/usdc/`} target="_blank" rel="noopener noreferrer">
+                    Swap ETH for USDC on {network.name}
+                </a>
+            )}
             <a className="block py-1 underline" href={`https://www.bitpont.com/bridge/solana/usdc/${slug}/usdc/`} target="_blank" rel="noopener noreferrer">
                 Bridge USDC from Solana to {network.name}
             </a>
