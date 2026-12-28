@@ -30,6 +30,12 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Production builds generate the IndexNow ownership file at /<key>.txt
+/.indexnow-key
+/public/*.txt
+!/public/robots.txt
+!/public/llms.txt
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -1,4 +1,5 @@
 import type { SwapWidgetHandle, WidgetConfig } from '@layerswap/widget-js'
+import { waitUntil } from '@vercel/functions'
 import type { GetStaticPaths, GetStaticProps, InferGetStaticPropsType } from 'next'
 import { useMemo, useRef, useState } from 'react'
 import TransferLayout from '@/components/pageComponents/TransferPage/TransferLayout'
@@ -7,6 +8,7 @@ import NetworkTransfer from '@/components/pageComponents/TransferPage/NetworkTra
 import { scrollToWidget } from '@/components/pageComponents/TransferPage/scrollToWidget'
 import { networkSummary, transferInitialValues, type NetworkSummary } from '@/lib/networkSeo/catalogue'
 import { networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
+import { notifyIndexNow } from '@/lib/networkSeo/indexNow'
 import { fetchNetworkCatalogue, fetchNetworkRoutes, refreshSeconds } from '@/lib/networkSeo/server'
 import { routeInitialValues, type NetworkRoutes } from '@/lib/networkSeo/routes'
 
@@ -19,7 +21,11 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
     const network = networks.find(network => network.slug === params?.network)
     if (!network) return { notFound: true, revalidate: refreshSeconds }
     const routes = await fetchNetworkRoutes(network, networks)
-    return { props: { network: networkSummary(network), content: networkPageContent(network), routes }, revalidate: refreshSeconds }
+    const props = { network: networkSummary(network), content: networkPageContent(network), routes }
+    if (network.canSend || network.canReceive) {
+        waitUntil(notifyIndexNow(network.slug, props))
+    }
+    return { props, revalidate: refreshSeconds }
 }
 
 export default function NetworkBridgePage(props: InferGetStaticPropsType<typeof getStaticProps>) {

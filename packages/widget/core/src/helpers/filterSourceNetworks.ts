@@ -1,17 +1,16 @@
-import { type AvailableSourceNetworkTypes } from '@layerswap/widget-types';
-import { LayerSwapSettings } from "@/Models";
+import { type AvailableSourceNetworkTypes, type NetworkRoute } from '@layerswap/widget-types';
 import { WalletConnectionProvider } from "@layerswap/wallet-core/types"
 
 
-export function filterSourceNetworks(settings: LayerSwapSettings, walletProviders: WalletConnectionProvider[]): AvailableSourceNetworkTypes {
+export function filterSourceNetworks(sourceRoutes: NetworkRoute[], walletProviders: WalletConnectionProvider[]): AvailableSourceNetworkTypes {
 
-    const networkTypesAggregation = settings.sourceRoutes?.reduce((acc, route) => {
+    const networkTypesAggregation = sourceRoutes.reduce((acc, route) => {
         if (!acc[route.type]) {
             acc[route.type] = [];
         }
         acc[route.type].push(route);
         return acc;
-    }, {} as Record<string, typeof settings.sourceRoutes>) || {}
+    }, {} as Record<string, NetworkRoute[]>)
 
     const allNetworkTypes = Object.keys(networkTypesAggregation)
 

@@ -136,8 +136,3 @@ export const bridgeNetworks: BridgeNetwork[] = [
         ],
     },
 ]
-
-export const bridgeNetworkLinks = bridgeNetworks.map(({ slug, name }) => ({
-    href: `/transfer/${slug}`,
-    label: `${name} bridge`,
-}))

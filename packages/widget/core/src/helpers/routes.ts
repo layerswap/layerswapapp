@@ -54,7 +54,8 @@ export const resolveExchangeHistoricalNetworksURL = (direction: SwapDirection, {
     return null
 }
 
-export const resolveNetworkRoutesURL = (direction: SwapDirection, values: SwapFormValues, networkTypes?: string[], sourceRoutes?: NetworkRoute[]) => {
+/** Returns null when the settings already hold the requested list, so nothing needs fetching. */
+export const resolveNetworkRoutesURL = (direction: SwapDirection, values: SwapFormValues, networkTypes?: string[], sourceRoutes?: NetworkRoute[], destinationRoutes?: NetworkRoute[]) => {
 
     const { from, to, fromAsset: fromCurrency, toAsset: toCurrency, fromExchange, toExchange, depositMethod } = values
 
@@ -96,6 +97,9 @@ export const resolveNetworkRoutesURL = (direction: SwapDirection, values: SwapFo
         networkName = extendedPlan.mapping.real.networkName
         tokenName = extendedPlan.mapping.real.tokenSymbol
     }
+
+    const settingsRoutes = direction === 'from' ? sourceRoutes : destinationRoutes
+    if (settingsRoutes?.length && !networkName && !isCEX && !hasDepositAddress && !networkTypes && useFrontendSwap) return null
 
     return resolveRoutesURLForSelectedToken({
         direction,
