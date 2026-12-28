@@ -39,7 +39,28 @@ question as a standard one, the page shows the standard answer.
 
 `src/pages/sitemap.xml.tsx` lists `/networks`, every network page that has transfers, and the handwritten pages.
 
+## IndexNow
+
+Set `INDEXNOW_KEY` on the landing project's Vercel Production environment and redeploy to enable or rotate it.
+The build writes only the trimmed key to `public/<key>.txt`. Keep the generated file out of Git.
+After deployment, check that `https://layerswap.io/<key>.txt` returns the exact key and look for a new or
+updated network URL in [Bing Webmaster Tools](https://www.bing.com/webmasters/indexnow?siteUrl=https://layerswap.io/).
+
+The first successful generation of a network page with transfers submits its canonical URL in the background.
+Each running instance keeps a local copy of the last submission in case Vercel Runtime Cache misses a read or
+write. Refreshes skip pages whose data matches the last accepted submission.
+
+A 429 pauses IndexNow submissions for every network on `layerswap.io` for at least five minutes, or longer
+if requested by `Retry-After`. Vercel Runtime Cache shares this deadline across instances. Each instance also
+keeps the deadline locally in case the cache becomes unavailable.
+
+Successful submissions and other 4xx responses start a five-minute cooldown for that page alone. Rejected
+changes remain eligible on the first refresh after the cooldown. Timeouts and 5xx errors can retry on the next refresh.
+Preview builds and local development skip submissions.
+
 ## Checking
+
+Run `node --test scripts/check-indexnow.mjs` from `apps/landing` with Node 24 to test the key file and mock submissions.
 
 `scripts/check-seo.mjs` checks the HTML of every page in the sitemap, including that each network page is under 500 KB. It
 also checks the Starknet and Fuel pages, links between network pages, and the old guide redirects. Previews send
