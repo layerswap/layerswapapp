@@ -10,22 +10,27 @@
     "audit": "audit-ci --config audit-ci.json"
   },
   "dependencies": {
-    "@layerswap/wallet-evm": "next",
-    "@layerswap/widget": "next",
-    "@rainbow-me/rainbowkit": "^2.2.9",
+    "@layerswap/wallet-evm": "2.7.1",
+    "@layerswap/widget": "2.7.1",
+    "@rainbow-me/rainbowkit": "^2.2.11",
     "@tanstack/react-query": "^5.90.7",
-    "next": "^15.5.26",
+    "next": "^15.5.29",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "viem": "^2.38.6",
-    "wagmi": "^2.19.3",
-    "zustand": "^4.5.7"
+    "viem": "^2.58.8",
+    "wagmi": "^2.19.5",
+    "zustand": "^4.5.7",
+    "@solana/kit": "^8.6.0",
+    "@x402/core": "^2.33.0",
+    "@x402/evm": "^2.33.0",
+    "@x402/extensions": "^2.33.0",
+    "@x402/svm": "^2.33.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.13",
     "@types/node": "^20.14.8",
     "@types/react": "^18.3.1",
-    "eslint-config-next": "^15.5.26",
+    "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4.0.15",
     "typescript": "5.5.4",
     "audit-ci": "7.1.0"
@@ -41,16 +46,15 @@
     "lodash": "4.18.0",
     "postcss": "8.5.23",
     "uuid": "11.1.1",
-    "axios": "1.18.1",
-    "sharp": "0.35.4",
-    "@walletconnect/ethereum-provider": "2.25.0",
-    "@walletconnect/universal-provider": "2.25.0",
-    "@walletconnect/sign-client": "2.25.0",
-    "@walletconnect/utils": "2.25.0",
+    "sharp": "0.35.6",
+    "@walletconnect/ethereum-provider": "2.26.1",
+    "@walletconnect/universal-provider": "2.26.1",
+    "@walletconnect/sign-client": "2.26.1",
+    "@walletconnect/utils": "2.26.1",
     "@walletconnect/relay-auth": "1.1.0",
-    "**/@ethersproject/providers/ws": "7.5.11",
+    "**/@ethersproject/providers/ws": "7.5.14",
     "@reown/appkit": "1.8.24",
-    "**/@walletconnect/jsonrpc-ws-connection/ws": "7.5.11",
-    "**/ws": "8.21.0"
+    "**/@walletconnect/jsonrpc-ws-connection/ws": "7.5.14",
+    "**/ws": "8.23.1"
   }
 }

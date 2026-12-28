@@ -11,30 +11,35 @@
     "audit": "audit-ci --config audit-ci.json"
   },
   "dependencies": {
-    "@layerswap/wallet-evm": "next",
-    "@layerswap/widget": "next",
-    "@reown/appkit": "^1.8.13",
-    "@reown/appkit-adapter-wagmi": "^1.8.13",
+    "@layerswap/wallet-evm": "2.7.1",
+    "@layerswap/widget": "2.7.1",
+    "@reown/appkit": "1.8.24",
+    "@reown/appkit-adapter-wagmi": "1.8.24",
     "@tanstack/react-query": "^5.74.7",
-    "next": "^15.5.26",
+    "next": "^15.5.29",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-error-boundary": "^4.0.11",
-    "viem": "^2.21.16",
+    "viem": "^2.58.8",
     "wagmi": "^2.19.5",
-    "zustand": "^4.5.7"
+    "zustand": "^4.5.7",
+    "@solana/kit": "^8.6.0",
+    "@x402/core": "^2.33.0",
+    "@x402/evm": "^2.33.0",
+    "@x402/extensions": "^2.33.0",
+    "@x402/svm": "^2.33.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.13",
     "@types/node": "20.17.6",
     "@types/react": "18.3.1",
     "@web3-react/types": "^6.0.7",
-    "autoprefixer": "^10.4.5",
+    "audit-ci": "7.1.0",
+    "autoprefixer": "^10.7.1",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^15.5.26",
+    "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4.0.15",
-    "typescript": "5.9.3",
-    "audit-ci": "7.1.0"
+    "typescript": "5.9.3"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -47,17 +52,16 @@
     "lodash": "4.18.0",
     "postcss": "8.5.23",
     "uuid": "11.1.1",
-    "axios": "1.18.1",
-    "sharp": "0.35.4",
-    "@walletconnect/ethereum-provider": "2.25.0",
-    "@walletconnect/universal-provider": "2.25.0",
-    "@walletconnect/sign-client": "2.25.0",
-    "@walletconnect/utils": "2.25.0",
+    "sharp": "0.35.6",
+    "@walletconnect/ethereum-provider": "2.26.1",
+    "@walletconnect/universal-provider": "2.26.1",
+    "@walletconnect/sign-client": "2.26.1",
+    "@walletconnect/utils": "2.26.1",
     "@walletconnect/relay-auth": "1.1.0",
-    "**/@ethersproject/providers/ws": "7.5.11",
+    "**/@ethersproject/providers/ws": "7.5.14",
     "@reown/appkit": "1.8.24",
-    "**/@reown/appkit-adapter-wagmi/@wagmi/connectors": "5.11.2",
-    "**/@walletconnect/jsonrpc-ws-connection/ws": "7.5.11",
-    "**/ws": "8.21.0"
+    "**/@reown/appkit-adapter-wagmi/@wagmi/connectors": "6.2.0",
+    "**/@walletconnect/jsonrpc-ws-connection/ws": "7.5.14",
+    "**/ws": "8.23.1"
   }
 }

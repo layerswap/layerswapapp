@@ -6,11 +6,37 @@ import {
   Wallet as DynamicWallet,
 } from "@dynamic-labs/sdk-react-core";
 import { resolveWalletConnectorIcon, createReactHookConnectionAdapter } from "@layerswap/widget/internal"
-import { NetworkType, type InternalConnector, type LayerswapNetwork, type Wallet } from "@layerswap/widget-types"
+import { NetworkType, type InternalConnector, type NetworkWithTokens, type Wallet } from "@layerswap/widget-types"
 import type { WalletConnectionProvider, WalletConnectionProviderProps } from "@layerswap/widget/types"
 
 const DYNAMIC_CONNECTOR_ID = "dynamic-starknet"
 const STARKNET_PROVIDER_NAME = "Starknet"
+
+// The published 2.7.1 SDK still requires a network adapter, unlike the workspace API.
+export const customStarknetNetworkAdapter: WalletConnectionProviderProps["networkAdapter"] = {
+  getId: network => network.name,
+  getDisplayName: network => network.display_name,
+  getChainId: network => network.chain_id,
+  getRpcUrls: network => network.nodes?.length
+    ? network.nodes
+    : [network.node_url].filter((url): url is string => Boolean(url)),
+  getIcon: network => network.logo,
+  getTransactionExplorerUrl: network => network.transaction_explorer_template,
+  getAccountExplorerUrl: network => network.account_explorer_template,
+  getNativeCurrency: network => network.token && {
+    symbol: network.token.symbol,
+    decimals: network.token.decimals,
+  },
+  getMulticallAddress: network => network.metadata?.evm_multicall_contract ?? undefined,
+  isEvmNetwork: network => network.type === NetworkType.EVM,
+  isSolanaNetwork: network => network.type === NetworkType.Solana,
+  isStarknetNetwork: network => network.type === NetworkType.Starknet,
+  isTronNetwork: network => network.type === NetworkType.Tron,
+  isBitcoinNetwork: network => network.type === NetworkType.Bitcoin,
+  isTonNetwork: network => network.type === NetworkType.TON,
+  isFuelNetwork: network => network.type === NetworkType.Fuel,
+  isStellarNetwork: network => network.type === NetworkType.Stellar,
+}
 
 function useStarknet({ networks }: WalletConnectionProviderProps): WalletConnectionProvider {
   const name = STARKNET_PROVIDER_NAME;
@@ -135,7 +161,7 @@ function useStarknet({ networks }: WalletConnectionProviderProps): WalletConnect
 /** Reusable helper to turn a DynamicWallet + context into our `Wallet` shape */
 function resolveWallet(props: {
   connection: DynamicWallet;
-  networks: LayerswapNetwork[];
+  networks: NetworkWithTokens[];
   supportedNetworks: {
     asSource: string[];
     autofill: string[];

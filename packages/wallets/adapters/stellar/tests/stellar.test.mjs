@@ -149,9 +149,15 @@ function buildFixture({
             amount: '0.1000000',
         }))
     }
-    if (memo) builder.addMemo(memo)
     builder.setTimebounds(0, validBefore)
-    const transaction = builder.build()
+    let transaction = builder.build()
+    if (memo) {
+        // The SDK now rejects Soroban memos during construction. Mutate the
+        // encoded envelope so our validator still receives malicious input.
+        const envelope = transaction.toEnvelope()
+        envelope.v1.tx.memo = memo.toXdrObject()
+        transaction = TransactionBuilder.fromXdr(envelope, networkPassphrase)
+    }
     return {
         transaction,
         networkPassphrase,

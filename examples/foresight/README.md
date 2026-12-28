@@ -22,6 +22,8 @@ Set the Vercel project's **Root Directory** to `examples/foresight` and use the 
 
 The included `vercel.json` runs `npm ci` and `npm run build` from this directory, using the committed `package-lock.json` and this app's dependency overrides. This example is intentionally outside the parent pnpm workspace. Without the explicit install command, Vercel detects the repository's pnpm lockfile, installs only the parent workspace projects, and fails with “No Next.js version detected” because this app's dependencies were skipped. Redeploy after applying these settings.
 
+Vercel uses npm 10 with Node.js 22. This lockfile is verified with npm 10.9.4. If you regenerate it with another npm major, also run `npx --yes npm@10.9.4 ci` before deploying: override and peer-dependency resolution can differ between npm majors.
+
 ## Connect real services
 
 Put your **public browser credentials** into `.env.local`:

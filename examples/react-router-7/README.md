@@ -8,7 +8,7 @@ Set your WalletConnect project ID and TON configuration in the [widget component
 
 ## Getting Started
 
-Requires Node.js >= 22.12.0 and Yarn 1.22.22.
+Requires Node.js 24.22.1 or later in the 24.x release line and Yarn 1.22.22.
 
 ### Installation
 

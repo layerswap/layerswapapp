@@ -41,12 +41,13 @@
     "zustand": "catalog:"
   },
   "devDependencies": {
-    "@module-federation/enhanced": "^0.9.0",
-    "@rspack/cli": "^1.1.5",
-    "@rspack/core": "^1.1.5",
+    "@module-federation/enhanced": "^2.9.5",
+    "@rspack/cli": "^2.3.6",
+    "@rspack/core": "^2.3.6",
+    "@rspack/dev-server": "^2.2.3",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "css-loader": "^7.1.2",
+    "css-loader": "^7.1.5",
     "mini-css-extract-plugin": "^2.9.2",
     "style-loader": "^4.0.0",
     "typescript": "^5.9.2"

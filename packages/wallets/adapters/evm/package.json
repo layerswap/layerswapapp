@@ -59,7 +59,12 @@
   },
   "dependencies": {
     "@metamask/connect-evm": "2.1.1",
+    "@solana/kit": "^8.6.0",
     "@walletconnect/ethereum-provider": "catalog:",
+    "@x402/core": "^2.33.0",
+    "@x402/evm": "^2.33.0",
+    "@x402/extensions": "^2.33.0",
+    "@x402/svm": "^2.33.0",
     "ethers": "5.7.2",
     "js-sha3": "^0.8.0"
   },

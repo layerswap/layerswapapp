@@ -47,7 +47,7 @@
   "license": "MIT",
   "dependencies": {
     "@layerswap/widget-types": "workspace:*",
-    "@module-federation/runtime": "^0.9.0"
+    "@module-federation/runtime": "^2.9.5"
   },
   "engines": {
     "node": ">=18"

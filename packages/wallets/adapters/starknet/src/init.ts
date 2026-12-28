@@ -1,5 +1,4 @@
 import { Connector, ConnectorNotConnectedError, UserNotConnectedError } from '@starknet-react/core'
-import { RpcMessage, RequestFnCall, RpcTypeToMessageMap } from '@starknet-io/types-js'
 import { getKnownConnectorIconBase64 } from '@layerswap/wallet-core'
 import { retryChunkLoad } from '@layerswap/wallet-core/chunkLoadRecovery'
 import { starknetConnectorManager } from './service/starknetConnectorManager'
@@ -39,7 +38,9 @@ class DiscoveryConnector extends Connector {
     account(): any { throw new ConnectorNotConnectedError() }
     ready(): Promise<boolean> { throw new Error('Method not implemented.') }
     chainId(): Promise<bigint> { throw new Error('Method not implemented.') }
-    request<T extends RpcMessage['type']>(_call: RequestFnCall<T>): Promise<RpcTypeToMessageMap[T]['result']> {
+    // Use the connector's RPC contract; our direct types-js dependency targets
+    // a newer wallet API than the one used by @starknet-react/core.
+    request(_call: Parameters<Connector['request']>[0]): Promise<never> {
         throw new Error('Method not implemented.')
     }
 }
