@@ -6,13 +6,14 @@ export type NetworkPage = {
     slug: string
     name: string
     logo: string | null
+    rank: number
     tokens: PageToken[]
     canSend: boolean
     canReceive: boolean
 }
 
 export type TokenGroup = { count: number; tokens: PageToken[] }
-export type NetworkSummary = Omit<NetworkPage, 'tokens'> & { tokens: Record<'all' | 'to' | 'from', TokenGroup> }
+export type NetworkSummary = Omit<NetworkPage, 'tokens' | 'rank'> & { tokens: Record<'all' | 'to' | 'from', TokenGroup> }
 
 export const firstShown = 8
 export const moreShown = 32
@@ -59,7 +60,7 @@ export function buildNetworkCatalogue(
             canReceive: destinationTokens.get(network.name)?.has(token.symbol) || false,
         })).sort((a, b) => (tokenOrder.get(a.symbol) ?? 3) - (tokenOrder.get(b.symbol) ?? 3))
         pages.push({
-            id: network.name, slug, name: network.display_name.trim(), logo: networkLogo(network.logo), tokens,
+            id: network.name, slug, name: network.display_name.trim(), logo: networkLogo(network.logo), rank: network.destination_rank || 999, tokens,
             canSend: tokens.some(token => token.canSend),
             canReceive: tokens.some(token => token.canReceive),
         })
@@ -73,9 +74,10 @@ export function bridgeableTokens(network: NetworkPage): PageToken[] {
 }
 
 export function networkSummary(network: NetworkPage): NetworkSummary {
+    const { rank, ...summary } = network
     const group = (tokens: PageToken[], size: number): TokenGroup => ({ count: tokens.length, tokens: tokens.slice(0, size) })
     return {
-        ...network,
+        ...summary,
         tokens: {
             all: group(bridgeableTokens(network), listedTokens),
             to: group(network.tokens.filter(token => token.canReceive), exampleTokens),
@@ -84,9 +86,18 @@ export function networkSummary(network: NetworkPage): NetworkSummary {
     }
 }
 
-export function transferInitialValues(network: Pick<NetworkPage, 'id' | 'canSend' | 'canReceive'>): { to: string } | { from: string } | null {
-    if (network.canReceive) return { to: network.id }
-    if (network.canSend) return { from: network.id }
-    return null
+export type NetworkLink = Pick<NetworkPage, 'slug' | 'name' | 'logo' | 'canSend' | 'canReceive'> & {
+    tokenPreview: string[]
+    tokenCount: number
+}
+
+export function networkLink(network: NetworkPage): NetworkLink {
+    const { slug, name, logo, canSend, canReceive } = network
+    const tokens = bridgeableTokens(network).map(token => token.symbol)
+    return { slug, name, logo, canSend, canReceive, tokenPreview: tokens.slice(0, 3), tokenCount: tokens.length }
+}
+
+export function transferInitialValues(network: Pick<NetworkPage, 'id' | 'canReceive'>): { to: string } | { from: string } {
+    return network.canReceive ? { to: network.id } : { from: network.id }
 }
 

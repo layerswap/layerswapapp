@@ -71,7 +71,7 @@ export default function NetworkTokens({ slug, name, logo, tokens, onSelect }: {
                         Show less <ChevronDown className="size-4 rotate-180" aria-hidden="true" />
                     </button> : null}
                 </div> : null}
-            </> : <p className="text-secondary-text mt-12">No tokens can be bridged to or from {name} right now. Check back before sending funds.</p>}
+            </> : null}
         </div>
     </section>
 }
