@@ -23,9 +23,9 @@ const ConnectorsListFallback: React.FC = () => (
  * URLs, so it is published during render, before the subtree reads it.
  */
 export const AvailableSourceNetworkTypesPublisher: React.FC<PropsWithChildren> = ({ children }) => {
-    const settings = useSettingsState();
+    const { sourceRoutes } = useSettingsState();
     const { providers } = useWallet();
-    AppSettings.AvailableSourceNetworkTypes = useMemo(() => filterSourceNetworks(settings, providers), [settings, providers]);
+    AppSettings.AvailableSourceNetworkTypes = useMemo(() => filterSourceNetworks(sourceRoutes, providers), [sourceRoutes, providers]);
     return <>{children}</>;
 };
 

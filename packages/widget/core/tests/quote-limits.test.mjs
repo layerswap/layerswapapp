@@ -122,3 +122,20 @@ for (const scenario of [
     }
   })
 }
+
+test('unfiltered route lists are downloaded only when settings lack them', () => {
+  const { resolveNetworkRoutesURL } = loadSource('helpers/routes.ts', {
+    '@/lib/AppSettings': { default: { AvailableSourceNetworkTypes: { all: true } } },
+    '@/lib/extendedRoutes/registry': { resolveExtendedRoutePlan: () => undefined },
+    '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
+  })
+  for (const direction of ['from', 'to']) {
+    const routes = [{ name: 'BASE_MAINNET', tokens: [] }]
+    const resolve = (values, sources = routes, destinations = routes) => resolveNetworkRoutesURL(direction, values, undefined, sources, destinations)
+    assert.equal(resolve({}), null)
+    assert.ok(direction === 'from' ? resolve({}, []) : resolve({}, routes, []))
+    assert.ok(resolve({ depositMethod: 'deposit_address' }))
+    assert.ok(resolve({ fromExchange: { name: 'exchange' } }))
+    assert.ok(resolve(valuesFor('1', 'wallet')))
+  }
+})

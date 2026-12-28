@@ -23,6 +23,8 @@ const { groupRoutes } = loadSource('hooks/useFormRoutes.ts', {
     '../helpers/routes': {},
     '@/lib/apiClients/layerSwapApiClient': {},
     './useExchangeNetworks': {},
+    './useWallet': {},
+    '../helpers/filterSourceNetworks': {},
     '@/stores/recentRoutesStore': {},
     '@/stores/routeTokenSwitchStore': {},
     '../helpers/balanceHelper': loadSource('helpers/balanceHelper.ts'),
