@@ -1,35 +1,41 @@
 import { createHash } from 'node:crypto'
 import { getCache } from '@vercel/functions'
 
-type Submission = { fingerprint: string | null; nextAllowedAt: number }
+type SubmissionState = { nextAllowedAt: number; fingerprint?: string | null }
 
 const host = 'layerswap.io'
+const hostKey = `host:${host}`
 const minIntervalMs = 5 * 60 * 1000
 const pending = new Set<string>()
-const localSubmissions = new Map<string, Submission>()
+const localState = new Map<string, SubmissionState>()
 const cache = getCache({ namespace: 'indexnow' })
 
-async function lastSubmission(slug: string) {
-    const local = localSubmissions.get(slug)
+async function readState(scope: string) {
     try {
         // A failed cache read can look like a miss, and a dropped write can leave stale data.
-        const shared = await cache.get(slug) as Submission | null
+        const shared = await cache.get(scope) as SubmissionState | null
+        const local = localState.get(scope)
         if (shared && (!local || shared.nextAllowedAt > local.nextAllowedAt)) {
-            localSubmissions.set(slug, shared)
+            localState.set(scope, shared)
             return shared
         }
     } catch {
-        console.warn('IndexNow cache read failed for network page', slug)
+        console.warn('IndexNow cache read failed', scope)
     }
-    return local
+    return localState.get(scope)
 }
 
-async function rememberSubmission(slug: string, submission: Submission) {
-    localSubmissions.set(slug, submission)
+async function saveState(scope: string, state: SubmissionState) {
+    // Concurrent 429s can arrive out of order. Keep the longest known pause.
+    const current = localState.get(scope)
+    if (current && current.nextAllowedAt >= state.nextAllowedAt) {
+        return
+    }
+    localState.set(scope, state)
     try {
-        await cache.set(slug, submission)
+        await cache.set(scope, state)
     } catch {
-        console.warn('IndexNow cache write failed for network page', slug)
+        console.warn('IndexNow cache write failed', scope)
     }
 }
 
@@ -53,12 +59,17 @@ export async function notifyIndexNow(slug: string, pageProps: object) {
 
     pending.add(slug)
     try {
-        const last = await lastSubmission(slug)
+        const last = await readState(slug)
         if (last && Date.now() < last.nextAllowedAt) {
             return
         }
         const fingerprint = createHash('sha256').update(JSON.stringify(pageProps)).digest('hex')
         if (last?.fingerprint === fingerprint) {
+            return
+        }
+
+        const hostLimit = await readState(hostKey)
+        if (hostLimit && Date.now() < hostLimit.nextAllowedAt) {
             return
         }
 
@@ -77,10 +88,16 @@ export async function notifyIndexNow(slug: string, pageProps: object) {
         }
 
         // A rejection delays the next attempt without marking the rejected content as accepted.
-        await rememberSubmission(slug, {
+        const deadline = nextAllowedAt(response)
+        const pageState = {
             fingerprint: response.ok ? fingerprint : last?.fingerprint ?? null,
-            nextAllowedAt: nextAllowedAt(response),
-        })
+            nextAllowedAt: deadline,
+        }
+        const writes = [saveState(slug, pageState)]
+        if (response.status === 429) {
+            writes.push(saveState(hostKey, { nextAllowedAt: deadline }))
+        }
+        await Promise.all(writes)
     } catch {
         // Discovery failures must never invalidate a good page. Retry on the next refresh.
         console.warn('IndexNow notification failed for network page', slug)

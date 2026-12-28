@@ -50,9 +50,12 @@ The first successful generation of a network page with transfers submits its can
 Each running instance keeps a local copy of the last submission in case Vercel Runtime Cache misses a read or
 write. Refreshes skip pages whose data matches the last accepted submission.
 
-After a successful submission or a 4xx rejection, the page waits at least five minutes before another attempt.
-A 429 with a longer `Retry-After` extends that wait. Rejected changes remain eligible for the next refresh after
-the wait. Timeouts and 5xx errors can retry on the next refresh.
+A 429 pauses IndexNow submissions for every network on `layerswap.io` for at least five minutes, or longer
+if requested by `Retry-After`. Vercel Runtime Cache shares this deadline across instances. Each instance also
+keeps the deadline locally in case the cache becomes unavailable.
+
+Successful submissions and other 4xx responses start a five-minute cooldown for that page alone. Rejected
+changes remain eligible on the first refresh after the cooldown. Timeouts and 5xx errors can retry on the next refresh.
 Preview builds and local development skip submissions.
 
 ## Checking

@@ -10,12 +10,15 @@ import { notifyIndexNow } from '../src/lib/networkSeo/indexNow.ts'
 process.env.RUNTIME_CACHE_DISABLE_BUILD_CACHE = 'true'
 const key = 'indexnow-test-key'
 const minute = 60_000
+let testDay = 0
 
 function mockIndexNow(t) {
     process.env.VERCEL_ENV = 'production'
     process.env.INDEXNOW_KEY = key
     t.mock.method(console, 'warn', () => {})
-    let now = Date.UTC(2026, 0, 1)
+    // Start each test after all cooldowns from earlier tests have expired.
+    testDay += 1
+    let now = Date.UTC(2026, 0, testDay)
     t.mock.method(Date, 'now', () => now)
     const post = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 202 }))
     return { post, advance(ms) { now += ms } }
@@ -98,11 +101,39 @@ test('a 403 pauses the page and preserves only its last accepted fingerprint', a
     advance(5 * minute - 1)
     await notifyIndexNow('solana', { title: 'New routes' })
     assert.equal(post.mock.callCount(), 2)
+    await notifyIndexNow('polygon', { title: 'Polygon' })
+    assert.equal(post.mock.callCount(), 3, 'other 4xx rejections stay page-specific')
     advance(1)
     await notifyIndexNow('solana', accepted)
-    assert.equal(post.mock.callCount(), 2)
-    await notifyIndexNow('solana', rejected)
     assert.equal(post.mock.callCount(), 3)
+    await notifyIndexNow('solana', rejected)
+    assert.equal(post.mock.callCount(), 4)
+})
+
+test('a 429 on Arbitrum pauses Base across instances until the host deadline', async t => {
+    const { post, advance } = mockIndexNow(t)
+    const otherInstance = await import('../src/lib/networkSeo/indexNow.ts?base')
+    const arbitrum = { title: 'Updated Arbitrum routes' }
+    const base = { title: 'Updated Base routes' }
+    post.mock.mockImplementationOnce(async () => new Response(null, {
+        status: 429, headers: { 'Retry-After': '600' },
+    }))
+    await notifyIndexNow('arbitrum', arbitrum)
+    advance(6 * minute)
+    await otherInstance.notifyIndexNow('base', base)
+    assert.equal(post.mock.callCount(), 1, 'the shared cooldown blocks a different page')
+
+    const cache = getCache({ namespace: 'indexnow' })
+    await cache.delete('host:layerswap.io')
+    advance(4 * minute - 1)
+    await notifyIndexNow('base', base)
+    await otherInstance.notifyIndexNow('base', base)
+    assert.equal(post.mock.callCount(), 1, 'both instances retain the deadline during a cache miss')
+
+    advance(1)
+    await otherInstance.notifyIndexNow('base', base)
+    await notifyIndexNow('arbitrum', arbitrum)
+    assert.equal(post.mock.callCount(), 3, 'both pages can submit at the deadline')
 })
 
 test('429 responses honor Retry-After with a five-minute minimum across instances', async t => {
