@@ -2,7 +2,7 @@ import { createContext, DetailedHTMLProps, forwardRef, HTMLAttributes, ReactNode
 import type { JSX } from 'react';
 import { createPortal } from "react-dom";
 import useWindowDimensions from "@/hooks/useWindowDimensions";
-import { IconButton } from "@layerswap/ui-kit/internal";
+import { IconButton, WidgetHeaderView } from "@layerswap/ui-kit/internal";
 import { X } from 'lucide-react';
 import clsx from "clsx";
 import AppSettings from "@/lib/AppSettings";
@@ -74,23 +74,23 @@ export const ModalContent = forwardRef<HTMLDivElement, ModalContentProps>((props
             className={clsx("inset-0 z-50 bg-secondary-700 rounded-t-3xl sm:rounded-3xl flex flex-col overscroll-none",
                 className,
                 {
-                    'max-sm:fixed absolute': AppSettings.ThemeData?.enablePortal == true,
+                    // A fixed mobile overlay sits outside WidgetFrame's one-pixel inset.
+                    'max-sm:fixed absolute max-sm:px-px max-sm:pt-px': AppSettings.ThemeData?.enablePortal == true,
                     'absolute': !AppSettings.ThemeData?.enablePortal
                 }
             )}>
             {(header || showCloseButton) && (
-                <div className="w-full relative z-20">
-                    <div className="flex items-center w-full text-left justify-between px-4 pt-2 pb-2 gap-x-2 sm:gap-x-1">
-                        <div className="flex-1 text-lg text-secondary-text font-semibold w-full flex justify-end">
-                            {header}
-                        </div>
-                        {showCloseButton && (
-                            <IconButton onClick={closeModal} className="active:animate-press-down" icon={
-                                <X strokeWidth={2} />
-                            }>
-                            </IconButton>
+                <div className="relative z-20 shrink-0">
+                    <WidgetHeaderView
+                        start={header && (
+                            <div className="flex w-full min-w-0 justify-end text-left text-lg font-semibold text-secondary-text">
+                                {header}
+                            </div>
                         )}
-                    </div>
+                        end={showCloseButton && (
+                            <IconButton aria-label="Close" onClick={closeModal} icon={<X strokeWidth={2} />} />
+                        )}
+                    />
                 </div>
             )}
 

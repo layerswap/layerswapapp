@@ -62,6 +62,7 @@ export function WidgetFrame({
     );
 }
 
+/** The frame and its overlays use the same row, independent of their controls' intrinsic heights. */
 export function WidgetHeaderView({
     start,
     end,
@@ -70,11 +71,11 @@ export function WidgetHeaderView({
     end?: ReactNode;
 }) {
     return (
-        <div className="items-center justify-between sm:flex sm:items-center grid grid-cols-5 w-full sm:grid-cols-none sm:grid-none mt-2 pb-2 px-4">
-            <div className="self-center col-start-1 md:col-start-2 md:col-span-3 justify-self-start md:justify-self-center flex items-center gap-2">
+        <div data-widget-header="" className="flex w-full shrink-0 items-center gap-2 px-4 py-2 sm:gap-1 *:h-10">
+            <div className="flex min-w-0 flex-1 items-center gap-2 empty:hidden">
                 {start}
             </div>
-            <div className="col-start-5 justify-self-end self-center flex items-center gap-x-2 sm:gap-x-1 sm:mr-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2 empty:hidden sm:gap-1">
                 {end}
             </div>
         </div>

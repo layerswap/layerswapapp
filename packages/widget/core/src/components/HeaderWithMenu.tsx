@@ -13,30 +13,31 @@ type Props = {
 }
 
 function HeaderWithMenu({ goBack, contextualMenu }: Props) {
-   const initialSettings = useInitialSettings()
-   const isHeaderLogoVisible = LayerSwapApiClient.apiKey !== AppSettings.LayerswapApiKeys['mainnet'] &&
-      LayerSwapApiClient.apiKey !== AppSettings.LayerswapApiKeys['testnet']
+   const { hideLogo } = useInitialSettings()
+   const { header, enableWideVersion } = AppSettings.ThemeData ?? {}
+   const isPartner = LayerSwapApiClient.apiKey !== AppSettings.LayerswapApiKeys.mainnet &&
+      LayerSwapApiClient.apiKey !== AppSettings.LayerswapApiKeys.testnet
 
-   const headerConfigs = AppSettings.ThemeData?.header
+   let start: React.ReactNode = null
+   if (goBack) {
+      start = <WidgetBackButton onClick={goBack} />
+   } else if (!header?.hideTabs) {
+      if (!enableWideVersion) {
+         start = contextualMenu
+      } else if (isPartner && !hideLogo) {
+         start = <LogoWithDetails className="md:hidden" />
+      }
+   }
+
    return (
-      <WidgetHeaderView start={<>
-            {
-               goBack ?
-                  <WidgetBackButton onClick={goBack} />
-
-                  :
-                  headerConfigs?.hideTabs ? null :
-                     AppSettings.ThemeData?.enableWideVersion == true ?
-                        (!initialSettings.hideLogo && isHeaderLogoVisible) ?
-                           <LogoWithDetails className="md:hidden" />
-                           : null
-                        : <>{contextualMenu}</>
-            }
-         </>} end={<>
-            {headerConfigs?.hideWallets ? null : <WalletsHeader />}
-            {AppSettings.ThemeData?.enableWideVersion == true ? contextualMenu : null}
-            {headerConfigs?.hideMenu ? null : <LayerswapMenu />}
-         </>} />
+      <WidgetHeaderView
+         start={start && <div className="w-fit">{start}</div>}
+         end={<>
+            {header?.hideWallets ? null : <WalletsHeader />}
+            {enableWideVersion ? contextualMenu : null}
+            {header?.hideMenu ? null : <LayerswapMenu />}
+         </>}
+      />
    )
 }
 
