@@ -11,6 +11,8 @@ import {
     DepositDestinationsButtonTrigger,
     DepositModeSwitcher,
     ConnectModeSwitcher,
+    WidgetControlsButton,
+    WidgetControlsButtonTrigger,
 } from "./buttons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import clsx from "clsx";
@@ -67,7 +69,10 @@ export function ControlPanel() {
             [widgetType === 'deposit' ? "Deposit configs" : "Widget configs"]: widgetGroup,
             "Theme": themeGroup,
             "Other": {
-                items: [{ trigger: <LoadingButtonTrigger />, content: null }],
+                items: [
+                    { trigger: <LoadingButtonTrigger />, content: null },
+                    ...(widgetType === 'swap' ? [{ trigger: <WidgetControlsButtonTrigger />, content: <WidgetControlsButton /> }] : []),
+                ],
             },
         };
     }, [widgetType]);

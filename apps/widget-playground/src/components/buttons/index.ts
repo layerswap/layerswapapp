@@ -12,3 +12,4 @@ export { DepositConfigButton, DepositConfigButtonTrigger } from "./DepositConfig
 export { DepositModeSwitcher } from "./DepositModeSwitcher"
 export { DepositDestinationsButton, DepositDestinationsButtonTrigger } from "./DepositDestinations/DepositDestinationsButton"
 export { ConnectModeSwitcher } from "./ConnectModeSwitcher"
+export { WidgetControlsButton, WidgetControlsButtonTrigger } from "./WidgetControlsButton"
