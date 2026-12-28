@@ -136,6 +136,48 @@ test('a 429 on Arbitrum pauses Base across instances until the host deadline', a
     assert.equal(post.mock.callCount(), 3, 'both pages can submit at the deadline')
 })
 
+test('a 429 blocks other pages locally while the shared deadline is being read', async t => {
+    const { post } = mockIndexNow(t)
+    const reading = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const entries = new Map()
+    let pauseNextRead = false
+    const cache = {
+        async get(key) {
+            if (pauseNextRead) {
+                pauseNextRead = false
+                reading.resolve()
+                await release.promise
+            }
+            return entries.get(key) ?? null
+        },
+        async set(key, value) {
+            entries.set(key, value)
+        },
+    }
+    const context = Symbol.for('@vercel/request-context')
+    const previous = globalThis[context]
+    globalThis[context] = { get: () => ({ cache }) }
+    t.after(() => { globalThis[context] = previous })
+    post.mock.mockImplementationOnce(async () => {
+        pauseNextRead = true
+        return new Response(null, { status: 429, headers: { 'Retry-After': '600' } })
+    })
+
+    const arbitrum = notifyIndexNow('arbitrum', { title: 'New Arbitrum routes' })
+    await reading.promise
+    try {
+        await notifyIndexNow('base', { title: 'New Base routes' })
+        assert.equal(post.mock.callCount(), 1)
+    } finally {
+        release.resolve()
+        await arbitrum
+    }
+
+    const shared = await getCache({ namespace: 'indexnow' }).get('host:layerswap.io')
+    assert.equal(shared?.nextAllowedAt, Date.now() + 10 * minute)
+})
+
 test('a later 429 respects a longer pause already stored by another instance', async t => {
     const { post, advance } = mockIndexNow(t)
     const other = await import('../src/lib/networkSeo/indexNow.ts?second-writer')

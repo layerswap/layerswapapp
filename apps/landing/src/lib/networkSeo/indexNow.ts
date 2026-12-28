@@ -10,33 +10,37 @@ const pending = new Set<string>()
 const localState = new Map<string, SubmissionState>()
 const cache = getCache({ namespace: 'indexnow' })
 
-async function readState(scope: string) {
+function rememberDeadline(scope: string, state: SubmissionState) {
+    const local = localState.get(scope)
+    if (!local || state.nextAllowedAt > local.nextAllowedAt) {
+        localState.set(scope, state)
+    }
+}
+
+async function refreshState(scope: string) {
     try {
         // A failed cache read can look like a miss, and a dropped write can leave stale data.
         const shared = await cache.get(scope) as SubmissionState | null
-        const local = localState.get(scope)
-        if (shared && (!local || shared.nextAllowedAt > local.nextAllowedAt)) {
-            localState.set(scope, shared)
-            return shared
+        if (shared) {
+            rememberDeadline(scope, shared)
         }
+        return shared
     } catch {
         console.warn('IndexNow cache read failed', scope)
+        return null
     }
-    return localState.get(scope)
 }
 
 async function saveState(scope: string, state: SubmissionState) {
-    // Another instance may have extended the host pause while our request was in flight.
-    if (scope === hostKey) {
-        await readState(hostKey)
-    }
-    const current = localState.get(scope)
-    if (current && current.nextAllowedAt >= state.nextAllowedAt) {
+    // Pause this instance before any cache I/O. Only a shared deadline can confirm publication.
+    rememberDeadline(scope, state)
+    const shared = scope === hostKey ? await refreshState(hostKey) : null
+    const latest = localState.get(scope) ?? state
+    if (shared && shared.nextAllowedAt >= latest.nextAllowedAt) {
         return
     }
-    localState.set(scope, state)
     try {
-        await cache.set(scope, state)
+        await cache.set(scope, latest)
     } catch {
         console.warn('IndexNow cache write failed', scope)
     }
@@ -62,7 +66,8 @@ export async function notifyIndexNow(slug: string, pageProps: object) {
 
     pending.add(slug)
     try {
-        const last = await readState(slug)
+        await refreshState(slug)
+        const last = localState.get(slug)
         if (last && Date.now() < last.nextAllowedAt) {
             return
         }
@@ -71,7 +76,8 @@ export async function notifyIndexNow(slug: string, pageProps: object) {
             return
         }
 
-        const hostLimit = await readState(hostKey)
+        await refreshState(hostKey)
+        const hostLimit = localState.get(hostKey)
         if (hostLimit && Date.now() < hostLimit.nextAllowedAt) {
             return
         }
