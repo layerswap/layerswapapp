@@ -229,8 +229,8 @@ test('widget settings serve built-in keys only and cache only complete catalogs'
     const { compactSettings } = load('../../packages/widget/core/src/helpers/settingsCompression.ts', { fflate: widgetRequire('fflate') })
     const networks = [{ name: 'ETHEREUM_MAINNET', tokens: [{ symbol: 'ETH' }] }]
     const unmatched = [{ name: 'ETHEREUM_MAINNET', tokens: [{ symbol: 'OTHER' }] }]
-    const complete = { networks, sourceRoutes: networks, destinationRoutes: networks }
-    const probe = async (settings, query = { version: 'testnet' }) => {
+    const complete = { networks, sourceExchanges: [{ name: 'exchange' }], sourceRoutes: networks, destinationRoutes: networks }
+    const probe = async (settings, query) => {
         const keys = []
         const { default: handler } = load('pages/api/widget-settings.ts', {
             '@layerswap/utils': { LAYERSWAP_API_KEYS: { mainnet: 'mainnet', testnet: 'testnet' } },
@@ -240,7 +240,7 @@ test('widget settings serve built-in keys only and cache only complete catalogs'
             '../../helpers/settingsResponse': load('helpers/settingsResponse.ts', {}),
         })
         const res = Object.assign(response(), { json(body) { this.end(body) } })
-        await handler({ query, method: 'GET' }, res)
+        await handler({ query: { version: 'testnet', format: '2', ...query }, method: 'GET' }, res)
         return { res, keys }
     }
 
@@ -249,7 +249,7 @@ test('widget settings serve built-in keys only and cache only complete catalogs'
     assert.deepEqual(ok.res.body, compactSettings(complete))
     assert.equal(ok.res.headers['Cache-Control'], 'public, max-age=0, s-maxage=60, stale-while-revalidate=180, stale-if-error=300')
 
-    for (const settings of [null, { ...complete, sourceRoutes: [] }, { ...complete, destinationRoutes: unmatched }]) {
+    for (const settings of [null, { ...complete, sourceExchanges: [] }, { ...complete, sourceRoutes: [] }, { ...complete, destinationRoutes: unmatched }]) {
         const { res } = await probe(settings)
         assert.equal(res.statusCode, 503)
         assert.match(res.headers['Cache-Control'], /no-store/)
@@ -257,7 +257,9 @@ test('widget settings serve built-in keys only and cache only complete catalogs'
 
     const unknown = await probe(complete, { version: 'mainnet', appName: 'partner' })
     assert.deepEqual(unknown.keys, ['mainnet'])
-    const invalid = await probe(complete, { version: 'partner-key' })
-    assert.equal(invalid.res.statusCode, 400)
-    assert.deepEqual(invalid.keys, [])
+    for (const query of [{ version: 'partner-key' }, { format: undefined }, { format: '3' }]) {
+        const invalid = await probe(complete, query)
+        assert.equal(invalid.res.statusCode, 400)
+        assert.deepEqual(invalid.keys, [])
+    }
 })

@@ -5,7 +5,10 @@ import { LayerswapApiClient } from '@layerswap/widget/internal';
 import { bridgeApiUrl } from '../../lib/apiConfig';
 import { setSettingsResponseHeaders } from '../../helpers/settingsResponse';
 
-const UPSTREAM_TIMEOUT = 8_000;
+export const config = { maxDuration: 30 };
+
+// A slow response still fills the cache for later visitors.
+const UPSTREAM_TIMEOUT = 25_000;
 // Stale longer than the settings pages, because a cold catalog delays every embed.
 const CATALOG_CACHE_CONTROL = 'public, max-age=0, s-maxage=60, stale-while-revalidate=180, stale-if-error=300';
 
@@ -18,8 +21,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(405).end();
     }
 
-    const { version } = req.query;
-    if (version !== 'mainnet' && version !== 'testnet') return res.status(400).end();
+    const { version, format } = req.query;
+    if (format !== '2' || (version !== 'mainnet' && version !== 'testnet')) return res.status(400).end();
 
     LayerswapApiClient.apiBaseEndpoint = bridgeApiUrl;
     const settings = await getSettings(LAYERSWAP_API_KEYS[version], {
@@ -27,7 +30,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT),
     });
     const catalog = compactSettings(settings);
-    const available = !!catalog && 'sourceRoutes' in catalog && !!catalog.sourceRoutes?.length && !!catalog.destinationRoutes?.length;
+    const available = !!catalog && 'sourceRoutes' in catalog && !!catalog.sourceExchanges?.length
+        && !!catalog.sourceRoutes?.length && !!catalog.destinationRoutes?.length;
 
     setSettingsResponseHeaders(res, available);
     if (!available) return res.end();

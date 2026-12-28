@@ -93,7 +93,7 @@ test('settings keep absent fields, route order and per-route token values', () =
     assert.deepEqual(inflateSettings(encodeSettingsForSSR(settings)), settings)
 })
 
-function clientSettings({ apiUrl = 'https://api.layerswap.io', catalog }) {
+function clientSettings({ apiUrl = 'https://api.layerswap.io', catalog, api = async () => ({ source: 'api' }) }) {
     const calls = []
     class ApiClient { static apiBaseEndpoint = apiUrl }
     const { getClientSettings } = loadSource('helpers/getSettings/getClientSettings.ts', {
@@ -101,7 +101,7 @@ function clientSettings({ apiUrl = 'https://api.layerswap.io', catalog }) {
         '../../lib/apiClients/layerSwapApiClient': { default: ApiClient },
         '../../lib/extendedRoutes/remoteFlags': { fetchExtendedRouteFlags: async () => ({ polymarket: true }) },
         '../settingsCompression': { inflateSettings },
-        './getSettings': { getSettings: async (key) => { calls.push(key); ApiClient.apiKey = key; return { source: 'api' } } },
+        './getSettings': { getSettings: (key, options) => { calls.push(key); ApiClient.apiKey = key; return api(options) } },
     })
     const load = async (key, signal) => {
         const originalFetch = globalThis.fetch
@@ -111,17 +111,29 @@ function clientSettings({ apiUrl = 'https://api.layerswap.io', catalog }) {
     return { load, calls, ApiClient }
 }
 
-test('built-in keys load the cached catalog and fall back to the API', async () => {
-    const settings = { ...emptySettings, networks: [{ name: 'ETHEREUM_MAINNET', tokens: [] }] }
-    const cached = clientSettings({ catalog: () => Response.json(compactSettings(settings)) })
-    assert.deepEqual(await cached.load('testnet-key'), { ...settings, featureFlags: { polymarket: true } })
-    assert.deepEqual(cached.calls, ['?version=testnet'])
+const catalogSettings = { ...emptySettings, networks: [{ name: 'ETHEREUM_MAINNET', tokens: [] }] }
+const catalogCall = '?version=mainnet&format=2'
+
+test('built-in keys load the cached catalog and fall back to the API without waiting', async () => {
+    const cached = clientSettings({ catalog: () => Response.json(compactSettings(catalogSettings)) })
+    assert.deepEqual(await cached.load('testnet-key'), { ...catalogSettings, featureFlags: { polymarket: true } })
+    assert.deepEqual(cached.calls, ['?version=testnet&format=2'])
     assert.equal(cached.ApiClient.apiKey, 'testnet-key')
 
-    for (const catalog of [() => new Response(null, { status: 503 }), () => { throw new TypeError('blocked') }]) {
-        const failed = clientSettings({ catalog })
-        assert.deepEqual(await failed.load('mainnet-key'), { source: 'api', featureFlags: { polymarket: true } })
-        assert.deepEqual(failed.calls, ['?version=mainnet', 'mainnet-key'])
+    mock.timers.enable({ apis: ['setTimeout'] }) // Never advanced, so a delayed fallback would hang.
+    try {
+        const { __compressedSettingsV2, ...unknownFormat } = compactSettings(catalogSettings)
+        for (const catalog of [
+            () => new Response(null, { status: 503 }),
+            () => { throw new TypeError('blocked') },
+            () => Response.json({ ...unknownFormat, __compressedSettingsV3: true }),
+        ]) {
+            const failed = clientSettings({ catalog })
+            assert.deepEqual(await failed.load('mainnet-key'), { source: 'api', featureFlags: { polymarket: true } })
+            assert.deepEqual(failed.calls, [catalogCall, 'mainnet-key'])
+        }
+    } finally {
+        mock.timers.reset()
     }
 })
 
@@ -134,49 +146,103 @@ test('partner keys and custom API hosts never use the shared catalog', async () 
     assert.deepEqual(customHost.calls, ['mainnet-key'])
 })
 
-const untilAborted = ({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+const flush = () => new Promise(resolve => setImmediate(resolve))
 
-test('an aborted catalog load never falls back or touches the active API key', async () => {
-    const retired = clientSettings({ catalog: untilAborted })
-    const controller = new AbortController()
-    const load = retired.load('mainnet-key', controller.signal)
-    retired.ApiClient.apiKey = 'active-key'
-    controller.abort()
-    assert.equal(await load, null)
-    assert.deepEqual(retired.calls, ['?version=mainnet'])
-    assert.equal(retired.ApiClient.apiKey, 'active-key')
-})
+/** A request the test settles by hand, which rejects when aborted like fetch does. */
+function pendingRequest() {
+    const request = {}
+    request.start = ({ signal }) => new Promise((resolve, reject) => {
+        Object.assign(request, { signal, resolve })
+        signal.addEventListener('abort', () => reject(signal.reason))
+    })
+    return request
+}
 
-test('the catalog deadline covers the response start, not a slow download', async () => {
+function pendingLoad() {
+    const catalog = pendingRequest(), api = pendingRequest()
+    const client = clientSettings({ catalog: catalog.start, api: options => api.start(options).catch(() => null) })
+    return { ...client, catalog, api }
+}
+
+const withTimers = run => async () => {
     mock.timers.enable({ apis: ['setTimeout'] })
-    try {
-        const settings = { ...emptySettings, networks: [{ name: 'ETHEREUM_MAINNET', tokens: [] }] }
-        let finishDownload
-        const slow = clientSettings({
-            catalog: ({ signal }) => ({
-                ok: true,
-                json: () => new Promise((resolve, reject) => {
-                    signal.addEventListener('abort', () => reject(signal.reason))
-                    finishDownload = () => resolve(compactSettings(settings))
-                }),
-            }),
-        })
-        const download = slow.load('mainnet-key')
-        while (!finishDownload) await Promise.resolve()
-        mock.timers.tick(60_000)
-        finishDownload()
-        assert.deepEqual((await download).networks, settings.networks)
-        assert.deepEqual(slow.calls, ['?version=mainnet'])
+    try { await run() } finally { mock.timers.reset() }
+}
 
-        const unresponsive = clientSettings({ catalog: untilAborted })
-        const fallback = unresponsive.load('mainnet-key')
-        mock.timers.tick(5_000)
-        assert.equal((await fallback).source, 'api')
-        assert.deepEqual(unresponsive.calls, ['?version=mainnet', 'mainnet-key'])
-    } finally {
-        mock.timers.reset()
+test('a replaced load cancels its requests and never touches the active API key', withTimers(async () => {
+    for (const delay of [0, 2_000]) {
+        const { load, calls, ApiClient, catalog, api } = pendingLoad()
+        const controller = new AbortController()
+        const loading = load('mainnet-key', controller.signal)
+        mock.timers.tick(delay)
+        const started = [...calls]
+        assert.deepEqual(started, delay ? [catalogCall, 'mainnet-key'] : [catalogCall])
+        ApiClient.apiKey = 'active-key'
+        controller.abort()
+        assert.equal(await loading, null)
+        mock.timers.tick(60_000)
+        await flush()
+        assert.deepEqual(calls, started)
+        assert.equal(ApiClient.apiKey, 'active-key')
+        assert.ok(catalog.signal.aborted)
+        assert.equal(api.signal?.aborted, delay ? true : undefined)
     }
-})
+}))
+
+test('a slow catalog is joined by the API and the first success wins', withTimers(async () => {
+    const direct = pendingLoad()
+    const directLoad = direct.load('mainnet-key')
+    mock.timers.tick(1_999)
+    assert.deepEqual(direct.calls, [catalogCall])
+    mock.timers.tick(1)
+    assert.deepEqual(direct.calls, [catalogCall, 'mainnet-key'])
+    direct.api.resolve({ source: 'api' })
+    assert.equal((await directLoad).source, 'api')
+    // The losing catalog finishes, which fills the CDN cache, but is not parsed.
+    let downloaded = false
+    const parse = mock.method(JSON, 'parse')
+    direct.catalog.resolve({ ok: true, text: async () => { downloaded = true; return '{}' } })
+    await flush()
+    parse.mock.restore()
+    assert.deepEqual([downloaded, direct.catalog.signal.aborted, parse.mock.callCount()], [true, false, 0])
+
+    for (const apiFails of [false, true]) {
+        const cached = pendingLoad()
+        const cachedLoad = cached.load('mainnet-key')
+        mock.timers.tick(2_000)
+        if (apiFails) cached.api.resolve(null)
+        await flush()
+        cached.catalog.resolve(Response.json(compactSettings(catalogSettings)))
+        assert.deepEqual((await cachedLoad).networks, catalogSettings.networks)
+        assert.ok(cached.api.signal.aborted)
+    }
+}))
+
+test('a catalog that started responding never triggers the API', withTimers(async () => {
+    const { load, calls, catalog } = pendingLoad()
+    const loading = load('mainnet-key')
+    let finishDownload
+    catalog.resolve({ ok: true, text: () => new Promise(resolve => { finishDownload = resolve }) })
+    await flush()
+    mock.timers.tick(60_000)
+    finishDownload(JSON.stringify(compactSettings(catalogSettings)))
+    assert.deepEqual((await loading).networks, catalogSettings.networks)
+    assert.deepEqual(calls, [catalogCall])
+    assert.equal(catalog.signal.aborted, false)
+}))
+
+test('a hanging catalog and a failed API load end in failure', withTimers(async () => {
+    const { load, calls, catalog, api } = pendingLoad()
+    const loading = load('mainnet-key')
+    mock.timers.tick(2_000)
+    api.resolve(null)
+    await flush()
+    mock.timers.tick(27_999)
+    assert.equal(catalog.signal.aborted, false)
+    mock.timers.tick(1)
+    assert.equal(await loading, null)
+    assert.deepEqual(calls, [catalogCall, 'mainnet-key'])
+}))
 
 test('overlapping settings loads each send their own API key', async () => {
     class ApiClient {
