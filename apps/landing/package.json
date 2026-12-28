@@ -23,6 +23,7 @@
     "@radix-ui/react-select": "2.2.6",
     "@radix-ui/react-tabs": "^1.0.4",
     "@vercel/analytics": "^1.6.1",
+    "@vercel/blob": "3.0.1",
     "@vercel/functions": "3.7.5",
     "axios": "catalog:",
     "class-variance-authority": "0.6.1",

@@ -1,41 +1,86 @@
 import { createHash } from 'node:crypto'
+import { BlobPreconditionFailedError, get, put } from '@vercel/blob'
 import { getCache } from '@vercel/functions'
 
-type SubmissionState = { nextAllowedAt: number; fingerprint?: string | null }
+type SubmissionState = { nextAllowedAt: number; fingerprint: string | null }
+type HostDeadline = { deadline: number; etag?: string }
 
 const host = 'layerswap.io'
-const hostKey = `host:${host}`
+const deadlinePath = `indexnow/${host}.txt`
+let localDeadline = 0
 const minIntervalMs = 5 * 60 * 1000
 const pending = new Set<string>()
-const localState = new Map<string, SubmissionState>()
+const localPages = new Map<string, SubmissionState>()
 const cache = getCache({ namespace: 'indexnow' })
 
-async function readState(scope: string) {
+// Read from origin so a new instance sees a completed write immediately.
+async function readHostDeadline(signal: AbortSignal): Promise<HostDeadline> {
+    const result = await get(deadlinePath, {
+        access: 'private',
+        storeId: process.env.INDEXNOW_STORE_ID,
+        useCache: false,
+        abortSignal: signal,
+    })
+    if (!result) {
+        return { deadline: 0 }
+    }
+    const deadline = Number(await new Response(result.stream).text())
+    if (!result.blob.etag || !Number.isSafeInteger(deadline) || deadline <= 0) {
+        throw new Error('Invalid IndexNow host deadline')
+    }
+    localDeadline = Math.max(localDeadline, deadline)
+    return { deadline, etag: result.blob.etag }
+}
+
+async function extendHostDeadline(deadline: number, current: HostDeadline) {
+    localDeadline = Math.max(localDeadline, deadline)
+    const signal = AbortSignal.timeout(3000)
+    while (current.deadline < deadline) {
+        try {
+            // Create only if absent. For updates, the version read before the POST must still match.
+            await put(deadlinePath, String(deadline), {
+                access: 'private',
+                storeId: process.env.INDEXNOW_STORE_ID,
+                abortSignal: signal,
+                addRandomSuffix: false,
+                allowOverwrite: Boolean(current.etag),
+                ifMatch: current.etag,
+            })
+            return
+        } catch (error) {
+            // A competing first create can also fail without a precondition error.
+            if (current.etag && !(error instanceof BlobPreconditionFailedError)) {
+                throw error
+            }
+            current = await readHostDeadline(signal)
+            if (!current.etag) {
+                throw error
+            }
+        }
+    }
+}
+
+async function readPageState(slug: string) {
     try {
         // A failed cache read can look like a miss, and a dropped write can leave stale data.
-        const shared = await cache.get(scope) as SubmissionState | null
-        const local = localState.get(scope)
+        const shared = await cache.get(slug) as SubmissionState | null
+        const local = localPages.get(slug)
         if (shared && (!local || shared.nextAllowedAt > local.nextAllowedAt)) {
-            localState.set(scope, shared)
+            localPages.set(slug, shared)
             return shared
         }
     } catch {
-        console.warn('IndexNow cache read failed', scope)
+        console.warn('IndexNow cache read failed', slug)
     }
-    return localState.get(scope)
+    return localPages.get(slug)
 }
 
-async function saveState(scope: string, state: SubmissionState) {
-    // Concurrent 429s can arrive out of order. Keep the longest known pause.
-    const current = localState.get(scope)
-    if (current && current.nextAllowedAt >= state.nextAllowedAt) {
-        return
-    }
-    localState.set(scope, state)
+async function savePageState(slug: string, state: SubmissionState) {
+    localPages.set(slug, state)
     try {
-        await cache.set(scope, state)
+        await cache.set(slug, state)
     } catch {
-        console.warn('IndexNow cache write failed', scope)
+        console.warn('IndexNow cache write failed', slug)
     }
 }
 
@@ -53,13 +98,17 @@ function nextAllowedAt(response: Response) {
 
 export async function notifyIndexNow(slug: string, pageProps: object) {
     const key = process.env.INDEXNOW_KEY?.trim()
-    if (process.env.VERCEL_ENV !== 'production' || !key || pending.has(slug)) {
+    if (process.env.VERCEL_ENV !== 'production' || !key || pending.has(slug) || Date.now() < localDeadline) {
+        return
+    }
+    if (!process.env.INDEXNOW_STORE_ID) {
+        console.warn('Skipping IndexNow submission because INDEXNOW_STORE_ID is missing')
         return
     }
 
     pending.add(slug)
     try {
-        const last = await readState(slug)
+        const last = await readPageState(slug)
         if (last && Date.now() < last.nextAllowedAt) {
             return
         }
@@ -68,8 +117,8 @@ export async function notifyIndexNow(slug: string, pageProps: object) {
             return
         }
 
-        const hostLimit = await readState(hostKey)
-        if (hostLimit && Date.now() < hostLimit.nextAllowedAt) {
+        const hostLimit = await readHostDeadline(AbortSignal.timeout(3000))
+        if (Date.now() < localDeadline) {
             return
         }
 
@@ -93,9 +142,9 @@ export async function notifyIndexNow(slug: string, pageProps: object) {
             fingerprint: response.ok ? fingerprint : last?.fingerprint ?? null,
             nextAllowedAt: deadline,
         }
-        const writes = [saveState(slug, pageState)]
+        const writes = [savePageState(slug, pageState)]
         if (response.status === 429) {
-            writes.push(saveState(hostKey, { nextAllowedAt: deadline }))
+            writes.push(extendHostDeadline(deadline, hostLimit))
         }
         await Promise.all(writes)
     } catch {

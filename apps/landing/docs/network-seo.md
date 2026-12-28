@@ -41,7 +41,16 @@ question as a standard one, the page shows the standard answer.
 
 ## IndexNow
 
-Set `INDEXNOW_KEY` on the landing project's Vercel Production environment and redeploy to enable or rotate it.
+The landing project's Vercel Production environment needs `INDEXNOW_KEY` and a private Vercel Blob store.
+Connect the store to Production with OIDC and the `INDEXNOW` prefix so that Vercel sets `INDEXNOW_STORE_ID`.
+To set up a new store once, run these commands with the Vercel CLI:
+
+```sh
+vercel storage create layerswap-indexnow --type blob --access private --region iad1 --scope layerswap
+vercel storage connect layerswap-indexnow --project layerswap-landing --environment production --auth oidc --prefix INDEXNOW --scope layerswap
+```
+
+Redeploy after configuring the store or rotating the key.
 The build writes only the trimmed key to `public/<key>.txt`. Keep the generated file out of Git.
 After deployment, check that `https://layerswap.io/<key>.txt` returns the exact key and look for a new or
 updated network URL in [Bing Webmaster Tools](https://www.bing.com/webmasters/indexnow?siteUrl=https://layerswap.io/).
@@ -50,9 +59,12 @@ The first successful generation of a network page with transfers submits its can
 Each running instance keeps a local copy of the last submission in case Vercel Runtime Cache misses a read or
 write. Refreshes skip pages whose data matches the last accepted submission.
 
-A 429 pauses IndexNow submissions for every network on `layerswap.io` for at least five minutes, or longer
-if requested by `Retry-After`. Vercel Runtime Cache shares this deadline across instances. Each instance also
-keeps the deadline locally in case the cache becomes unavailable.
+A 429 pauses submissions for every network on `layerswap.io` for at least five minutes, or longer if requested
+by `Retry-After`. The private blob `indexnow/layerswap.io.txt` holds only the deadline in milliseconds since the
+Unix epoch. Each eligible submission checks it directly at the origin. The first 429 creates the blob. Further
+updates require a matching ETag, so competing writers reread the deadline and can only extend it.
+Each instance remembers the longest pause it has seen. If the store is unconfigured or a read fails, the
+page still renders and the notifier skips that attempt.
 
 Successful submissions and other 4xx responses start a five-minute cooldown for that page alone. Rejected
 changes remain eligible on the first refresh after the cooldown. Timeouts and 5xx errors can retry on the next refresh.

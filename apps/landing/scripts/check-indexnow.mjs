@@ -15,13 +15,38 @@ let testDay = 0
 function mockIndexNow(t) {
     process.env.VERCEL_ENV = 'production'
     process.env.INDEXNOW_KEY = key
+    process.env.INDEXNOW_STORE_ID = 'store_testing'
+    process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_test_only'
     t.mock.method(console, 'warn', () => {})
     // Start each test after all cooldowns from earlier tests have expired.
     testDay += 1
     let now = Date.UTC(2026, 0, testDay)
     t.mock.method(Date, 'now', () => now)
-    const post = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 202 }))
-    return { post, advance(ms) { now += ms } }
+    const post = t.mock.fn(async () => new Response(null, { status: 202 }))
+    const store = { value: null, etag: null }
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+        if (url === 'https://api.indexnow.org/indexnow') {
+            return post(url, options)
+        }
+        if (options.method === 'GET') {
+            assert.equal(new URL(url).searchParams.get('cache'), '0')
+            return store.value === null
+                ? new Response(null, { status: 404 })
+                : new Response(store.value, { headers: { etag: store.etag } })
+        }
+        assert.equal(options.method, 'PUT')
+        const headers = new Headers(options.headers)
+        if (headers.get('x-allow-overwrite') === '0' && store.etag) {
+            return Response.json({ error: { code: 'bad_request' } }, { status: 400 })
+        }
+        if (headers.has('x-if-match') && headers.get('x-if-match') !== store.etag) {
+            return Response.json({ error: { code: 'precondition_failed' } }, { status: 412 })
+        }
+        store.value = options.body
+        store.etag = `version-${store.value}`
+        return Response.json({ etag: store.etag })
+    })
+    return { post, store, advance(ms) { now += ms } }
 }
 
 test('the production build publishes only the current key, with no trailing newline', t => {
@@ -80,6 +105,21 @@ test('only new or changed production pages notify IndexNow', async t => {
     assert.equal(post.mock.callCount(), 2)
 })
 
+test('a missing store or unreadable deadline skips submission until the next healthy refresh', async t => {
+    const { post, store } = mockIndexNow(t)
+    const page = { title: 'Optimism' }
+    delete process.env.INDEXNOW_STORE_ID
+    await notifyIndexNow('optimism', page)
+    process.env.INDEXNOW_STORE_ID = 'store_testing'
+    store.value = 'invalid'
+    store.etag = 'bad-version'
+    await notifyIndexNow('optimism', page)
+    assert.equal(post.mock.callCount(), 0)
+    store.value = String(Date.now() - minute)
+    await notifyIndexNow('optimism', page)
+    assert.equal(post.mock.callCount(), 1)
+})
+
 test('timeouts and server errors can retry on the next refresh', async t => {
     const { post } = mockIndexNow(t)
     post.mock.mockImplementationOnce(async () => { throw new Error('timeout') })
@@ -111,7 +151,7 @@ test('a 403 pauses the page and preserves only its last accepted fingerprint', a
 })
 
 test('a 429 on Arbitrum pauses Base across instances until the host deadline', async t => {
-    const { post, advance } = mockIndexNow(t)
+    const { post, store, advance } = mockIndexNow(t)
     const otherInstance = await import('../src/lib/networkSeo/indexNow.ts?base')
     const arbitrum = { title: 'Updated Arbitrum routes' }
     const base = { title: 'Updated Base routes' }
@@ -123,8 +163,8 @@ test('a 429 on Arbitrum pauses Base across instances until the host deadline', a
     await otherInstance.notifyIndexNow('base', base)
     assert.equal(post.mock.callCount(), 1, 'the shared cooldown blocks a different page')
 
-    const cache = getCache({ namespace: 'indexnow' })
-    await cache.delete('host:layerswap.io')
+    store.value = null
+    store.etag = null
     advance(4 * minute - 1)
     await notifyIndexNow('base', base)
     await otherInstance.notifyIndexNow('base', base)
@@ -135,6 +175,55 @@ test('a 429 on Arbitrum pauses Base across instances until the host deadline', a
     await notifyIndexNow('arbitrum', arbitrum)
     assert.equal(post.mock.callCount(), 3, 'both pages can submit at the deadline')
 })
+
+for (const [scenario, existing, firstDelay, secondDelay] of [
+    ['longer first on creation', false, 600, null],
+    ['longer first on update', true, 600, null],
+    ['shorter first on update', true, null, 600],
+]) {
+    test(`overlapping 429s keep the longest host deadline, ${scenario}`, async t => {
+        const { post, store, advance } = mockIndexNow(t)
+        if (existing) {
+            store.value = String(Date.now() - minute)
+            store.etag = 'old-version'
+        }
+        const first = await import('../src/lib/networkSeo/indexNow.ts?first-writer')
+        const second = await import('../src/lib/networkSeo/indexNow.ts?second-writer')
+        const bothStarted = Promise.withResolvers()
+        const requests = new Map()
+        post.mock.mockImplementation((_url, options) => {
+            const [page] = JSON.parse(options.body).urlList
+            const request = Promise.withResolvers()
+            requests.set(page, request)
+            if (requests.size === 2) {
+                bothStarted.resolve()
+            }
+            return request.promise
+        })
+        function rejectPage(slug, delay) {
+            const headers = delay ? { 'Retry-After': String(delay) } : {}
+            requests.get(`https://layerswap.io/transfer/${slug}`).resolve(new Response(null, { status: 429, headers }))
+        }
+
+        const arbitrum = first.notifyIndexNow('arbitrum', { routes: ['base', scenario] })
+        const base = second.notifyIndexNow('base', { routes: ['arbitrum', scenario] })
+        await bothStarted.promise
+        rejectPage('arbitrum', firstDelay)
+        await arbitrum
+        rejectPage('base', secondDelay)
+        await base
+        assert.equal(Number(store.value), Date.now() + 10 * minute)
+
+        const third = await import(`../src/lib/networkSeo/indexNow.ts?reader=${testDay}`)
+        post.mock.mockImplementation(async () => new Response(null, { status: 202 }))
+        advance(6 * minute)
+        await third.notifyIndexNow('solana', { routes: ['base', scenario] })
+        assert.equal(post.mock.callCount(), 2)
+        advance(4 * minute)
+        await third.notifyIndexNow('solana', { routes: ['base', scenario] })
+        assert.equal(post.mock.callCount(), 3)
+    })
+}
 
 test('429 responses honor Retry-After with a five-minute minimum across instances', async t => {
     const { post, advance } = mockIndexNow(t)
