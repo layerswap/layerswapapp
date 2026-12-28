@@ -1,4 +1,3 @@
-import { formatUnits } from "@layerswap/utils";
 import { insertIfNotExists, LayerswapNetwork, LayerswapToken } from "@layerswap/widget-types";
 import { BalanceProvider, TokenBalance } from "@layerswap/widget-types";
 import { TronWeb } from 'tronweb'
@@ -54,7 +53,7 @@ const getNativeAssetBalance = async ({ network, token, address, provider }: GetB
     return ({
         network: network.name,
         token: token.symbol,
-        amount: Number(formatUnits(BigInt(balance.toString()), Number(token?.decimals))),
+        amount: BigInt(balance),
         request_time: new Date().toJSON(),
         decimals: Number(token?.decimals),
         isNativeCurrency: true,
@@ -73,7 +72,7 @@ const getTRC20Balance = async ({ network, token, address, provider }: GetBalance
     const balance = {
         network: network.name,
         token: token.symbol,
-        amount: Number(formatUnits(BigInt(balanceResponse as any), token.decimals)),
+        amount: BigInt(balanceResponse as any),
         request_time: new Date().toJSON(),
         decimals: token.decimals,
         isNativeCurrency: false,

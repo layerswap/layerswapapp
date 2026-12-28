@@ -1,4 +1,3 @@
-import { baseUnitsToNumber } from '@layerswap/utils/common'
 import { type GasProvider } from '@layerswap/widget-types'
 import { resolveStellarNetworkPassphrase } from './stellarNetwork'
 import { getStellarHorizonServer } from './stellarServers'
@@ -14,7 +13,7 @@ export class StellarGasProvider implements GasProvider {
         const feeInStroops = await server.fetchBaseFee()
         if (!Number.isSafeInteger(feeInStroops) || feeInStroops < 0) throw new Error('Invalid Stellar fee')
         return {
-            gas: baseUnitsToNumber(BigInt(feeInStroops), network.token.decimals),
+            gas: BigInt(feeInStroops),
             token: network.token,
         }
     }

@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import React from 'react'
 import ts from 'typescript'
-import { formatTokenAmount } from '../../dist/esm/components/utils/formatTokenAmount.js'
-import { amountPresets, swapProgress } from './source.mjs'
+import { amountPresets, loadSource, swapProgress, utils } from './source.mjs'
 
 const require = createRequire(import.meta.url)
 const noop = () => {}
@@ -22,8 +21,8 @@ export function createSwapContext({ Client, getSwapId, getAccount, stores, swapT
     }
     const resolved = {}
     const imports = {
-        '@/components/utils/formatTokenAmount': { formatTokenAmount },
         '@/lib/amountPresets': amountPresets,
+        '@layerswap/utils': utils,
         '@/lib/preparePresetAmount': { preparePresetAmount: () => { throw new Error('Unexpected preset preparation') } },
         '@/helpers/swapProgress': swapProgress,
         '@/helpers/depository': { shouldUseDepository: () => false },
@@ -57,7 +56,7 @@ export function createSwapContext({ Client, getSwapId, getAccount, stores, swapT
         '@/lib/address/Address': { Address: { equals: (a, b) => a === b } },
         '@/stores': stores ?? emptyStores,
         '@/stores/swapTransactionStore': overrides['@/stores'] ?? stores ?? emptyStores,
-        '@/helpers/depositActions': { isDepositWorkflowComplete: () => false },
+        '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
         '@/components/utils/resolveSwapPhase': { resolveSwapPhase: () => resolved },
         '@/components/utils/resolveSwapFlow': { isFrontendSwapQuote, resolveSwapFlow },
         './depositSettings': { useDepositSettings: () => ({ isDepositFlow: false }) },

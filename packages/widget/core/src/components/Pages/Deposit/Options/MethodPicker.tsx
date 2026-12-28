@@ -7,7 +7,7 @@ import { useDepositStep } from "../depositStepContext";
 import type { DepositMethodId } from "@layerswap/widget-types";
 import { useDepositSelection } from "../depositSelectionContext";
 import { Address } from "@/lib/address/Address";
-import { truncateDecimals } from "@layerswap/utils";
+import { displayUnits } from "@layerswap/utils";
 import DestinationTokenPicker from "../DestinationTokenPicker";
 import { ImageWithFallback, WalletIcon } from "@layerswap/ui-kit/internal";
 import { ResolveConnectorIcon } from "@layerswap/ui-kit/internal";
@@ -153,8 +153,8 @@ const ExtendedMethodCard: FC<{
     if (!option.present) return null;
 
     const name = option.network?.display_name ?? "";
-    const balanceLabel = (option.compatibleWalletBalance != null && option.compatibleWalletBalance > 0) && option.token
-        ? `Balance: ${truncateDecimals(option.compatibleWalletBalance, option.token.precision)} ${option.token.asset}`
+    const balanceLabel = option.compatibleWalletBalance && option.token
+        ? `Balance: ${displayUnits(option.compatibleWalletBalance, option.token.decimals, option.token.precision)} ${option.token.asset}`
         : undefined;
 
     return (

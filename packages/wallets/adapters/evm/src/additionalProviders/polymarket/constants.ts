@@ -102,7 +102,7 @@ export type PolymarketConfig = {
      * `POLYMARKET_DISPLAY_SYMBOL` ('pUSD'); only the backend route uses this. */
     realTokenSymbol: string
     realDecimals: number
-    flatFee: number
+    flatFee: string
     arrivalSeconds: number
 }
 
@@ -112,7 +112,7 @@ export const POLYMARKET_CONFIG: Record<string, PolymarketConfig> = {
         realNetworkName: KnownInternalNames.Networks.PolygonMainnet,
         realTokenSymbol: KnownInternalNames.Currencies.USDCe,
         realDecimals: POLYMARKET_PUSD_DECIMALS,
-        flatFee: 0,
+        flatFee: '0',
         arrivalSeconds: POLYMARKET_ARRIVAL_SECONDS,
     },
 }

@@ -20,8 +20,8 @@ export type HyperliquidDestination = {
     realDecimals: number
     /** Circle CCTP destination domain (6 = Base, 3 = Arbitrum, …). */
     destinationCctpDomain: number
-    /** CCTP forwarding fee, in source-token (USDC) units. */
-    flatFee: number
+    /** CCTP forwarding fee, as a decimal source-token (USDC) amount. */
+    flatFee: string
     /** Typical arrival time added to the quote, in seconds. */
     arrivalSeconds: number
 }
@@ -51,7 +51,7 @@ const AVALANCHE_MAINNET: HyperliquidDestination = {
     realTokenSymbol: 'USDC',
     realDecimals: 6,
     destinationCctpDomain: AVALANCHE_CCTP_DOMAIN,
-    flatFee: 0.2,
+    flatFee: '0.2',
     arrivalSeconds: 5,
 }
 const SONIC_MAINNET: HyperliquidDestination = {
@@ -59,7 +59,7 @@ const SONIC_MAINNET: HyperliquidDestination = {
     realTokenSymbol: 'USDC',
     realDecimals: 6,
     destinationCctpDomain: SONIC_CCTP_DOMAIN,
-    flatFee: 0.2,
+    flatFee: '0.2',
     arrivalSeconds: 5,
 }
 const BASE_MAINNET: HyperliquidDestination = {
@@ -67,7 +67,7 @@ const BASE_MAINNET: HyperliquidDestination = {
     realTokenSymbol: 'USDC',
     realDecimals: 6,
     destinationCctpDomain: BASE_CCTP_DOMAIN,
-    flatFee: 0.2,
+    flatFee: '0.2',
     arrivalSeconds: 5,
 }
 const ARBITRUM_MAINNET: HyperliquidDestination = {
@@ -75,7 +75,7 @@ const ARBITRUM_MAINNET: HyperliquidDestination = {
     realTokenSymbol: 'USDC',
     realDecimals: 6,
     destinationCctpDomain: ARBITRUM_CCTP_DOMAIN,
-    flatFee: 0.2,
+    flatFee: '0.2',
     arrivalSeconds: 5,
 }
 const BASE_SEPOLIA: HyperliquidDestination = {
@@ -83,7 +83,7 @@ const BASE_SEPOLIA: HyperliquidDestination = {
     realTokenSymbol: 'USDC',
     realDecimals: 6,
     destinationCctpDomain: BASE_CCTP_DOMAIN,
-    flatFee: 0.2,
+    flatFee: '0.2',
     arrivalSeconds: 5,
 }
 const ARBITRUM_SEPOLIA: HyperliquidDestination = {
@@ -91,7 +91,7 @@ const ARBITRUM_SEPOLIA: HyperliquidDestination = {
     realTokenSymbol: 'USDC',
     realDecimals: 6,
     destinationCctpDomain: ARBITRUM_CCTP_DOMAIN,
-    flatFee: 0.2,
+    flatFee: '0.2',
     arrivalSeconds: 5,
 }
 

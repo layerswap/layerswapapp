@@ -1,7 +1,6 @@
 import { BalanceProvider, TokenBalance, NetworkType } from "@layerswap/widget-types";
 import { resolveHyperliquidNodeUrl, HYPERLIQUID_USDC_SYMBOL } from "./constants";
 import { HyperliquidClient } from "./hyperliquidClient";
-import { formatUnits } from "viem";
 
 export class HyperliquidBalanceProvider extends BalanceProvider {
     private client: HyperliquidClient;
@@ -40,8 +39,8 @@ export class HyperliquidBalanceProvider extends BalanceProvider {
                 if (split.combined >= 0n) {
                     balances.push({
                         network: network.name,
-                        amount: Number(formatUnits(split.combined, decimals)),
-                        decimals: usdcToken.decimals,
+                        amount: split.combined,
+                        decimals,
                         isNativeCurrency: false,
                         token: usdcToken.symbol,
                         request_time: new Date().toJSON(),

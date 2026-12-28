@@ -3,7 +3,6 @@ import { TronWeb } from 'tronweb'
 import { buildInitialTransaction } from "./transactionBuilder"
 import { toTransferError } from "./toTransferError"
 import { TronGasProvider } from "../tronGasProvider"
-import { parseUnits } from "@layerswap/utils/common";
 import { tronAdapterManager } from "../service/tronAdapterManager"
 
 export function createTronTransfer(): TransferProvider {
@@ -40,13 +39,11 @@ export function createTronTransfer(): TransferProvider {
                     amount
                 })
 
-                const amountInWei = parseUnits(amount, token.decimals)
-
                 const initialTransaction = await buildInitialTransaction({
                     tronWeb,
                     token,
                     depositAddress,
-                    amountInWei,
+                    amount,
                     gas: gasData?.gas,
                     issuerAddress: selectedWallet.address
                 })

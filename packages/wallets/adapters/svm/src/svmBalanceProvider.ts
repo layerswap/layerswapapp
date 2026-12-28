@@ -1,5 +1,5 @@
 import { NetworkType } from '@layerswap/widget-types';
-import { fetchWithTimeout, formatUnits } from "@layerswap/utils";
+import { fetchWithTimeout } from "@layerswap/utils";
 import { BalanceProvider, insertIfNotExists } from "@layerswap/widget-types";
 
 export class SolanaBalanceProvider extends BalanceProvider {
@@ -38,38 +38,24 @@ export class SolanaBalanceProvider extends BalanceProvider {
             }),
         ]);
 
-        const balancesByMint = new Map<string, number>();
+        const balancesByMint = new Map<string, bigint>();
         for (const { account } of [...legacyAccounts.value, ...token2022Accounts.value]) {
             const { mint, tokenAmount } = account.data.parsed.info;
-            const amount = Number(tokenAmount.uiAmountString);
-            if (Number.isFinite(amount)) {
-                balancesByMint.set(mint, (balancesByMint.get(mint) ?? 0) + amount);
-            }
+            balancesByMint.set(mint, (balancesByMint.get(mint) ?? 0n) + BigInt(tokenAmount.amount));
         }
 
         return tokens.map(token => {
             try {
-                const result = token.contract
-                    ? balancesByMint.get(new PublicKey(token.contract).toBase58()) ?? 0
-                    : Number(formatUnits(BigInt(nativeBalance), token.decimals));
-
-                if (Number.isFinite(result)) {
-                    return {
-                        network: network.name,
-                        token: token.symbol,
-                        amount: result,
-                        request_time: new Date().toJSON(),
-                        decimals: Number(token?.decimals),
-                        isNativeCurrency: !token.contract,
-                    };
-                }
-
-                return this.resolveTokenBalanceFetchError(
-                    new Error(`Invalid balance returned for ${token.asset}`),
-                    token,
-                    network,
-                    !token.contract,
-                );
+                return {
+                    network: network.name,
+                    token: token.symbol,
+                    amount: token.contract
+                        ? balancesByMint.get(new PublicKey(token.contract).toBase58()) ?? 0n
+                        : BigInt(nativeBalance),
+                    request_time: new Date().toJSON(),
+                    decimals: Number(token?.decimals),
+                    isNativeCurrency: !token.contract,
+                };
             }
             catch (error) {
                 return this.resolveTokenBalanceFetchError(

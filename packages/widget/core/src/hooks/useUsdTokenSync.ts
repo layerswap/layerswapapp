@@ -2,7 +2,7 @@ import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { isAmountPreset, type AmountMode } from '@/lib/amountPresets';
 import { useCallback, useEffect, useRef } from "react";
 import { useUsdModeStore } from "@/stores/usdModeStore";
-import { formatTokenAmount, usdToTokenAmount } from "@/components/utils/formatTokenAmount";
+import { usdToTokenAmount } from "@/components/utils/formatTokenAmount";
 
 // Module-level coordination flag.
 // When MinMax sets a known USD value from API limits alongside the token amount,
@@ -100,7 +100,7 @@ export function useUsdTokenSync({
             newAmount = '';
         } else {
             const precision = fromCurrency?.precision || 6;
-            newAmount = formatTokenAmount(usdToTokenAmount(preciseUsd, sourceCurrencyPriceInUsd, precision), precision);
+            newAmount = usdToTokenAmount(preciseUsd, sourceCurrencyPriceInUsd, precision);
         }
         // Only mark as internal if the value actually changes;
         // otherwise the sync effect won't fire and the flag stays stuck.

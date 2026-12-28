@@ -16,7 +16,7 @@ export const HYPERLIQUID_SOURCE_DEX = HYPERLIQUID_DEX_SPOT
 export const HYPERLIQUID_WITHDRAW_GAS_LIMIT = 200000
 
 
-export const HYPERLIQUID_WITHDRAW_HEADROOM = 0.01
+export const HYPERLIQUID_WITHDRAW_HEADROOM = '0.01'
 
 export const HYPERLIQUID_TRANSFER_POLL_INTERVAL_MS = 1500
 export const HYPERLIQUID_TRANSFER_POLL_TIMEOUT_MS = 30000
@@ -59,7 +59,7 @@ export type HyperliquidConfig = {
     /** CCTP destination domain for the chosen destination. */
     destinationCctpDomain: number
     /** Fee deducted from the withdrawal before it reaches the deposit address. */
-    forwardingFee: number
+    forwardingFee: string
 }
 
 export function resolveHyperliquidNodeUrl(override: string | undefined): string {

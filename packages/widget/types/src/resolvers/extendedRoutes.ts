@@ -23,14 +23,14 @@ export type ExtendedTokenMapping = {
     extendedTokenSymbol: string
     /** The real backend route this extended token is fulfilled through. */
     real: DepositRouteRef
-    /** Flat fee charged on top of the backend route, in source-token units. */
-    flatFee: number
+    /** Flat fee charged on top of the backend route, as a decimal amount of the source token. */
+    flatFee: string
     /** Extra completion time added to the backend quote, in seconds. */
     extraCompletionSeconds: number
     /** Decimal places of the real token; used to truncate the forwarded amount. */
     realDecimals?: number
-    /** Optional provider-imposed lower bound for the displayed source amount. */
-    minAmount?: number
+    /** Optional provider-imposed lower bound for the source amount, as a decimal amount. */
+    minAmount?: string
 }
 
 export interface ExtendedRouteProvider {

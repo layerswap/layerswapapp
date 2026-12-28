@@ -26,10 +26,10 @@ const SourcePicker = ({ minAllowedAmount, maxAllowedAmount: maxAmountFromApi, mi
 
     const { fromAsset: fromCurrency, from, depositMethod } = values || {}
     const { ref: parentRef, isActive: showQuickActions, activate: setShowQuickActions } = useClickOutside<HTMLDivElement>(false)
-    const [actiontempValue, setActionTempValue] = useState<number | undefined>(undefined)
+    const [actiontempValue, setActionTempValue] = useState<string | undefined>(undefined)
     const [actionTempUsdValue, setActionTempUsdValue] = useState<string | undefined>(undefined)
 
-    const handleActionHover = (value: number | undefined, usdValue?: string) => {
+    const handleActionHover = (value: string | undefined, usdValue?: string) => {
         setActionTempValue(value)
         setActionTempUsdValue(usdValue)
     }

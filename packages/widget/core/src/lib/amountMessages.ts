@@ -1,11 +1,10 @@
 import type { Token } from '@layerswap/widget-types'
 import { ceilUsd } from '@/components/utils/formatUsdAmount'
-import { ceilToDecimals } from '@layerswap/utils'
+import { formatUnits } from '@layerswap/utils'
 
-export function minimumAmountMessage(minimum: number, token: Pick<Token, 'symbol' | 'decimals'> | undefined, minimumInUsd?: number, isUsdMode = false): string {
-    // Round up just as the Min shortcut does, so entering this value is valid.
+export function minimumAmountMessage(minimum: bigint, token: Pick<Token, 'symbol' | 'decimals'>, minimumInUsd?: number, isUsdMode = false): string {
     const amount = isUsdMode && minimumInUsd != null
         ? `$${ceilUsd(minimumInUsd)}`
-        : token ? `${ceilToDecimals(minimum, token.decimals).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: token.decimals })} ${token.symbol}` : String(minimum)
+        : `${formatUnits(minimum, token.decimals)} ${token.symbol}`
     return `Minimum is ${amount}`
 }

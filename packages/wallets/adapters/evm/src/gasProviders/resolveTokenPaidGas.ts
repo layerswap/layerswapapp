@@ -1,8 +1,11 @@
 import { capabilitiesForChain, type GasWithToken, type LayerswapNetwork, type LayerswapToken, type Wallet } from '@layerswap/widget-types'
-import { erc20Abi, formatUnits, type PublicClient } from 'viem'
+import { mulDivUp, tryParseUnits } from '@layerswap/utils/common'
+import { erc20Abi, type PublicClient } from 'viem'
 
 type NativeGas = Pick<GasWithToken, 'gas' | 'maxFee' | 'reserve'>
 type PricedToken = LayerswapToken & { price_in_usd?: number }
+
+const PRICE_DECIMALS = 18
 
 /**
  * Prices the fee in the transferred token when the wallet pays gas in tokens
@@ -15,12 +18,12 @@ export async function resolveTokenPaidGas({ publicClient, network, token, wallet
     token: PricedToken
     wallet: Wallet | undefined
     account: `0x${string}`
-    amount: number | undefined
+    amount: bigint | undefined
     nativeGas: NativeGas
 }): Promise<GasWithToken | undefined> {
     const nativeToken = network.token
-    const nativePrice = nativeToken?.price_in_usd
-    const tokenPrice = token.price_in_usd
+    const nativePrice = tryParseUnits(nativeToken?.price_in_usd, PRICE_DECIMALS)
+    const tokenPrice = tryParseUnits(token.price_in_usd, PRICE_DECIMALS)
     const chains = wallet?.metadata?.capabilities?.[account.toLowerCase()]
     if (!token.contract || !nativeToken || nativeGas.reserve || !nativePrice || !tokenPrice
         || capabilitiesForChain(chains, Number(network.chain_id))?.alternateGasFees !== true) {
@@ -32,13 +35,14 @@ export async function resolveTokenPaidGas({ publicClient, network, token, wallet
         publicClient.readContract({ address: token.contract as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [account] }),
     ])
     const requiredFee = nativeGas.maxFee ?? nativeGas.gas
-    if (Number(formatUnits(nativeBalance, nativeToken.decimals)) >= requiredFee) {
+    if (nativeBalance >= requiredFee) {
         return undefined
     }
 
-    const toToken = (nativeAmount: number) => nativeAmount * nativePrice / tokenPrice
-    const available = Number(formatUnits(tokenBalance, token.decimals))
-    if (available < (amount ?? 0) + toToken(requiredFee)) {
+    const tokenScale = nativePrice * 10n ** BigInt(token.decimals)
+    const nativeScale = tokenPrice * 10n ** BigInt(nativeToken.decimals)
+    const toToken = (nativeAmount: bigint) => mulDivUp(nativeAmount, tokenScale, nativeScale)
+    if (tokenBalance < (amount ?? 0n) + toToken(requiredFee)) {
         return undefined
     }
 

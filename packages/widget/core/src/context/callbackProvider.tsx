@@ -61,6 +61,11 @@ export function CallbackProvider({ children, callbacks }: CallbackProviderProps)
         try { callbacksRef.current?.onSwapLifecycle?.(event) } catch (error) { reportCallbackError(error) }
     }, [observations, backendStatuses])
 
+    // Preset snapshots contain bigints that hosts cannot JSON-serialize.
+    const onFormChange = useCallback(({ amountPresetBalance, amountPresetGas, ...formData }: SwapFormValues) => {
+        try { callbacksRef.current?.onFormChange?.(formData) } catch (error) { reportCallbackError(error) }
+    }, [])
+
     const telemetryRef = useRef(callbacks?.onTelemetry)
     useClientLayoutEffect(() => { telemetryRef.current = callbacks?.onTelemetry }, [callbacks?.onTelemetry])
     const telemetryEnabled = !!callbacks?.onTelemetry
@@ -69,7 +74,7 @@ export function CallbackProvider({ children, callbacks }: CallbackProviderProps)
     const value = useMemo<CallbackContextValue>(() => {
         return {
             onTelemetry: event => { try { callbacks?.onTelemetry?.(event) } catch { /* optional telemetry */ } },
-            onFormChange: (formData: SwapFormValues) => { try { callbacks?.onFormChange?.(formData) } catch (error) { reportCallbackError(error) } },
+            onFormChange,
             onSwapCreate: (swapData: SwapResponse) => {
                 backendStatuses.created(swapData.swap.id)
                 try { callbacks?.onSwapCreate?.(swapData) } catch (error) { reportCallbackError(error) }
@@ -88,7 +93,7 @@ export function CallbackProvider({ children, callbacks }: CallbackProviderProps)
             getLatestLifecycleEvent,
             onMenuNavigationChange: (path: string) => { try { callbacks?.onMenuNavigationChange?.(path) } catch (error) { reportCallbackError(error) } },
         }
-    }, [callbacks, onSwapStatusChange, onSwapLifecycle, observations, backendStatuses, getLatestLifecycleEvent])
+    }, [callbacks, onFormChange, onSwapStatusChange, onSwapLifecycle, observations, backendStatuses, getLatestLifecycleEvent])
     return (
         <CallbackContext.Provider value={value}>
             {children}

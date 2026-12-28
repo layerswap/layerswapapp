@@ -1,6 +1,6 @@
 "use client"
 import { useCallback, useMemo, type ReactNode } from "react"
-import { truncateDecimals } from "@layerswap/utils"
+import { displayUnits } from "@layerswap/utils"
 import { WalletListAdaptersProvider, type WalletListAdapters } from "@layerswap/ui-kit/internal"
 import { useSettingsState } from "@/context/settings"
 import { useBalance } from "@/lib/balances/useBalance"
@@ -15,7 +15,7 @@ const useWidgetWalletBalance: WalletListAdapters["useWalletBalance"] = ({ addres
     const { balances, isLoading } = useBalance(address, balanceNetwork)
     const walletBalance = balances?.find(b => b?.token === token?.symbol)
     return {
-        formatted: walletBalance?.amount !== undefined ? truncateDecimals(walletBalance.amount, balanceToken?.precision) : undefined,
+        formatted: walletBalance?.amount !== undefined ? displayUnits(walletBalance.amount, walletBalance.decimals, balanceToken?.precision) : undefined,
         isLoading
     }
 }

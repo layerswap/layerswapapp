@@ -72,7 +72,7 @@ for (const route of ['create', 'swap', 'actions']) test(`${route}: sufficient al
     assert.equal(actions[0].calls, undefined)
     assert.equal(actions[0].to_address, fixture.split_intake)
     assert.equal(actions[0].call_data, fixture.next_actions.sufficient_allowance.action.calls[0].data)
-    assert.equal(actions[0].amount, 0)
+    assert.equal(actions[0].amount, undefined)
     assert.equal(actions[0].amount_in_base_units, '0')
     assert.equal(actions[0].valid_before, 2000000000)
 })
@@ -101,7 +101,7 @@ test('normalization retains decimal and hex values above the safe integer range 
 test('legacy signed publication remains an ordinary transfer', async () => {
     const actions = fixture.deposit_actions.sufficient_allowance
     const { client } = clientFor(actions)
-    assert.deepEqual((await client.GetDepositActionsAsync('legacy-swap', fixture.account)).data, [{ ...actions[0], amount: 0 }])
+    assert.deepEqual((await client.GetDepositActionsAsync('legacy-swap', fixture.account)).data, actions)
 })
 
 test('native, gasless, Permit2 approval and manual-deposit responses keep their existing workflow', async () => {
@@ -234,11 +234,12 @@ test('the current deposit response preserves exact calldata, value and expiry', 
     const publish = { ...fixture.deposit_actions.sufficient_allowance[0],
         expires_at: '2033-05-18T03:33:19Z', call_data: '0xabcd', amount_in_base_units: '123456789012345678901' }
     const resolved = resolveAtomicDepositActions([publish])
-    assert.deepEqual(resolved, [{ ...publish, amount: 0 }])
+    assert.deepEqual(resolved, [publish])
 })
 
-test('a publication without either transaction value cannot become executable', () => {
+test('a display amount cannot replace a missing publication value', () => {
     const publish = { ...fixture.deposit_actions.sufficient_allowance[0] }
     delete publish.amount_in_base_units
+    publish.amount = 1
     assert.throws(() => resolveAtomicDepositActions([publish]), /missing its transaction value/)
 })

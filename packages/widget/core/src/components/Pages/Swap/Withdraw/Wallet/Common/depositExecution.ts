@@ -39,7 +39,7 @@ export type DepositExecutionContext = {
 }
 
 export { isSignAction, isTransferAction, getActionableDepositAction, getDepositActionLabel, getDepositActionDescription, requiresDepositActionRefresh } from '@/helpers/depositActions';
-import { getActionableDepositAction, hasAtomicApprovalPlan, isApprovalAction, isTransferAction, isSignAction } from '@/helpers/depositActions';
+import { depositActionUnits, getActionableDepositAction, hasAtomicApprovalPlan, isApprovalAction, isTransferAction, isSignAction } from '@/helpers/depositActions';
 
 const isExpiredTransaction = (error: unknown) => (error as Error)?.name === ActionMessageType.TransactionExpired
 
@@ -269,14 +269,11 @@ export const completeGaslessSubmission = (ctx: DepositExecutionContext, authoriz
 
 const resolveTransactionData = (swapDetails: SwapDetails, depositAction: TransferDepositAction, swapBasicData: SwapBasicData, selectedWallet: Wallet): TransferProps => {
     if (!depositAction.to_address) throw new Error('Deposit action is missing a target address')
-    if (depositAction.amount === undefined
-        && !(isApprovalAction(depositAction) && depositAction.amount_in_base_units !== undefined)) {
-        throw new Error('Deposit action is missing an amount')
-    }
+    const amount = depositActionUnits(depositAction)
+    if (amount === undefined) throw new Error('Deposit action is missing an amount')
 
     return {
-        amount: depositAction.amount ?? 0,
-        amountInBaseUnits: depositAction.amount_in_base_units,
+        amount,
         callData: depositAction.call_data ?? '',
         encodedArgs: depositAction.encoded_args,
         depositAddress: depositAction.to_address,

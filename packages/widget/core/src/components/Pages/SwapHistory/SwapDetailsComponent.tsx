@@ -13,11 +13,10 @@ import { useSettingsState } from '@/context/settings';
 import { generateSwapInitialValuesFromSwap } from '@/lib/generateSwapInitialValues';
 import SubmitButton from '@/components/Buttons/submitButton';
 import SecondaryButton from '@/components/Buttons/secondaryButton';
-import { getExplorerUrl, shortenString } from '@layerswap/utils';
+import { formatDecimalAmount, getExplorerUrl, shortenString } from '@layerswap/utils';
 import useWallet from '@/hooks/useWallet';
 import { Address } from '@/lib/address/Address';
 import { AddressIcon, WalletIconView, ExtendedAddress } from '@layerswap/ui-kit/internal';
-import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 
 type Props = {
     swapResponse: SwapResponse
@@ -26,7 +25,7 @@ type Props = {
 const SwapDetails: FC<Props> = ({ swapResponse }) => {
 
     const { swap } = swapResponse
-    const { source_network, destination_network, source_exchange, requested_amount, destination_address, source_address, destination_exchange } = swap
+    const { source_network, destination_network, source_exchange, destination_address, source_address, destination_exchange } = swap
 
     const initialSettings = useInitialSettings()
 
@@ -46,10 +45,8 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
             // Create a new swap based on the current swap data
             // Determine if this is a cross-chain or exchange swap
             const swapType = (source_exchange || destination_exchange) ? 'exchange' : 'cross-chain'
-            const newSwapData = generateSwapInitialValuesFromSwap({
-                ...swap,
-                requested_amount: formatTokenAmount(swap.requested_amount, swap.source_token.decimals)
-            }, false, settings, swapType)
+            const amount = formatDecimalAmount(swap.requested_amount, swap.source_token.decimals)
+            const newSwapData = generateSwapInitialValuesFromSwap({ ...swap, requested_amount: amount }, false, settings, swapType)
             setSubmitedFormValues(newSwapData)
 
             // For wallet deposits, follow the same flow as FormWrapper's handleCreateSwap

@@ -20,7 +20,7 @@ export { useSelectedAccount, useSelectSwapAccount, useSwapAccounts, useLatestSou
 export { default as useWallet } from "@/hooks/useWallet"
 export { useClientLayoutEffect } from "@/hooks/useClientLayoutEffect"
 export * from "../lib/apiClients"
-export * from "../lib/formatUnits"
+export { formatUnits } from "@layerswap/utils"
 export { useSlippageStore } from "../stores/slippageStore"
 export { useSwapTransactionStore, useSwapDepositHintClicked, type SwapTransaction } from "../stores/swapTransactionStore"
 export { useRecentNetworksStore, type RoutesHistory } from "../stores/recentRoutesStore"

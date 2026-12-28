@@ -69,14 +69,14 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   '@layerswap/utils/react': { useCopyClipboard: () => [false, () => { state.copies++ }] },
   '@layerswap/ui-kit/internal': { CopyButton: empty, ExtendedAddress: empty },
   '../Form/FeeDetails': { default: empty },
-  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, sourceSelector }) => createElement('section', null, 'Amount and quote', sourceSelector, depositAddress || 'Loading address') },
+  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, sourceSelector, amountCopy }) => createElement('section', { 'data-copy': amountCopy.props.toCopy }, 'Amount and quote', sourceSelector, depositAddress || 'Loading address') },
   './QuoteUpdate': { handleLimitsUpdate: () => { throw new Error('Declined network change') } },
   '@/context/callbackProvider': callbacks,
   '@/lib/swapLifecycle': { lifecycleContextFromSwap: (_, swap) => ({ swapId: swap.id }) },
   '@/hooks/useLifecycleObservation': { useLifecycleObservation },
 })
 let root, container
-const swapBasicData = { source_network: { name: 'source' }, destination_network: { name: 'destination' }, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'ETH' } }
+const swapBasicData = { requested_amount: '1.000000000000000001', source_network: { name: 'source' }, destination_network: { name: 'destination' }, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'ETH' } }
 function View() {
   const request = useSWR(state.realSWR ? 'deposit-actions' : null, () => state.fetchActions(), { revalidateOnFocus: false, shouldRetryOnError: false })
   if (state.realSWR) {
@@ -101,6 +101,12 @@ after(() => {
   for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
     if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
   }
+})
+test('manual deposit copies the exact request when the action only supplies an address', async () => {
+  state.actions = [{ type: 'manual_transfer', to_address: 'deposit-address' }]
+  await render()
+  assert.equal(container.querySelector('section').dataset.copy, '1.000000000000000001')
+  assert.match(container.textContent, /deposit-address/)
 })
 test('loading does not report a block or await a deposit and disables copying', async () => {
   await render()

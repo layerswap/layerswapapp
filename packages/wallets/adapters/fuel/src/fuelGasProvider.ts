@@ -1,6 +1,6 @@
 import WatchdogAbi from './jsons/FUELWATCHDOG.json'
-import { GasProvider, GasProps, LayerswapNetwork, NetworkType } from "@layerswap/widget-types";
-import { formatUnits } from "@layerswap/utils";
+import { GasProvider, GasProps, GasWithToken, LayerswapNetwork, NetworkType } from "@layerswap/widget-types";
+import { parseUnits } from "@layerswap/utils";
 import { ErrorHandler } from "@layerswap/widget-types";
 
 export class FuelGasProvider implements GasProvider {
@@ -8,7 +8,7 @@ export class FuelGasProvider implements GasProvider {
         return network.type === NetworkType.Fuel
     }
 
-    async getGas({ address, network, token }: GasProps): Promise<any> {
+    async getGas({ address, network, token }: GasProps): Promise<GasWithToken | undefined> {
 
         if (!network.metadata?.watchdog_contract) throw new Error("Watchdog contract not found")
         if (!network?.token) throw new Error("No native token provided")
@@ -24,7 +24,7 @@ export class FuelGasProvider implements GasProvider {
             const assetAddress = Address.fromB256(token.contract || asset_id);
             const assetId = assetAddress.toAssetId();
 
-            const parsedAmount = 0.005 * Math.pow(10, token?.decimals)
+            const parsedAmount = parseUnits('0.005', token.decimals).toString()
             const receiver = { bits: Address.fromDynamicInput('0x0B1956a6737cb62fF5E66479F7770315fb5055BB75888b6C2Be43155F6dF1704').toB256() };
 
             const scope = contract.functions
@@ -38,9 +38,9 @@ export class FuelGasProvider implements GasProvider {
 
             const { maxFee } = await scope.getTransactionCost();
 
-            const formatedGas = Number((Number(formatUnits(BigInt(Number(maxFee)), network.token.decimals)) * 2).toFixed(network.token.decimals))
+            const gas = BigInt(maxFee.toString()) * 2n
 
-            if (formatedGas) return { gas: formatedGas, token: network.token }
+            if (gas > 0n) return { gas, token: network.token }
 
         } catch (e) {
             const error = e as Error;

@@ -2,6 +2,7 @@ import { TransferProvider, TransferProps, TransferProgress, LayerswapNetwork, ge
 import { Config } from "wagmi"
 import { switchChain, getWalletClient } from "@wagmi/core"
 import { createPublicClient, decodeFunctionData, erc20Abi, type Hex, type PublicClient, type WalletClient } from "viem"
+import { formatUnits } from "@layerswap/utils/common"
 import resolveChain from "../../evmUtils/resolveChain"
 import { resolveFallbackTransport } from "../../evmUtils/resolveTransports"
 import { resolvePolymarketHolding, selectPolymarketFunder } from "./funder"
@@ -118,7 +119,7 @@ export function createPolymarketTransferProvider(
             }) as PublicClient
 
             const holding = await resolvePolymarketHolding(sourceAddress, publicClient)
-            if (holding.entries.length === 0 || holding.total <= 0) {
+            if (holding.entries.length === 0 || holding.total <= 0n) {
                 const { header, details } = resolvePolymarketError('no polymarket account')
                 throw fail(header, details)
             }
@@ -134,7 +135,7 @@ export function createPolymarketTransferProvider(
             }
             if (!funder) {
                 const largest = executable[0]
-                throw fail('Insufficient balance', `Your available Polymarket balance (${largest.amount} ${sourceToken.asset}) is below the withdrawal amount.`)
+                throw fail('Insufficient balance', `Your available Polymarket balance (${formatUnits(largest.raw, largest.decimals)} ${sourceToken.asset}) is below the withdrawal amount.`)
             }
 
             // Assemble the batch (unwrap if holding pUSD, then transfer). The calls are

@@ -19,7 +19,7 @@ const network = {
     tokens: [token],
 }
 
-function mockRpc(t, specVersion) {
+function mockRpc(t, specVersion, balanceInWei = 1250000n) {
     const requests = []
     const originalFetch = config.get('fetch')
     t.after(() => config.set('fetch', originalFetch))
@@ -33,7 +33,7 @@ function mockRpc(t, specVersion) {
             case 'starknet_call':
                 assert.equal(request.params.request.entry_point_selector, hash.getSelectorFromName('balanceOf'))
                 assert.deepEqual(request.params.request.calldata, [address])
-                result = request.params.request.contract_address === nftContract ? ['0x3'] : ['0x1312d0', '0x0']
+                result = request.params.request.contract_address === nftContract ? ['0x3'] : ['0x' + balanceInWei.toString(16), '0x0']
                 break
             case 'starknet_chainId': result = chainId; break
             case 'starknet_getNonce': result = '0x1'; break
@@ -94,7 +94,7 @@ for (const specVersion of ['0.10.0', '0.10.1', '0.10.2', '0.10.3', '0.10.4', '0.
         const requests = mockRpc(t, specVersion)
         const balances = await new StarknetBalanceProvider().fetchBalance(address, network)
         assert.equal(balances.length, 1)
-        assert.equal(balances[0].amount, 1.25)
+        assert.equal(balances[0].amount, 1_250_000n)
         assert.equal(balances[0].error, undefined)
         assert.equal(await new StarknetNftProvider().getBalance({ address, network, contractAddress: nftContract }), 3)
         assert.equal(requests.filter(r => r.method === 'starknet_specVersion').length, 2)
@@ -108,8 +108,8 @@ for (const specVersion of ['0.10.0', '0.10.1', '0.10.2', '0.10.3', '0.10.4', '0.
         assert.equal(wallet.version, '5.1.0')
         assert.equal(wallet.metadata.starknetAccount.provider.readSpecVersion(), specVersion)
 
-        const fee = await new StarknetGasProvider().getGas({ network, token, wallet, amount: 1.25 })
-        assert.equal(fee.gas, 0.0675)
+        const fee = await new StarknetGasProvider().getGas({ network, token, wallet, amount: 1_250_000n })
+        assert.equal(fee.gas, 67_500n)
         assert.equal(fee.token, token)
         const estimate = requests.find(r => r.method === 'starknet_estimateFee')
         assert.deepEqual(estimate.params.simulation_flags, ['SKIP_VALIDATE'])
@@ -132,26 +132,25 @@ for (const specVersion of ['0.10.0', '0.10.1', '0.10.2', '0.10.3', '0.10.4', '0.
     })
 }
 
-test('gas estimation converts fractional and scientific-notation amounts to base units', async () => {
-    for (const [amount, decimals, baseUnits] of [
-        [0.75, 18, 750000000000000000n],
-        [0.1, 18, 100000000000000000n],
-        [1.25, 6, 1250000n],
-        [1e-8, 18, 10000000000n],
-        [undefined, 18, 100000n],
-    ]) {
-        let calldata
-        const wallet = { metadata: { starknetAccount: { estimateInvokeFee: async ([transfer]) => {
-            calldata = transfer.calldata
-            return { overall_fee: 1000n }
-        } } } }
-        await new StarknetGasProvider().getGas({ network, token: { ...token, decimals }, wallet, amount })
-        assert.deepEqual(calldata.slice(1).map(BigInt), [baseUnits, 0n], `Encode ${amount} with ${decimals} decimals`)
-    }
+test('gas estimation encodes the exact amount', async () => {
+    let calldata
+    const wallet = { metadata: { starknetAccount: { estimateInvokeFee: async ([transfer]) => {
+        calldata = transfer.calldata
+        return { overall_fee: 1000n }
+    } } } }
+    await new StarknetGasProvider().getGas({ network, token, wallet, amount: 40628320751147058n })
+    assert.deepEqual(calldata.slice(1).map(BigInt), [40628320751147058n, 0n])
 })
 
 test('rejects unsupported RPC versions before requesting a balance', async t => {
     const requests = mockRpc(t, '0.8.1')
     await assert.rejects(new StarknetBalanceProvider().fetchBalance(address, network), /not compatible/)
     assert.deepEqual(requests.map(r => r.method), ['starknet_specVersion'])
+})
+
+test('a balance that does not fit a JavaScript number stays exact', async t => {
+    mockRpc(t, '0.10.3', 40628320751147058n)
+    const eth = { ...token, symbol: 'ETH', decimals: 18 }
+    const [balance] = await new StarknetBalanceProvider().fetchBalance(address, { ...network, token: eth, tokens: [eth] })
+    assert.equal(balance.amount, 40628320751147058n)
 })

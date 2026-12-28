@@ -1,4 +1,5 @@
 import { wantsFrontendSwap } from '@/helpers/swapFlow';
+import { formatUnits, tryParseUnits } from '@layerswap/utils';
 import { useAsyncModal } from '@/context/asyncModal';
 import { getLimits, validDestinationAddress } from '@/hooks/useFee';
 import { SwapFormValues } from '../Form/SwapFormValues';
@@ -16,10 +17,12 @@ export async function handleLimitsUpdate(params: {
     getConfirmation: ReturnType<typeof useAsyncModal>['getConfirmation'];
 }): Promise<void> {
     const { swapValues, network, token } = params;
+    const decimals = swapValues.fromAsset?.decimals;
 
     const { minAllowedAmount, maxAllowedAmount } = await getLimits({
         sourceNetwork: swapValues.from?.name,
         sourceToken: swapValues.fromAsset?.symbol,
+        sourceDecimals: decimals,
         destinationNetwork: swapValues.to?.name,
         destinationToken: swapValues.toAsset?.symbol,
         useDepositAddress: swapValues.depositMethod == 'deposit_address',
@@ -36,29 +39,31 @@ export async function handleLimitsUpdate(params: {
         ),
     });
 
-    const requestedAmount = parseFloat(swapValues.amount || '0');
-
-    const belowMin =
-        minAllowedAmount !== undefined && requestedAmount < minAllowedAmount;
-    const aboveMax =
-        maxAllowedAmount !== undefined && requestedAmount > maxAllowedAmount;
-    const needsLimitConfirm = belowMin || aboveMax;
-
-    if (!needsLimitConfirm) {
+    if (decimals === undefined) {
+        return;
+    }
+    // Excess decimals still count against the limits.
+    const floorAmount = tryParseUnits(swapValues.amount || '0', decimals);
+    const ceilAmount = tryParseUnits(swapValues.amount || '0', decimals, 'up');
+    if (floorAmount === undefined || ceilAmount === undefined) {
         return;
     }
 
-    const newAmount = needsLimitConfirm
-        ? belowMin
-            ? minAllowedAmount!
-            : maxAllowedAmount!
-        : requestedAmount;
+    const belowMin =
+        minAllowedAmount !== undefined && floorAmount < minAllowedAmount;
+    const aboveMax =
+        maxAllowedAmount !== undefined && ceilAmount > maxAllowedAmount;
+
+    if (!belowMin && !aboveMax) {
+        return;
+    }
+
+    const limit = formatUnits(belowMin ? minAllowedAmount! : maxAllowedAmount!, decimals);
 
     const confirmed = await params.getConfirmation({
         content: (
             <QuoteUpdated
-                minAllowedAmount={minAllowedAmount}
-                maxAllowedAmount={maxAllowedAmount}
+                limit={limit}
                 isBelowMin={belowMin}
                 network={network?.display_name}
                 token={token?.asset}
@@ -72,7 +77,5 @@ export async function handleLimitsUpdate(params: {
         throw new Error('User cancelled the operation.');
     }
 
-    if (needsLimitConfirm) {
-        swapValues.amount = newAmount.toString();
-    }
+    swapValues.amount = limit;
 }

@@ -1,6 +1,5 @@
 import { GasProps, GasProvider } from "@layerswap/widget-types";
 import { transactionBuilderForGas } from "./utils";
-import { formatUnits } from "@layerswap/utils";
 import { ErrorHandler } from "@layerswap/widget-types";
 import { isSolanaNetwork } from "./constants";
 
@@ -36,9 +35,8 @@ export class SolanaGasProvider implements GasProvider {
             ])
 
             if (result.value) {
-                const formatedGas = Number(formatUnits(BigInt(result.value), network.token?.decimals))
-                const reserve = rentExemptMinimum ? Number(formatUnits(BigInt(rentExemptMinimum), network.token?.decimals)) : undefined
-                return { gas: formatedGas, token: network.token, reserve }
+                const reserve = rentExemptMinimum ? BigInt(rentExemptMinimum) : undefined
+                return { gas: BigInt(result.value), token: network.token, reserve }
             }
         }
         catch (e) {

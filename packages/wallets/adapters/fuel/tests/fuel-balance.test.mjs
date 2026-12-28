@@ -44,7 +44,7 @@ const fetchBalance = () => new FuelBalanceProvider().fetchBalance('owner', netwo
 test('an empty successful response reports zero ETH so an unfunded account can be blocked', async t => {
     mockPages(t, [balancePage()])
     const [balance] = await fetchBalance()
-    assert.equal(balance.amount, 0)
+    assert.equal(balance.amount, 0n)
     assert.equal(balance.isNativeCurrency, true)
     assert.equal(balance.network, network.name)
     assert.equal(balance.token, 'ETH')
@@ -58,7 +58,7 @@ test('all balance pages are read before deciding an asset is absent', async t =>
         balancePage([{ assetId: asset.toUpperCase(), amount: '4000016' }]),
     ])
     const [balance] = await fetchBalance()
-    assert.equal(balance.amount, 0.004000016)
+    assert.equal(balance.amount, 4_000_016n)
     assert.deepEqual(requests.map(request => request.variables), [
         { filter: { owner: 'owner' }, after: null },
         { filter: { owner: 'owner' }, after: 'next-page' },
@@ -67,7 +67,7 @@ test('all balance pages are read before deciding an asset is absent', async t =>
 
 test('zero is returned for an absent asset only after the last page', async t => {
     const requests = mockPages(t, [balancePage([], true, 'next-page'), balancePage()])
-    assert.equal((await fetchBalance())[0].amount, 0)
+    assert.equal((await fetchBalance())[0].amount, 0n)
     assert.equal(requests.length, 2)
 })
 

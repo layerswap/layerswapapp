@@ -58,6 +58,23 @@ after(() => {
   }
 })
 
+test('form updates omit bigint snapshots and settle when the host stores them with fresh callbacks', async () => {
+  const values = { amount: '1', amountPresetBalance: 1n, amountPresetGas: { gas: 2n } }
+  const received = []
+  function Form() {
+    const { onFormChange } = useCallbacks()
+    useEffect(() => { onFormChange(values) }, [values, onFormChange])
+    return null
+  }
+  function Host() {
+    const [, setForm] = useState()
+    const onFormChange = form => { received.push(JSON.stringify(form)); setForm(form) }
+    return createElement(CallbackProvider, { callbacks: { onFormChange } }, createElement(Form))
+  }
+  await act(() => root.render(createElement(Host)))
+  assert.deepEqual(received, ['{"amount":"1"}'])
+})
+
 // Status notifications report transitions of swaps this widget created or watched before their
 // transfer; a swap only opened in a status is baselined (tests/callback-observations.test.mjs).
 const created = swapId => ({ step: 'swap_created', stage: 'swap_creation', outcome: 'succeeded', path: 'test', swapId })

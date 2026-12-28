@@ -1,5 +1,10 @@
-import { NetworkBalance } from "@layerswap/widget-types";
+import { baseUnitsToNumber } from "@layerswap/utils";
+import { NetworkBalance, TokenBalance } from "@layerswap/widget-types";
 import { NetworkWithTokens, NetworkRoute } from "@layerswap/widget-types";
+
+/** Token amount for USD values and sorting only; never for transfer or fee math. */
+export const balanceToNumber = (balance: TokenBalance): number =>
+    balance.amount === undefined ? 0 : baseUnitsToNumber(balance.amount, balance.decimals)
 
 /**
  * Calculates the total USD value of balances for a network
@@ -25,7 +30,6 @@ export function getTotalBalanceInUSD(networkBalance: NetworkBalance, network: Ne
             return total;
         }
 
-        const amount = tokenBalance.amount || 0;
-        return total + (amount * tokenPriceInUsd);
+        return total + (balanceToNumber(tokenBalance) * tokenPriceInUsd);
     }, 0);
 }

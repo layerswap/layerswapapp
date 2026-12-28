@@ -11,7 +11,7 @@ export type SwapFormValues = {
   amountPresetError?: string;
   amountPresetPending?: boolean;
   /** Balance associated with the preset calculation, including pending/error results. */
-  amountPresetBalance?: number;
+  amountPresetBalance?: bigint;
   /** Fee verified by the same calculation as the preset amount. */
   amountPresetGas?: GasWithToken;
   destination_address?: string;

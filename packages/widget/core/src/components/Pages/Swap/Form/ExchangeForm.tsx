@@ -47,7 +47,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
 
     const { fromAsset: fromCurrency, from, to: destination, destination_address, amount, toAsset: toCurrency } = values || {};
     const quoteArgs = useMemo(() => transformFormValuesToQuoteArgs(values), [values]);
-    const [actionTempValue, setActionTempValue] = useState<number | undefined>(undefined)
+    const [actionTempValue, setActionTempValue] = useState<string | undefined>(undefined)
 
     const { swapId } = useSwapDataState()
     const quoteRefreshInterval = !!swapId ? 0 : undefined;
@@ -60,7 +60,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
     const error = formValidation.message;
     const { ref: parentRef, isActive: showQuickActions, activate: setShowQuickActions } = useClickOutside<HTMLDivElement>(false)
 
-    const handleActionHover = (value: number | undefined) => {
+    const handleActionHover = (value: string | undefined) => {
         setActionTempValue(value)
     }
 

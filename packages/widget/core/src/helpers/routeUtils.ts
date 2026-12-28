@@ -1,5 +1,6 @@
 import { NetworkRoute } from "@layerswap/widget-types";
 import { NetworkBalance } from "@layerswap/widget-types";
+import { balanceToNumber } from "./balanceHelper";
 import { NetworkTokenElement } from "../Models/Route";
 import { RoutesHistory } from "@/stores/recentRoutesStore";
 import { SwapDirection } from "@/components/Pages/Swap/Form/SwapFormValues";
@@ -49,7 +50,7 @@ export const sortSuggestedTokenElements = (
 
 const tokenAmountsCache = new WeakMap<NetworkBalance, Map<string, number>>()
 
-/** Raw token amount held on a network, or 0 when unknown. */
+/** Token amount held on a network, for USD values and sorting, or 0 when unknown. */
 export const getTokenBalanceAmount = (balances: Record<string, NetworkBalance> | null | undefined, networkName: string, symbol: string): number => {
     const networkBalance = balances?.[networkName]
     if (!networkBalance) return 0
@@ -57,14 +58,14 @@ export const getTokenBalanceAmount = (balances: Record<string, NetworkBalance> |
     if (!amounts) {
         amounts = new Map()
         for (const balance of networkBalance.balances || []) {
-            if (!amounts.has(balance.token)) amounts.set(balance.token, balance.amount || 0)
+            if (!amounts.has(balance.token)) amounts.set(balance.token, balanceToNumber(balance))
         }
         tokenAmountsCache.set(networkBalance, amounts)
     }
     return amounts.get(symbol) || 0
 }
 
-/** Raw token amount held for a route/token, or 0 when unknown. */
+/** Token amount held for a route/token, or 0 when unknown. */
 export const getTokenElementBalanceAmount = (item: NetworkTokenElement, balances: Record<string, NetworkBalance> | null) =>
     getTokenBalanceAmount(balances, item.route.route.name, item.route.token.symbol)
 

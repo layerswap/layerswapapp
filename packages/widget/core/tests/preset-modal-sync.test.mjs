@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom'
 import { create } from 'zustand'
 import { createSwapContext } from './helpers/swap-context.mjs'
 import { resolveSwapFlow } from '../dist/esm/components/utils/resolveSwapFlow.js'
-import { loadSource, amountPresets, amountMessages, formValidation, maxHelpers, rounding } from './helpers/source.mjs'
+import { loadSource, amountPresets, amountMessages, formValidation, maxHelpers, utils, balanceUnits, gasUnits, units } from './helpers/source.mjs'
 
 const require = createRequire(import.meta.url)
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://widget.example' })
@@ -23,6 +23,11 @@ const source = { name: 'BASE_MAINNET', token, tokens: [token, usdc] }
 const destination = { name: 'ARBITRUM_MAINNET', token, tokens: [token, usdc] }
 const settings = { sourceRoutes: [source], destinationRoutes: [destination] }
 const state = {}
+const balances = () => balanceUnits(state.balances, symbol => symbol === usdc.symbol ? usdc.decimals : token.decimals)
+const quoteLimits = () => {
+  const { decimals } = initialValues.fromAsset ?? token
+  return { maxAllowedAmount: units(state.maximum, decimals), minAllowedAmount: units(state.minimum, decimals, 'up') }
+}
 const { BalanceResolver } = loadSource('lib/balances/balanceResolver.ts', {
   '@/lib/ErrorHandler': { ErrorHandler() {} },
   '@layerswap/widget-types': { NetworkType: require('@layerswap/widget-types').NetworkType,
@@ -30,7 +35,10 @@ const { BalanceResolver } = loadSource('lib/balances/balanceResolver.ts', {
   '../widgetTelemetry': { widgetTelemetry: { beginOperation: () => () => {} } },
 })
 const context = createSwapContext({
-  Client: class {}, getSwapId: () => undefined, getAccount: () => state.account,
+  Client: class {
+    async GetDepositActionsAsync() { return { data: state.backendResponse.data.deposit_actions } }
+  },
+  getSwapId: () => undefined, getAccount: () => state.account,
   overrides: {
     '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
     '@/hooks/useSwapPolling': { useSwapPolling: id => ({ data: id ? state.backendResponse : undefined, mutate() {} }) },
@@ -43,16 +51,16 @@ const { default: Controller } = loadSource('components/Pages/Swap/Form/AmountPre
   react: React, formik: require('formik'), swr: { default: useSWR }, '@/context/swap': context,
   '@/context/swapAccounts': { useSelectedAccount: () => state.account },
   '@/hooks/useWallet': { default: () => ({ wallets: [state.account] }) },
-  '@/hooks/useFee': { transformFormValuesToQuoteArgs: values => values, useQuoteData: () => ({ maxAllowedAmount: state.maximum, minAllowedAmount: state.minimum }) },
+  '@/hooks/useFee': { transformFormValuesToQuoteArgs: values => values, useQuoteData: () => quoteLimits() },
   '@/hooks/useFormValidation': formValidation,
-  '@/lib/balances/useBalance': { useBalance: (_address, network) => ({ balances: state.rejectIncompleteNetworks && !network?.tokens ? [] : state.balances, isLoading: state.balanceLoading }) },
+  '@/lib/balances/useBalance': { useBalance: (_address, network) => ({ balances: state.rejectIncompleteNetworks && !network?.tokens ? [] : balances(), isLoading: state.balanceLoading }) },
   '@/lib/amountPresets': amountPresets,
   '@/lib/amountMessages': amountMessages,
   '@/stores/usdModeStore': { useUsdModeStore: selector => usdStore(selector) },
   '@/lib/resolvers/resolverService': { resolverService: { getGasResolver: () => ({ getGas: async () => {
     await state.gasRequest?.promise
     if (state.gasError) throw state.gasError
-    return state.gas
+    return gasUnits(state.gas)
   } }) } },
 })
 const usdStore = create(set => ({ isUsdMode: false, usdAmount: '', setUsdAmount: usdAmount => set({ usdAmount }) }))
@@ -72,9 +80,8 @@ const { default: Summary } = loadSource('components/Pages/Swap/Withdraw/Summary/
   '@/context/swapAccounts': { useSelectedAccount: () => state.account },
 })
 const passthrough = ({ children }) => children
-const gasHook = { default: () => ({ gasData: state.gas }) }
+const gasHook = { default: () => ({ gasData: gasUnits(state.gas) }) }
 const { default: useOutOfGas } = loadSource('lib/gases/useOutOfGas.ts', {
-  '@layerswap/widget-types': require('@layerswap/widget-types'),
   './useSWRGas': gasHook,
   './resolveGasBalanceBudget': loadSource('lib/gases/resolveGasBalanceBudget.ts'),
 })
@@ -140,6 +147,7 @@ const { default: WalletTransferButton } = loadSource('components/Pages/Swap/With
   } },
 })
 const { default: Withdraw } = loadSource('components/Pages/Swap/Withdraw/Withdraw.tsx', {
+  '@/stores/extendedRoutesStore': { useExtendedRoutesStore: () => undefined },
   './TransferBlock': loadSource('components/Pages/Swap/Withdraw/TransferBlock.tsx', {
     '@/context/callbackProvider': { useOptionalCallbacks: () => ({}) },
     '@/context/swap': context, '@/lib/swapLifecycle': { lifecycleContextFromSwap: swap => ({ amount: swap.requested_amount }) },
@@ -155,15 +163,15 @@ const { default: Withdraw } = loadSource('components/Pages/Swap/Withdraw/Withdra
   '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
   '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput() {} } },
   react: React, formik: require('formik'), '@/context/swap': context,
-  '@layerswap/utils': rounding, '@/components/Input/Amount/helpers': maxHelpers,
+  '@/components/Input/Amount/helpers': maxHelpers,
   '@/lib/amountPresets': amountPresets,
   '@/stores/swapTransactionStore': { useSwapTransactionStore: selector => selector({ swapTransactions: {}, pendingSubmissions: {} }) },
   '@/components/Widget/Index': { Widget: { Footer: passthrough } },
   '@/context/settings': { useSettingsState: () => ({ networks: [source, destination], ...settings }) },
   '@/context/swapAccounts': { useSelectedAccount: () => state.account },
   '@/helpers/swapFlow': loadSource('helpers/swapFlow.ts'),
-  '@/hooks/useFee': { transformSwapDataToQuoteArgs: values => values, useQuoteData: () => ({ maxAllowedAmount: state.maximum, minAllowedAmount: state.minimum }) },
-  '@/lib/balances/useBalance': { useBalance: () => ({ balances: state.balances }) },
+  '@/hooks/useFee': { transformSwapDataToQuoteArgs: values => values, useQuoteData: () => quoteLimits() },
+  '@/lib/balances/useBalance': { useBalance: () => ({ balances: balances() }) },
   '@/lib/gases/depositTransfer': loadSource('lib/gases/depositTransfer.ts', { '@/helpers/depositActions': loadSource('helpers/depositActions.ts') }),
   '@/lib/gases/useSWRGas': gasHook, '@/lib/gases/useOutOfGas': { default: useOutOfGas },
   '../Form/SecondaryComponents/validationError/AdjustAmountButton': { AdjustAmountButton: ({ onEditAmount }) => createElement('button', { onClick: onEditAmount }, 'Adjust amount') },
@@ -526,13 +534,13 @@ for (const isUsdMode of [false, true]) {
     await act(() => { refresh = mutate(key => Array.isArray(key) && key[0] === 'amount-preset') })
     assert.equal(formik.values.amountMode, 'max')
     assert.equal(summaryAmount(), before, 'keep the previous matched amount/fee pair while refreshing')
-    assert.equal(data.swapBasicData.amountPresetGas.gas, 0.0000001)
+    assert.equal(data.swapBasicData.amountPresetGas.gas, units(0.0000001))
     await act(async () => { state.gasRequest.resolve(); await refresh })
     assert.equal(data.swapBasicData.amountPresetPending, false)
     assert.ok(Number(summaryAmount()) < Number(before))
     assert.equal(summaryAmount(), formik.values.amount)
-    assert.ok(Number(summaryAmount()) + state.gas.gas * 1.02 <= state.balances[0].amount)
-    assert.equal(data.swapBasicData.amountPresetGas.gas, state.gas.gas)
+    assert.ok(units(summaryAmount()) + utils.mulDivUp(units(state.gas.gas), 102n, 100n) <= units(state.balances[0].amount))
+    assert.equal(data.swapBasicData.amountPresetGas.gas, units(state.gas.gas))
     assert.equal(container.querySelector('button').disabled, false)
     assert.ok(state.commits.every(text => !text.includes('Insufficient balance')), state.commits.join('\n'))
     assert.equal(state.walletMounts, mounts)
@@ -573,7 +581,7 @@ test('Adjust after wallet rejection and a USDC balance decrease restores configu
     destination_network: { name: destination.name, token },
     source_token: { symbol: usdc.symbol, decimals: 6 }, destination_token: { symbol: usdc.symbol, decimals: 6 },
     requested_amount: 2.913482, destination_address: 'destination', transactions: [], use_deposit_address: false,
-  } } }
+  }, deposit_actions: [{ type: 'transfer', to_address: 'recipient', amount_in_base_units: '2913482' }] } }
   await act(() => updates.setSwapId('rejected'))
   assert.equal(data.amountPresetLocked, true)
   assert.equal(updates.canAdjustAmount(), true)
