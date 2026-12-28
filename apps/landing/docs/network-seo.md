@@ -39,7 +39,21 @@ question as a standard one, the page shows the standard answer.
 
 `src/pages/sitemap.xml.tsx` lists `/networks`, every network page that has transfers, and the handwritten pages.
 
+## IndexNow
+
+Set `INDEXNOW_KEY` on the landing project's Vercel Production environment and redeploy to enable or rotate it.
+The build writes only the trimmed key to `public/<key>.txt`. Keep the generated file out of Git.
+After deployment, check that `https://layerswap.io/<key>.txt` returns the exact key and look for a new or
+updated network URL in [Bing Webmaster Tools](https://www.bing.com/webmasters/indexnow?siteUrl=https://layerswap.io/).
+
+The first successful generation of a network page with transfers submits its canonical URL in the background.
+Refreshes compare the page data with the last accepted submission in Vercel Runtime Cache. An unchanged page is
+skipped while the entry is cached. Changes within five minutes are picked up on the next eligible refresh.
+Preview builds and local development skip submissions.
+
 ## Checking
+
+Run `node --test scripts/check-indexnow.mjs` from `apps/landing` with Node 24 to test the key file and mock submissions.
 
 `scripts/check-seo.mjs` checks the HTML of every page in the sitemap, including that each network page is under 500 KB. It
 also checks the Starknet and Fuel pages, links between network pages, and the old guide redirects. Previews send
