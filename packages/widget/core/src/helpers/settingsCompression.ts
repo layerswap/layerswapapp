@@ -19,8 +19,13 @@ type CompactRoute = {
     tokens: [start: number, count: number][];
     /** Only the fields that differ from the network's tokens. */
     overrides: Partial<Record<RouteTokenField, ValueRun[]>>;
+    /** Tokens the network list lacks, stored whole with their position in the route. */
+    unlisted?: [index: number, token: Token][];
     deposit_methods?: string[];
 };
+
+/** A route whose network is missing from the network list, stored whole. */
+type UnlistedRoute = { route: NetworkRoute };
 
 type CompactNetwork = Omit<NetworkWithTokens, "tokens"> & { token_count: number };
 
@@ -37,8 +42,8 @@ export type CompressedLayerSwapSettings = {
     /** Tokens of every network, concatenated in network order and stored per field. */
     tokenColumns: TokenColumn[];
     sourceExchanges: Exchange[];
-    sourceRoutes: CompactRoute[];
-    destinationRoutes: CompactRoute[];
+    sourceRoutes: (CompactRoute | UnlistedRoute)[];
+    destinationRoutes: (CompactRoute | UnlistedRoute)[];
     featureFlags?: ExtendedRouteFlags;
 };
 
@@ -112,15 +117,20 @@ function toRuns(values: unknown[]): ValueRun[] {
     return runs;
 }
 
-function compactRoutes(routes: NetworkRoute[] | undefined, networks: NetworkWithTokens[]): CompactRoute[] {
+function compactRoutes(routes: NetworkRoute[] | undefined, networks: NetworkWithTokens[]): (CompactRoute | UnlistedRoute)[] {
     const networksByName = new Map(networks.map(network => [network.name, network]));
 
-    return (routes || []).flatMap(route => {
-        const networkTokens = networksByName.get(route.name)?.tokens || [];
+    return (routes || []).flatMap((route): (CompactRoute | UnlistedRoute)[] => {
+        const network = networksByName.get(route.name);
+        const networkTokens = network?.tokens || [];
         const indexBySymbol = new Map(networkTokens.map((token, index) => [token.symbol, index]));
-        const routeTokens = (route.tokens || []).filter(token => indexBySymbol.has(token.symbol));
-        if (routeTokens.length === 0) return [];
+        // V1 route tokens carry no metadata of their own, so unlisted ones are unusable.
+        const usableTokens = (route.tokens || []).filter(token => indexBySymbol.has(token.symbol) || token.asset);
+        if (usableTokens.length === 0) return [];
+        if (!network) return [{ route: { ...route, tokens: usableTokens } }];
 
+        const routeTokens = usableTokens.filter(token => indexBySymbol.has(token.symbol));
+        const unlisted = usableTokens.flatMap((token, index): [number, Token][] => indexBySymbol.has(token.symbol) ? [] : [[index, token]]);
         const indexes = routeTokens.map(token => indexBySymbol.get(token.symbol)!);
         const tokens: CompactRoute["tokens"] = [];
         for (const index of indexes) {
@@ -144,6 +154,7 @@ function compactRoutes(routes: NetworkRoute[] | undefined, networks: NetworkWith
             tokens,
             overrides,
         };
+        if (unlisted.length > 0) compact.unlisted = unlisted;
         if (route.deposit_methods && route.deposit_methods.length > 0) {
             compact.deposit_methods = route.deposit_methods;
         }
@@ -199,8 +210,9 @@ function isCompressedSettings(settings: MaybeCompressedSettings | null | undefin
     return !!settings && "__compressedSettingsV2" in settings;
 }
 
-function inflateRoutes(compactRoutes: CompactRoute[], networksByName: Map<string, NetworkWithTokens>): NetworkRoute[] {
+function inflateRoutes(compactRoutes: (CompactRoute | UnlistedRoute)[], networksByName: Map<string, NetworkWithTokens>): NetworkRoute[] {
     return compactRoutes.flatMap(compactRoute => {
+        if ("route" in compactRoute) return [compactRoute.route];
         const network = networksByName.get(compactRoute.name);
         if (!network) return [];
 
@@ -216,6 +228,8 @@ function inflateRoutes(compactRoutes: CompactRoute[], networksByName: Map<string
                 }
             }
         }
+
+        for (const [index, token] of compactRoute.unlisted || []) tokens.splice(index, 0, token);
 
         const route: NetworkRoute = { ...network, tokens };
         if (compactRoute.source_rank !== undefined) route.source_rank = compactRoute.source_rank;

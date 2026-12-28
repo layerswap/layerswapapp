@@ -61,21 +61,16 @@ test('a successful networks API response with an empty array is rejected', async
     assert.equal(await getSettings('mainnet'), null)
 })
 
-test('SSR drops tokens missing from the network catalog and keeps their siblings sortable', () => {
+test('SSR keeps route tokens and networks missing from the network catalog, in order', () => {
     const bnb = { symbol: 'BNB', asset: 'BNB' }
     const usdc = { symbol: 'USDC', asset: 'USDC' }
-    const missing = { symbol: 'BNBTiger', asset: 'BNBTiger' }
+    const missing = { symbol: 'BNBTiger', asset: 'BNBTiger', status: 'active' }
     const bsc = { name: 'BSC_MAINNET', tokens: [bnb, usdc] }
     const base = { name: 'BASE_MAINNET', tokens: [usdc] }
-    const routes = [{ ...bsc, tokens: [usdc, missing, bnb] }, { ...base, tokens: [missing] }]
-    const settings = { ...emptySettings, networks: [bsc, base], sourceRoutes: routes, destinationRoutes: routes }
-
-    const resolved = inflateSettings(encodeSettingsForSSR(settings))
-    for (const list of [resolved.sourceRoutes, resolved.destinationRoutes]) {
-        const sorted = [...list[0].tokens].sort((a, b) => a.asset.localeCompare(b.asset))
-        assert.deepEqual(sorted, [bnb, usdc])
-        assert.deepEqual(list.map(route => route.name), ['BSC_MAINNET'])
-    }
+    const newcomer = { name: 'NEW_MAINNET', type: 'evm', tokens: [{ ...usdc, status: 'active' }] }
+    const sourceRoutes = [{ ...bsc, tokens: [missing, usdc, missing, bnb, missing] }, newcomer, { ...base, tokens: [missing] }]
+    const settings = { ...emptySettings, networks: [bsc, base], sourceRoutes, destinationRoutes: [newcomer], featureFlags: {} }
+    assert.deepEqual(inflateSettings(encodeSettingsForSSR(settings)), settings)
 })
 
 test('settings keep absent fields, route order and per-route token values', () => {
@@ -276,7 +271,10 @@ test('V1 settings cached by a host still inflate completely', () => {
     const token = { symbol: 'ETH', asset: 'ETH' }
     const network = { name: 'ETHEREUM_MAINNET', type: 'evm', tokens: [token] }
     const route = { name: network.name, source_rank: 1, tokens: [{ symbol: 'ETH', status: 'active' }], deposit_methods: ['wallet'] }
-    const v1 = { ...emptySettings, __compressedSettingsV1: true, networks: [network], sourceRoutes: [route], destinationRoutes: [route] }
+    // Without metadata of their own, unlisted V1 tokens and networks stay dropped.
+    const unlisted = { symbol: 'BNBTiger', status: 'active' }
+    const routes = [{ ...route, tokens: [unlisted, ...route.tokens] }, { ...route, name: 'NEW_MAINNET', tokens: [unlisted] }]
+    const v1 = { ...emptySettings, __compressedSettingsV1: true, networks: [network], sourceRoutes: routes, destinationRoutes: routes }
     const inflated = { ...network, ...route, tokens: [{ ...token, status: 'active' }] }
     for (const settings of [v1, encodeSettings(v1)]) {
         const { networks, sourceRoutes, destinationRoutes } = inflateSettings(settings)
