@@ -62,12 +62,12 @@ export default function NetworkTokens({ slug, name, logo, tokens, onSelect }: {
                 {waiting ? <p role="status" className="text-secondary-text mt-12">{error ? 'The full token list couldn’t be loaded. Find your token in the bridge.' : 'Loading tokens…'}</p>
                     : matches.length ? null : <p className="text-secondary-text mt-12">No tokens found. Try another token name.</p>}
                 {hiddenCount || shown > firstShown ? <div className="mt-8 flex justify-center gap-6 max-sm:-mx-2 max-sm:flex-wrap max-sm:gap-0">
-                    {hiddenCount ? <button type="button" onClick={() => setShown(shown + moreShown)} aria-controls="network-tokens-list" className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-secondary-text transition-colors hover:text-primary-text">
+                    {hiddenCount ? <button type="button" onClick={() => setShown(shown + moreShown)} aria-controls="network-tokens-list" className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-secondary-text hover:text-primary-text">
                         <LogoStack items={matches.slice(shown, shown + 2).map(token => ({ name: token.symbol, logo: token.logo }))} total={hiddenCount} />
                         <span className="sr-only">{hiddenCount}</span>
                         more tokens <ChevronDown className="size-4" aria-hidden="true" />
                     </button> : null}
-                    {shown > firstShown ? <button type="button" onClick={showLess} aria-controls="network-tokens-list" className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-secondary-text transition-colors hover:text-primary-text">
+                    {shown > firstShown ? <button type="button" onClick={showLess} aria-controls="network-tokens-list" className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-secondary-text hover:text-primary-text">
                         Show less <ChevronDown className="size-4 rotate-180" aria-hidden="true" />
                     </button> : null}
                 </div> : null}

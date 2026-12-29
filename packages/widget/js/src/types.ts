@@ -3,6 +3,7 @@
 // source of truth. Re-exported here for local (`./types`) imports.
 export type {
   WidgetProps,
+  WidgetRoute,
   WidgetConfig,
   WidgetCallbacks,
   WalletDefaults,

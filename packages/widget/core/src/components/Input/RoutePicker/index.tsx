@@ -16,6 +16,7 @@ import { SwapDirection, SwapFormValues } from "@/components/Pages/Swap/Form/Swap
 import useSuggestionsLimit from "@/hooks/useSuggestionsLimit";
 import useWallet from "@/hooks/useWallet";
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
+import { useWidgetControlStore } from '@/stores/widgetControlStore';
 
 const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, className?: string, minAllowedAmount?: number, maxAllowedAmount?: number, quote?: SwapQuote, quoteTokenPrices?: QuoteTokenPrices, hideBalance?: boolean, onTriggerClick?: () => void }> = ({ direction, isExchange = false, className, minAllowedAmount, maxAllowedAmount, quote, quoteTokenPrices, hideBalance = false, onTriggerClick }) => {
     const {
@@ -27,6 +28,12 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
 
     const { allRoutes, isLoading, selectedRoute, selectedToken } = useFormRoutes({ direction, values })
     const currencyFieldName = direction === 'from' ? 'fromAsset' : 'toAsset';
+    const [isOpen, setIsOpen] = useState(false)
+    const widgetControl = useWidgetControlStore(s => s.control)
+
+    useEffect(() => {
+        if (widgetControl) setIsOpen(widgetControl.openPicker === direction)
+    }, [widgetControl])
 
     useEffect(() => {
         const updateValues = async () => {
@@ -93,7 +100,7 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
                     </button>
                 </div>
             ) : (
-                <Selector>
+                <Selector isOpen={isOpen} setIsOpen={setIsOpen}>
                     <SelectorTrigger data-attr={triggerDataAttr} aria-label={triggerLabel} disabled={false} className={triggerClassName}>
                         <SelectedRouteDisplay route={selectedRoute} token={selectedToken} placeholder="Select token" />
                     </SelectorTrigger>

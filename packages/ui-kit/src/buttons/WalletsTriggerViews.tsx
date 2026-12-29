@@ -32,12 +32,12 @@ export const ConnectedWalletsTriggerView = forwardRef<HTMLButtonElement, Connect
     const wallet = wallets[0]
     return (
         <button ref={ref} {...buttonProps} type="button" className={clsx(
-            "py-3 px-4 bg-secondary-500 flex items-center w-full rounded-xl disabled:text-secondary-text/40 disabled:bg-primary-900 disabled:cursor-not-allowed relative font-semibold transform border border-secondary-500 hover:bg-secondary-400 transition duration-200 ease-in-out outline-hidden",
+            "py-3 px-4 bg-secondary-500 text-primary-text flex items-center w-full rounded-xl disabled:text-secondary-text/40 disabled:bg-primary-900 disabled:cursor-not-allowed relative font-semibold transform border border-secondary-500 hover:bg-secondary-400 transition duration-200 ease-in-out outline-hidden",
             inlineIcon ? "gap-2" : "space-x-1",
         )}>
             {
                 wallets.length === 1 ?
-                    <div className="flex gap-4 items-start text-primary-text">
+                    <div className="flex gap-4 items-start">
                         <WalletIconView wallet={wallet} className='h-5 w-5' size={20} />
                         {!wallet.isLoading && wallet.address && label && (
                             <p className="truncate min-w-0 max-w-[220px]">{label}</p>

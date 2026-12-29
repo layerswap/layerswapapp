@@ -1,8 +1,11 @@
+import { setWidgetControl } from '@layerswap/widget';
 import Widget, { type WidgetProps } from './Widget';
 import { mountRoot, type MountHandle } from './mountRoot';
 
 /** Handle returned by `mount` for updating props or tearing down. */
-export type WidgetHandle = MountHandle<WidgetProps>;
+export interface WidgetHandle extends MountHandle<WidgetProps> {
+  setRoute: typeof setWidgetControl;
+}
 
 /**
  * Imperative mount entry for non-React hosts — the swap widget.
@@ -15,5 +18,6 @@ export type WidgetHandle = MountHandle<WidgetProps>;
  * `mountRoot`): a second mount before the first handle's `destroy()` throws.
  */
 export default function mount(target: HTMLElement, props: WidgetProps): WidgetHandle {
-  return mountRoot(Widget, target, props);
+  setWidgetControl(undefined);
+  return { ...mountRoot(Widget, target, props), setRoute: setWidgetControl };
 }

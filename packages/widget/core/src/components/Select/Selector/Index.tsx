@@ -1,13 +1,9 @@
-import { forwardRef, ReactNode } from "react";
+import { ComponentProps, forwardRef, ReactNode } from "react";
 import type { JSX } from 'react';
 import { Modal, ModalContent, ModalTrigger, useModalState } from "@/components/Modal/modalWithoutAnimation";
 
-export const Selector = ({ children }) => {
-    return (
-        <Modal>
-            {children}
-        </Modal>
-    );
+export const Selector = (props: ComponentProps<typeof Modal>) => {
+    return <Modal {...props} />;
 };
 
 export const useSelectorState = () => {

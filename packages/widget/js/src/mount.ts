@@ -1,6 +1,6 @@
 import { resolveSource } from './loader.js';
 import { initRemote, loadRemoteModule, type SharedLib } from './runtime.js';
-import type { WidgetProps, DepositWidgetProps } from './types.js';
+import type { WidgetProps, WidgetRoute, DepositWidgetProps } from './types.js';
 
 /**
  * Handle returned by `mountWidget` / `mountDepositWidget` for updating props
@@ -13,6 +13,10 @@ export type WidgetHandle<P = WidgetProps> = {
   /** Unmount the widget and release its React root. */
   destroy(): void;
 };
+
+export interface SwapWidgetHandle extends WidgetHandle {
+  setRoute(route: WidgetRoute): void;
+}
 
 /** Handle returned by `mountDepositWidget`. */
 export type DepositWidgetHandle = WidgetHandle<DepositWidgetProps>;
@@ -80,8 +84,8 @@ export async function mountWidget(
   target: HTMLElement,
   props: WidgetProps,
   options: MountOptions = {},
-): Promise<WidgetHandle> {
-  return mountRemote('mount', 'mountWidget', target, props, options);
+): Promise<SwapWidgetHandle> {
+  return mountRemote('mount', 'mountWidget', target, props, options) as Promise<SwapWidgetHandle>;
 }
 
 /**
