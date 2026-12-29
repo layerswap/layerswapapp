@@ -138,12 +138,18 @@ const nextConfig = {
       source: '/transfer/:slug((?:.*-)?sei(?:-.*)?)',
       destination: '/transfer/sei',
     },
+    {
+      source: '/transfer/:asset(usdc|dai)-to-:network',
+      destination: '/transfer/:network',
+    },
   ],
   redirects: async () => [
     ...partnerRedirects,
     ...blog_redirects,
     {
-      source: '/transfer/:slug((?:.*-)?dai(?:-.*)?|starknet_usdc|(?!starknet$)(?:.*-)?(?:starknet|usdc)(?:-.*)?)',
+      // Redirects run before rewrites. Keep the bare token aliases, but only
+      // redirect longer slugs that name Starknet so usdc-to-solana reaches Solana.
+      source: '/transfer/:slug(dai|usdc|starknet_usdc|(?!starknet$)(?:[^/]+-)?starknet(?:-[^/]+)?)',
       destination: '/transfer/starknet',
       permanent: true
     },
