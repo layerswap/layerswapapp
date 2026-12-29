@@ -111,11 +111,11 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // The swap id and source address arrive after creation; they enrich the report but never repeat it.
     useLifecycleObservation(active && swapBasicData && !swapBasicData.use_deposit_address ? AWAITING_WALLET_ACTION : undefined, lifecycleContext)
 
-    const quoteArgs = active ? transformSwapDataToQuoteArgs(swapBasicData, !!refuel) : undefined;
-    // Limits feed useOutOfGas, which only matters for wallet withdrawals — skip them in deposit address flow
-    const { minAllowedAmount, maxAllowedAmount } = useQuoteData(quoteArgs, {
-        skipLimits: isDepositAddressSwap(swapBasicData),
-    });
+    // Omit the amount so gas warnings and Adjust amount get live limits without requesting a second quote.
+    const route = active && !isDepositAddressSwap(swapBasicData)
+        ? transformSwapDataToQuoteArgs(swapBasicData, !!refuel)
+        : undefined;
+    const { minAllowedAmount, maxAllowedAmount } = useQuoteData(route && { ...route, amount: undefined });
     const adjustedAmount = (() => {
         if (!swapBasicData || walletBalanceAmount == null || !selectedSourceAccount?.address
             || minAllowedAmount == null || !Number.isFinite(minAllowedAmount)

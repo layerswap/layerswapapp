@@ -1,7 +1,7 @@
 import { WidgetMenuButton } from '../Widget/WidgetNavigationView';
 import { ChevronLeft } from "lucide-react";
-import { FC, Suspense, lazy, useEffect, useState } from "react";
-import { IconButton } from "@layerswap/ui-kit/internal";
+import { Suspense, lazy, useState } from "react";
+import { IconButton, useControllableState } from "@layerswap/ui-kit/internal";
 import { FormWizardProvider, useFormWizardaUpdate, useFormWizardState } from "../../context/formWizardProvider";
 import { MenuStep } from "../../Models/Wizard";
 import MenuList from "./MenuList";
@@ -9,7 +9,6 @@ import Wizard from "../Wizard/Wizard";
 import WizardItem from "../Wizard/WizardItem";
 import { Modal, ModalContent } from "../Modal/modalWithoutAnimation";
 import { useCallbacks } from "../../context/callbackProvider";
-import { useControllableState } from "@layerswap/ui-kit/internal";
 import AddressBookStep from "../AddressBook/AddressBookStep";
 
 // History and Campaigns are only rendered after the user opens this menu
@@ -26,8 +25,7 @@ const CampaignDetailsComponent = lazy(() =>
     import("../Pages/Campaigns/Details").then(m => ({ default: m.CampaignDetailsComponent }))
 )
 
-const Comp = () => {
-
+function MenuContent() {
     const { goBack, currentStepName } = useFormWizardState()
     const { goToStep } = useFormWizardaUpdate()
     const { onMenuNavigationChange } = useCallbacks()
@@ -59,24 +57,20 @@ const Comp = () => {
         }
     }
 
-    return <>
-        <div className="text-secondary-text cursor-pointer relative">
+    return (
+        <>
             <WidgetMenuButton onClick={() => setIsOpen(true)} />
             <Modal isOpen={isOpen} setIsOpen={handleModalOpenStateChange}>
                 <ModalContent
                     className="pb-4"
                     header={
-                        <div className="inline-flex items-center w-full">
-                            {
-                                goBack &&
-                                <div className="-ml-2">
-                                    <IconButton className="inline-flex" onClick={goBack} icon={
-                                        <ChevronLeft strokeWidth="2" />
-                                    }>
-                                    </IconButton>
+                        <div className="flex min-w-0 w-full items-center">
+                            {goBack && (
+                                <div className="-ml-2 shrink-0">
+                                    <IconButton aria-label="Back" onClick={goBack} icon={<ChevronLeft strokeWidth={2} />} />
                                 </div>
-                            }
-                            <h2 className="flex-1">{currentStepName as string}</h2>
+                            )}
+                            <h2 className="truncate text-left text-lg font-semibold text-secondary-text">{currentStepName as string}</h2>
                         </div>
                     }
                 >
@@ -109,14 +103,14 @@ const Comp = () => {
                     )}
                 </ModalContent>
             </Modal>
-        </div >
-    </>
+        </>
+    )
 }
 
-const LayerswapMenu: FC = () => {
+function LayerswapMenu() {
     return (
         <FormWizardProvider noToolBar hideMenu initialStep={MenuStep.Menu}>
-            <Comp />
+            <MenuContent />
         </FormWizardProvider>
     )
 }

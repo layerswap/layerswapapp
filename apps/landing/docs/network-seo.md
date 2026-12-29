@@ -7,7 +7,10 @@ There is nothing to add by hand for a new network.
 
 - `src/pages/transfer/[network].tsx` is the one template for all networks. The slug is the API name without `_MAINNET`,
   in lower case: `ARBITRUM_MAINNET` is `/transfer/arbitrum`.
-- Old `/transfer/dai` and `/transfer/starknet_usdc` links, and their slug variants, redirect to `/transfer/starknet`.
+- Old `/transfer/dai`, `/transfer/usdc` and `/transfer/starknet_usdc` links and variants that name Starknet
+  redirect to `/transfer/starknet`.
+- `/transfer/usdc-to-[network]` and `/transfer/dai-to-[network]` serve the destination guide.
+  For example, `/transfer/usdc-to-solana` serves the Solana guide with `/transfer/solana` as its canonical URL.
 - Each route card links to the other network's page. Clicking the rest of the card fills the widget.
 - `/bridge/starknet` and `/bridge/fuel` redirect to their `/transfer` pages.
 
