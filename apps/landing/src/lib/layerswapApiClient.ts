@@ -5,6 +5,13 @@ import { InitializeUnauthInstance } from "./axiosInterceptor"
 import { AuthRefreshFailedError } from "./Errors/AuthRefreshFailedError";
 import { NetworkWithTokens } from "@/models/Network";
 
+type RouteParams = {
+    source_network: string
+    source_token: string
+    destination_network: string
+    destination_token: string
+}
+
 export default class LayerSwapApiClient {
     static apiBaseEndpoint?: string = AppSettings.LayerswapApiUri;
     static apiKey?: string = process.env.NEXT_PUBLIC_API_KEY;
@@ -23,6 +30,14 @@ export default class LayerSwapApiClient {
 
     async GetLSNetworksAsync(): Promise<ApiResponse<NetworkWithTokens[]>> {
         return await this.UnauthenticatedRequest<ApiResponse<NetworkWithTokens[]>>("GET", `/networks`);
+    }
+
+    async GetQuoteAsync(route: RouteParams, amount: string): Promise<ApiResponse<{ quote: { total_fee_in_usd: number, avg_completion_time: string } }>> {
+        return await this.UnauthenticatedRequest("GET", `/quote?${new URLSearchParams({ ...route, amount })}`)
+    }
+
+    async GetLimitsAsync(route: RouteParams): Promise<ApiResponse<{ min_amount_in_usd: number }>> {
+        return await this.UnauthenticatedRequest("GET", `/limits?${new URLSearchParams(route)}`)
     }
 
     // async GetSourceRoutesAsync(): Promise<ApiResponse<{

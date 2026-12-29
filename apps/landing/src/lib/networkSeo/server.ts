@@ -56,19 +56,22 @@ export async function fetchRouteFacts({ groups }: NetworkRoutes): Promise<RouteF
     try {
         const networks = await shared('networks', () => api.GetLSNetworksAsync())
         const token = networks.find(network => network.name === from.id).tokens.find(token => token.symbol === from.symbol)
-        const query = new URLSearchParams({ source_network: from.id, source_token: from.symbol, destination_network: to.id, destination_token: to.symbol, refuel: 'false' })
-        const quote = (usd: number) => api.fetcher(`/quote?${query}&amount=${(usd / token.price_in_usd).toFixed(token.precision)}`).then(response => response.data.quote)
+        const params = { source_network: from.id, source_token: from.symbol, destination_network: to.id, destination_token: to.symbol }
+        const amount = (usd: number) => (usd / token.price_in_usd).toFixed(token.precision)
         const [small, large, limits] = await Promise.all([
-            quote(100), quote(1000).catch(() => null), api.fetcher(`/limits?${query}`).catch(() => null),
+            api.GetQuoteAsync(params, amount(100)),
+            api.GetQuoteAsync(params, amount(1000)).catch(() => null),
+            api.GetLimitsAsync(params).catch(() => null),
         ])
-        const [hours, minutes, seconds] = small.avg_completion_time.split(':').map(Number)
+        const { total_fee_in_usd, avg_completion_time } = small.data.quote
+        const [hours, minutes, seconds] = avg_completion_time.split(':').map(Number)
         return {
             symbol: from.symbol,
             peer: from.name,
-            fee: small.total_fee_in_usd,
-            largeFee: large?.total_fee_in_usd ?? null,
+            fee: total_fee_in_usd,
+            largeFee: large?.data?.quote.total_fee_in_usd ?? null,
             seconds: hours * 3600 + minutes * 60 + seconds,
-            minimum: limits ? limits.data.min_amount * token.price_in_usd : null,
+            minimum: limits?.data?.min_amount_in_usd ?? null,
         }
     } catch {
         return null
