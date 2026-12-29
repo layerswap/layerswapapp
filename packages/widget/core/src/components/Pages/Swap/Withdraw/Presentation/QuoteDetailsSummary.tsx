@@ -1,7 +1,6 @@
 import AverageCompletionTime from '@/components/Common/AverageCompletionTime';
 import NumFlowWithFallback from '@/components/Common/NumFlowWithFallback';
 import Clock from '@/components/Icons/Clock';
-import ExchangeGasIcon from '@/components/Icons/ExchangeGasIcon';
 import GasIcon from '@/components/Icons/GasIcon';
 import type { QuoteReward } from '@/lib/apiClients/layerSwapApiClient';
 import { resolveRouteSpeed, routeSpeedTextClass } from '@/lib/routeSpeed';
@@ -16,7 +15,6 @@ export function QuoteDetailsSummary({
     isGasless,
     isQuoteLoading,
     isGasLoading,
-    isExchange,
     averageCompletionTime,
     reward,
     showReward,
@@ -25,7 +23,6 @@ export function QuoteDetailsSummary({
     isGasless?: boolean;
     isQuoteLoading?: boolean;
     isGasLoading?: boolean;
-    isExchange?: boolean;
     averageCompletionTime?: string;
     reward?: QuoteReward;
     showReward?: boolean;
@@ -47,11 +44,7 @@ export function QuoteDetailsSummary({
                             })}
                         >
                             <div className="p-0.5">
-                                {!isExchange ? (
-                                    <GasIcon className="h-4 w-4 text-secondary-text" />
-                                ) : (
-                                    <ExchangeGasIcon className="h-5 w-5 text-secondary-text" />
-                                )}
+                                <GasIcon className="h-4 w-4 text-secondary-text" />
                             </div>
                             <NumFlowWithFallback
                                 className="text-primary-text text-sm leading-6"

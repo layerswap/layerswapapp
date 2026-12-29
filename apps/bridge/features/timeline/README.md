@@ -70,7 +70,7 @@ Spinners, pending indicators, number changes, accordions, wallet-action transiti
 | --- | --- |
 | Summary, quote, fees, gas, slippage, token contract, rewards | `SummaryView`, `QuoteView`, `QuoteSummaryView`, `DetailedEstimatesView`, `GasFeeView`, `SlippageView`, `QuoteDetailsSummary`, `QuoteAvailabilityView` |
 | Recipient and address details | `RecipientAddressView`, `AddressDetailsView`, `AddressIconView`, `AddressLabelView` |
-| Manual deposit | `ManualInstructionsView`, `ManualSourceSelectorView`, `DepositQRCodeView`, UI kit `CopyButtonView`, `ManualDepositButtonView` |
+| Manual deposit | `ManualDepositView`, `DepositAddressInfoView`, `DepositQuoteDetailsView`, `ManualDepositButtonView` |
 | Wallet actions and warnings | `WalletActionsView`, `WalletSubmissionView`, `WalletTransferView`, balance/RPC/action-message and specialized-withdrawal presenters |
 | Frontend wallet workflow | `DepositWorkflowView`, `SendTransactionView`, shared deposit-action labels and selection |
 | Processing and errors | `ProcessingView`, `ProcessingSectionView`, `ElapsedTime`, failure/retry/not-found presenters |

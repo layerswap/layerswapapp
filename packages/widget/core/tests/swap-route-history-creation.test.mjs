@@ -84,15 +84,6 @@ test('history is recorded only after creation, using displayed routes rather tha
     } }])
 })
 
-test('exchange creation records the destination and explicitly excludes the source', async () => {
-    await updates.createSwap({ ...values, depositMethod: 'deposit_address', fromExchange: { name: 'EXCHANGE' } }, {})
-    assert.equal(state.history.length, 1)
-    assert.deepEqual(state.history[0].overrides, {
-        sourceRoute: null,
-        destinationRoute: { network: 'DESTINATION', token: 'DST' },
-    })
-})
-
 for (const failure of ['rejection', 'error envelope', 'missing id']) {
     test(`creation ${failure} never records history`, async () => {
         state.request = async () => {

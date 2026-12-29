@@ -95,16 +95,11 @@ test('Min preparation returns a new required minimum for review and rejects an u
   await assert.rejects(insufficient.preparePresetAmount({ ...values, amountMode: 'min', amount: '0.1' }, 'source', {}, [], false), /Insufficient ETH balance/)
 })
 
-for (const flow of [
-  { depositMethod: 'deposit_address' },
-  { depositMethod: 'wallet', fromExchange: { name: 'exchange' } },
-]) {
-  test(`${JSON.stringify(flow)}: preparation preserves the submitted amount without live reads`, async () => {
-    const { preparePresetAmount, calls } = setup({ limits: { min_amount: 1, max_amount: 2 } })
-    assert.equal(await preparePresetAmount({ ...values, ...flow, amountMode: 'max' }, undefined, undefined, [], false), values.amount)
-    assert.deepEqual(calls, [])
-  })
-}
+test('manual transfer: preparation preserves the submitted amount without live reads', async () => {
+  const { preparePresetAmount, calls } = setup({ limits: { min_amount: 1, max_amount: 2 } })
+  assert.equal(await preparePresetAmount({ ...values, depositMethod: 'deposit_address', amountMode: 'max' }, undefined, undefined, [], false), values.amount)
+  assert.deepEqual(calls, [])
+})
 
 test('fresh confirmation limits reach the live cache before the revised amount returns', async () => {
   const limits = { min_amount: 0.2, max_amount: 2 }

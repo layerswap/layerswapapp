@@ -34,18 +34,17 @@ import { isVerySlowRoute } from "@/lib/routeSpeed";
 import SlowRouteNote from "./SecondaryComponents/SlowRouteNote";
 import { lifecycleContextFromForm, lifecycleContextFromSwap, resolveFlowClosedEvent } from "@/lib/swapLifecycle";
 import { useResolvedSwapStatus } from "@/hooks/useResolvedSwapStatus";
-import SwapForm, { type SwapFormMode } from './SwapForm';
+import SwapForm from './SwapForm';
+import { ValidationProvider } from '@/context/validationContext';
 const SwapDetails = lazy(() => import("../Withdraw/SwapDetails"))
+const DepositAddressForm = lazy(() => import("./DepositAddressForm"))
 
 type NetworkToConnect = {
     DisplayName: string;
     AppURL: string;
 }
 
-/** The Swap page tabs. The standalone Deposit widget owns the deposit-widget-* modes. */
-type SwapPageFormMode = Extract<SwapFormMode, 'cross-chain' | 'exchange' | 'deposit-address'>
-
-export default function FormWrapper({ children, type, partner }: { children?: React.ReactNode, type: SwapPageFormMode, partner?: Partner }) {
+export default function FormWrapper({ children, partner }: { children?: React.ReactNode, partner?: Partner }) {
 
     const [showConnectNetworkModal, setShowConnectNetworkModal] = useState(false);
     const [isAddressFromQueryConfirmed, setIsAddressFromQueryConfirmed] = useState(false);
@@ -62,14 +61,6 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
     const resolved = useResolvedSwapStatus()
     const sourceNetworkWithTokens = settings.networks.find(n => n.name === swapBasicData?.source_network.name)
     const { getProvider } = useWallet(sourceNetworkWithTokens, "withdrawal")
-    const { wallets: allConnectedWallets } = useWallet()
-    const connectedAutofillNetworks = useMemo(() => {
-        const set = new Set<string>()
-        allConnectedWallets.forEach(w => {
-            w.autofillSupportedNetworks?.forEach(n => set.add(n.toLowerCase()))
-        })
-        return set
-    }, [allConnectedWallets])
     const [walletWihdrawDone, setWalletWihdrawDone] = useState(false);
     const selectedSourceAccount = useSelectedAccount("from", swapBasicData?.source_network?.name);
     const { mutate: mutateBalances } = useBalance(selectedSourceAccount?.address, sourceNetworkWithTokens)
@@ -82,6 +73,27 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
 
     const { setConfirmed, isConfirmed, checkContractStatus } = useContractAddressStore();
 
+    const submitSwap = async (values: SwapFormValues) => {
+        try {
+            await handleCreateSwap({
+                setSwapId,
+                values,
+                setSubmitedFormValues,
+                query: initialSettings,
+                partner,
+                createSwap,
+                setShowSwapModal: value => {
+                    if (!swapModalOpen) handleShowSwapModal(value)
+                },
+                setNetworkToConnect,
+                setShowConnectNetworkModal,
+            })
+        }
+        catch (error) {
+            setSwapError && setSwapError(error?.message || 'Could not create swap')
+        }
+    }
+
     const handleSubmit = useCallback(async (values: SwapFormValues) => {
         // form_submitted is emitted by SwapForm before this runs.
         const lifecycleContext = lifecycleContextFromForm(values)
@@ -90,6 +102,13 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
         useGaslessPreferenceStore.getState().clearGaslessUnavailable()
         const { destination_address, to } = values
         setWalletWihdrawDone(false)
+
+        // The deposit-address step resubmits when its source changes. The route
+        // was confirmed on the way in and the drawer is already open.
+        if (swapModalOpen && values.depositMethod === 'deposit_address') {
+            await submitSwap(values)
+            return
+        }
 
         if (
             to &&
@@ -159,7 +178,7 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
         }
 
         const avgCompletionTime = formQuoteRef.current?.avg_completion_time
-        if (type !== 'deposit-address' && isVerySlowRoute(avgCompletionTime)) {
+        if (isVerySlowRoute(avgCompletionTime)) {
             const confirmed = await getConfirmation({
                 content: <SlowRouteNote avgCompletionTime={avgCompletionTime} />,
                 submitText: 'Continue',
@@ -178,35 +197,16 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
             }
         }
 
-        try {
-            await handleCreateSwap({
-                setSwapId,
-                values,
-                setSubmitedFormValues,
-                query: initialSettings,
-                partner,
-                createSwap: async (...props) => {
-                    const response = await createSwap(...props)
-                    return response
-                },
-                setShowSwapModal: handleShowSwapModal,
-                setNetworkToConnect,
-                setShowConnectNetworkModal,
-                type,
-            })
-        }
-        catch (error) {
-            setSwapError && setSwapError(error?.message || 'Could not create swap')
-        }
-    }, [createSwap, initialSettings, partner, swapBasicData, getProvider, settings, type, setSwapError, onSwapLifecycle])
+        await submitSwap(values)
+    }, [createSwap, initialSettings, partner, swapBasicData, getProvider, settings, setSwapError, onSwapLifecycle, swapModalOpen])
 
     // Formik has no `enableReinitialize`, so this is read once at mount — memoize
     // to keep post-mount re-renders (wallet events, balance revalidation) from
     // rerunning the extended-route merge and per-token route-plan resolution.
     const initialValues: SwapFormValues = useMemo(() => swapBasicData
-        ? generateSwapInitialValuesFromSwap(swapBasicData, swapBasicData.refuel, settings, type)
-        : generateSwapInitialValues(settings, initialSettings, type, connectedAutofillNetworks),
-        [swapBasicData, settings, initialSettings, type, connectedAutofillNetworks])
+        ? generateSwapInitialValuesFromSwap(swapBasicData, swapBasicData.refuel, settings)
+        : generateSwapInitialValues(settings, initialSettings, 'cross-chain'),
+        [swapBasicData, settings, initialSettings])
 
     const handleShowSwapModal = useCallback((value: boolean) => {
         setSwapModalOpen(value)
@@ -235,7 +235,7 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
 
     return <>
         <SwapForm
-            mode={type}
+            mode="cross-chain"
             submitPath="SwapForm"
             initialValues={initialValues}
             validateOnMount={true}
@@ -266,24 +266,30 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
                         {
                             swapModalOpen ? (
                                 <Suspense fallback={<SwapDetailsSceleton />}>
-                                    <SwapDetails
-                                        type="contained"
-                                        partner={partner}
-                                        onCancelWithdrawal={() => handleShowSwapModal(false)}
-                                        onAdjustAmount={updates => {
-                                            const nextValues = { ...values, ...updates };
-                                            void setValues(nextValues, true);
-                                            setSubmitedFormValues(nextValues);
-                                        }}
-                                        onWalletWithdrawalSuccess={() => {
-                                            setWalletWihdrawDone(true)
-                                            setFieldValue('amountMode', 'manual')
-                                            setFieldValue('amountPresetPending', false)
-                                            setFieldValue('amountPresetError', undefined)
-                                            setFieldValue('amount', 0)
-                                            mutateBalances()
-                                        }}
-                                    />
+                                    {swapBasicData?.use_deposit_address ? (
+                                        <ValidationProvider depositFlow>
+                                            <DepositAddressForm inSwapDrawer />
+                                        </ValidationProvider>
+                                    ) : (
+                                        <SwapDetails
+                                            type="contained"
+                                            partner={partner}
+                                            onCancelWithdrawal={() => handleShowSwapModal(false)}
+                                            onAdjustAmount={updates => {
+                                                const nextValues = { ...values, ...updates };
+                                                void setValues(nextValues, true);
+                                                setSubmitedFormValues(nextValues);
+                                            }}
+                                            onWalletWithdrawalSuccess={() => {
+                                                setWalletWihdrawDone(true)
+                                                setFieldValue('amountMode', 'manual')
+                                                setFieldValue('amountPresetPending', false)
+                                                setFieldValue('amountPresetError', undefined)
+                                                setFieldValue('amount', 0)
+                                                mutateBalances()
+                                            }}
+                                        />
+                                    )}
                                 </Suspense>
                             ) : null
                         }
@@ -318,10 +324,9 @@ type SubmitProps = {
     setShowSwapModal: (value: boolean) => void;
     setNetworkToConnect: (value: NetworkToConnect) => void;
     setShowConnectNetworkModal: (value: boolean) => void;
-    type: SwapPageFormMode;
 }
 
-const handleCreateSwap = async ({ query, values, partner, setShowSwapModal, createSwap, setNetworkToConnect, setShowConnectNetworkModal, setSwapId, setSubmitedFormValues, type }: SubmitProps) => {
+const handleCreateSwap = async ({ query, values, partner, setShowSwapModal, createSwap, setNetworkToConnect, setShowConnectNetworkModal, setSwapId, setSubmitedFormValues }: SubmitProps) => {
     setSubmitedFormValues(values)
     if (values.depositMethod == 'wallet') {
         setSwapId(undefined)
@@ -331,9 +336,7 @@ const handleCreateSwap = async ({ query, values, partner, setShowSwapModal, crea
     try {
         const swap = await createSwap(values, query, partner);
         setSwapId(swap.swap.id)
-        if (type !== 'deposit-address') {
-            setShowSwapModal(true)
-        }
+        setShowSwapModal(true)
     }
     catch (error) {
         const data: ApiError = error?.response?.data?.error

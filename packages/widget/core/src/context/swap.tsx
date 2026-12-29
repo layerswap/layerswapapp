@@ -206,7 +206,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         if (!values.from || !values.to || !values.fromAsset || !values.toAsset || !values.destination_address)
             throw new Error("Form data is missing")
 
-        if (!isDepositAddressFlow(values.depositMethod, values.fromExchange) && !values.amount)
+        if (!isDepositAddressFlow(values.depositMethod) && !values.amount)
             throw new Error("Form data is missing")
 
         setPresetCreated(false)
@@ -225,7 +225,6 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             destination_address: values.destination_address,
             use_deposit_address: values.depositMethod === 'deposit_address',
             refuel: !!values.refuel,
-            source_exchange: values.fromExchange,
         })
     }, [sourceRoutes, destinationRoutes])
 
@@ -539,8 +538,8 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         if (!values)
             throw new Error("No swap data")
 
-        const { to, fromAsset: fromCurrency, toAsset: toCurrency, from, refuel, fromExchange, depositMethod, amount, destination_address } = values
-        const depositAddressFlow = isDepositAddressFlow(depositMethod, fromExchange)
+        const { to, fromAsset: fromCurrency, toAsset: toCurrency, from, refuel, depositMethod, amount, destination_address } = values
+        const depositAddressFlow = isDepositAddressFlow(depositMethod)
         if (!to || !fromCurrency || !toCurrency || !from || !destination_address || !depositMethod)
             throw new Error("Form data is missing")
         if (!depositAddressFlow && !amount)
@@ -586,7 +585,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             let useAtomicBatch = false
             if (selectedWallet && selectedSourceAccount && isAtomicBatchEligible({
                 network: from, token: fromCurrency, depositMethod, useGasless, sourceIsSupported: !!sourceIsSupported,
-                sourceAddress: selectedSourceAccount.address, sourceExchange: fromExchange, extended: isExtendedBridge,
+                sourceAddress: selectedSourceAccount.address, extended: isExtendedBridge,
             })) {
                 if (selectionKey !== currentSelection.current.key) throw new Error('Selected wallet changed before preparing the swap')
                 const selection = currentSelection.current.revision
@@ -611,7 +610,6 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                 destination_network: to.name,
                 source_token: fromCurrency.symbol,
                 destination_token: toCurrency.symbol,
-                source_exchange: fromExchange?.name,
                 destination_address: destination_address,
                 reference_id: query.externalId,
                 refuel: !!refuel,
@@ -655,7 +653,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                     {
                         name: 'recentRoutes.updateRecentNetworks',
                         run: () => updateRecentTokens({
-                            from: !fromExchange ? { network: from.name, token: fromCurrency.symbol } : undefined,
+                            from: { network: from.name, token: fromCurrency.symbol },
                             to: { network: to.name, token: toCurrency.symbol }
                         }),
                     },
@@ -663,7 +661,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                         name: 'swapRouteHistory.recordSwapRouteHistory',
                         run: swap => {
                             void recordSwapRouteHistory(swap, {
-                                sourceRoute: fromExchange ? null : { network: from.name, token: fromCurrency.symbol },
+                                sourceRoute: { network: from.name, token: fromCurrency.symbol },
                                 destinationRoute: { network: to.name, token: toCurrency.symbol },
                             })
                         },

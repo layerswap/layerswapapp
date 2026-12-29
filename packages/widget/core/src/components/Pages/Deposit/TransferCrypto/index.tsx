@@ -43,8 +43,7 @@ const ReportDepositCloseLock: FC = () => {
 
 /**
  * The "Receive" row for the no-method-picker deposit flow. Reuses the default
- * form's ReceivePicker but constrains its options to the integrator's resolved
- * destinations and drops the recipient wallet picker (the address is locked).
+ * form's ReceivePicker, constrained to the integrator's resolved destinations.
  * Selecting a token keeps both the shared selection context and Formik in sync.
  */
 const DepositDestinationRow: FC = () => {
@@ -71,10 +70,7 @@ const DepositDestinationRow: FC = () => {
         <ReceivePicker
             selectedDestination={destination && destinationToken ? { network: destination, token: destinationToken } : null}
             onDestinationChange={handleChange}
-            destinationAddress={undefined}
-            destination={destination}
             routes={routes}
-            hideWalletPicker
         />
     );
 };
@@ -133,16 +129,8 @@ const DepositAddressFlow: FC<Props & { initialSwapData?: SwapResponse }> = ({ pa
             <div className="flex flex-col gap-3">
                 <PinDestinationAddress destinationAddress={destinationAddress} />
                 <ReportDepositCloseLock />
-                <ValidationProvider>
-                    <DepositAddressForm
-                        partner={partner}
-                        disableAutoConnect
-                        hideDestinationPicker={!showDestinationPicker}
-                        destinationPicker={showDestinationPicker ? <DepositDestinationRow /> : undefined}
-                        lockDestinationAddress
-                        hideEasyDepositBanner
-                        hidePoweredBy
-                    />
+                <ValidationProvider depositFlow>
+                    <DepositAddressForm destinationPicker={showDestinationPicker ? <DepositDestinationRow /> : undefined} />
                 </ValidationProvider>
             </div>
         </SwapForm>

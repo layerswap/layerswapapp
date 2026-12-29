@@ -234,7 +234,7 @@ export function captureWidgetInteraction(event: { target: EventTarget | null; ty
     const inForm = !!event.target.closest('[data-ls-form]')
     const knownActions: Record<string, string> = {
         'connect-wallet': 'connect_wallet', 'submit-swap': 'submit_swap', 'from-route-picker': 'open_source_picker',
-        'to-route-picker': 'open_destination_picker', 'from-cex-picker': 'open_exchange_picker',
+        'to-route-picker': 'open_destination_picker',
         'min-amount': 'set_min_amount', 'half-amount': 'set_half_amount', 'max-amount': 'set_max_amount',
         'see-swap-details': 'toggle_fee_details', 'see-deposit-details': 'toggle_deposit_details',
         'edit-slippage': 'edit_slippage', 'add-address': 'add_address', 'address-item': 'select_address',

@@ -5,28 +5,15 @@ import { PoweredByFooter } from "./Widget/Footer";
 import clsx from "clsx";
 
 function LoadingHeader() {
-    const { header, enableWideVersion } = AppSettings.ThemeData ?? {}
-    const tabs = !header?.hideTabs && (
-        <div className={clsx("flex h-full items-center gap-2 rounded-lg bg-secondary-500 p-1.5", {
-            "sm:hidden": enableWideVersion,
-            "sm:h-9 sm:*:size-6": enableWideVersion === false,
-        })}>
-            <div className="size-7 rounded-md bg-secondary-300" />
-            <div className="size-7 rounded-md bg-secondary-300" />
-            <div className="size-7 rounded-md bg-secondary-300" />
-        </div>
-    )
-
+    const { header } = AppSettings.ThemeData ?? {}
     return (
         <WidgetHeaderView
-            start={!enableWideVersion && tabs}
             end={<>
                 {!header?.hideWallets && (
                     <div className="p-1.5 max-sm:p-2">
                         <WalletIcon className="size-6" />
                     </div>
                 )}
-                {enableWideVersion && tabs}
                 {!header?.hideMenu && (
                     <div className="p-1.5 max-sm:p-2">
                         <MenuIcon className="size-6" />
@@ -52,9 +39,6 @@ export function WidgetLoading() {
         <>
             <ThemeStyle theme={theme} />
             <div className="layerswap-styles relative mx-auto w-full sm:max-w-[472px] text-secondary-500">
-                {theme?.enableWideVersion && (
-                    <div className="absolute right-full top-24 h-22 w-12 rounded-l-xl bg-secondary-400 animate-pulse" />
-                )}
                 <WidgetFrame
                     id="widget-loading"
                     enableWideVersion={theme?.enableWideVersion}

@@ -22,7 +22,7 @@ interface AmountFieldProps {
 
 const AmountField = forwardRef(function AmountField({ actionValue, actionValueUsd, fee, quoteTokenPrices, className, showToggle }: AmountFieldProps, ref: any) {
     const { values, setValues } = useFormikContext<SwapFormValues>();
-    const { fromAsset: fromCurrency, amount, toAsset: toCurrency, fromExchange } = values || {};
+    const { fromAsset: fromCurrency, amount, toAsset: toCurrency } = values || {};
     const { setFieldValue } = useFormikContext<SwapFormValues>();
     const name = "amount"
     const amountRef = useRef(ref)
@@ -98,7 +98,6 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
     const placeholder = '0'
     const tokenAmountLabel = fromCurrency?.asset ? `Amount in ${fromCurrency.asset}` : 'Amount'
     const step = 1 / Math.pow(10, fromCurrency?.precision || 1)
-    const disabled = Boolean(fromExchange && !toCurrency)
     const canToggle = !!sourceCurrencyPriceInUsd;
 
     const toggleButton = canToggle ? (
@@ -129,7 +128,6 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
                         inputMode="decimal"
                         autoComplete="off"
                         autoCorrect="off"
-                        disabled={disabled}
                         placeholder="0"
                         aria-label="Amount in USD"
                         value={previewUsd ?? usdAmount}
@@ -161,7 +159,6 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
     return (<>
         <div className={clsx("flex flex-col bg-secondary-500 space-y-0.5 relative w-full group", className)}>
             <NumericInput
-                disabled={disabled}
                 placeholder={placeholder}
                 step={isNaN(step) ? 0.01 : step}
                 name={name}

@@ -7,11 +7,8 @@ import type { SwapFormValues } from './SwapFormValues'
 import FormTelemetry from './FormTelemetry'
 import AmountPresetController from './AmountPresetController'
 
-/**
- * 'deposit-address' is the Swap page tab; deposit-widget-* is the standalone
- * Deposit widget (Pages/Deposit).
- */
-export type SwapFormMode = 'cross-chain' | 'exchange' | 'deposit-address' | 'deposit-widget-address' | 'deposit-widget-wallet'
+/** 'cross-chain' is the Swap page; deposit-widget-* is the standalone Deposit widget (Pages/Deposit). */
+export type SwapFormMode = 'cross-chain' | 'deposit-widget-address' | 'deposit-widget-wallet'
 
 type Props = Omit<FormikConfig<SwapFormValues>, 'onSubmit' | 'children'> & {
     mode: SwapFormMode

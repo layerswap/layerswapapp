@@ -6,8 +6,6 @@ import { useWidgetContext } from "@/context/ConfigContext";
 import { useSettingsState } from "@/context/settings";
 import type { InitialSettings } from "@layerswap/widget/types";
 import IconDelete from "@/public/icons/Delete";
-import IconSwap from "@/public/icons/Swap";
-import IconCEX from "@/public/icons/CEX";
 import { isBooleanField, isNumericField, isSelectField, PARAM_OPTIONS } from "./utils";
 
 type SettingsCardProps = {
@@ -161,11 +159,6 @@ export function SettingsCard({ cardId, prefillKey, usedKeys = [], onParamKeyChan
             if (currentValue === undefined && selectedKey) {
                 updateInitialValues(selectedKey, false);
             }
-        } else if (selectedKey === "defaultTab") {
-            displayValue = (currentValue as string) || "swap";
-            if (!currentValue && selectedKey) {
-                updateInitialValues(selectedKey, "swap");
-            }
         } else {
             displayValue = currentValue as string | undefined;
         }
@@ -196,11 +189,6 @@ export function SettingsCard({ cardId, prefillKey, usedKeys = [], onParamKeyChan
                     const networkSelected = !!initialValues.to;
                     return select(toTokens, networkSelected ? "Select asset" : "Pick a to network first", !networkSelected);
                 }
-                case "defaultTab":
-                    return select([
-                        { value: "swap", label: "Swap", icon: IconSwap },
-                        { value: "cex", label: "CEX", icon: IconCEX }
-                    ], "Select default tab");
             }
         }
         if (isBooleanField(selectedKey)) {

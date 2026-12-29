@@ -19,7 +19,7 @@ export const SettingsProvider: FC<{
 }> = ({ children, initialLayerswapData, initialSettings: initialSettings = {} }) => {
   const value: SettingsContextValue = {
     settings: initialLayerswapData,
-    initialSettings: mapLegacySettings(initialSettings),
+    initialSettings: mapManualTransferEntry(mapLegacySettings(initialSettings), initialLayerswapData),
     isEmbedded: false,
   };
 
@@ -70,5 +70,22 @@ function mapLegacySettings(params: InitialSettings): InitialSettings {
     ...(params.addressSource ? { appName: params.addressSource } : {}),
     ...(params.asset ? { [params.to ? "toAsset" : "fromAsset"]: params.asset } : {}),
     ...(params.lockAsset ? { [params.to ? "lockToAsset" : "lockFromAsset"]: params.lockAsset } : {}),
+  }
+}
+
+/**
+ * Exchange sources and the former CEX / Easy deposit tabs open the swap form
+ * with a manual transfer selected. An exchange is not a network, so it can't
+ * stay as `from`.
+ */
+export function mapManualTransferEntry(params: InitialSettings, settings: Pick<LayerSwapAppSettings, 'sourceExchanges'>): InitialSettings {
+  const from = params.from?.toLowerCase()
+  const fromExchange = !!from && !!settings?.sourceExchanges?.some(exchange => exchange.name.toLowerCase() === from)
+  if (!fromExchange && params.defaultTab !== 'cex' && params.defaultTab !== 'deposit') return params
+
+  return {
+    ...params,
+    depositMethod: params.depositMethod || 'deposit_address',
+    ...(fromExchange ? { from: undefined, lockFrom: undefined, hideFrom: undefined } : {}),
   }
 }

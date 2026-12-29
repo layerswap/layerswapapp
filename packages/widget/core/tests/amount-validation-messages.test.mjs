@@ -38,11 +38,13 @@ test('the minimum falls back to token units without a USD limit and rounds up to
     { minAllowedAmount: 0.00000012 }).message, 'Minimum is 0.00000012 ETH')
 })
 
-test('exchange shortcuts use normal amount validation; manual deposit amounts remain optional', () => {
-  const exchange = { depositMethod: 'deposit_address', fromExchange: { name: 'exchange' }, amountMode: 'fixed' }
-  assert.equal(validate({ ...exchange, amount: '0' }).message, 'Enter an amount')
-  assert.equal(validate({ ...exchange, amount: '0.01' }).message, 'Minimum is 0.089012 USDC')
-  assert.equal(validate({ depositMethod: 'deposit_address', amount: '0' }).message, '')
+test('a manual transfer needs no amount, but one that was entered must fit the limits', () => {
+  const manual = { depositMethod: 'deposit_address', amountMode: 'fixed' }
+  assert.equal(validate({ ...manual, amount: '' }).message, '')
+  assert.equal(validate({ ...manual, amount: '0.01' }).message, 'Minimum is 0.089012 USDC')
+  assert.equal(validate({ ...manual, amount: '0.01' }, { depositFlow: true }).message, '')
+  assert.equal(validate({ ...manual, from: undefined }).message, 'Select source')
+  assert.equal(validate({ ...manual, destination_address: '' }).message, 'Enter destination address')
 })
 
 test('preset availability errors retain priority over an empty amount and route errors', () => {
@@ -52,10 +54,4 @@ test('preset availability errors retain priority over an empty amount and route 
   }
   assert.equal(validate({ amount: '-1' }).message, "Can't be negative")
   assert.equal(validate({ amount: '101' }).code, FORM_VALIDATION_ERROR_CODES.MAX_AMOUNT_ERROR)
-})
-
-test('a form that requires an amount explains why a manual transfer cannot continue', () => {
-  const manual = { depositMethod: 'deposit_address' }
-  assert.equal(validate({ ...manual, amount: '' }, { amountRequired: true }).message, 'Enter an amount')
-  assert.equal(validate({ ...manual, amount: '0.01' }, { amountRequired: true }).code, FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR)
 })

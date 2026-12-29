@@ -26,7 +26,7 @@ type Props = {
 const SwapDetails: FC<Props> = ({ swapResponse }) => {
 
     const { swap } = swapResponse
-    const { source_network, destination_network, source_exchange, requested_amount, destination_address, source_address, destination_exchange } = swap
+    const { source_network, destination_network, destination_address, source_address } = swap
 
     const initialSettings = useInitialSettings()
 
@@ -44,12 +44,10 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
         setIsRepeatLoading(true)
         try {
             // Create a new swap based on the current swap data
-            // Determine if this is a cross-chain or exchange swap
-            const swapType = (source_exchange || destination_exchange) ? 'exchange' : 'cross-chain'
             const newSwapData = generateSwapInitialValuesFromSwap({
                 ...swap,
                 requested_amount: formatTokenAmount(swap.requested_amount, swap.source_token.decimals)
-            }, false, settings, swapType)
+            }, false, settings)
             setSubmitedFormValues(newSwapData)
 
             // For wallet deposits, follow the same flow as FormWrapper's handleCreateSwap

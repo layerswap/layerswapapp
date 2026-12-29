@@ -1,7 +1,6 @@
 import type { GasWithToken } from '@layerswap/widget-types';
 import type { AmountMode } from '@/lib/amountPresets';
 import { NetworkRoute, Token } from "@layerswap/widget-types";
-import { Exchange } from "@/Models/Exchange";
 
 export type SwapFormValues = {
   amount?: string;
@@ -21,8 +20,6 @@ export type SwapFormValues = {
   refuel?: boolean;
   from?: NetworkRoute;
   to?: NetworkRoute;
-  fromExchange?: Exchange;
-  toExchange?: Exchange;
   depositMethod?: 'wallet' | 'deposit_address',
   validatingSource?: boolean;
   validatingDestination?: boolean;

@@ -17,7 +17,7 @@ import useSuggestionsLimit from "@/hooks/useSuggestionsLimit";
 import useWallet from "@/hooks/useWallet";
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 
-const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, className?: string, minAllowedAmount?: number, maxAllowedAmount?: number, quote?: SwapQuote, quoteTokenPrices?: QuoteTokenPrices, hideBalance?: boolean, onTriggerClick?: () => void }> = ({ direction, isExchange = false, className, minAllowedAmount, maxAllowedAmount, quote, quoteTokenPrices, hideBalance = false, onTriggerClick }) => {
+const RoutePicker: FC<{ direction: SwapDirection, className?: string, minAllowedAmount?: number, maxAllowedAmount?: number, quote?: SwapQuote, quoteTokenPrices?: QuoteTokenPrices, hideBalance?: boolean, onTriggerClick?: () => void }> = ({ direction, className, minAllowedAmount, maxAllowedAmount, quote, quoteTokenPrices, hideBalance = false, onTriggerClick }) => {
     const {
         values,
         setFieldValue,
@@ -72,11 +72,11 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
         })
     }, [currencyFieldName, direction])
 
-    const showBalance = !hideBalance && !isExchange && (direction === 'to' || values.depositMethod === 'wallet')
+    const showBalance = !hideBalance && (direction === 'to' || values.depositMethod === 'wallet')
     const triggerDataAttr = direction === "from" ? "from-route-picker" : "to-route-picker";
     const directionLabel = direction === "from" ? "Source token" : "Destination token";
     const triggerLabel = selectedRoute && selectedToken ? `${directionLabel}: ${selectedToken.asset} on ${selectedRoute.display_name}` : `${directionLabel}: not selected`;
-    const triggerClassName = "group-[.exchange-picker]:bg-secondary-500 py-1.5 px-2 group-[.exchange-picker]:py-2! group-[.exchange-picker]:px-3! active:animate-press-down group-[.exchange-picker]:active:animate-none";
+    const triggerClassName = "py-1.5 px-2 active:animate-press-down";
 
     return (
         <div className={clsx("flex flex-col self-end relative items-center", className)}>

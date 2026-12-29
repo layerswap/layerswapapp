@@ -362,37 +362,6 @@ export function buildQuoteUrl(args: QuoteUrlArgs): string {
     return `/quote?${params.toString()}`
 }
 
-export const getLimits = async (swapValues: LimitsQueryOptions & { useFrontendSwap: boolean }) => {
-    const { sourceToken, sourceNetwork, destinationNetwork, destinationToken, refuel, useDepositAddress, useFrontendSwap, useGasless, destinationAddress } = swapValues || {}
-
-    if (!sourceNetwork || !destinationNetwork || useDepositAddress === undefined || !destinationToken || !sourceToken)
-        return { minAllowedAmount: undefined, maxAllowedAmount: undefined }
-
-    const url = buildLimitsUrl({
-        sourceNetwork,
-        sourceToken,
-        destinationNetwork,
-        destinationToken,
-        useDepositAddress,
-        useFrontendSwap,
-        useGasless,
-        refuel,
-        destinationAddress
-    })
-
-    const response = await apiClient.fetcher(url) as ApiResponse<{
-        min_amount: number
-        max_amount: number
-        min_amount_in_usd: number
-        max_amount_in_usd: number
-    }>
-
-    return {
-        minAllowedAmount: response?.data?.min_amount,
-        maxAllowedAmount: response?.data?.max_amount
-    }
-}
-
 interface LimitsQueryOptions {
     sourceNetwork?: string;
     sourceToken?: string;

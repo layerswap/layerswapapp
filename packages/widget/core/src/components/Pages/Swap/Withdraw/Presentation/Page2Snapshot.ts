@@ -1,6 +1,5 @@
 import type { WalletsIconsProps } from '@layerswap/ui-kit/internal';
 import type { GasFeePresentation } from '../../Form/FeeDetails/SwapQuote/GasFeeView';
-import type { Network, Token } from '@layerswap/widget-types';
 import type {
     GaslessAuthorizationResult,
     DepositAction,
@@ -83,16 +82,13 @@ export type Page2LoadedSnapshot = {
     manual?: {
         loading: boolean;
         address?: string;
-        qrOpen?: boolean;
-        amountCopied?: boolean;
         addressCopied?: boolean;
-        selectedNetwork?: Network;
-        withdrawalNetworks?: { network: Network; token: Token }[];
-    };
-    quoteUpdate?: {
-        isBelowMin: boolean;
-        minAllowedAmount: number;
-        maxAllowedAmount: number;
+        quote?: {
+            minimum: string;
+            maximum: string;
+            fees: string;
+            estimatedTime: string;
+        };
     };
     balanceWarning?:
         | { kind: 'balance'; amount: number; refreshing?: boolean }

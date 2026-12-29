@@ -83,14 +83,9 @@ export const GasFee = ({
     quote: SwapQuote | undefined;
     enabled?: boolean;
 }) => {
-    const isCEX = !!values.fromExchange;
-    const sourceAccountNetwork = !isCEX ? values.from : undefined;
-    const { provider } = useWallet(
-        sourceAccountNetwork,
-        'withdrawal',
-    );
+    const { provider } = useWallet(values.from, 'withdrawal');
 
-    const selectedSourceAccount = useSelectedAccount('from', sourceAccountNetwork?.name);
+    const selectedSourceAccount = useSelectedAccount('from', values.from?.name);
     const wallet = useMemo(
         () =>
             provider?.connectedWallets?.find(
@@ -101,7 +96,7 @@ export const GasFee = ({
 
     const { gasData, isGasLoading } = useSWRGas(
         selectedSourceAccount?.address,
-        sourceAccountNetwork,
+        values.from,
         values.fromAsset,
         values.amount,
         wallet,

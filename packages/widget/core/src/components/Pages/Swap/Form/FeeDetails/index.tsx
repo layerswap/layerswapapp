@@ -86,11 +86,9 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
     destinationAddress,
     enabled = true,
 }) => {
-    const isCEX = !!values.fromExchange;
-    const sourceAccountNetwork = !isCEX ? values.from : undefined;
     const selectedSourceAccount = useSelectedAccount(
         'from',
-        sourceAccountNetwork?.name,
+        values.from?.name,
     );
     const { wallets } = useWallet(quote?.source_network, 'withdrawal');
     const wallet = wallets.find((w) => w.id === selectedSourceAccount?.id);
@@ -141,7 +139,6 @@ export const DetailsButton: FC<QuoteComponentProps & { enabled?: boolean }> = ({
             isGasless={isGasless}
             isQuoteLoading={isQuoteLoading}
             isGasLoading={isGasLoading}
-            isExchange={!!values.fromExchange}
             averageCompletionTime={averageCompletionTime}
             reward={reward}
             showReward={

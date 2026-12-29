@@ -7,10 +7,8 @@ import { useInitialSettings, useSettingsState } from "../context/settings";
 import { NetworkElement, RowElement, NetworkTokenElement, TitleElement, GroupedTokenElement, TokenSceletonElement } from "../Models/Route";
 import { useResolvedWithdrawalBalances, useWithdrawalBalancesInit } from "./useAllWithdrawalBalances";
 import { NetworkBalance } from "@layerswap/widget-types";
-import { resolveExchangesURLForSelectedToken, resolveNetworkRoutesURL } from "../helpers/routes";
+import { resolveNetworkRoutesURL } from "../helpers/routes";
 import LayerSwapApiClient from "@/lib/apiClients/layerSwapApiClient";
-import { Exchange } from "@/Models/Exchange";
-import useExchangeNetworks from "./useExchangeNetworks";
 import useWallet from "./useWallet";
 import { filterSourceNetworks } from "../helpers/filterSourceNetworks";
 import { RoutesHistory, useRecentNetworksStore } from "@/stores/recentRoutesStore";
@@ -31,27 +29,16 @@ export default function useFormRoutes({ direction, values }: Props) {
     useWithdrawalBalancesInit();
     useHydrateSwapRouteHistory();
     const { routes, isLoading: routesLoading } = useRoutes({ direction, values });
-    const { exchangesRoutes, isLoading: exchangesRoutesLoading } = useExchangeRoutes({ direction, values })
-    const { networks: withdrawalNetworks, isLoading: exchangeSourceNetworksLoading } = useExchangeNetworks({
-        fromExchange: values.fromExchange?.name,
-        to: values.to?.name,
-        toAsset: values.toAsset?.symbol
-    });
     const { lockFrom, from, lockTo, to, lockFromAsset, fromAsset, lockToAsset, toAsset } = useInitialSettings()
     // Apply query-based filtering
     const filteredRoutes = useMemo(() => {
         let filtered = filterRoutesByQuery(routes, direction, { lockFrom, from, lockTo, to, lockFromAsset, fromAsset, lockToAsset, toAsset });
-        // In exchange flow (deposit_address), only show source networks that support deposit_address
+        // A manual transfer can only start from networks that support deposit addresses
         if (direction === 'from' && values.depositMethod === 'deposit_address') {
             filtered = filtered.filter(r => r.deposit_methods?.includes('deposit_address'));
         }
         return filtered;
     }, [routes, direction, lockFrom, from, lockTo, to, lockFromAsset, fromAsset, lockToAsset, toAsset, values.depositMethod]);
-
-    const exchanges = useMemo(() => {
-        return groupExchanges(exchangesRoutes, undefined, direction, { lockFrom, from, lockTo, to });
-    }, [exchangesRoutes, direction, lockFrom, from, lockTo, to]);
-
 
     const selectedRoute = useMemo(() => resolveSelectedRoute(values, direction), [values, direction]);
     const selectedToken = useMemo(() => resolveSelectedToken(values, direction), [values, direction]);
@@ -59,19 +46,11 @@ export default function useFormRoutes({ direction, values }: Props) {
     return useMemo(() => ({
         allRoutes: filteredRoutes,
         isLoading: routesLoading,
-        exchanges,
-        exchangesRoutesLoading,
-        exchangeNetworks: withdrawalNetworks,
-        exchangeSourceNetworksLoading,
         selectedRoute,
         selectedToken,
     }), [
         filteredRoutes,
         routesLoading,
-        exchanges,
-        exchangesRoutesLoading,
-        withdrawalNetworks,
-        exchangeSourceNetworksLoading,
         selectedRoute,
         selectedToken
     ]);
@@ -735,40 +714,6 @@ const resolveTokenRoutes = (
     return sortGroupedTokens(groupedRoutes, sortingOption, direction, balances, routesHistory);
 }
 
-function filterExchangesByQuery(
-    exchanges: Exchange[],
-    direction: SwapDirection,
-    queryParams: QueryFilterParams
-): Exchange[] {
-    const { lockFrom, from, lockTo, to } = queryParams;
-
-    const hasNetworkLock = direction === 'from' ? !!lockFrom : !!lockTo;
-    if (!hasNetworkLock) return exchanges;
-
-    const lockedExchangeName = direction === 'from'
-        ? (lockFrom && from ? normalize(from) : undefined)
-        : (lockTo && to ? normalize(to) : undefined);
-
-    if (lockedExchangeName) return exchanges.filter(e => normalize(e.name) === lockedExchangeName);
-
-    return exchanges;
-}
-
-function groupExchanges(exchangesRoutes: (Exchange)[], search?: string, direction?: SwapDirection, queryParams?: QueryFilterParams): Exchange[] {
-    let exchanges = exchangesRoutes.map((r): Exchange => ({ ...r }));
-
-    // Apply query-based filtering if parameters are provided
-    if (direction && queryParams) {
-        exchanges = filterExchangesByQuery(exchanges, direction, queryParams);
-    }
-
-    if (search) {
-        exchanges = exchanges.filter(r => r.name.toLowerCase().includes(search.toLowerCase()));
-    }
-
-    return exchanges.sort((a, b) => a.name.localeCompare(b.name));
-}
-
 // ---------- Token Grouping ----------
 
 function groupByTokens(routes: NetworkRoute[]): GroupedTokenElement[] {
@@ -815,30 +760,6 @@ function resolveSelectedRoute(values: SwapFormValues, direction: SwapDirection):
 
 function resolveSelectedToken(values: SwapFormValues, direction: SwapDirection) {
     return direction === 'from' ? values.fromAsset : values.toAsset;
-}
-
-// ---------- Exchange ----------
-
-function useExchangeRoutes({ values }: Props) {
-    const { sourceExchanges, sourceRoutes } = useSettingsState();
-
-    const apiClient = new LayerSwapApiClient()
-    const exchangeRoutesURL = useMemo(() => resolveExchangesURLForSelectedToken(values, sourceRoutes), [values, sourceRoutes])
-    const {
-        data: apiResponse,
-        isLoading,
-    } = useSWR<ApiResponse<Exchange[]>>(exchangeRoutesURL, apiClient.fetcher, { keepPreviousData: true, dedupingInterval: 10000 })
-
-    const defaultData = sourceExchanges || []
-    const [exchangesRoutes, setExchangesData] = useState<Exchange[]>(defaultData)
-
-    useEffect(() => {
-        if (!isLoading && apiResponse?.data) setExchangesData(apiResponse.data)
-    }, [apiResponse])
-
-    const res = useMemo(() => exchangesRoutes.map(r => ({ ...r, cex: true } as { cex: true } & Exchange)), [exchangesRoutes])
-
-    return { exchangesRoutes: res, isLoading }
 }
 
 function getSuggestedRoutes(routes: NetworkRoute[], balances: Record<string, NetworkBalance> | null, routesHistory: RoutesHistory, direction: SwapDirection, balancesLoading: boolean, limit: number = 4, skipBalanceGate: boolean = false, swapRecency?: SwapRouteRecency): (NetworkTokenElement | TokenSceletonElement)[] {

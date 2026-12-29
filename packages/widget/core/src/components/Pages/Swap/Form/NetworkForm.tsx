@@ -69,6 +69,8 @@ const NetworkForm: FC<Props> = ({ partner }) => {
     const { formValidation, autoSlippageWouldWork, isTestingAutoSlippage } = useValidationContext();
     const initialSettings = useInitialSettings();
 
+    // A manual transfer accepts any amount within the limits, so an estimate is optional.
+    const quoteRequired = depositMethod !== 'deposit_address' || Number(values.amount) > 0;
     const isValid = !formValidation.message;
     const error = formValidation.message;
 
@@ -149,7 +151,7 @@ const NetworkForm: FC<Props> = ({ partner }) => {
                     <FormButton
                         shouldConnectWallet={shouldConnectWallet}
                         values={values}
-                        disabled={!isValid || isSubmitting || !quote || isQuoteLoading}
+                        disabled={!isValid || isSubmitting || (quoteRequired && (!quote || isQuoteLoading))}
                         error={error}
                         isSubmitting={isSubmitting}
                         isQuoteLoading={isQuoteLoading}

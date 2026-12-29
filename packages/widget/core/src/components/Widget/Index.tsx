@@ -12,11 +12,10 @@ type Props = {
    children: JSX.Element | JSX.Element[];
    hideMenu?: boolean;
    goBack?: () => void;
-   contextualMenu?: React.ReactNode;
    fitHeight?: boolean;
 }
 
-const Widget = ({ children, hideMenu, goBack, contextualMenu, fitHeight = false }: Props) => {
+const Widget = ({ children, hideMenu, goBack, fitHeight = false }: Props) => {
    const { isEmbedded } = useSettingsState()
 
    return <WidgetFrame
@@ -25,7 +24,7 @@ const Widget = ({ children, hideMenu, goBack, contextualMenu, fitHeight = false 
       fitHeight={fitHeight}
       backgroundStyle={AppSettings.ThemeData?.cardBackgroundStyle}
       testnet={isTestnetApi()}
-      header={!hideMenu && <HeaderWithMenu goBack={goBack} contextualMenu={contextualMenu} />}
+      header={!hideMenu && <HeaderWithMenu goBack={goBack} />}
    >
       {children}
    </WidgetFrame>

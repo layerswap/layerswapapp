@@ -2,7 +2,7 @@ import type { InitialSettings } from '@/Models/InitialSettings';
 import type { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues';
 
 export function manualTransferAvailable(values: SwapFormValues, settings: InitialSettings): boolean {
-    if (!values.from?.deposit_methods?.includes('deposit_address') || values.fromExchange) {
+    if (!values.from?.deposit_methods?.includes('deposit_address')) {
         return false;
     }
     if (settings.hideDepositMethod && settings.depositMethod === 'wallet') {
