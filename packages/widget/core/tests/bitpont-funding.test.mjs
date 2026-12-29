@@ -11,7 +11,7 @@ const { BalanceWarningView } = loadSource('components/Pages/Swap/Withdraw/Presen
     '../../Form/SecondaryComponents/validationError/constants': { ICON_CLASSES_WARNING: '' },
 })
 
-const base = { chainId: '8453', contract: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }
+const base = { hasEth: true, chainId: '8453', contract: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }
 const warning = props => JSDOM.fragment(renderToStaticMarkup(createElement(BalanceWarningView, {
     asset: 'USDC', amount: 0, requiredAmount: 5, network: 'Base',
     refreshButton: createElement('button', null, 'Refresh balance'), ...props,

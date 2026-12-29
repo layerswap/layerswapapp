@@ -246,6 +246,12 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                         chainId: source_network.chain_id,
                         contract: swapBasicData.source_token.contract,
                         needsGas: !isGaslessExecution && !!shownGasShortage,
+                        // A gasless deposit does not supply ETH for a separate swap.
+                        hasEth: !!balances?.some(balance =>
+                            balance.network === source_network.name && balance.isNativeCurrency
+                            && balance.token === 'ETH' && !balance.error
+                            && Number.isFinite(balance.amount) && Number(balance.amount) > 0
+                        ),
                     } : undefined}
                     refreshing={showSpinner}
                     refreshButton={
