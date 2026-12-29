@@ -110,9 +110,13 @@ const AddressPicker: FC<Input> = forwardRef<HTMLInputElement, Input>(function Ad
         })
     }, [destination, connectedWallets, savedAddresses, manualDestAddresses, initialSettings.destination_address, connectedWalletskey, provider?.name])
 
-    const destinationAddressItem = destination && destination_address ?
-        groupedAddresses?.find(a => a.address.toLowerCase() === destination_address.toLowerCase())
-        : undefined
+    const destinationAddressItem = useMemo<AddressItem | undefined>(() => {
+        if (!destination || !destination_address) return undefined
+        const known = groupedAddresses?.find(a => a.address.toLowerCase() === destination_address.toLowerCase())
+        if (known) return known
+        // A pasted address is remembered per wallet provider, so without one it lives only in the form.
+        if (!provider && AddressClass.isValid(destination_address, destination)) return { address: destination_address, group: AddressGroup.ManualAdded }
+    }, [groupedAddresses, destination, destination_address, provider])
 
     const addressBookAddresses = groupedAddresses?.filter(a => a.group !== AddressGroup.ConnectedWallet)
 

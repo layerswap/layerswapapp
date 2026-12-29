@@ -37,7 +37,7 @@ const context = createSwapContext({
   },
 })
 const { generateSwapInitialValuesFromSwap } = loadSource('lib/generateSwapInitialValues.ts', {
-  './address/Address': {}, './extendedRoutes/registry': {},
+  './address/Address': {}, './extendedRoutes/registry': {}, '@/helpers/manualSources': {},
 })
 const { default: Controller } = loadSource('components/Pages/Swap/Form/AmountPresetController.tsx', {
   react: React, formik: require('formik'), swr: { default: useSWR }, '@/context/swap': context,
@@ -206,7 +206,7 @@ const openReview = () => act(() => {
   updates.setSwapViewMounted(true)
 })
 const remountForm = () => {
-  initialValues = generateSwapInitialValuesFromSwap(data.swapBasicData, false, settings, 'cross-chain')
+  initialValues = generateSwapInitialValuesFromSwap(data.swapBasicData, false, settings)
   state.formKey++
   return render()
 }

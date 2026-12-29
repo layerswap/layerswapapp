@@ -2,13 +2,15 @@ import { InitialSettings } from "../Models/InitialSettings";
 import { LayerSwapAppSettings } from "../Models/LayerSwapAppSettings";
 import { Address } from "./address/Address";
 import { SwapBasicData } from "./apiClients/layerSwapApiClient";
+import type { NetworkRoute } from "@layerswap/widget-types";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { mergeExtendedSourceRoutes } from "./extendedRoutes/registry";
+import { findEntryExchange } from "@/helpers/manualSources";
 
-export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryParams: InitialSettings, type: 'cross-chain' | 'exchange' | 'deposit-address', connectedAutofillNetworks?: Set<string>): SwapFormValues {
+export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryParams: InitialSettings, type: 'cross-chain' | 'deposit-address', connectedAutofillNetworks?: Set<string>): SwapFormValues {
     queryParams = withDefaultSwapPair(settings, queryParams, type)
-    const { destination_address, amount, fromAsset, toAsset, from, to, lockFromAsset, lockToAsset, depositMethod, fromExchange } = queryParams
-    const { sourceExchanges, sourceRoutes: backendSourceRoutes, destinationRoutes, networks, extendedRouteFlags } = settings || {}
+    const { destination_address, amount, fromAsset, toAsset, from, to, lockFromAsset, lockToAsset } = queryParams
+    const { sourceRoutes: backendSourceRoutes, destinationRoutes, networks, extendedRouteFlags } = settings || {}
 
     // Resolve the raw query params to canonical settings names before the merge:
     // provider resolvers (e.g. the self-swap exclusion in pickPolymarketDestination)
@@ -29,6 +31,7 @@ export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryP
         : undefined
 
     const sourceNetwork = sourceRoutes.find(l => l.name.toUpperCase() === from?.toUpperCase())
+    const funding = type === 'deposit-address' ? { depositMethod: 'deposit_address' as const } : resolveEntryFunding(settings, queryParams, sourceNetwork)
 
     // Deposit-address flow defaults to the top-ranked destination so the user
     // lands on a populated form — but only when a wallet is already connected.
@@ -72,7 +75,7 @@ export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryP
 
     let initialDestinationCurrency = filteredDestinationCurrencies?.find(c => c.symbol?.toUpperCase() == toAsset?.toUpperCase())
     if (!initialDestinationCurrency && !toAsset && destinationNetwork) {
-        if (type === 'deposit-address') {
+        if (funding.depositMethod === 'deposit_address') {
             const rank = (t: { destination_rank?: number }) => t.destination_rank ?? Number.POSITIVE_INFINITY;
             initialDestinationCurrency = filteredDestinationCurrencies
                 ?.filter(c => c.status === "active")
@@ -86,22 +89,28 @@ export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryP
     let initialAmount =
         (lockedDestinationCurrency && amount) || (initialDestinationCurrency ? amount : '')
 
-    const isNetworkSourceType = type === 'cross-chain' || type === 'deposit-address'
-
     const result: SwapFormValues = {
-        fromExchange: undefined,
-        from: isNetworkSourceType ? initialSource : undefined,
+        ...funding,
+        from: initialSource,
         to: initialDestination,
         amount: type === 'cross-chain' ? initialAmount : undefined,
-        fromAsset: isNetworkSourceType ? initialSourceCurrency : undefined,
+        fromAsset: initialSourceCurrency,
         toAsset: initialDestinationCurrency,
         destination_address: initialAddress ? initialAddress : '',
-        depositMethod: (type === 'exchange' || type === 'deposit-address')
-            ? 'deposit_address'
-            : ((depositMethod === "wallet" || depositMethod === "deposit_address") ? depositMethod : undefined),
     }
 
     return result
+}
+
+/** Maps entry links, including the legacy `defaultTab` values, onto the form's funding source. */
+function resolveEntryFunding(settings: LayerSwapAppSettings, query: InitialSettings, source: NetworkRoute | undefined): Pick<SwapFormValues, 'depositMethod' | 'fromExchange'> {
+    const { defaultTab, depositMethod } = query
+    if (defaultTab !== 'swap') {
+        const fromExchange = findEntryExchange(settings.sourceExchanges, query)
+        if (fromExchange || defaultTab === 'cex' || defaultTab === 'deposit') return { depositMethod: 'deposit_address', fromExchange }
+    }
+    if (depositMethod === 'deposit_address' && source && !source.deposit_methods?.includes('deposit_address')) return {}
+    return { depositMethod: depositMethod === 'wallet' || depositMethod === 'deposit_address' ? depositMethod : undefined }
 }
 
 /** Defaults are only for an unconfigured swap, never a partial partner route. */
@@ -124,7 +133,7 @@ function withDefaultSwapPair(settings: LayerSwapAppSettings, query: InitialSetti
 }
 
 
-export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, refuel: boolean, settings: LayerSwapAppSettings, type: 'cross-chain' | 'exchange' | 'deposit-address'): SwapFormValues {
+export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, refuel: boolean, settings: LayerSwapAppSettings): SwapFormValues {
     const {
         destination_address,
         requested_amount,
@@ -157,7 +166,7 @@ export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, r
         toAsset: toCurrency,
         destination_address,
         refuel: !!refuel,
-        fromExchange: type === "exchange" ? source_exchange : undefined,
+        fromExchange: use_deposit_address ? source_exchange : undefined,
         depositMethod: use_deposit_address ? 'deposit_address' : 'wallet',
     }
 

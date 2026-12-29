@@ -1,7 +1,7 @@
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useDetailedQuote } from '@/hooks/useDetailedQuote';
 import { Network, Token } from '@layerswap/widget-types';
-import { formatFee } from './helpers';
+import { formatFee, formatMinimum } from './helpers';
 import { formatTokenAmount } from '@/components/utils/formatTokenAmount';
 import { formatVerboseHms, msToParts } from '@/components/utils/formatTime';
 import { resolveRouteSpeedFromMs } from '@/lib/routeSpeed';
@@ -16,6 +16,7 @@ type DepositQuoteDetailsProps = {
     destinationAddress: string | undefined;
     refuel: boolean;
     isCreatingSwap: boolean;
+    hideCalculator?: boolean;
 };
 
 const DepositQuoteDetails: FC<DepositQuoteDetailsProps> = ({
@@ -26,6 +27,7 @@ const DepositQuoteDetails: FC<DepositQuoteDetailsProps> = ({
     destinationAddress,
     refuel,
     isCreatingSwap,
+    hideCalculator,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [showCalculator, setShowCalculator] = useState(false);
@@ -69,11 +71,7 @@ const DepositQuoteDetails: FC<DepositQuoteDetailsProps> = ({
     // Min/Fees displays read from (sortedTiers[0]), regardless of API order.
     const bestQuote = sortedTiers[0];
 
-    const minDepositDisplay = useMemo(() => {
-        const min = sortedTiers[0]?.min_amount;
-        if (!min || !sourceToken) return null;
-        return `${formatTokenAmount(min)} ${sourceToken.asset}`;
-    }, [sortedTiers, sourceToken]);
+    const minDepositDisplay = useMemo(() => formatMinimum(sortedTiers, sourceToken), [sortedTiers, sourceToken]);
 
     const maxDepositDisplay = useMemo(() => {
         const max = sortedTiers[sortedTiers.length - 1]?.max_amount;
@@ -108,6 +106,7 @@ const DepositQuoteDetails: FC<DepositQuoteDetailsProps> = ({
             feeDisplay={feeDisplay}
             estTime={estTime}
             routeSpeed={routeSpeed}
+            hideCalculator={hideCalculator}
             onOpenCalculator={() => setShowCalculator(true)}
             calculator={
                 <FeeCalculator

@@ -1,4 +1,3 @@
-import { Exchange } from "@/Models/Exchange";
 import type { SwapBasicData } from "@/lib/apiClients/layerSwapApiClient";
 import { getExtendedProviderForNetwork } from "@/lib/extendedRoutes/registry";
 
@@ -20,12 +19,12 @@ export function wantsFrontendSwap({ sourceNetwork }: FrontendSwapOptions): boole
     return isSentByConnectedWallet(sourceNetwork);
 }
 
-// Deposit address (manual transfer) flow with no source exchange: amount is optional
-// and min/max limits are not used for validation, so the limits fetch can be skipped.
-export function isDepositAddressFlow(depositMethod: DepositMethod, fromExchange: Exchange | undefined): boolean {
-    return depositMethod === 'deposit_address' && !fromExchange;
+// Manual transfers accept any amount above the minimum, so the form's amount is
+// only an estimate: it is never validated, sent or used to fetch limits.
+export function isDepositAddressFlow(depositMethod: DepositMethod): boolean {
+    return depositMethod === 'deposit_address';
 }
 
-export function isDepositAddressSwap(swapData: Pick<SwapBasicData, 'use_deposit_address' | 'source_exchange'> | undefined): boolean {
-    return !!swapData?.use_deposit_address && !swapData.source_exchange;
+export function isDepositAddressSwap(swapData: Pick<SwapBasicData, 'use_deposit_address'> | undefined): boolean {
+    return !!swapData?.use_deposit_address;
 }

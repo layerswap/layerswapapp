@@ -42,6 +42,7 @@ export function DepositQuoteDetailsView({
     routeSpeed = 'normal',
     onOpenCalculator,
     calculator,
+    hideCalculator,
 }: {
     showQuoteSkeleton?: boolean;
     hasQuotes: boolean;
@@ -55,6 +56,8 @@ export function DepositQuoteDetailsView({
     routeSpeed?: RouteSpeed;
     onOpenCalculator?: () => void;
     calculator?: ReactNode;
+    /** For screens that show the calculator inline. */
+    hideCalculator?: boolean;
 }) {
     if (showQuoteSkeleton) {
         return (
@@ -154,7 +157,7 @@ export function DepositQuoteDetailsView({
                             {feeDisplay && (
                                 <RowWrapper
                                     title="Fees"
-                                    action={
+                                    action={hideCalculator ? undefined :
                                         <Tooltip>
                                             <TooltipTrigger asChild>
                                                 <button
@@ -182,7 +185,7 @@ export function DepositQuoteDetailsView({
                     </AccordionContent>
                 </AccordionItem>
             </Accordion>
-            {calculator}
+            {hideCalculator ? null : calculator}
         </>
     );
 }

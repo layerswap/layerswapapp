@@ -363,6 +363,7 @@ test('quote disclosures work in both modes and reset on timeline navigation with
         assert.ok(button, label);
         await act(async () => (button.querySelector('span') ?? button).click());
     };
+    const toggleDeposit = () => act(async () => previewElement().querySelector('button[data-attr="see-deposit-details"]').click());
     const choose = async (label) => {
         const groupId = scenarios.find(s => s.label === label).group;
         const group = scenarioGroups.find(group => group.id === groupId).label;
@@ -435,22 +436,22 @@ test('quote disclosures work in both modes and reset on timeline navigation with
             await click('Next →');
             await click('Next →');
             assert.equal(expanded(), false);
-            await click('See details', previewElement());
+            await toggleDeposit();
             assert.equal(expanded(), true);
-            await click('Close details', previewElement());
+            await toggleDeposit();
             assert.equal(expanded(), false);
             await click('Next →');
             assert.equal(expanded(), true);
-            await click('Close details', previewElement());
+            await toggleDeposit();
             await click('← Previous');
             assert.equal(expanded(), false);
             await click('Next →');
             assert.equal(expanded(), true);
-            await click('Close details', previewElement());
+            await toggleDeposit();
             await scrub(12);
             await scrub(20);
             assert.equal(expanded(), true, 'slider navigation restores a snapshot whose quote starts open');
-            await click('Close details', previewElement());
+            await toggleDeposit();
             await selectMilestone(12);
             await selectMilestone(20);
             assert.equal(expanded(), true, 'milestone navigation restores a snapshot whose quote starts open');
@@ -592,7 +593,7 @@ test('shared gas, slippage, copy, network and confirmation controls retain produ
         await click('Auto');
 
         await act(async () => root.render(React.createElement(ManualDepositButtonView, { onCopy: () => calls.push(['deposit-copy']) })));
-        await click('Copy deposit address');
+        await click('Copy address');
         await act(async () => root.render(React.createElement(CopyButtonView, { handleCopyClick: () => calls.push(['inline-copy']) })));
         await act(async () => container.querySelector('button > div').click());
         await act(async () => root.render(React.createElement(ConfirmationContent, { submitText: 'Continue', dismissText: 'Cancel', onConfirm: () => calls.push(['confirm']), onDismiss: () => calls.push(['cancel']) })));

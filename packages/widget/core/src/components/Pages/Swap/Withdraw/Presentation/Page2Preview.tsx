@@ -1,13 +1,9 @@
 import { Page2Presenter } from './Page2Presenter';
 import { WidgetFooterView } from '@/components/Widget/Footer';
-import { CopyButtonView } from '@layerswap/ui-kit/internal';
-import { ConfirmationContent } from '@/components/Modal/ConfirmationContent';
 import { DetailedEstimatesView } from '../../Form/FeeDetails/SwapQuote/DetailedEstimatesView';
 import { GasFeeView } from '../../Form/FeeDetails/SwapQuote/GasFeeView';
 import { SlippageView } from '../../Form/FeeDetails/SlippageView';
 import { QuoteAvailabilityView } from './QuoteAvailabilityView';
-import { ManualSourceSelectorView } from './ManualSourceSelectorView';
-import { DepositQRCodeView } from './DepositQRCodeView';
 import { ManualDepositButtonView } from './ManualDepositButtonView';
 import { WalletTransferView, PendingSwapView } from './Page2Sections';
 import { Page2PreviewFrame, type Page2PreviewMode } from './Page2PreviewFrame';
@@ -32,8 +28,9 @@ import {
 } from './BalanceButtonsView';
 import { BalanceWarningView, GasWarningView } from './BalanceWarningView';
 import { FailedView } from './FailedView';
-import { ManualInstructionsView } from './ManualInstructionsView';
-import { ManualQuoteView } from './ManualQuoteView';
+import { ManualTransferView } from './ManualTransferView';
+import { DepositQuoteDetailsView } from '../../Form/DepositAddressForm/DepositQuoteDetailsView';
+import { TransferInstructionsView } from '../../Form/DepositAddressForm/ManualTransferCopy';
 import { NotFoundView } from './NotFoundView';
 import type {
     Page2LoadedSnapshot,
@@ -43,7 +40,6 @@ import type {
 import { getProcessingProgress } from './ProcessingView';
 import { QuoteDetailsSummary } from './QuoteDetailsSummary';
 import { QuoteSummaryView } from './QuoteSummaryView';
-import { QuoteUpdated } from './QuoteUpdatedView';
 import { QuoteView } from './QuoteView';
 import { RPCUnhealthyView } from './RPCUnhealthyView';
 import { RetryView } from './RetryView';
@@ -81,22 +77,6 @@ export function Page2Preview({
                     snapshot.kind === 'swap'
                         ? snapshot.connectedWallets
                         : undefined
-                }
-                confirmation={
-                    snapshot.kind === 'swap' && snapshot.quoteUpdate ? (
-                        <ConfirmationContent
-                            submitText="Continue"
-                            dismissText="Cancel"
-                        >
-                            <QuoteUpdated
-                                {...snapshot.quoteUpdate}
-                                network={
-                                    snapshot.swap.source_network.display_name
-                                }
-                                token={snapshot.swap.source_token.asset}
-                            />
-                        </ConfirmationContent>
-                    ) : undefined
                 }
             >
                 {snapshot.kind === 'loading' ? (
@@ -250,49 +230,32 @@ export function Page2LoadedPreview({
         ) : null;
     } else if (s.swap.use_deposit_address) {
         controls = (
-            <ManualInstructionsView
+            <ManualTransferView
                 swapBasicData={s.swap}
-                quote={s.quote}
-                loading={s.manual?.loading}
                 depositAddress={s.manual?.address}
-                sourceSelector={
-                    <ManualSourceSelectorView
-                        network={
-                            s.manual?.selectedNetwork ?? s.swap.source_network
-                        }
-                        withdrawalNetworks={s.manual?.withdrawalNetworks}
-                    />
-                }
+                copied={s.manual?.addressCopied}
                 recipient={s.recipient}
-                qr={
-                    <DepositQRCodeView
-                        depositAddress={s.manual?.address}
-                        showQR={s.manual?.qrOpen}
+                instructions={
+                    <TransferInstructionsView
+                        sourceNetwork={s.swap.source_network}
+                        sourceToken={s.swap.source_token}
+                        minimum={s.manual?.minimum}
                     />
-                }
-                amountCopy={
-                    <CopyButtonView
-                        isCopied={s.manual?.amountCopied}
-                        iconClassName="text-secondary-text"
-                    />
-                }
-                addressCopy={
-                    <CopyButtonView
-                        isCopied={s.manual?.addressCopied}
-                        iconClassName="order-2 shrink-0"
-                    >
-                        <span className="min-w-0 break-all text-left">{s.manual?.address}</span>
-                    </CopyButtonView>
                 }
                 quoteDetails={
-                    <PreviewQuote
-                        snapshot={s}
-                        onExpandedChange={onQuoteExpandedChange}
+                    <DepositQuoteDetailsView
+                        showQuoteSkeleton={s.manual?.loading}
+                        hasQuotes={!!s.manual?.minimum}
+                        isOpen={s.quoteState.expanded}
+                        onOpenChange={onQuoteExpandedChange}
+                        minDepositDisplay={s.manual?.minimum}
+                        feeDisplay={s.manual?.fees}
+                        estTime={s.manual?.estimatedTime}
                     />
                 }
             />
         );
-        footer = <ManualDepositButtonView copied={s.manual?.addressCopied} />;
+        footer = <ManualDepositButtonView loading={!s.manual?.address} copied={s.manual?.addressCopied} />;
     } else {
         footer = getPreviewWallet({ snapshot: s, flow });
     }
@@ -338,10 +301,7 @@ function PreviewQuote({
     onExpandedChange?: (expanded: boolean) => void;
     compact?: boolean;
 }) {
-    if (
-        !s.swap.use_deposit_address &&
-        (s.quoteState.status === 'error' || !s.quote)
-    )
+    if (s.quoteState.status === 'error' || !s.quote)
         return (
             <QuoteAvailabilityView
                 error={s.quoteState.status === 'error'}
@@ -356,9 +316,7 @@ function PreviewQuote({
         toAsset: s.swap.destination_token,
         destination_address: s.swap.destination_address,
         fromExchange: s.swap.source_exchange,
-        depositMethod: s.swap.use_deposit_address
-            ? ('deposit_address' as const)
-            : ('wallet' as const),
+        depositMethod: 'wallet' as const,
     };
     const gas = (
         <GasFeeView
@@ -379,7 +337,7 @@ function PreviewQuote({
             reward={s.quoteState.reward}
             showReward={s.quoteState.showReward}
             values={values}
-            variant={s.swap.use_deposit_address ? 'extended' : 'base'}
+            variant="base"
             gasFee={gas}
             slippage={slippage}
         />
@@ -395,17 +353,6 @@ function PreviewQuote({
             showReward={s.quoteState.showReward}
         />
     );
-    if (s.swap.use_deposit_address)
-        return (
-            <ManualQuoteView
-                available={!!s.quote}
-                isAccordionOpen={s.quoteState.expanded}
-                setIsAccordionOpen={onExpandedChange}
-                isQuoteLoading={s.quoteState.status === 'loading'}
-                detailsButton={detailsButton}
-                details={details}
-            />
-        );
     return (
         <QuoteView
             compact={compact}

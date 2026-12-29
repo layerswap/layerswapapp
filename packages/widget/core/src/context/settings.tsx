@@ -62,7 +62,7 @@ function mapLegacySettings(params: InitialSettings): InitialSettings {
   return {
     ...params,
     ...(params.destAddress ? { destination_address: params.destAddress } : {}),
-    ...(params.fromExchange ? { from: params.fromExchange } : {}),
+    ...(params.fromExchange && !params.from ? { from: params.fromExchange } : {}),
     ...(params.sourceExchangeName ? { from: params.sourceExchangeName } : {}),
     ...(params.destNetwork ? { to: params.destNetwork } : {}),
     ...(params.lockExchange ? { lockFrom: params.lockExchange } : {}),

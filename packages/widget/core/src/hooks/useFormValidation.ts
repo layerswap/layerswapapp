@@ -16,8 +16,6 @@ interface Params {
     sourceAddress: string | undefined,
     sameAccountNetwork?: string | undefined,
     quoteError?: QuoteError,
-    noExchangeWithdrawalRoute?: boolean
-    amountRequired?: boolean
 }
 
 export const FORM_VALIDATION_ERROR_CODES = {
@@ -34,28 +32,24 @@ export const FORM_VALIDATION_ERROR_CODES = {
 }
 
 
-export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isUsdMode, sourceAddress, sameAccountNetwork, quoteError, noExchangeWithdrawalRoute, amountRequired }: Params): { message: string; code?: string } {
+export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isUsdMode, sourceAddress, sameAccountNetwork, quoteError }: Params): { message: string; code?: string } {
     let amount = values.amount ? Number(values.amount) : undefined;
 
-    // Deposit address flow without exchange: no amount or exchange required
-    const depositAddressFlow = isDepositAddressFlow(values.depositMethod, values.fromExchange);
+    const depositAddressFlow = isDepositAddressFlow(values.depositMethod);
 
-    if (!depositAddressFlow && !values.from && !values.fromExchange) {
+    if (!depositAddressFlow && !values.from) {
         return { message: 'Select source' };
     }
     if (!values.to) {
         return { message: 'Select destination' };
     }
-    if (noExchangeWithdrawalRoute) {
-        return { message: 'Route not found', code: FORM_VALIDATION_ERROR_CODES.ROUTE_NOT_FOUND };
-    }
-    if (!depositAddressFlow && !values.fromExchange && !values.fromAsset) {
+    if (!depositAddressFlow && !values.fromAsset) {
         return { message: 'Select source asset' };
     }
     if (!values.toAsset) {
         return { message: 'Select destination asset' };
     }
-    if (!depositAddressFlow || amountRequired) {
+    if (!depositAddressFlow) {
         if (isAmountPreset(values.amountMode) && values.amountPresetError) return { message: values.amountPresetError };
         if (amount === undefined || amount === 0 || isNaN(Number(amount))) {
             return { message: 'Enter an amount' };
@@ -90,7 +84,7 @@ export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmou
         }
     }
 
-    if (!depositAddressFlow) {
+    if (!depositAddressFlow || values.fromExchange) {
         if (
             (values.from?.name && values.from?.name.toLowerCase() === sameAccountNetwork?.toLowerCase()) ||
             (values.to?.name && values.to?.name.toLowerCase() === sameAccountNetwork?.toLowerCase())

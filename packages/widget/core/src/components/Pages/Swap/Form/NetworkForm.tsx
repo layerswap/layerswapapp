@@ -22,13 +22,10 @@ import { useValidationContext } from "@/context/validationContext";
 import { useSwapDataState } from "@/context/swap";
 import { useSelectedAccount } from "@/context/swapAccounts";
 import QuoteDetails from "./FeeDetails";
-import DepositMethodComponent from "./FeeDetails/DepositMethod";
 import RefuelToggle from "./FeeDetails/Refuel";
 import RefuelModal from "./FeeDetails/RefuelModal";
 import { SwapFormValues } from "./SwapFormValues";
-import { useCallbacks } from "@/context/callbackProvider";
 import { Slippage } from "./FeeDetails/Slippage";
-import { reversedFunding } from "@/helpers/reversedFunding";
 
 type Props = {
     partner?: Partner;
@@ -46,7 +43,6 @@ const NetworkForm: FC<Props> = ({ partner }) => {
     const {
         to: destination,
         from: source,
-        depositMethod
     } = values;
 
     const selectedSourceAccount = useSelectedAccount("from", source?.name);
@@ -72,11 +68,6 @@ const NetworkForm: FC<Props> = ({ partner }) => {
     const isValid = !formValidation.message;
     const error = formValidation.message;
 
-    const { onFormChange } = useCallbacks()
-
-    useEffect(() => {
-        onFormChange(values);
-    }, [values, onFormChange]);
     const shouldShowSlippage = autoSlippageWouldWork && !isTestingAutoSlippage;
 
     useEffect(() => {
@@ -86,11 +77,10 @@ const NetworkForm: FC<Props> = ({ partner }) => {
         }
     }, [toAsset, destination, source, fromAsset, connectedDestination]);
 
-    const shouldConnectWallet = (source && source?.deposit_methods?.includes('wallet') && depositMethod !== 'deposit_address' && !selectedSourceAccount) || (!source && !wallets.length && depositMethod !== 'deposit_address');
+    const shouldConnectWallet = (source && source?.deposit_methods?.includes('wallet') && !selectedSourceAccount) || (!source && !wallets.length);
 
     return (
         <>
-            <DepositMethodComponent />
             <Form className="h-full grow flex flex-col flex-1 justify-between w-full gap-2">
                 <Widget.Content>
                     <div className="w-full flex flex-col justify-between flex-1">
@@ -176,7 +166,6 @@ const ValueSwapperButton: FC<{ values: SwapFormValues, setValues: FormikHelpers<
         sourceRoutes,
         destinationRoutes,
     } = useSettingsState()
-    const initialSettings = useInitialSettings()
 
     const {
         to: destination,
@@ -223,13 +212,15 @@ const ValueSwapperButton: FC<{ values: SwapFormValues, setValues: FormikHelpers<
         } else {
             newVales.destination_address = oldDestinationWalletIsNotCompatible ? undefined : values.destination_address
         }
-        Object.assign(newVales, reversedFunding(values, newVales, initialSettings))
+        if (newTo && newVales.destination_address && !Address.isValid(newVales.destination_address, newTo)) {
+            newVales.destination_address = undefined
+        }
 
         await updateFormBulk(newVales, true, setValues)
 
         swapInProgress.current = false;
 
-    }, [values, sourceRoutes, destinationRoutes, selectedSourceAccount, initialSettings])
+    }, [values, sourceRoutes, destinationRoutes, selectedSourceAccount])
 
     return (
         <button

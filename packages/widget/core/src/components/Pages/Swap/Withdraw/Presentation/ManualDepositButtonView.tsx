@@ -10,7 +10,7 @@ export function ManualDepositButtonView({
 }) {
     return (
         <SubmitButton type="button" onClick={onCopy} isSubmitting={loading}>
-            {loading ? 'Preparing deposit address…' : copied ? 'Copied!' : 'Copy deposit address'}
+            {loading ? 'Getting address…' : copied ? 'Copied!' : 'Copy address'}
         </SubmitButton>
     );
 }

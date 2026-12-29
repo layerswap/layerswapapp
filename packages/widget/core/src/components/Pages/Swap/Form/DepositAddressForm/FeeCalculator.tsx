@@ -1,7 +1,7 @@
-import { Dispatch, FC, SetStateAction, memo, useMemo, useState } from "react";
+import { Dispatch, FC, SetStateAction, memo, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { Network, Token } from "@layerswap/widget-types";
-import { useQuoteData, validDestinationAddress } from "@/hooks/useFee";
+import { sanitizeAmount, useFeeEstimate } from "./useFeeEstimate";
 import NumFlowWithFallback from "@/components/Common/NumFlowWithFallback";
 import TokenChainBadge from "@/components/Pages/Deposit/_shared/TokenChainBadge";
 import { VaulDrawer } from "@layerswap/ui-kit/internal";
@@ -15,16 +15,6 @@ type FeeCalculatorProps = {
     destinationToken: Token | undefined;
     destinationAddress: string | undefined;
     refuel: boolean;
-};
-
-// Local input sanitizer — keeps digits and a single decimal separator.
-const sanitizeAmount = (raw: string): string => {
-    let v = raw.replace(',', '.').replace(/[^0-9.]/g, '');
-    const firstDot = v.indexOf('.');
-    if (firstDot !== -1) {
-        v = v.slice(0, firstDot + 1) + v.slice(firstDot + 1).replace(/\./g, '');
-    }
-    return v;
 };
 
 const RouteChip = memo(({ network, token }: { network: Network | undefined; token: Token | undefined }) => {
@@ -58,29 +48,8 @@ const FeeCalculator: FC<FeeCalculatorProps> = ({
 }) => {
     const [amount, setAmount] = useState('');
 
-    const validatedDestinationAddress = useMemo(
-        () => validDestinationAddress(destinationAddress, destinationNetwork),
-        [destinationAddress, destinationNetwork],
-    );
-
-    const { quote, isQuoteLoading, isDebouncing } = useQuoteData(
-        {
-            from: sourceNetwork?.name,
-            to: destinationNetwork?.name,
-            fromCurrency: sourceToken?.symbol,
-            toCurrency: destinationToken?.symbol,
-            amount,
-            refuel,
-            depositMethod: 'deposit_address',
-            destinationAddress: validatedDestinationAddress,
-        },
-        { skipLimits: true },
-    );
-
-    const receiveAmount = quote?.quote?.receive_amount;
-    const hasAmount = !!amount && Number(amount) > 0;
-    const isLoading = hasAmount && (isQuoteLoading || isDebouncing);
-    const showReceive = hasAmount && receiveAmount !== undefined;
+    const { receiveAmount, isLoading } = useFeeEstimate({ amount, sourceNetwork, sourceToken, destinationNetwork, destinationToken, destinationAddress, refuel });
+    const showReceive = receiveAmount !== undefined;
 
     return (
         <VaulDrawer

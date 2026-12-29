@@ -1,85 +1,94 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useFormikContext } from 'formik'
 import useDepositAddressSources from './useDepositAddressSources'
+import useExchangeNetworks from './useExchangeNetworks'
+import { filterRoutesByQuery } from './useFormRoutes'
+import { useInitialSettings, useSettingsState } from '@/context/settings'
 import { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues'
-import { NetworkRoute, Token } from '@layerswap/widget-types';
+import { findEntryExchange, pickAutoSource, resolveManualSources } from '@/helpers/manualSources'
 
-/**
- * Picks the top-ranked source route + active token for the deposit-address
- * flow. Shared between the form's auto-source effect and the deposit widget's
- * prefetcher so both always agree on the same pick.
- */
-export function pickAutoSource(sourceRoutes: NetworkRoute[] | undefined): { network: NetworkRoute, token: Token } | undefined {
-    if (!sourceRoutes || sourceRoutes.length === 0) return undefined
-
-    // Lower source_rank = higher priority. Use ?? so rank 0 (the best possible value)
-    // isn't coerced to the sentinel like `|| Infinity` would do.
-    const rank = (r: { source_rank?: number }) => r.source_rank ?? Number.POSITIVE_INFINITY
-
-    const sorted = [...sourceRoutes].sort((a, b) => rank(a) - rank(b))
-
-    for (const route of sorted) {
-        const activeToken = route.tokens
-            ?.filter(t => t.status === 'active')
-            .sort((a, b) => rank(a) - rank(b))[0]
-        if (activeToken) return { network: route, token: activeToken }
-    }
-    return undefined
+type Options = {
+    /** Swap page only: honor the integrator's locks and keep the sent token when the network has to change. */
+    isSwapPage?: boolean
 }
 
 /**
- * Auto-selects a source network and token for the deposit address flow.
- * Fetches available sources for the selected destination and picks the first active one.
+ * Owns which sources a manual transfer can use and keeps `from`/`fromAsset`
+ * inside that list, switching to another one when the selection drops out of it.
  */
-export default function useAutoSourceRoute() {
+export default function useAutoSourceRoute({ isSwapPage }: Options = {}) {
     const { values, setFieldValue } = useFormikContext<SwapFormValues>()
-    const { to, toAsset, from, fromAsset } = values
+    const { to, toAsset, from, fromAsset, fromExchange } = values
+    const initialSettings = useInitialSettings()
+    const { sourceExchanges } = useSettingsState()
 
-    const hasDestination = !!(to?.name && toAsset?.symbol)
-
-    const { data, isLoading } = useDepositAddressSources({
+    const { data, isLoading: sourcesLoading } = useDepositAddressSources({
         destinationNetwork: to?.name,
         destinationToken: toAsset?.symbol,
     })
+    const { networks, isLoading: exchangeLoading, error: exchangeError } = useExchangeNetworks({
+        fromExchange: fromExchange?.name,
+        to: to?.name,
+        toAsset: toAsset?.symbol,
+    })
+    const isLoading = !!(to?.name && toAsset?.symbol) && (sourcesLoading || (!!fromExchange && exchangeLoading))
 
-    const sourceRoutes = useMemo(
-        () => data?.data?.filter(r => r.deposit_methods?.includes('deposit_address')),
-        [data?.data]
-    )
+    // `from` can name an exchange, in which case the lock is on the exchange and not on a network.
+    const locksNetwork = !!isSwapPage && !!initialSettings.lockFrom && !findEntryExchange(sourceExchanges, initialSettings)
+    // The address accepts a transfer from anywhere, so a failed exchange lookup must not block it.
+    const exchangeNetworks = fromExchange && !exchangeError ? networks : undefined
+
+    const sourceRoutes = useMemo(() => {
+        if (!data?.data || (exchangeNetworks === undefined && !!fromExchange && !exchangeError)) return undefined
+        const routes = resolveManualSources(data.data, exchangeNetworks)
+        return locksNetwork ? filterRoutesByQuery(routes, 'from', initialSettings) : routes
+    }, [data?.data, exchangeNetworks, fromExchange, exchangeError, locksNetwork, initialSettings])
 
     const isSourceInRoutes = useMemo(() => {
         if (!sourceRoutes || !from || !fromAsset) return false
-        return sourceRoutes.some(
-            r => r.name === from.name && r.tokens?.some(t => t.symbol === fromAsset.symbol && t.status === 'active')
-        )
+        return sourceRoutes.some(r => r.name === from.name && r.tokens.some(t => t.symbol === fromAsset.symbol))
     }, [sourceRoutes, from?.name, fromAsset?.symbol])
 
-    // True only when we have positive evidence that this hook is about to swap
-    // `from`/`fromAsset` to a different value: either the SWR call for the current
-    // destination is still in flight, or it has returned a non-empty source list
-    // that doesn't contain the current selection. Callers (e.g. the deposit-address
-    // auto-submit) gate on this so we don't briefly fire a doomed swap creation.
+    // An exchange or a lock can leave no source at all. Clearing the selection then
+    // reports "No source route available" instead of creating a swap outside the filter.
+    const hasNoAllowedSource = (!!fromExchange || locksNetwork) && sourceRoutes?.length === 0
+
+    // True only when we have positive evidence that this hook is about to change
+    // `from`/`fromAsset`. Callers (e.g. the auto-submit) gate on this so we don't
+    // briefly fire a doomed swap creation.
     //
-    // Deliberately false when sources fetch failed or returned no sources — those
-    // cases warrant a real server response (and error toast) rather than silent
-    // blocking, since this hook will not be picking a new source.
-    const isAutoSourceUpdating = (
-        hasDestination && isLoading
-    ) || (
-        !!sourceRoutes && sourceRoutes.length > 0 && !isSourceInRoutes
-    )
+    // Deliberately false when an unfiltered sources fetch failed or returned no
+    // sources: those cases warrant a real server response (and error toast) rather
+    // than silent blocking, since this hook will not be picking a new source.
+    const isAutoSourceUpdating = isLoading
+        || (!!sourceRoutes?.length && !isSourceInRoutes)
+        || (hasNoAllowedSource && !!from)
+
+    const [replaced, setReplaced] = useState<{ selection: string, network: string, token: string }>()
+    const selectionKey = (network?: string, token?: string) => [fromExchange?.name, network, token, to?.name, toAsset?.symbol].join('|')
 
     useEffect(() => {
-        if (!sourceRoutes || sourceRoutes.length === 0) return
+        if (isLoading || !sourceRoutes || isSourceInRoutes) return
 
-        if (isSourceInRoutes) return
+        if (hasNoAllowedSource && from) {
+            setFieldValue('from', undefined, true)
+            setFieldValue('fromAsset', undefined, true)
+            return
+        }
 
-        const pick = pickAutoSource(sourceRoutes)
+        const pick = pickAutoSource(sourceRoutes, isSwapPage ? fromAsset?.symbol : undefined)
         if (pick) {
+            setReplaced(from && fromAsset ? { selection: selectionKey(pick.network.name, pick.token.symbol), network: from.display_name, token: fromAsset.asset } : undefined)
             setFieldValue('from', pick.network, true)
             setFieldValue('fromAsset', pick.token, true)
         }
-    }, [sourceRoutes, isSourceInRoutes])
+    }, [sourceRoutes, isSourceInRoutes, isLoading, hasNoAllowedSource, from?.name])
 
-    return { sourceRoutes, isLoading, isAutoSourceUpdating }
+    return {
+        sourceRoutes: sourceRoutes ?? [],
+        isAutoSourceUpdating,
+        hasNoAllowedSource,
+        /** The selection this hook replaced, while its replacement is still selected. */
+        replacedSource: replaced?.selection === selectionKey(from?.name, fromAsset?.symbol) ? replaced : undefined,
+    }
 }

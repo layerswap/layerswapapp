@@ -2,23 +2,20 @@ import { FC } from "react";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { Selector, SelectorContent, SelectorTrigger } from "@/components/Select/Selector/Index";
 import { TokenGroupedContent } from "@/components/Input/RoutePicker/TokenGroupedContent";
-import useDepositAddressAvailableRoutes from "@/hooks/useDepositAddressAvailableRoutes";
 import { useHydrateSwapRouteHistory } from "@/stores/swapRouteHistoryStore";
 import { PayFromTriggerContent, payFromTriggerClassName } from "./PayFromTriggerView";
 
 type PayFromPickerProps = {
     selectedSource: { network: NetworkRoute; token: Token } | null;
     onSourceChange: (network: NetworkRoute, token: Token) => void;
-    destinationNetwork: string | undefined;
-    destinationToken: string | undefined;
+    /** Empty until the destination resolves its sources. */
+    availableRoutes: NetworkRoute[];
     hideDestinationPicker?: boolean;
 }
 
-const PayFromPicker: FC<PayFromPickerProps> = ({ selectedSource, onSourceChange, destinationNetwork, destinationToken, hideDestinationPicker }) => {
+const PayFromPicker: FC<PayFromPickerProps> = ({ selectedSource, onSourceChange, availableRoutes, hideDestinationPicker }) => {
     useHydrateSwapRouteHistory();
-    const { availableRoutes } = useDepositAddressAvailableRoutes(destinationNetwork, destinationToken);
 
-    // Disable until the destination resolves a non-empty source list.
     const hasOptions = availableRoutes.length > 0;
     const hasMultipleOptions = availableRoutes.length > 1 || availableRoutes.some(r => r.tokens.length > 1);
 

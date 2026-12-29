@@ -15,7 +15,7 @@ The Transfer flow picker lists only flows belonging to the selected widget. Each
 | Swap widget | Wallet transfers | Successful cross-network and same-network transfers, refuel, wallet setup, quotes and balances, submission errors, failures, expiration and refunds |
 | Swap widget | Token swaps | Atomic approval/swap, allowance reset, sufficient allowance, submission recovery, rejection/revert, legacy approval/sign/publication, native tokens, quote confirmation, retries and gasless fallback |
 | Swap widget | Gasless transfers | Gasless transfer, authorization failures, submission failures and standard fallback |
-| Swap widget | Manual deposits | Network/exchange instructions and changes to withdrawal limits |
+| Swap widget | Manual deposits | Network/exchange transfer instructions |
 | Swap widget | Hyperliquid withdrawals | Hyperliquid prerequisites, withdrawal, rejection and provider errors |
 | Swap widget | Polymarket withdrawals | Polymarket prerequisites, withdrawal, rejection and provider errors |
 | Swap widget | Page states | Initial loading and swap not found |
@@ -70,11 +70,11 @@ Spinners, pending indicators, number changes, accordions, wallet-action transiti
 | --- | --- |
 | Summary, quote, fees, gas, slippage, token contract, rewards | `SummaryView`, `QuoteView`, `QuoteSummaryView`, `DetailedEstimatesView`, `GasFeeView`, `SlippageView`, `QuoteDetailsSummary`, `QuoteAvailabilityView` |
 | Recipient and address details | `RecipientAddressView`, `AddressDetailsView`, `AddressIconView`, `AddressLabelView` |
-| Manual deposit | `ManualInstructionsView`, `ManualSourceSelectorView`, `DepositQRCodeView`, UI kit `CopyButtonView`, `ManualDepositButtonView` |
+| Manual deposit | `ManualTransferView`, `DepositAddressInfoView`, `DepositQuoteDetailsView`, `TransferInstructionsView`, `ManualDepositButtonView` |
 | Wallet actions and warnings | `WalletActionsView`, `WalletSubmissionView`, `WalletTransferView`, balance/RPC/action-message and specialized-withdrawal presenters |
 | Frontend wallet workflow | `DepositWorkflowView`, `SendTransactionView`, shared deposit-action labels and selection |
 | Processing and errors | `ProcessingView`, `ProcessingSectionView`, `ElapsedTime`, failure/retry/not-found presenters |
-| Layout and dialogs | `WidgetFrame`, `WidgetHeaderView`, shared navigation buttons and wallet header, `WidgetFooterView`, `Page2Contained`, `WithdrawContentView`, `PendingSwapView`, `DrawerPresentation`, `ConfirmationContent` |
+| Layout and dialogs | `WidgetFrame`, `WidgetHeaderView`, shared navigation buttons and wallet header, `WidgetFooterView`, `Page2Contained`, `WithdrawContentView`, `PendingSwapView`, `DrawerPresentation` |
 
 Production controllers supply live data and callbacks; snapshots supply synthetic data and no external-action callbacks. The same address popover, copy/QR, slippage, gasless toggle, and network-selector presentation is used in both. Snapshot recipient metadata never comes from connected wallets or the address book. The modal preview uses the shared drawer surface inside the widget shell; it does not draw a mock Page 1 form behind it.
 
@@ -91,7 +91,7 @@ The tests enforce that neither Page 2 controllers nor snapshot adapters contain 
 | Lifecycle and outcomes | Wallet success, input publishing/confirmations, output pending, completed before output, input/output failure, amount limits, expiration, refunds, deposit-flow wording |
 | Frontend swaps | Permit2 approval → signature → publication, existing allowance, native-token publication, pending/completed actions, per-step rejection and retry, refresh/server failures, quote confirmation, gasless-to-standard fallback, full/compact quotes through processing |
 | Refuel | Upcoming, pending after output, complete |
-| Manual deposit | Loading, address pending/ready, network/exchange source, expanded details, adjusted withdrawal limits |
+| Manual deposit | Loading, address pending/ready, network/exchange source, expanded details |
 | Wallet | Connection, network switching, preparation, confirmation, all current action error messages, balance refresh |
 | Quotes and gas | Loading/error, updates, insufficient gas, critical receiving amount and confirmation |
 | Gasless | Signing/publishing, unavailable, expired/insufficient/rejected authorization, retry, standard transfer, submission failure |

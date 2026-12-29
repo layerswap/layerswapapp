@@ -6,7 +6,7 @@ import type { AddressNetwork } from "@layerswap/utils";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import useDepositAddressSources from "@/hooks/useDepositAddressSources";
-import { pickAutoSource } from "@/hooks/useAutoSourceRoute";
+import { pickAutoSource } from "@/helpers/manualSources";
 import { useDetailedQuote } from "@/hooks/useDetailedQuote";
 import useWallet from "@/hooks/useWallet";
 import { useInitialSettings } from "@/context/settings";

@@ -4,43 +4,6 @@ import { resolveExtendedRoutePlan } from "@/lib/extendedRoutes/registry"
 import { NetworkRoute } from "@layerswap/widget-types"
 import { wantsFrontendSwap } from "@/helpers/swapFlow"
 
-export const resolveExchangesURLForSelectedToken = (values: SwapFormValues, sourceRoutes?: NetworkRoute[]) => {
-
-    const include_unmatched = 'true'
-    const include_swaps = 'false'
-    const include_unavailable = 'true'
-
-    const { from, fromAsset: fromCurrency } = values
-
-    // Extended sources are unknown to the backend, so query exchanges against
-    // the real source selected by the route plan (with availability fallback).
-    const extendedPlan = resolveExtendedRoutePlan({
-        sourceNetworkName: from?.name,
-        sourceTokenSymbol: fromCurrency?.symbol,
-        availableRoutes: sourceRoutes,
-    })
-    const sourceNetworkName = extendedPlan?.mapping.real.networkName ?? from?.name
-    const sourceTokenSymbol = extendedPlan?.mapping.real.tokenSymbol ?? fromCurrency?.symbol
-
-    const params = new URLSearchParams({
-        include_unmatched,
-        include_swaps,
-        include_unavailable,
-        ...(sourceNetworkName && sourceTokenSymbol ?
-            {
-                ['source_network']: sourceNetworkName,
-                ['source_token']: sourceTokenSymbol,
-            }
-            : {}
-        )
-    });
-
-    const sourcesURL = `/source_exchanges?${params.toString()}`
-
-    return sourcesURL
-
-}
-
 export const resolveExchangeHistoricalNetworksURL = (direction: SwapDirection, { fromExchange, to, toAsset }: { fromExchange?: string | undefined; to?: string | undefined; toAsset?: string | undefined }) => {
     if (direction === "from" && fromExchange && to && toAsset) {
         const params = new URLSearchParams({

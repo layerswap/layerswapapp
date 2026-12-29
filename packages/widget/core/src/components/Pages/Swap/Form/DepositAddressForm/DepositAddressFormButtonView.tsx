@@ -15,7 +15,10 @@ export type DepositAddressFormButtonViewProps = {
     hasDepositError?: boolean;
     onRetry?: () => void;
     onDepositMore?: () => void;
+    labels?: typeof DEPOSIT_LABELS;
 };
+
+const DEPOSIT_LABELS = { copy: 'Copy deposit address', generating: 'Generating deposit address', more: 'Deposit more' };
 
 export const DepositAddressFormButtonView: FC<
     DepositAddressFormButtonViewProps
@@ -33,11 +36,12 @@ export const DepositAddressFormButtonView: FC<
     hasDepositError,
     onDepositMore,
     onRetry,
+    labels = DEPOSIT_LABELS,
 }) => {
     if (isCompleted) {
         return (
             <SubmitButton type="button" onClick={onDepositMore}>
-                Deposit more
+                {labels.more}
             </SubmitButton>
         );
     }
@@ -63,7 +67,7 @@ export const DepositAddressFormButtonView: FC<
     if (showDepositInfo && depositAddress) {
         return (
             <SubmitButton type="button" onClick={onCopy}>
-                {copied ? 'Copied!' : 'Copy deposit address'}
+                {copied ? 'Copied!' : labels.copy}
             </SubmitButton>
         );
     }
@@ -72,7 +76,7 @@ export const DepositAddressFormButtonView: FC<
         error ||
         (waitingForAddress
             ? 'Enter destination address'
-            : 'Generating deposit address');
+            : labels.generating);
 
     return (
         <SubmitButton

@@ -4,20 +4,19 @@ import { TransferBlock } from '../../Withdraw/TransferBlock';
 import { SwapStatus } from '@layerswap/widget-types';
 import { FC, ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Form, useFormikContext } from "formik";
-import { Loader2 } from "lucide-react";
 import { Widget } from "@/components/Widget/Index";
 import { Partner } from "@/Models/Partner";
 import { useValidationContext } from "@/context/validationContext";
 import useWallet from "@/hooks/useWallet";
-import { useProvidersConnectReady } from "@layerswap/wallet-core";
 import { Address as AddressClass } from "@/lib/address/Address";
 import useAutoSourceRoute from "@/hooks/useAutoSourceRoute";
 import { useSwapDataState, useSwapDataUpdate } from "@/context/swap";
-import { useInitialSettings, useSettingsState } from "@/context/settings";
-import { useSelectedAccount } from "@/context/swapAccounts";
-import { generateSwapInitialValues } from "@/lib/generateSwapInitialValues";
+import { useInitialSettings } from "@/context/settings";
 import { TransactionType } from "@/lib/apiClients/layerSwapApiClient";
-import EasyDepositBanner from "./EasyDepositBanner";
+import FundingSourcePicker from "./FundingSourcePicker";
+import InlineCalculator from "./InlineCalculator";
+import { TransferInstructions, TransferNotes } from "./ManualTransferCopy";
+import RecipientPicker from "./RecipientPicker";
 import PayFromPicker from "./PayFromPicker";
 import ReceivePicker from "./ReceivePicker";
 import DepositAddressInfo from "./DepositAddressInfo";
@@ -25,7 +24,8 @@ import DepositAddressFormButton from "./DepositAddressFormButton";
 import { DepositAddressTransition } from "./DepositAddressTransition";
 import { resolveDepositAddress } from "@/helpers/depositActions";
 import { SwapFormValues } from "../SwapFormValues";
-import { useConnectModal } from "@/components/Wallet/WalletModal";
+import EnterAddressButton from "../SecondaryComponents/EnterAddressButton";
+import SubmitButton from "@/components/Buttons/submitButton";
 // `Processing` is the post-deposit progress UI. It only renders when the
 // user has already submitted a swap and is mid-flow — on first paint of
 // `/` it is always inactive. Lazy-loading keeps the Withdraw component
@@ -38,21 +38,16 @@ import { NetworkRoute, Token } from "@layerswap/widget-types";
 
 type Props = {
     partner?: Partner;
-    /** When true, do not open the wallet-connect modal on mount if no wallet
-     * is connected. Used when the caller has already gated the entry on a
-     * connected wallet (e.g. the Deposit widget's method picker). */
-    disableAutoConnect?: boolean;
+    /** The Swap page's manual layout: exchange filter, recipient picker, inline
+     * calculator and the way back to a wallet. The deposit widget leaves it off. */
+    isSwapPage?: boolean;
     /** When true, do not render the destination picker. Caller is responsible
      * for setting `to` / `toAsset` Formik values before mount (e.g. via
      * `lockTo`/`lockToAsset` initial settings or its own picker UI). */
     hideDestinationPicker?: boolean;
-    /** When true, skip the wallet → destination_address autofill. The caller
-     * owns Formik's `destination_address` and any autofill from the connected
-     * wallet would just stomp on it. */
+    /** The caller owns Formik's `destination_address`, so the address card
+     * renders as a skeleton while its swap is being created. */
     lockDestinationAddress?: boolean;
-    /** When true, hide the "Easy deposit in 3 steps" instructional banner.
-     * Used by the deposit widget where the parent provides its own context. */
-    hideEasyDepositBanner?: boolean;
     /** When true, suppress the "Powered by Layerswap" footer. Used by the
      * deposit widget, which renders a single powered-by footer at its own root
      * so it shows on every step rather than only this reused form. */
@@ -65,85 +60,26 @@ type Props = {
     destinationPicker?: ReactNode;
 };
 
-const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPicker, lockDestinationAddress, hideEasyDepositBanner, hidePoweredBy, destinationPicker }) => {
+const SWAP_PAGE_LABELS = { copy: 'Copy address', generating: 'Getting address', more: 'Send more' };
+
+const DepositAddressForm: FC<Props> = ({ partner, isSwapPage, hideDestinationPicker, lockDestinationAddress, hidePoweredBy, destinationPicker }) => {
     const {
-        values, isSubmitting, setFieldValue, submitForm
+        values, isSubmitting, setFieldValue, setValues, submitForm
     } = useFormikContext<SwapFormValues>();
 
-    const { to: destination, destination_address, toAsset: toCurrency, from, fromAsset } = values || {};
+    const { to: destination, destination_address, toAsset: toCurrency, from, fromAsset, fromExchange, amountPresetPending, amountPresetError } = values || {};
 
-    const { isAutoSourceUpdating } = useAutoSourceRoute();
+    const { sourceRoutes, isAutoSourceUpdating, hasNoAllowedSource, replacedSource } = useAutoSourceRoute({ isSwapPage });
 
-    const { wallets } = useWallet();
-    const hasWallet = wallets.length > 0;
-    // Until every live provider is ready (wagmi auto-reconnect, starknet
-    // enumeration, etc.), `wallets` may be empty even though a persisted wallet
-    // is about to appear — so keep showing the loading state in that window.
-    const providersReady = useProvidersConnectReady();
-    const { connect, isWalletModalOpen, cancel } = useConnectModal();
-    const settings = useSettingsState();
     const initialSettings = useInitialSettings();
-
-    const connectedAutofillNetworks = useMemo(() => {
-        const set = new Set<string>();
-        wallets.forEach(w => {
-            w.autofillSupportedNetworks?.forEach(n => set.add(n.toLowerCase()));
-        });
-        return set;
-    }, [wallets]);
-
-    // When the user lands on this flow with no wallet at all, force a
-    // non-dismissable connect modal — there's nothing for the picker to show
-    // until at least one wallet is connected. The modal is torn down when
-    // either a wallet appears (cleanup) or the form unmounts (user navigated
-    // away). `isWalletModalOpen` is read via a ref so its updates don't
-    // re-trigger this effect and cancel our just-opened modal.
-    const isWalletModalOpenRef = useRef(isWalletModalOpen);
-    useEffect(() => { isWalletModalOpenRef.current = isWalletModalOpen; });
-    useEffect(() => {
-        if (disableAutoConnect) return;
-        if (hasWallet) return;
-        if (isWalletModalOpenRef.current) return;
-        connect(undefined, {
-            placement: 'widget-body',
-            dismissible: false,
-            topContent: <EasyDepositBanner variant="modal" currentStepIndex={0} />,
-            fullHeight: true,
-            hideHeader: true,
-        });
-        return () => { cancel(); };
-    }, [hasWallet, connect, cancel, disableAutoConnect]);
-
-    // Apply default destination/source when a wallet is present and the form
-    // is still blank. `generateSwapInitialValues` is the same helper used by
-    // Formik's initialValues, so the deposit-address flow lands on the same
-    // defaults whether the wallet was present from mount or connected later.
-    useEffect(() => {
-        if (!hasWallet || destination) return;
-        const defaults = generateSwapInitialValues(settings, initialSettings, 'deposit-address', connectedAutofillNetworks);
-        if (!defaults.to || !defaults.toAsset) return;
-        setFieldValue('to', defaults.to, false);
-        setFieldValue('toAsset', defaults.toAsset, true);
-    }, [hasWallet, destination, settings, initialSettings, connectedAutofillNetworks, setFieldValue]);
-
-    // Auto-fill `destination_address` from the current default wallet account
-    // for the chosen destination. The picker can override this by calling
-    // `selectDestinationAccount`, which updates `destinationAccount` and feeds
-    // back through this effect (so the picker's choice wins). Manually-added
-    // addresses (carried over from other flows via `selectedDestAccounts`) are
-    // intentionally ignored here — this flow expects a connected wallet.
-    const rawDestinationAccount = useSelectedAccount("to", destination?.name);
-    const destinationAccount = rawDestinationAccount?.id === 'manually_added' ? undefined : rawDestinationAccount;
-    useEffect(() => {
-        if (lockDestinationAddress) return;
-        if (!destination) return;
-        const next = destinationAccount?.address ?? '';
-        if ((destination_address ?? '').toLowerCase() === next.toLowerCase()) return;
-        setFieldValue('destination_address', next, true);
-    }, [lockDestinationAddress, destination?.name, destinationAccount?.address, destination_address, setFieldValue]);
+    const { provider: sourceWalletProvider } = useWallet(from, 'withdrawal');
+    const isManualLocked = initialSettings.hideDepositMethod && initialSettings.depositMethod === 'deposit_address';
+    const canUseWallet = isSwapPage && !isManualLocked
+        && (!from || (!!sourceWalletProvider && !!from.deposit_methods?.includes('wallet')));
 
     useEffect(() => {
         setFieldValue('depositMethod', 'deposit_address', true)
+        if (isSwapPage) setFieldValue('refuel', false, true)
     }, [])
 
     const { formValidation } = useValidationContext();
@@ -159,6 +95,7 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
     const swapMatchesValues = useMemo(() => {
         if (!swapId || !swapBasicData || !allFieldsReady) return false;
         return (
+            swapBasicData.use_deposit_address &&
             swapBasicData.source_network?.name === from?.name &&
             swapBasicData.source_token?.symbol === fromAsset?.symbol &&
             swapBasicData.destination_network?.name === destination?.name &&
@@ -168,15 +105,17 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
     }, [swapId, swapBasicData, from, fromAsset, destination, toCurrency, destination_address, allFieldsReady]);
 
     // Auto-create the swap once form is complete. The ref tracks the last
-    // attempted (from, fromAsset, to, toAsset, address) tuple so we don't loop:
+    // attempted (exchange, from, fromAsset, to, toAsset, address) tuple so we don't loop:
     // if the just-created swap is then dropped by the stale-swap effect (e.g.
     // because the API echoes the address in a different canonical form), the
     // same key must not be auto-resubmitted. Cleared by explicit user actions
     // like "Deposit more", and whenever the form drops to incomplete (e.g.
     // wallet disconnects) so reconnecting the same wallet re-creates the swap.
     const attemptedKeyRef = useRef<string | null>(null);
+    // The key whose attempt finished. Without a swap or an error, the user declined a confirmation.
+    const [settledKey, setSettledKey] = useState<string | null>(null);
     const fieldKey = allFieldsReady
-        ? `${from?.name}|${fromAsset?.symbol}|${destination?.name}|${toCurrency?.symbol}|${destination_address?.toLowerCase()}`
+        ? `${fromExchange?.name ?? ''}|${from?.name}|${fromAsset?.symbol}|${destination?.name}|${toCurrency?.symbol}|${destination_address?.toLowerCase()}`
         : null;
 
     // Preserve swaps whose route is unknown. A submitted snapshot can establish
@@ -197,11 +136,11 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
             return;
         }
         if (swapId || isSubmitting || !isValid) return;
-        if (isAutoSourceUpdating) return;
+        if (isAutoSourceUpdating || amountPresetPending || amountPresetError) return;
         if (attemptedKeyRef.current === fieldKey) return;
         attemptedKeyRef.current = fieldKey;
-        submitForm();
-    }, [fieldKey, swapId, isSubmitting, isValid, submitForm, isAutoSourceUpdating]);
+        submitForm().finally(() => setSettledKey(fieldKey));
+    }, [fieldKey, swapId, isSubmitting, isValid, submitForm, isAutoSourceUpdating, amountPresetPending, amountPresetError]);
 
     const depositAddress = resolveDepositAddress(from, depositActionsResponse);
 
@@ -224,6 +163,7 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
     const showDepositInfo = !!swapId && swapMatchesValues && !isProcessing;
     const addressError = getDepositAddressError(depositAddress, showDepositInfo ? depositActionsResponse : undefined, depositActionsError);
     const depositError = swapError || swapDetailsError || addressError;
+    const isDeclined = !!fieldKey && settledKey === fieldKey && !swapId && !isSubmitting && !isRetrying && !depositError && isValid;
     const blockedAddressError = showDepositInfo && !swapError && !swapDetailsError ? addressError : undefined;
 
     const retryDeposit = async () => {
@@ -251,10 +191,27 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
             if (!swapId) attemptedKeyRef.current = null;
             return;
         }
+        startOver();
+    };
+
+    const startOver = () => {
         attemptedKeyRef.current = null;
+        setSettledKey(null);
         setSwapError?.(null);
         setSwapId(undefined);
     };
+
+    const switchToWallet = () => {
+        setValues({ ...values, depositMethod: 'wallet', fromExchange: undefined }, true);
+    };
+
+    const sourceNotice = useMemo(() => {
+        if (hasNoAllowedSource && fromExchange && destination && toCurrency)
+            return `No route from ${fromExchange.display_name} to ${toCurrency.asset} on ${destination.display_name}. Choose another exchange or destination.`;
+        if (!replacedSource || !from || !fromAsset) return undefined;
+        const scope = fromExchange ? `for ${fromExchange.display_name} transfers` : 'for manual transfers to this destination';
+        return `${replacedSource.token} on ${replacedSource.network} isn't available ${scope}. Switched to ${fromAsset.asset} on ${from.display_name}.`;
+    }, [hasNoAllowedSource, replacedSource, fromExchange, from, fromAsset, destination, toCurrency]);
 
     const content = isProcessing ? (
         <Suspense fallback={null}>
@@ -265,70 +222,81 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
             <div className="w-full flex flex-col justify-between flex-1 relative min-h-60">
                 <div className="flex flex-col w-full gap-3">
 
-                    {!hideEasyDepositBanner && <EasyDepositBanner />}
+                    {isSwapPage && !initialSettings.hideFrom && <FundingSourcePicker onChange={startOver} />}
 
-                    {!disableAutoConnect && !providersReady && !hasWallet ? (
-                        <div className="flex items-center justify-center gap-2 py-12 text-sm text-secondary-text">
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            <span>Loading wallets…</span>
-                        </div>
-                    ) : (
-                        <>
-                            {/* A caller-supplied destination row implies the labeled
-                                Send/Receive layout (it stands in for the built-in
-                                ReceivePicker), so the source picker drops its "You send"
-                                card styling. */}
-                            {/* Source (Pay from) */}
-                            <PayFromPicker
-                                selectedSource={from && fromAsset ? { network: from, token: fromAsset } : null}
-                                onSourceChange={(network, token) => {
-                                    resetSwap(network, token);
-                                    setFieldValue('from', network, false);
-                                    setFieldValue('fromAsset', token, true);
-                                }}
-                                destinationNetwork={destination?.name}
-                                destinationToken={toCurrency?.symbol}
-                                hideDestinationPicker={hideDestinationPicker && !destinationPicker}
-                            />
-
-                            {/* Destination network/token + recipient address share one "Receive" row */}
-                            {
-                                destinationPicker
-                                    ? destinationPicker
-                                    : !hideDestinationPicker && (
-                                        <ReceivePicker
-                                            selectedDestination={destination && toCurrency ? { network: destination, token: toCurrency } : null}
-                                            onDestinationChange={(network, token) => {
-                                                resetSwap(network, token);
-                                                setFieldValue('to', network, false);
-                                                setFieldValue('toAsset', token, true);
-                                            }}
-                                            destinationAddress={destination_address}
-                                            destination={destination}
-                                        />
-                                    )
-                            }
-
-                            {/* Deposit address + QR + fees. When the destination
-                                address is integrator-locked, render this in skeleton
-                                mode while the swap is being created so the user sees
-                                the eventual layout instead of a blank gap. */}
-                            {
-                                !depositError && (showDepositInfo || lockDestinationAddress) && (
-                                    <DepositAddressInfo
-                                        sourceNetwork={from}
-                                        sourceToken={fromAsset}
-                                        destinationNetwork={destination}
-                                        destinationToken={toCurrency}
-                                        destinationAddress={destination_address}
-                                        refuel={!!refuel || !!swapBasicData?.refuel}
-                                        depositAddress={depositAddress}
-                                        isCreatingSwap={!showDepositInfo}
-                                    />
-                                )
-                            }
-                        </>
+                    {/* A caller-supplied destination row implies the labeled
+                        Send/Receive layout (it stands in for the built-in
+                        ReceivePicker), so the source picker drops its "You send"
+                        card styling. */}
+                    {/* Source (Pay from) */}
+                    {!(isSwapPage && initialSettings.hideFrom && from) && (
+                        <PayFromPicker
+                            selectedSource={from && fromAsset ? { network: from, token: fromAsset } : null}
+                            onSourceChange={(network, token) => {
+                                resetSwap(network, token);
+                                setFieldValue('from', network, false);
+                                setFieldValue('fromAsset', token, true);
+                            }}
+                            availableRoutes={sourceRoutes}
+                            hideDestinationPicker={hideDestinationPicker && !destinationPicker}
+                        />
                     )}
+
+                    {/* Destination network/token + recipient address share one "Receive" row */}
+                    {
+                        destinationPicker
+                            ? destinationPicker
+                            : !hideDestinationPicker && !(initialSettings.hideTo && destination) && (
+                                <ReceivePicker
+                                    selectedDestination={destination && toCurrency ? { network: destination, token: toCurrency } : null}
+                                    onDestinationChange={(network, token) => {
+                                        resetSwap(network, token);
+                                        setFieldValue('to', network, false);
+                                        setFieldValue('toAsset', token, true);
+                                    }}
+                                    recipientPicker={<RecipientPicker partner={partner} />}
+                                />
+                            )
+                    }
+
+                    {isSwapPage && sourceNotice && (
+                        <p role="status" className="text-sm text-secondary-text">{sourceNotice}</p>
+                    )}
+
+                    {isSwapPage && <InlineCalculator />}
+
+                    {isSwapPage && !depositError && showDepositInfo && from && fromAsset && destination && toCurrency && destination_address && (
+                        <TransferInstructions
+                            sourceNetwork={from}
+                            sourceToken={fromAsset}
+                            destinationNetwork={destination}
+                            destinationToken={toCurrency}
+                            destinationAddress={destination_address}
+                            refuel={!!refuel || !!swapBasicData?.refuel}
+                        />
+                    )}
+
+                    {/* Deposit address + QR + fees. When the destination
+                        address is integrator-locked, render this in skeleton
+                        mode while the swap is being created so the user sees
+                        the eventual layout instead of a blank gap. */}
+                    {
+                        !depositError && (showDepositInfo || lockDestinationAddress) && (
+                            <DepositAddressInfo
+                                sourceNetwork={from}
+                                sourceToken={fromAsset}
+                                destinationNetwork={destination}
+                                destinationToken={toCurrency}
+                                destinationAddress={destination_address}
+                                refuel={!!refuel || !!swapBasicData?.refuel}
+                                depositAddress={depositAddress}
+                                isCreatingSwap={!showDepositInfo}
+                                hideCalculator={isSwapPage}
+                            />
+                        )
+                    }
+
+                    {isSwapPage && !depositError && showDepositInfo && <TransferNotes exchange={fromExchange} />}
                     <ValidationError />
                     {blockedAddressError ? (
                         <TransferBlock reasonCode="deposit_actions_unavailable" path="DepositAddressForm"
@@ -342,21 +310,38 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
             </div >
         </Widget.Content >
     );
+    const canEnterRecipient = isSwapPage && !!destination && !destination_address && !isProcessing && !isCompleted;
     const actions = (
         <Widget.Footer showPoweredBy={!hidePoweredBy}>
-            <DepositAddressFormButton
-                values={values}
-                isValid={isValid}
-                error={error}
-                isSubmitting={isSubmitting || isRetrying}
-                showDepositInfo={showDepositInfo}
-                depositAddress={depositAddress}
-                isProcessing={isProcessing}
-                isCompleted={isCompleted}
-                hasDepositError={!!depositError}
-                onRetry={retryDeposit}
-                onDepositMore={resetSwap}
-            />
+            <div className="flex flex-col gap-2 w-full">
+                {canEnterRecipient ? (
+                    <EnterAddressButton partner={partner} />
+                ) : isSwapPage && isDeclined ? (
+                    <SubmitButton type="button" onClick={retryDeposit}>
+                        <span>Continue</span>
+                    </SubmitButton>
+                ) : (
+                    <DepositAddressFormButton
+                        values={values}
+                        isValid={isValid}
+                        error={error}
+                        isSubmitting={isSubmitting || isRetrying}
+                        showDepositInfo={showDepositInfo}
+                        depositAddress={depositAddress}
+                        isProcessing={isProcessing}
+                        isCompleted={isCompleted}
+                        hasDepositError={!!depositError}
+                        onRetry={retryDeposit}
+                        onDepositMore={startOver}
+                        labels={isSwapPage ? SWAP_PAGE_LABELS : undefined}
+                    />
+                )}
+                {canUseWallet && !isProcessing && !isCompleted && (
+                    <SubmitButton type="button" buttonStyle="secondary" data-ls-action="use_wallet_instead" onClick={switchToWallet}>
+                        <span>Use a wallet instead</span>
+                    </SubmitButton>
+                )}
+            </div>
         </Widget.Footer>
     );
 

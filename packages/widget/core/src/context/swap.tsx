@@ -206,7 +206,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         if (!values.from || !values.to || !values.fromAsset || !values.toAsset || !values.destination_address)
             throw new Error("Form data is missing")
 
-        if (!isDepositAddressFlow(values.depositMethod, values.fromExchange) && !values.amount)
+        if (!isDepositAddressFlow(values.depositMethod) && !values.amount)
             throw new Error("Form data is missing")
 
         setPresetCreated(false)
@@ -221,7 +221,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             destination_network: values.to,
             source_token: values.fromAsset,
             destination_token: values.toAsset,
-            requested_amount: values.amount || '',
+            requested_amount: isDepositAddressFlow(values.depositMethod) ? '' : values.amount || '',
             destination_address: values.destination_address,
             use_deposit_address: values.depositMethod === 'deposit_address',
             refuel: !!values.refuel,
@@ -540,7 +540,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             throw new Error("No swap data")
 
         const { to, fromAsset: fromCurrency, toAsset: toCurrency, from, refuel, fromExchange, depositMethod, amount, destination_address } = values
-        const depositAddressFlow = isDepositAddressFlow(depositMethod, fromExchange)
+        const depositAddressFlow = isDepositAddressFlow(depositMethod)
         if (!to || !fromCurrency || !toCurrency || !from || !destination_address || !depositMethod)
             throw new Error("Form data is missing")
         if (!depositAddressFlow && !amount)
@@ -606,7 +606,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                 sourceAddress: selectedSourceAccount?.address,
                 useFrontendSwap,
             }) : {
-                amount: amount || undefined,
+                amount: depositAddressFlow ? undefined : amount || undefined,
                 source_network: from.name,
                 destination_network: to.name,
                 source_token: fromCurrency.symbol,

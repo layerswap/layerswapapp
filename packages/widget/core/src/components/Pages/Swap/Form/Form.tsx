@@ -1,126 +1,76 @@
 'use client'
-import { SwapDataProvider } from "@/context/swap";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { NetworkExchangeTabs, Tabs, TabsContent, useTabs } from "./Tabs";
+import { SwapDataProvider, useSwapDataState, useSwapDataUpdate } from "@/context/swap";
+import { FC, useEffect, useRef } from "react";
+import { useFormikContext } from "formik";
 import NetworkForm from "./NetworkForm";
-import ExchangeForm from "./ExchangeForm";
 import DepositAddressForm from "./DepositAddressForm";
+import DepositMethodComponent from "./FeeDetails/DepositMethod";
 import FormWrapper from "./FormWrapper";
+import { SwapFormValues } from "./SwapFormValues";
 import { Widget } from "@/components/Widget/Index";
 import { ValidationProvider } from "@/context/validationContext";
 import { useInitialSettings } from "@/context/settings";
-import { useSettingsState } from "@/context/settings";
 import LayerSwapApiClient from "@/lib/apiClients/layerSwapApiClient";
 import useSWR from "swr";
 import type { ApiResponse } from "@layerswap/widget-types";
 import { Partner } from "@/Models/Partner";
-import AppSettings from "@/lib/AppSettings";
-import clsx from "clsx";
 import { useCallbacks } from "@/context/callbackProvider";
 
 export default function Form() {
-    const { from, appName, defaultTab: defaultTabQueryParam, theme: themeName } = useInitialSettings()
-    const { sourceExchanges } = useSettingsState()
-    const defaultTab = useMemo(() => {
-        return defaultTabResolver({ from, sourceExchanges, defaultTabQueryParam })
-    }, [from, sourceExchanges])
+    const { appName } = useInitialSettings()
 
     const layerswapApiClient = new LayerSwapApiClient()
     const { data: partnerData } = useSWR<ApiResponse<Partner>>(appName && `/internal/apps?name=${appName}`, layerswapApiClient.fetcher)
     const partner = appName && partnerData?.data?.client_id?.toLowerCase() === (appName as string)?.toLowerCase() ? partnerData?.data : undefined
 
-    return <Tabs defaultValue={defaultTab}>
-        <div className={clsx("hidden sm:block", { 'sm:hidden': AppSettings.ThemeData?.enableWideVersion !== true })}>
-            <SwapPathTabSync />
-            <NetworkExchangeTabs />
-        </div>
-
-        <TabsContent value="cross-chain">
-            <SwapDataProvider>
-                <FormWrapper type="cross-chain" partner={partner}>
-                    <Widget contextualMenu={
-                        <div className={clsx("block w-full", { 'sm:hidden': AppSettings.ThemeData?.enableWideVersion == true })}>
-                            <NetworkExchangeTabs />
-                        </div>
-                    }>
-                        <ValidationProvider amountRequired>
-                            <NetworkForm partner={partner} />
-                        </ValidationProvider>
-                    </Widget>
-                </FormWrapper>
-            </SwapDataProvider>
-        </TabsContent>
-
-        <TabsContent value="exchange">
-            <SwapDataProvider>
-                <FormWrapper type="exchange" partner={partner}>
-                    <Widget contextualMenu={
-                        <div className={clsx("block w-full", { 'sm:hidden': AppSettings.ThemeData?.enableWideVersion == true })}>
-                            <NetworkExchangeTabs />
-                        </div>
-                    }>
-                        <ValidationProvider>
-                            <ExchangeForm partner={partner} />
-                        </ValidationProvider>
-                    </Widget>
-                </FormWrapper>
-            </SwapDataProvider>
-        </TabsContent>
-
-        <TabsContent value="deposit-address">
-            <SwapDataProvider>
-                <FormWrapper type="deposit-address" partner={partner}>
-                    <Widget contextualMenu={
-                        <div className={clsx("block w-full", { 'sm:hidden': AppSettings.ThemeData?.enableWideVersion == true })}>
-                            <NetworkExchangeTabs />
-                        </div>
-                    }>
-                        <ValidationProvider>
-                            <DepositAddressForm partner={partner} />
-                        </ValidationProvider>
-                    </Widget>
-                </FormWrapper>
-            </SwapDataProvider>
-        </TabsContent>
-
-    </Tabs>
+    return <SwapDataProvider>
+        <FormWrapper partner={partner}>
+            <Widget>
+                <ValidationProvider>
+                    <FundingLayout partner={partner} />
+                </ValidationProvider>
+            </Widget>
+        </FormWrapper>
+    </SwapDataProvider>
 }
 
-// The deposit-address flow writes /swap/{id} into the URL (shallow pushState)
-// when it auto-creates a swap. Each tab has its own SwapDataProvider, so on tab
-// switch that provider's swapId is gone but the URL path lingers. Clear it on
-// every tab change. Scoped to tab changes (not unmount) so it never races with
-// real page navigation.
-const SwapPathTabSync = () => {
-    const { activeId } = useTabs()
-    const { onSwapModalStateChange } = useCallbacks()
+/** One form, two layouts: how the user funds the swap decides which one renders. */
+const FundingLayout: FC<{ partner: Partner | undefined }> = ({ partner }) => {
+    const { values } = useFormikContext<SwapFormValues>()
+    const { swapModalOpen, setSwapError, swapId, swapBasicData } = useSwapDataState()
+    const { setSwapId } = useSwapDataUpdate()
+    const { onFormChange, onSwapModalStateChange } = useCallbacks()
+    const isManual = values.depositMethod === 'deposit_address'
 
-    const prevActiveId = useRef(activeId)
     useEffect(() => {
-        if (prevActiveId.current === activeId) return
-        prevActiveId.current = activeId
-        onSwapModalStateChange(false)
-    }, [activeId])
-    return null
-}
+        onFormChange(values)
+    }, [values, onFormChange])
 
-const defaultTabResolver = ({ from, sourceExchanges, defaultTabQueryParam }: { from: string | undefined, sourceExchanges: ReturnType<typeof useSettingsState>['sourceExchanges'], defaultTabQueryParam: string | undefined }) => {
-    if (defaultTabQueryParam) {
-        if (defaultTabQueryParam === "swap") {
-            return "cross-chain";
-        }
-        if (defaultTabQueryParam === "cex") {
-            return "exchange";
-        }
-        if (defaultTabQueryParam === "deposit") {
-            return "deposit-address";
-        }
+    const dropSwap = () => {
+        setSwapId(undefined)
+        setSwapError?.(null)
+        onSwapModalStateChange(false)
     }
-    if (from) {
-        const isCex = sourceExchanges.some(exchange => exchange.name === from);
-        if (isCex) {
-            return "exchange";
-        }
-    }
-    return "cross-chain";
+
+    // A manual swap writes /swap/{id} into the URL when it auto-creates. Neither that
+    // path nor the swap belongs to the other layout, so drop both when it changes.
+    const previousIsManual = useRef(isManual)
+    useEffect(() => {
+        if (previousIsManual.current === isManual) return
+        previousIsManual.current = isManual
+        dropSwap()
+    }, [isManual])
+
+    // The switch can happen while the manual swap is still being created.
+    const hasLateManualSwap = !isManual && !swapModalOpen && !!swapId && !!swapBasicData?.use_deposit_address
+    useEffect(() => {
+        if (hasLateManualSwap) dropSwap()
+    }, [hasLateManualSwap])
+
+    return <>
+        {!swapModalOpen && <DepositMethodComponent />}
+        {isManual
+            ? <DepositAddressForm partner={partner} isSwapPage />
+            : <NetworkForm partner={partner} />}
+    </>
 }

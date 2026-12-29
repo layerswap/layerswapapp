@@ -71,10 +71,7 @@ const DepositDestinationRow: FC = () => {
         <ReceivePicker
             selectedDestination={destination && destinationToken ? { network: destination, token: destinationToken } : null}
             onDestinationChange={handleChange}
-            destinationAddress={undefined}
-            destination={destination}
             routes={routes}
-            hideWalletPicker
         />
     );
 };
@@ -136,11 +133,9 @@ const DepositAddressFlow: FC<Props & { initialSwapData?: SwapResponse }> = ({ pa
                 <ValidationProvider>
                     <DepositAddressForm
                         partner={partner}
-                        disableAutoConnect
                         hideDestinationPicker={!showDestinationPicker}
                         destinationPicker={showDestinationPicker ? <DepositDestinationRow /> : undefined}
                         lockDestinationAddress
-                        hideEasyDepositBanner
                         hidePoweredBy
                     />
                 </ValidationProvider>

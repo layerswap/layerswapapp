@@ -9,10 +9,9 @@ import LayerSwapApiClient from "@/lib/apiClients/layerSwapApiClient"
 
 type Props = {
    goBack: (() => void) | undefined | null
-   contextualMenu?: React.ReactNode
 }
 
-function HeaderWithMenu({ goBack, contextualMenu }: Props) {
+function HeaderWithMenu({ goBack }: Props) {
    const { hideLogo } = useInitialSettings()
    const { header, enableWideVersion } = AppSettings.ThemeData ?? {}
    const isPartner = LayerSwapApiClient.apiKey !== AppSettings.LayerswapApiKeys.mainnet &&
@@ -21,12 +20,8 @@ function HeaderWithMenu({ goBack, contextualMenu }: Props) {
    let start: React.ReactNode = null
    if (goBack) {
       start = <WidgetBackButton onClick={goBack} />
-   } else if (!header?.hideTabs) {
-      if (!enableWideVersion) {
-         start = contextualMenu
-      } else if (isPartner && !hideLogo) {
-         start = <LogoWithDetails className="md:hidden" />
-      }
+   } else if (!header?.hideTabs && enableWideVersion && isPartner && !hideLogo) {
+      start = <LogoWithDetails className="md:hidden" />
    }
 
    return (
@@ -34,7 +29,6 @@ function HeaderWithMenu({ goBack, contextualMenu }: Props) {
          start={start && <div className="w-fit">{start}</div>}
          end={<>
             {header?.hideWallets ? null : <WalletsHeader />}
-            {enableWideVersion ? contextualMenu : null}
             {header?.hideMenu ? null : <LayerswapMenu />}
          </>}
       />

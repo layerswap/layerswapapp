@@ -110,8 +110,6 @@ function ManualController(props: Props) {
             ...props,
             depositActions: state.depositActionsResponse,
             refuel: state.refuel,
-            quote: state.quote,
-            isQuoteLoading: state.quoteIsLoading,
         },
         active,
     );

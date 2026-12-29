@@ -83,16 +83,10 @@ export type Page2LoadedSnapshot = {
     manual?: {
         loading: boolean;
         address?: string;
-        qrOpen?: boolean;
-        amountCopied?: boolean;
         addressCopied?: boolean;
-        selectedNetwork?: Network;
-        withdrawalNetworks?: { network: Network; token: Token }[];
-    };
-    quoteUpdate?: {
-        isBelowMin: boolean;
-        minAllowedAmount: number;
-        maxAllowedAmount: number;
+        minimum?: string;
+        fees?: string;
+        estimatedTime?: string;
     };
     balanceWarning?:
         | { kind: 'balance'; amount: number; refreshing?: boolean }

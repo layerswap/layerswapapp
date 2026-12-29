@@ -1,48 +1,43 @@
-import { FC, useMemo } from "react";
+import { FC, ReactNode, useMemo } from "react";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import useDepositAddressDestinations from "@/hooks/useDepositAddressDestinations";
 import { Selector, SelectorContent, SelectorTrigger } from "@/components/Select/Selector/Index";
 import { SelectedRouteDisplay } from "@/components/Input/RoutePicker/Routes";
 import { TokenGroupedContent } from "@/components/Input/RoutePicker/TokenGroupedContent";
-import DestinationWalletPicker from "./DestinationWalletPicker";
+import { useInitialSettings } from "@/context/settings";
+import { filterRoutesByQuery } from "@/hooks/useFormRoutes";
 import { useHydrateSwapRouteHistory } from "@/stores/swapRouteHistoryStore";
 
 type ReceivePickerProps = {
     selectedDestination: { network: NetworkRoute; token: Token } | null;
     onDestinationChange: (network: NetworkRoute, token: Token) => void;
-    destinationAddress: string | undefined;
-    destination: NetworkRoute | undefined;
     /** Constrain the destination options to this route list instead of the full
      * deposit-address destination set. Used by the deposit widget, which only
      * ever offers the integrator's configured network and tokens. */
     routes?: NetworkRoute[];
-    /** Hide the destination wallet picker (the selector then spans the full
-     * row). Used when the recipient address is fixed by the caller — the
-     * deposit widget locks it to the integrator's address, so there is no
-     * wallet to choose. */
-    hideWalletPicker?: boolean;
+    /** Shares the row with the destination. Omitted when the recipient address
+     * is fixed by the caller, so the selector then spans the full row. */
+    recipientPicker?: ReactNode;
 }
 
 const ReceivePicker: FC<ReceivePickerProps> = ({
     selectedDestination,
     onDestinationChange,
-    destinationAddress,
-    destination,
     routes,
-    hideWalletPicker,
+    recipientPicker,
 }) => {
     useHydrateSwapRouteHistory();
+    const initialSettings = useInitialSettings();
 
     // Skip the network fetch entirely when the caller supplies a fixed route set.
     const { data: destinationRoutesData } = useDepositAddressDestinations({ enabled: !routes });
 
     const availableRoutes = useMemo(() => {
-        const source = routes ?? destinationRoutesData?.data;
-        if (!source) return [];
+        const source = routes ?? filterRoutesByQuery(destinationRoutesData?.data ?? [], 'to', initialSettings);
         return source
             .map(route => ({ ...route, tokens: route.tokens?.filter(t => t.status === 'active') ?? [] }))
             .filter(route => route.tokens.length > 0);
-    }, [routes, destinationRoutesData]);
+    }, [routes, destinationRoutesData, initialSettings]);
 
     const hasMultipleOptions = availableRoutes.length > 1 || availableRoutes.some(r => r.tokens.length > 1);
 
@@ -74,15 +69,7 @@ const ReceivePicker: FC<ReceivePickerProps> = ({
                         </SelectorContent>
                     </Selector>
                 </div>
-                {!hideWalletPicker && (
-                    <div className="flex-1 min-w-0">
-                        <DestinationWalletPicker
-                            address={destinationAddress}
-                            destination={destination}
-                            token={selectedDestination?.token}
-                        />
-                    </div>
-                )}
+                {recipientPicker && <div className="flex-1 min-w-0">{recipientPicker}</div>}
             </div>
         </div>
     );

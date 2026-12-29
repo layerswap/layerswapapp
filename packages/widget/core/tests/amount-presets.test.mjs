@@ -63,7 +63,7 @@ const { default: FormButton } = loadSource('components/Pages/Swap/Form/Secondary
   '@/components/Input/SourceWalletPicker': { FormSourceWalletButton: () => null },
   '@/components/Buttons/submitButton': { default: SubmitButton },
   '@/context/settings': { useInitialSettings: () => ({}) },
-  '@/components/Input/Address': { default: ({ children }) => children() },
+  './EnterAddressButton': { default: () => null },
 })
 function ValidationButton() {
   const { values } = useFormikContext()
@@ -73,14 +73,6 @@ function ValidationButton() {
   return createElement(FormButton, { values, shouldConnectWallet: false, error: message,
     disabled: !!message || values.amountPresetPending, isSubmitting: false })
 }
-const { default: ExchangeAmountField } = loadSource('components/Input/Amount/ExchangeAmountField.tsx', {
-  '@/lib/widgetTelemetry': { widgetTelemetry },
-  react: React, formik: require('formik'),
-  '../NumericInput': { default: props => { state.changeExchangeAmount = props.onChange; return null } },
-  '@/components/utils/formatUsdAmount': { formatUsd: String },
-  clsx: { default: () => '' },
-  '@/helpers/tokenHelper': { resolveTokenUsdPrice: () => 2000 },
-})
 let usd
 function UsdProbe() {
   const { values, setFieldValue } = useFormikContext()
@@ -94,7 +86,7 @@ function Probe() {
   formik = useFormikContext()
   mutate = useSWRConfig().mutate
   return createElement(React.Fragment, null, state.renderTelemetry ? createElement(FormTelemetry, { mode: 'cross-chain' }) : null, createElement(Controller), state.usdMode ? createElement(UsdProbe) : null,
-    state.exchangeInput ? createElement(ExchangeAmountField) : null, state.renderPresets ? createElement(PresetButtons) : null,
+    state.renderPresets ? createElement(PresetButtons) : null,
     state.renderValidation ? createElement(ValidationButton) : null)
 }
 const render = () => act(async () => root.render(createElement(StrictMode, null,
@@ -106,7 +98,7 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
   Object.assign(state, { account: { id: 'wallet', address: 'source' }, wallets: [{ id: 'wallet' }],
     balances: [{ amount: 1, network: network.name, token: 'ETH', request_time: 1 }], gas: 0.01, maxFee: undefined, reserve: 0,
-    usdMode: false, renderTelemetry: false, exchangeInput: false, renderPresets: false, renderValidation: false, providerGas: undefined, previewGas: undefined,
+    usdMode: false, renderTelemetry: false, renderPresets: false, renderValidation: false, providerGas: undefined, previewGas: undefined,
     usdPrice: 2000, limit: 10, minimum: 0.001, probes: [], locked: false, revision: 0, preparedDraft: undefined, deferred: undefined, error: undefined, balanceError: undefined, limitsError: undefined, quoteError: undefined })
   initialValues = { amountMode: 'max', amountPresetSource: amountPresets.amountPresetSource(network.name, 'ETH', 'wallet', 'source'),
     amount: '0.5', from: network, fromAsset: token, to: { name: 'BASE_MAINNET' }, toAsset: token,
@@ -550,34 +542,6 @@ test('stale deposit-address Min keeps its amount and exits live tracking', async
   assert.equal(formik.values.amount, '0.5')
   assert.equal(state.probes.length, 0)
 })
-
-for (const mode of ['min', 'max']) {
-  for (const entered of ['0.25', '']) {
-    test(`editing exchange ${mode} to ${JSON.stringify(entered)} exits the preset and survives limit refreshes`, async () => {
-      initialValues.amountMode = mode
-      initialValues.depositMethod = 'deposit_address'
-      initialValues.fromExchange = { name: 'exchange' }
-      initialValues.amountPresetSource = amountPresets.amountPresetSource(network.name, token.symbol)
-      state.exchangeInput = true
-      state.wallets = []; state.account = undefined
-      await render()
-      assert.equal(formik.values.amount, '0.5')
-      assert.equal(formik.values.amountMode, 'fixed')
-      // Exercise the actual exchange field handler, without pre-clearing preset intent.
-      await act(async () => state.changeExchangeAmount({ target: { name: 'amount', type: 'text', value: entered } }))
-      assert.equal(formik.values.amount, entered)
-      assert.equal(formik.values.amountMode, 'manual')
-      assert.equal(formik.values.amountPresetSource, undefined)
-      assert.equal(formik.values.amountPresetPending, false)
-      assert.equal(formik.values.amountPresetError, undefined)
-      state.minimum = 0.1; state.limit = 20
-      await render()
-      assert.equal(formik.values.amount, entered)
-      assert.equal(state.draft.amount, entered)
-    })
-  }
-}
-
 
 test('Min resumes from the fresh confirmation limits instead of reverting the reviewed draft', async () => {
   initialValues.amountMode = 'min'

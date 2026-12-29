@@ -22,6 +22,7 @@ export type ThemeData = {
     enableWideVersion?: boolean,
     header?: {
         hideMenu?: boolean,
+        /** @deprecated The form no longer has tabs. Still hides the partner logo in the wide layout. */
         hideTabs?: boolean,
         hideWallets?: boolean,
     }

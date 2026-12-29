@@ -31,7 +31,6 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
 
     const initialSettings = useInitialSettings();
     const canTransferManually = !hideManualTransfer && manualTransferAvailable(values, initialSettings);
-    const manualMethodLocked = initialSettings.hideDepositMethod && initialSettings.depositMethod === 'deposit_address';
     const source_token = values.fromAsset
     const selectSourceAccount = useSelectSwapAccount("from");
 
@@ -66,25 +65,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
     return <>
         <span>
             {
-                values.depositMethod === 'deposit_address' ?
-                    (
-                        provider && !manualMethodLocked
-                            ? <button type="button" onClick={handleWalletChange} className="flex items-center space-x-2 text-sm rounded-lg hover:bg-secondary-400 py-1 pl-2 pr-1 outline-hidden">
-                                <div className="flex space-x-1 items-center">
-                                    <div className="text-secondary-text">
-                                        Manual Transfer
-                                    </div>
-                                    <div className="w-5 h-5 items-center flex text-secondary-text">
-                                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                                    </div>
-                                </div>
-                            </button>
-                            : <div className="text-secondary-text text-sm  rounded-lg hover:bg-secondary-400 py-1 pl-2 pr-1">
-                                Manual Transfer
-                            </div>
-                    )
-                    :
-                    selectedSourceAccount && selectedSourceAccount?.address &&
+                selectedSourceAccount?.address &&
                     <button type="button" onClick={handleWalletChange} className="rounded-lg flex items-center space-x-2 text-sm hover:bg-secondary-400 py-1 pl-2 pr-2 outline-hidden">
                         <div className="rounded-lg flex space-x-1 items-center">
                             <div className="inline-flex items-center relative px-0.5">
@@ -110,10 +91,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
             listClassName="w-full"
         >
             {canTransferManually && !selectedConnector && !selectedMultiChainConnector ? (
-                <ManualTransferOption
-                    onSelect={() => handleSelectWallet()}
-                    selected={values.depositMethod === 'deposit_address'}
-                />
+                <ManualTransferOption onSelect={() => handleSelectWallet()} />
             ) : null}
         </SourceWalletDrawer>
     </>
@@ -123,14 +101,14 @@ export const FormSourceWalletButton: FC<{ isDisabled?: boolean }> = ({ isDisable
     const [openModal, setOpenModal] = useState(false);
     const { values, setFieldValue } = useFormikContext<SwapFormValues>();
     const initialSettings = useInitialSettings();
-    const walletNetwork = values.fromExchange ? undefined : values.from;
-    const { provider } = useWallet(walletNetwork, 'withdrawal');
-    const { cancel, connect } = useConnectModal();
+    const { provider } = useWallet(values.from, 'withdrawal');
+    const { connect } = useConnectModal();
     const providersReady = useProvidersConnectReady();
     const selectSourceAccount = useSelectSwapAccount("from");
     const canTransferManually = manualTransferAvailable(values, initialSettings);
     const availableWallets = provider?.connectedWallets?.filter(wallet => !wallet.isNotAvailable) || [];
-    const actionLabel = canTransferManually ? 'Select swap method' : 'Connect a wallet';
+    const canSelectWallet = !!availableWallets.length && !!values.from && !!values.fromAsset;
+    const actionLabel = canSelectWallet ? 'Select wallet' : 'Connect wallet';
 
     const handleSelectWallet = (account: SelectAccountProps) => {
         selectSourceAccount({
@@ -144,20 +122,16 @@ export const FormSourceWalletButton: FC<{ isDisabled?: boolean }> = ({ isDisable
 
     const handleManualTransfer = () => {
         setFieldValue('depositMethod', 'deposit_address');
-        cancel();
         setOpenModal(false);
     };
 
     const handleOpen = async () => {
-        if (availableWallets.length && walletNetwork && values.fromAsset) {
+        if (canSelectWallet) {
             setOpenModal(true);
             return;
         }
-        const result = await connect(provider, {
-            title: canTransferManually ? 'Select swap method' : undefined,
-            bottomContent: canTransferManually ? <ManualTransferOption onSelect={handleManualTransfer} className="shrink-0" /> : undefined,
-        });
-        if (result && (!walletNetwork || result.withdrawalSupportedNetworks?.includes(walletNetwork.name))) {
+        const result = await connect(provider);
+        if (result && (!values.from || result.withdrawalSupportedNetworks?.includes(values.from.name))) {
             handleSelectWallet({ address: result.address, walletId: result.id, providerName: result.providerName });
         }
     };
@@ -167,14 +141,25 @@ export const FormSourceWalletButton: FC<{ isDisabled?: boolean }> = ({ isDisable
             onClick={handleOpen}
             type="button"
             data-attr="connect-wallet"
-            data-ls-action="select_swap_method"
+            data-ls-action="connect_wallet"
             icon={<WalletIcon className="h-6 w-6" strokeWidth={2} />}
-            isDisabled={isDisabled || (!canTransferManually && !providersReady)}
+            isDisabled={isDisabled || !providersReady}
         >
             {actionLabel}
         </SubmitButton>
+        {canTransferManually ? (
+            <SubmitButton
+                onClick={handleManualTransfer}
+                type="button"
+                buttonStyle="secondary"
+                data-ls-action="select_manual_transfer"
+                isDisabled={isDisabled}
+            >
+                <span>Transfer manually</span>
+            </SubmitButton>
+        ) : null}
         <SourceWalletDrawer
-            network={walletNetwork}
+            network={values.from}
             token={values.fromAsset}
             show={openModal}
             setShow={setOpenModal}

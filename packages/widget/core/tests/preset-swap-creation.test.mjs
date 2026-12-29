@@ -73,31 +73,25 @@ beforeEach(async () => {
   await act(() => { updates.setSubmitedFormValues(values); updates.setSwapViewMounted(true) })
 })
 
-for (const mode of ['min', 'max']) {
-  for (const firstSubmit of [true, false]) {
-    test(`${mode}: direct exchange submission succeeds ${firstSubmit ? 'before any draft has rendered' : 'after changing source routes'}`, async () => {
-      state.account = undefined
-      await render(firstSubmit ? 'fresh' : undefined)
-      if (firstSubmit) assert.equal(data.swapBasicData, undefined)
-      const source = firstSubmit ? network : { ...network, name: 'OTHER_MAINNET' }
-      const submitted = { ...values, from: source, amountMode: mode, depositMethod: 'deposit_address', fromExchange: { name: 'exchange' },
-        amountPresetSource: amountPresets.amountPresetSource(source.name, token.symbol) }
-      state.preparation.resolve(submitted.amount)
-      await act(async () => {
-        // FormWrapper submits and creates in one event, without an intervening render.
-        updates.setSubmitedFormValues(submitted)
-        await updates.createSwap(submitted, {})
-      })
-      assert.equal(state.prepares, 0)
-      assert.equal(state.created.length, 1)
-      assert.equal(state.created[0].source_network, source.name)
-      assert.equal(state.created[0].amount, submitted.amount)
-      assert.equal(state.created[0].use_deposit_address, true)
+for (const fromExchange of [undefined, { name: 'exchange' }]) {
+  test(`a manual transfer ${fromExchange ? 'from an exchange' : 'without an exchange'} is created without an amount`, async () => {
+    state.account = undefined
+    await render('fresh')
+    const submitted = { ...values, amountMode: 'max', depositMethod: 'deposit_address', fromExchange }
+    await act(async () => {
+      // FormWrapper submits and creates in one event, without an intervening render.
+      updates.setSubmitedFormValues(submitted)
+      await updates.createSwap(submitted, {})
     })
-  }
+    assert.equal(state.prepares, 0)
+    assert.equal(state.created.length, 1)
+    assert.equal(state.created[0].amount, undefined)
+    assert.equal(state.created[0].use_deposit_address, true)
+    assert.equal(state.created[0].source_exchange, fromExchange?.name)
+  })
 }
 
-test('non-wallet submissions discard stale preset metadata without changing the submitted amount', async () => {
+test('manual submissions discard stale preset metadata and the calculator amount', async () => {
   const submitted = { ...values, depositMethod: 'deposit_address',
     amountPresetSource: amountPresets.amountPresetSource('OTHER_MAINNET', token.symbol),
     amountPresetPending: true, amountPresetError: 'old error', amountPresetBalance: 1 }
@@ -106,14 +100,14 @@ test('non-wallet submissions discard stale preset metadata without changing the 
     await updates.createSwap(submitted, {})
   })
   assert.equal(state.prepares, 0)
-  assert.equal(state.created[0].amount, submitted.amount)
+  assert.equal(state.created[0].amount, undefined)
   assert.equal(data.swapBasicData.amountMode, 'fixed')
   assert.equal(data.swapBasicData.amountPresetPending, false)
   assert.equal(data.swapBasicData.amountPresetSource, undefined)
   assert.equal(data.swapBasicData.amountPresetError, undefined)
   assert.equal(data.swapBasicData.amountPresetBalance, undefined)
   await act(() => updates.syncAmountPresetDraft({ ...submitted, amount: '0.1' }))
-  assert.equal(data.swapBasicData.requested_amount, submitted.amount)
+  assert.equal(data.swapBasicData.requested_amount, '')
 })
 
 test('an unresolved provider submission disables adjustment until its marker is cleared', async () => {
@@ -252,21 +246,6 @@ test('provider execution leases cannot release each other or the regular wallet 
   assert.equal(data.amountPresetLocked, false)
   assert.equal(updates.canAdjustAmount(), true)
 })
-
-for (const limit of [0.5, 2]) {
-  test(`exchange shortcuts never revise the submitted amount when route cap changes to ${limit}`, async () => {
-    state.account = undefined
-    state.limits = { min_amount: 0.1, max_amount: limit }
-    const submitted = { ...values, amountMode: 'fixed', depositMethod: 'deposit_address', fromExchange: { name: 'exchange' } }
-    await act(async () => {
-      updates.setSubmitedFormValues(submitted)
-      await updates.createSwap(submitted, {})
-    })
-    assert.equal(state.prepares, 0, 'Fixed amounts use the ordinary API validation path')
-    assert.deepEqual(state.created.map(request => request.amount), ['0.9'])
-    assert.deepEqual(state.publishedLimits, [])
-  })
-}
 
 for (const [mode, fresh] of [['min', '1'], ['half', '0.4']]) {
   test(`${mode}: a changed final amount updates the draft and requires confirmation before creation`, async () => {

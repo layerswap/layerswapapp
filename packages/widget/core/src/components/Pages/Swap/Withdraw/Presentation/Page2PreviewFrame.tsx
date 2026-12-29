@@ -21,12 +21,10 @@ export function Page2PreviewFrame({
     mode,
     children,
     wallets,
-    confirmation,
 }: {
     mode: Page2PreviewMode;
     children: ReactNode;
     wallets?: WalletsIconsProps['wallets'];
-    confirmation?: ReactNode;
 }) {
     const previewId = useId();
     return (
@@ -85,44 +83,6 @@ export function Page2PreviewFrame({
                                     }}
                                 >
                                     <Page2Contained>{children}</Page2Contained>
-                                </DrawerBodyView>
-                            </DrawerSurfaceView>
-                        </>
-                    )}
-                    {confirmation && (
-                        <>
-                            <DrawerBackdropView />
-                            <DrawerSurfaceView
-                                fitHeight
-                                role="dialog"
-                                aria-label="Confirm transfer limits"
-                                aria-modal="false"
-                                data-page2-confirmation
-                                data-state="open"
-                                data-vaul-drawer=""
-                                data-vaul-drawer-direction="bottom"
-                                data-vaul-snap-points="false"
-                                data-vaul-custom-container="true"
-                                style={{ maxHeight: '100%', touchAction: 'auto' }}
-                            >
-                                <DrawerHeadingGroup
-                                    handleMobileOnly
-                                    title={<DrawerTitleView />}
-                                    close={<DrawerCloseButton />}
-                                    handle={
-                                        <DrawerHandleView className="sm:hidden w-12! bg-primary-text-tertiary!" style={{ touchAction: 'inherit' }} />
-                                    }
-                                />
-                                <DrawerBodyView
-                                    fitHeight
-                                    style={{
-                                        flex: 1,
-                                        minHeight: 0,
-                                        overflowY: 'auto',
-                                        overflowX: 'hidden',
-                                    }}
-                                >
-                                    {confirmation}
                                 </DrawerBodyView>
                             </DrawerSurfaceView>
                         </>

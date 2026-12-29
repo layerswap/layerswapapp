@@ -1,7 +1,7 @@
 import { FormSourceWalletButton } from "@/components/Input/SourceWalletPicker";
 import SubmitButton from "@/components/Buttons/submitButton";
 import { useInitialSettings } from "@/context/settings";
-import Address from "@/components/Input/Address";
+import EnterAddressButton from "./EnterAddressButton";
 import { SwapFormValues } from "../SwapFormValues";
 import { Partner } from "@/Models/Partner";
 
@@ -34,15 +34,7 @@ const FormButton = ({
         }
 
         if (values?.to && !values?.destination_address) {
-            return (
-                <Address partner={partner} triggerAsChild>
-                    {() => (
-                        <SubmitButton type="button" className="w-full" isDisabled={preSubmitDisabled}>
-                            <span className="grow text-center">Enter destination address</span>
-                        </SubmitButton>
-                    )}
-                </Address>
-            );
+            return <EnterAddressButton partner={partner} isDisabled={preSubmitDisabled} />;
         }
 
         return (
