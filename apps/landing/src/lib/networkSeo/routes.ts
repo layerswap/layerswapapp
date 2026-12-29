@@ -15,6 +15,14 @@ type RouteGroup = {
     total: number
 }
 export type NetworkRoutes = { groups: RouteGroup[] }
+export type RouteFacts = {
+    symbol: string
+    peer: string
+    fee: number
+    largeFee: number | null
+    seconds: number
+    minimum: number | null
+}
 
 export function routeRequests(network: NetworkPage) {
     return (['to', 'from'] as const).filter(direction => direction === 'to' ? network.canReceive : network.canSend).map(direction => {

@@ -10,7 +10,7 @@ import { chooseRoute, openPicker } from '@/components/pageComponents/TransferPag
 import { networkLink, networkSummary, transferInitialValues, type NetworkSummary, type PageToken } from '@/lib/networkSeo/catalogue'
 import { networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
 import { notifyIndexNow } from '@/lib/networkSeo/indexNow'
-import { fetchNetworkCatalogue, fetchNetworkRoutes, refreshSeconds } from '@/lib/networkSeo/server'
+import { fetchNetworkCatalogue, fetchNetworkRoutes, fetchRouteFacts, refreshSeconds } from '@/lib/networkSeo/server'
 import { routeInitialValues, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
 
 type Props = { network: NetworkSummary; content: NetworkPageContent; routes: NetworkRoutes }
@@ -21,12 +21,12 @@ export const getStaticProps: GetStaticProps<Props | { unavailable: UnavailableNe
     const networks = await fetchNetworkCatalogue()
     const network = networks.find(network => network.slug === params?.network)
     if (!network) return { notFound: true, revalidate: refreshSeconds }
-    const content = networkPageContent(network)
     if (!network.canSend && !network.canReceive) {
         const popular = networks.filter(network => network.canReceive).sort((a, b) => a.rank - b.rank).slice(0, 6).map(networkLink)
-        return { props: { unavailable: { slug: network.slug, name: content.name, logo: network.logo, popular } }, revalidate: refreshSeconds }
+        return { props: { unavailable: { slug: network.slug, name: networkPageContent(network).name, logo: network.logo, popular } }, revalidate: refreshSeconds }
     }
     const routes = await fetchNetworkRoutes(network, networks)
+    const content = networkPageContent(network, routes, await fetchRouteFacts(routes))
     const props = { network: networkSummary(network), content, routes }
     waitUntil(notifyIndexNow(network.slug, props))
     return { props, revalidate: refreshSeconds }
