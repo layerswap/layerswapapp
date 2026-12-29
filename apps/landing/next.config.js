@@ -1,4 +1,6 @@
 const { withTelemetry } = require('@layerswap/telemetry/config')
+const { PHASE_PRODUCTION_BUILD } = require('next/constants')
+const { writeIndexNowKey } = require('./scripts/indexnow-key')
 const path = require('node:path')
 const workspaceRoot = path.resolve(__dirname, '../..')
 
@@ -136,12 +138,18 @@ const nextConfig = {
       source: '/transfer/:slug((?:.*-)?sei(?:-.*)?)',
       destination: '/transfer/sei',
     },
+    {
+      source: '/transfer/:asset(usdc|dai)-to-:network',
+      destination: '/transfer/:network',
+    },
   ],
   redirects: async () => [
     ...partnerRedirects,
     ...blog_redirects,
     {
-      source: '/transfer/:slug((?:.*-)?dai(?:-.*)?|starknet_usdc|(?!starknet$)(?:.*-)?(?:starknet|usdc)(?:-.*)?)',
+      // Redirects run before rewrites. Keep the bare token aliases, but only
+      // redirect longer slugs that name Starknet so usdc-to-solana reaches Solana.
+      source: '/transfer/:slug(dai|usdc|starknet_usdc|(?!starknet$)(?:[^/]+-)?starknet(?:-[^/]+)?)',
       destination: '/transfer/starknet',
       permanent: true
     },
@@ -218,4 +226,9 @@ const nextConfig = {
   ]
 }
 
-module.exports = phase => withTelemetry(nextConfig, phase, process.env)
+module.exports = phase => {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    writeIndexNowKey(__dirname)
+  }
+  return withTelemetry(nextConfig, phase, process.env)
+}

@@ -15,8 +15,8 @@ for (const [key, value] of Object.entries(globals)) {
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 }
 
-// Keep the real Withdraw, WalletTransferButton, gas predicate and lifecycle
-// effects; replace their contexts, presentation and the wallet execution seam.
+// Exercise Withdraw, WalletTransferButton, SWR, gas checks and lifecycle effects
+// with mocked contexts, API requests, presentation and wallet execution.
 const mockUrl = `data:text/javascript,${encodeURIComponent(`
   import { createElement } from ${JSON.stringify(import.meta.resolve('react'))}
   export const state = {}
@@ -27,8 +27,19 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const useBalance = () => ({ balances: state.balances, mutate() {}, isLoading: state.balanceLoading, error: state.balanceError })
   export const useOptionalCallbacks = () => ({})
   export const useCallbacks = () => ({ onSwapLifecycle: event => state.events.push(event) })
-  export const useQuoteData = () => ({ minAllowedAmount: state.minAllowedAmount, maxAllowedAmount: state.maxAllowedAmount })
-  export const transformSwapDataToQuoteArgs = () => ({})
+  export class LayerswapApiClient {
+    async fetcher(url) {
+      const path = url.split('?')[0]
+      state.requests.push([path, Date.now()])
+      if (path === '/limits') {
+        return { data: { min_amount: state.minAllowedAmount, max_amount: state.maxAllowedAmount } }
+      }
+      if (path === '/quote') {
+        return { data: { quote: { receive_amount: state.receiveAmount } } }
+      }
+      throw new Error('Unexpected request ' + url)
+    }
+  }
   export const useSelectedSourceWallet = () => state.alternateGasFees === undefined ? undefined : { metadata: { capabilities: {
     [(state.walletAddress ?? 'source').toLowerCase()]: { 0: { atomic: 'unsupported', alternateGasFees: state.alternateGasFees } },
   } } }
@@ -46,7 +57,10 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
 `)}`
 const gasUrl = `data:text/javascript,${encodeURIComponent(`
   import { state } from ${JSON.stringify(mockUrl)}
-  export default (...args) => { state.gasRequests.push(args); return { gasData: state.gasData } }
+  export default (...args) => {
+    state.gasRequests.push(args)
+    return { gasData: state.gasData, gasError: state.gasError, isGasLoading: state.isGasLoading }
+  }
 `)}`
 const walletUrl = `data:text/javascript,${encodeURIComponent(`
   import { state } from ${JSON.stringify(mockUrl)}
@@ -55,12 +69,15 @@ const walletUrl = `data:text/javascript,${encodeURIComponent(`
 const mocked = [
   '/context/swap', '/Summary', '/components/Widget/Index', '/SwapQuoteDetails',
   '/lib/balances/useBalance', '/context/settings', '/context/swapAccounts',
-  '/validationError/ErrorDisplay', '/hooks/useFee', '/components/Icons/InfoIcon',
+  '/validationError/ErrorDisplay', '/components/Icons/InfoIcon',
   '/validationError/RefreshBalanceButton', '/validationError/AdjustAmountButton',
   '/Presentation/WalletActionTransition', '/hooks/useSelectedSourceWallet',
 ]
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   const parent = context.parentURL ?? ''
+  if (parent.endsWith('/hooks/useFee.js') && ['/lib/apiClients', '/context/settings', '/context/swapAccounts'].some(path => specifier.endsWith(path))) {
+    return { url: mockUrl, shortCircuit: true }
+  }
   if (parent.endsWith('/hooks/useIsGaslessActive.js')) {
     if (specifier.endsWith('/context/swapAccounts')) return { url: mockUrl, shortCircuit: true }
     if (specifier === './useWallet') return { url: walletUrl, shortCircuit: true }
@@ -84,7 +101,9 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
 
 const { state } = await import(mockUrl)
 const { createRoot } = await import('react-dom/client')
-const { default: Withdraw } = await import('../dist/esm/components/Pages/Swap/Withdraw/Withdraw.js')
+const { SWRConfig } = await import('swr')
+const { default: Withdraw, useWithdrawBalance } = await import('../dist/esm/components/Pages/Swap/Withdraw/Withdraw.js')
+const { transformSwapDataToQuoteArgs, useQuoteData } = await import('../dist/esm/hooks/useFee.js')
 const { useSwapTransactionStore } = await import('../dist/esm/stores/swapTransactionStore.js')
 const { useGaslessPreferenceStore } = await import('../dist/esm/stores/gaslessPreferenceStore.js')
 const token = { symbol: 'ETH', precision: 6, decimals: 18 }
@@ -103,8 +122,8 @@ beforeEach(() => {
     actions: undefined, gasRequests: [], events: [], walletAddress: undefined, locked: false, freshAttempts: 0, submitted: undefined, formValues: undefined, quoteLoading: false,
     swap: { source_network: network, source_token: token, destination_network: { name: 'BASE_MAINNET' }, destination_token: token, requested_amount: '0.95', use_deposit_address: false },
     balances: [{ network: network.name, token: token.symbol, amount: 1, isNativeCurrency: true }],
-    gasData: { gas: 0.1, token },
-    minAllowedAmount: 0.001, maxAllowedAmount: 10,
+    gasData: { gas: 0.1, token }, gasError: undefined, isGasLoading: false,
+    minAllowedAmount: 0.001, maxAllowedAmount: 10, receiveAmount: 0.9, requests: [],
   })
 })
 afterEach(async () => {
@@ -119,6 +138,7 @@ after(() => {
     else delete globalThis[key]
   }
 })
+const swrConfig = { provider: () => new Map(), isVisible: () => true }
 const createWithdrawal = () => createElement(Withdraw, {
   type: 'widget',
   onAdjustAmount(updates) {
@@ -126,9 +146,47 @@ const createWithdrawal = () => createElement(Withdraw, {
     state.submitted = state.formValues
   },
 })
-const render = () => act(() => root.render(createElement(StrictMode, null, createWithdrawal())))
+const render = (child = createWithdrawal()) => act(async () => {
+  root.render(createElement(StrictMode, null, createElement(SWRConfig, { value: swrConfig }, child)))
+})
 const blocks = () => state.events.filter(event => event.step === 'transfer_blocked')
 const sendButton = () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Send transaction')
+
+test('withdrawal balance refreshes limits without pricing the saved swap and stops when inactive', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 })
+  state.swapId = 'restored'
+  function Balance({ active }) {
+    return useWithdrawBalance(active).warning
+  }
+  const advanceTo = seconds => act(async () => { t.mock.timers.tick(seconds * 1000 - Date.now()) })
+  await render(createElement(Balance, { active: true }))
+  assert.match(container.textContent, /Insufficient balance for gas/)
+  state.minAllowedAmount = 2
+  await advanceTo(20)
+  assert.doesNotMatch(container.textContent, /Insufficient balance for gas/)
+  // Let each request settle before SWR schedules the next 20s limits or 42s quote poll.
+  for (const seconds of [40, 42, 60, 80, 84]) {
+    await advanceTo(seconds)
+  }
+  await render(createElement(Balance, { active: false }))
+  await advanceTo(168)
+  assert.deepEqual(state.requests, [0, 20000, 40000, 60000, 80000].map(time => ['/limits', time]))
+})
+
+test('a live quote consumer still prices and refreshes alongside withdrawal balance', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 })
+  function Draft() {
+    useWithdrawBalance(true)
+    const { quote } = useQuoteData(transformSwapDataToQuoteArgs(state.swap, false), { refreshInterval: undefined })
+    return quote?.quote.receive_amount
+  }
+  await render(createElement(Draft))
+  assert.equal(container.textContent, '0.9')
+  state.receiveAmount = 0.91
+  await act(async () => { t.mock.timers.tick(42000) })
+  assert.equal(container.textContent, '0.91')
+  assert.deepEqual(state.requests.filter(([path]) => path === '/quote'), [['/quote', 0], ['/quote', 42000]])
+})
 
 test('a gas warning leaves Send available without reporting a blocked transfer', async () => {
   await render()
@@ -324,7 +382,7 @@ test('gasless USDC deposits still require an available ETH balance for the separ
   assert.equal(state.submitted, undefined)
 })
 
-test('a concurrent ETH gas shortage keeps the bridge but removes the ETH swap', async () => {
+function setUsdcShortfall() {
   state.usdcFundingProvider = 'bitpont'
   state.swap.source_network = { ...network, chain_id: '1', display_name: 'Ethereum' }
   state.swap.source_token = {
@@ -332,6 +390,52 @@ test('a concurrent ETH gas shortage keeps the bridge but removes the ETH swap', 
     contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
   }
   state.balances.push({ network: network.name, token: 'USDC', amount: 0, isNativeCurrency: false })
+}
+
+test('an ETH swap needs funds beyond the buffered deposit fee and reserve', async () => {
+  setUsdcShortfall()
+  state.gasData = { gas: 0.01, maxFee: 0.125, reserve: 0.125, token }
+  for (const amount of [0.125, 0.25, 0.2525]) {
+    state.balances[0].amount = amount
+    await render()
+    assert.equal(container.querySelectorAll('a[href*="/swap/"]').length, 0, String(amount))
+    assert.ok(container.querySelector('a[href*="/bridge/"]'))
+    assert.equal(sendButton(), undefined)
+  }
+
+  state.balances[0].amount = 0.252501
+  await render()
+  assert.ok(container.querySelector('a[href*="/swap/"]'))
+  assert.equal(state.submitted, undefined)
+})
+
+test('an unavailable deposit fee keeps the bridge without offering an ETH swap', async () => {
+  setUsdcShortfall()
+  for (const [field, value] of [
+    ['isGasLoading', true], ['gasError', Error('offline')], ['gasData', undefined],
+  ]) {
+    state[field] = value
+    await render()
+    assert.equal(container.querySelectorAll('a[href*="/swap/"]').length, 0, field)
+    assert.ok(container.querySelector('a[href*="/bridge/"]'))
+    assert.equal(sendButton(), undefined)
+    state[field] = undefined
+  }
+  assert.equal(state.submitted, undefined)
+})
+
+test('a deposit fee paid in USDC does not count against the ETH balance', async () => {
+  setUsdcShortfall()
+  state.gasData = { gas: 0.2, token: state.swap.source_token }
+  state.balances[0].amount = 0.1
+  await render()
+  assert.ok(container.querySelector('a[href*="/swap/"]'))
+  assert.equal(sendButton(), undefined)
+  assert.equal(state.submitted, undefined)
+})
+
+test('a concurrent ETH gas shortage keeps the bridge but removes the ETH swap', async () => {
+  setUsdcShortfall()
   state.gasData = { gas: 0.00001, maxFee: 0.00006, token }
   for (const amount of [0, 0.00002]) {
     state.balances[0].amount = amount
@@ -377,6 +481,7 @@ test('deposit-address swaps do not report wallet balance or gas blocks', async (
   state.swap.use_deposit_address = true
   state.balances[0].amount = 0.5
   await render()
+  assert.deepEqual(state.requests, [])
   assert.deepEqual(state.events, [])
   assert.doesNotMatch(container.textContent, /Insufficient balance/)
 })
@@ -498,7 +603,7 @@ test('portaled Adjust amount records Max after its guard without changing the ad
   const portal = document.createElement('div'); document.body.append(portal)
   try {
     widgetTelemetry.recordAmountInput('manual')
-    await act(() => root.render(createElement(StrictMode, null, createPortal(createWithdrawal(), portal))))
+    await render(createPortal(createWithdrawal(), portal))
     const button = [...portal.querySelectorAll('button')].find(button => button.textContent === 'Adjust amount')
     assert.ok(button)
     assert.equal(button.closest('[data-ls-form]'), null)

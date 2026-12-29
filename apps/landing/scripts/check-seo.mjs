@@ -132,7 +132,20 @@ for (const { slug, name } of networks) {
     assert.equal(new URL(trailingSlash.headers.get('location'), base).pathname, path)
 }
 
-for (const slug of ['dai', 'starknet_usdc']) {
+for (const [slug, network] of [
+    ['usdc-to-solana', 'solana'],
+    ['ton-to-usdc', 'ton'],
+    ['usdc-to-sei', 'sei'],
+    ['dai-to-solana', 'solana'],
+    ['usdc-to-fuel', 'fuel'],
+    ['dai-to-fuel', 'fuel'],
+]) {
+    const response = await get(`/transfer/${slug}`)
+    assert.equal(response.status, 200, `/transfer/${slug}: serves the network guide without redirecting`)
+    checkCanonical(await response.text(), `/transfer/${network}`)
+}
+
+for (const slug of ['dai', 'usdc', 'starknet_usdc', 'usdc-to-starknet']) {
     const response = await get(`/transfer/${slug}`)
     assert.equal(response.status, 308, `/transfer/${slug}: old guide permanently redirects`)
     assert.equal(new URL(response.headers.get('location'), base).pathname, '/transfer/starknet', `/transfer/${slug}: redirects to Starknet`)
@@ -147,4 +160,5 @@ for (const query of ['', '?theme=gitbook', '?theme=light']) {
 
 assert.equal((await get('/bridge/not-a-real-network')).status, 404, 'unknown networks return a real 404')
 assert.equal((await get('/transfer/not-a-real-network')).status, 404, 'unknown guides return a real 404')
+assert.equal((await get('/transfer/usdc-to-not-a-real-network')).status, 404, 'unknown USDC destinations return a real 404')
 console.log(`SEO checks passed: ${urls.length} sitemap URLs, ${guideSlugs.length} server-rendered guides and FAQs, unique metadata, social images, canonicals, internal links, redirects, robots, and 404 handling.`)

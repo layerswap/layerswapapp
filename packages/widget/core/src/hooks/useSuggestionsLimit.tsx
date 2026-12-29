@@ -20,7 +20,7 @@ function calculateFromViewport(windowSize: WindowSize, hasWallet: boolean): numb
     const SUGGESTIONS_TITLE_HEIGHT = 28;
     const ALL_NETWORKS_TITLE_HEIGHT = 44;
     const ALL_NETWORKS_VISIBLE_ROWS = 2.5 * COLLAPSED_ROW_HEIGHT;
-    const HEADER_HEIGHT = 52;
+    const HEADER_HEIGHT = 56; // WidgetHeaderView includes 8px of padding above and below its 40px row.
     const PADDING = 12;
 
     const isDesktop = windowSize.width && windowSize.width >= 640;
