@@ -24,15 +24,33 @@ test('optional USDC funding preserves refresh and opens only the selected networ
     assert.match(view.querySelector('summary').textContent, /Base via Bitpont/)
     assert.match(view.textContent, /may charge fees/)
     const links = Array.from(view.querySelectorAll('a'))
-    assert.deepEqual(links.map(link => link.href), [
-        'https://www.bitpont.com/swap/base/eth/usdc/',
-        'https://www.bitpont.com/bridge/solana/usdc/base/usdc/',
-    ])
+    assert.equal(links.length, 2)
     for (const link of links) {
         assert.equal(link.target, '_blank')
         assert.equal(link.rel, 'noopener noreferrer')
     }
 })
+
+for (const [network, chainId, contract] of [
+    ['Ethereum', '1', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'],
+    ['Base', base.chainId, base.contract],
+    ['Arbitrum', '42161', '0xaf88d065e77c8cc2239327c5edb3a432268e5831'],
+    ['Optimism', '10', '0x0b2c639c533813f4aa9d7837caf62653d097ff85'],
+]) {
+    test(`USDC on ${network} opens the matching quote forms without forwarding wallet or order details`, () => {
+        const funding = { chainId, contract, hasEth: true, needsGas: false }
+        const view = warning({ network, funding })
+        const slug = network.toLowerCase()
+        const bridge = `https://www.bitpont.com/bridge/solana/usdc/${slug}/usdc/#bridgeTicket`
+        const links = Array.from(view.querySelectorAll('a'), link => link.href)
+        assert.deepEqual(links, [`https://www.bitpont.com/swap/${slug}/eth/usdc/#swap-workspace`, bridge])
+        assert.match(view.textContent, /minimum received/i)
+        assert.ok(view.textContent.includes(`your ${network} wallet`))
+
+        const noGas = warning({ network, funding: { ...funding, needsGas: true } })
+        assert.deepEqual(Array.from(noGas.querySelectorAll('a'), link => link.href), [bridge])
+    })
+}
 
 test('no links by default, while refreshing, or on an unsupported network or token', () => {
     for (const props of [
