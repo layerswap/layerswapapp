@@ -151,7 +151,7 @@ const nextConfig = {
     ...partnerRedirects,
     ...blog_redirects,
     {
-      source: '/transfer/:asset(usdc|dai)-to-starknet',
+      source: '/transfer/:slug((?:usdc|dai)-to-starknet|starknet-to-(?:usdc|dai))',
       destination: '/transfer/starknet',
       permanent: true
     },

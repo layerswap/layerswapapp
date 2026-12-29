@@ -49,8 +49,8 @@ function MoreNetworks({ networks, count, className, onClick }: {
     </a>
 }
 
-export default function NetworkRoutes({ name, tokens, routes, topRoutes, onSelect, onMore }: {
-    name: string; tokens: NetworkSummary['tokens']; routes: Routes; topRoutes: { slug: string; name: string }[]; onSelect: (route: BridgeRoute, direction: 'to' | 'from') => void; onMore: (direction: 'to' | 'from') => void
+export default function NetworkRoutes({ name, tokens, routes, onSelect, onMore }: {
+    name: string; tokens: NetworkSummary['tokens']; routes: Routes; onSelect: (route: BridgeRoute, direction: 'to' | 'from') => void; onMore: (direction: 'to' | 'from') => void
 }) {
     const [direction, setDirection] = useState(routes.groups[0]?.direction)
     if (!routes.groups.length) return null
@@ -94,11 +94,6 @@ export default function NetworkRoutes({ name, tokens, routes, topRoutes, onSelec
                     </Tabs.Content>
                 })}
             </Tabs.Root>
-            {topRoutes.length ? <ul className="mt-12 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium">
-                {topRoutes.map(route => <li key={route.slug}>
-                    <Link href={`/transfer/${route.slug}`} prefetch={false} className="text-secondary-text hover:text-primary-text transition-colors">{route.name}</Link>
-                </li>)}
-            </ul> : null}
         </div>
     </section>
 }

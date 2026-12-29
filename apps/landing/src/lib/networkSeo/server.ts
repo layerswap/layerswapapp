@@ -41,12 +41,14 @@ export async function fetchNetworkCatalogue(): Promise<NetworkPage[]> {
 }
 
 export async function fetchNetworkRoutes(network: NetworkPage, networks: NetworkPage[], from?: NetworkPage): Promise<NetworkRoutes> {
+    const topRoutes = await fetchTopRoutes(networks)
     const requests = routeRequests(network).filter(({ direction }) => !from || direction === 'to')
     const groups = await Promise.all(requests.map(async ({ direction, all, direct, own }) => {
         const [allRoutes, directRoutes, ownRoutes] = await Promise.all([
             data<NetworkRoute>(request(all)), data<NetworkRoute>(request(direct)), shared<NetworkRoute>(own, request(own)),
         ])
-        return buildRouteGroup(network, networks, direction, { all: allRoutes, direct: directRoutes, own: ownRoutes }, from)
+        const topNetworks = topRoutes.filter(route => route[direction] === network).map(route => direction === 'to' ? route.from.id : route.to.id)
+        return buildRouteGroup(network, networks, direction, { all: allRoutes, direct: directRoutes, own: ownRoutes }, topNetworks, from)
     }))
     return { groups }
 }

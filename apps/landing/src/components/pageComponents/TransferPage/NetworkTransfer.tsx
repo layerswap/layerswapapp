@@ -51,8 +51,8 @@ function HistoryIllustration({ transfers }: { transfers: Transfer[] }) {
     </AppShell>
 }
 
-export default function NetworkTransfer({ network, content, routes, bridge, topRoutes, onSelectRoute, onMoreRoutes, onSelectToken, widget }: {
-    network: NetworkSummary; content: NetworkPageContent; routes: Routes; bridge: BridgeRoute | null; topRoutes: { slug: string; name: string }[]
+export default function NetworkTransfer({ network, content, routes, bridge, onSelectRoute, onMoreRoutes, onSelectToken, widget }: {
+    network: NetworkSummary; content: NetworkPageContent; routes: Routes; bridge: BridgeRoute | null
     onSelectRoute: (route: BridgeRoute, direction: 'to' | 'from') => void; onMoreRoutes: (direction: 'to' | 'from') => void
     onSelectToken: (token: PageToken) => void; widget: ReactNode
 }) {
@@ -143,7 +143,7 @@ export default function NetworkTransfer({ network, content, routes, bridge, topR
                 </div>
             </div>
         </section>
-        {bridge ? null : <NetworkRoutes name={name} tokens={network.tokens} routes={routes} topRoutes={topRoutes} onSelect={onSelectRoute} onMore={onMoreRoutes} />}
+        {bridge ? null : <NetworkRoutes name={name} tokens={network.tokens} routes={routes} onSelect={onSelectRoute} onMore={onMoreRoutes} />}
         <NetworkTokens slug={network.slug} name={name} logo={network.logo} tokens={network.tokens.all} onSelect={onSelectToken} />
         {content.sections.length ? <section className="py-16 md:py-32" aria-labelledby="network-guide-heading">
             <div className="mx-auto w-full max-w-356 px-4 md:px-8">

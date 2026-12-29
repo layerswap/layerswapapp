@@ -10,35 +10,30 @@ import { chooseRoute, openPicker } from '@/components/pageComponents/TransferPag
 import { networkLink, networkSummary, transferInitialValues, type NetworkSummary, type PageToken } from '@/lib/networkSeo/catalogue'
 import { bridgePageContent, networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
 import { notifyIndexNow } from '@/lib/networkSeo/indexNow'
-import { fetchNetworkCatalogue, fetchNetworkRoutes, fetchRouteFacts, fetchTopRoutes, refreshSeconds } from '@/lib/networkSeo/server'
+import { fetchNetworkCatalogue, fetchNetworkRoutes, fetchRouteFacts, refreshSeconds } from '@/lib/networkSeo/server'
 import { routeInitialValues, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
 
-type Props = { slug: string; network: NetworkSummary; content: NetworkPageContent; routes: NetworkRoutes; bridge: BridgeRoute | null; topRoutes: { slug: string; name: string }[] }
+type Props = { slug: string; network: NetworkSummary; content: NetworkPageContent; routes: NetworkRoutes; bridge: BridgeRoute | null }
 
 export const getStaticPaths: GetStaticPaths = async () => ({ paths: [], fallback: 'blocking' })
 
 export const getStaticProps: GetStaticProps<Props | { unavailable: UnavailableNetwork }> = async ({ params }) => {
     const networks = await fetchNetworkCatalogue()
     const slug = String(params?.network)
-    const [from, to] = slug.split('-to-').map(slug => networks.find(network => network.slug === slug))
-    const network = to ?? from
-    if (!network) return { notFound: true, revalidate: refreshSeconds }
-    const isRoute = slug !== network.slug
-    const networkPage = { redirect: { destination: `/transfer/${network.slug}`, permanent: false }, revalidate: refreshSeconds }
-    if (isRoute && !(from && to)) return networkPage
-    if (!isRoute && !network.canSend && !network.canReceive) {
+    const found = slug.split('-to-').map(slug => networks.find(network => network.slug === slug))
+    if (found.length > 2 || found.includes(undefined)) return { notFound: true, revalidate: refreshSeconds }
+    const network = found.at(-1)
+    const from = found.length === 2 ? found[0] : undefined
+    if (!from && !network.canSend && !network.canReceive) {
         const popular = networks.filter(network => network.canReceive).sort((a, b) => a.rank - b.rank).slice(0, 6).map(networkLink)
         return { props: { unavailable: { slug: network.slug, name: networkPageContent(network).name, logo: network.logo, popular } }, revalidate: refreshSeconds }
     }
-    const routes = await fetchNetworkRoutes(network, networks, isRoute ? from : undefined)
-    const bridge = isRoute ? routes.groups[0]?.routes[0] : null
-    if (isRoute && !bridge) return networkPage
+    const routes = await fetchNetworkRoutes(network, networks, from)
+    const bridge = from ? routes.groups[0]?.routes[0] : null
+    if (from && !bridge) return { redirect: { destination: `/transfer/${network.slug}`, permanent: false }, revalidate: refreshSeconds }
     const facts = await fetchRouteFacts(routes)
     const content = bridge ? bridgePageContent(network, routes, facts, bridge) : networkPageContent(network, routes, facts)
-    const topRoutes = (await fetchTopRoutes(networks))
-        .filter(({ from, to }) => from === network || to === network)
-        .map(({ from, to }) => ({ slug: `${from.slug}-to-${to.slug}`, name: `${from.name} to ${to.name}` }))
-    const props = { slug, network: networkSummary(network), content, routes, bridge, topRoutes }
+    const props = { slug, network: networkSummary(network), content, routes, bridge }
     waitUntil(notifyIndexNow(slug, props))
     return { props, revalidate: refreshSeconds }
 }
@@ -48,7 +43,7 @@ export default function NetworkBridgePage(props: InferGetStaticPropsType<typeof 
     return <NetworkBridgeContent key={props.slug} {...props} />
 }
 
-function NetworkBridgeContent({ slug, network, content, routes, bridge, topRoutes }: Props) {
+function NetworkBridgeContent({ slug, network, content, routes, bridge }: Props) {
     const [selectedValues, setSelectedValues] = useState<WidgetConfig['initialValues'] | null>(null)
     const initialValues = useMemo(() => {
         if (selectedValues) return selectedValues
@@ -66,7 +61,7 @@ function NetworkBridgeContent({ slug, network, content, routes, bridge, topRoute
     }
     return (
         <TransferLayout canonicalUrl={`https://layerswap.io/transfer/${slug}`} metadata={content}>
-            <NetworkTransfer network={network} content={content} routes={routes} bridge={bridge} topRoutes={topRoutes} onSelectRoute={selectRoute} onMoreRoutes={direction => openPicker(network.name, direction)}
+            <NetworkTransfer network={network} content={content} routes={routes} bridge={bridge} onSelectRoute={selectRoute} onMoreRoutes={direction => openPicker(network.name, direction)}
                 onSelectToken={selectToken}
                 widget={<div className="lg:min-h-[677px]">
                     <div id="transfer-widget" role="group" tabIndex={-1} aria-label={`${content.name} bridge widget`} className="min-h-[460px] w-full scroll-mt-24 rounded-[20px] outline-none">
