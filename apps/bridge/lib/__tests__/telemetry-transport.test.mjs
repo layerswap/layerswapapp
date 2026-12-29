@@ -178,9 +178,9 @@ test('Landing keeps public routes but removes unknown paths and provider URLs fr
     const [missing, guide] = requests.map(request => request.body)
     assert.equal(missing.meta.page.id, '/[path]')
     assert.equal(missing.exceptions[0].value, 'Cannot load https://provider.invalid/[path]')
-    assert.equal(missing.exceptions[0].context.console_message, 'Loading /[path]')
-    assert.equal(guide.meta.page.id, '/transfer/solana')
-    assert.equal(guide.events[0].attributes.route, '/transfer/solana')
+    assert.equal(missing.exceptions[0].context.console_message, 'Loading /transfer/[network]')
+    assert.equal(guide.meta.page.id, '/transfer/[network]')
+    assert.equal(guide.events[0].attributes.route, '/transfer/[network]')
     assert.doesNotMatch(JSON.stringify(requests), /private-/)
 })
 

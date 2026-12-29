@@ -58,6 +58,14 @@
   --color-coinbase-diabled: rgb(25, 26, 69);
 }
 
+#transfer-widget :has(> #widget):not(#widget *) {
+  border-radius: 25px;
+  background: var(--color-secondary-300);
+}
+#transfer-widget :is([data-widget-loading], .layerswap-styles.rounded-3xl) {
+  box-shadow: inset 0 0 0 1px var(--color-secondary-300);
+}
+
 @layer base {
   button:not(:disabled),
   [role="button"]:not(:disabled) {

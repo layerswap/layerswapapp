@@ -1,4 +1,6 @@
 const { withTelemetry } = require('@layerswap/telemetry/config')
+const { PHASE_PRODUCTION_BUILD } = require('next/constants')
+const { writeIndexNowKey } = require('./scripts/indexnow-key')
 const path = require('node:path')
 const workspaceRoot = path.resolve(__dirname, '../..')
 
@@ -125,10 +127,6 @@ const nextConfig = {
   ],
   rewrites: async () => [
     {
-      source: '/transfer/:slug((?:.*-)?zksync(?:-.*)?)',
-      destination: '/transfer/zksync',
-    },
-    {
       source: '/transfer/:slug((?:.*-)?ton(?:-.*)?)',
       destination: '/transfer/ton',
     },
@@ -141,17 +139,20 @@ const nextConfig = {
       destination: '/transfer/sei',
     },
     {
-      source: '/transfer/:slug((?:.*-)?dai(?:-.*)?)',
-      destination: '/transfer/dai',
-    },
-    {
-      source: '/transfer/:slug((?:.*-)?(?:starknet|usdc)(?:-.*)?)',
-      destination: '/transfer/starknet_usdc',
+      source: '/transfer/:asset(usdc|dai)-to-:network',
+      destination: '/transfer/:network',
     },
   ],
   redirects: async () => [
     ...partnerRedirects,
     ...blog_redirects,
+    {
+      // Redirects run before rewrites. Keep the bare token aliases, but only
+      // redirect longer slugs that name Starknet so usdc-to-solana reaches Solana.
+      source: '/transfer/:slug(dai|usdc|starknet_usdc|(?!starknet$)(?:[^/]+-)?starknet(?:-[^/]+)?)',
+      destination: '/transfer/starknet',
+      permanent: true
+    },
     {
       source: '/bridge/starknet',
       destination: '/transfer/starknet',
@@ -225,4 +226,9 @@ const nextConfig = {
   ]
 }
 
-module.exports = phase => withTelemetry(nextConfig, phase, process.env)
+module.exports = phase => {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    writeIndexNowKey(__dirname)
+  }
+  return withTelemetry(nextConfig, phase, process.env)
+}

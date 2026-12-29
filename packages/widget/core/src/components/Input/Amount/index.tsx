@@ -96,6 +96,7 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
     }, [amount, requestedAmountInUsd, actionValue, isUsdMode]);
 
     const placeholder = '0'
+    const tokenAmountLabel = fromCurrency?.asset ? `Amount in ${fromCurrency.asset}` : 'Amount'
     const step = 1 / Math.pow(10, fromCurrency?.precision || 1)
     const disabled = Boolean(fromExchange && !toCurrency)
     const canToggle = !!sourceCurrencyPriceInUsd;
@@ -130,6 +131,7 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
                         autoCorrect="off"
                         disabled={disabled}
                         placeholder="0"
+                        aria-label="Amount in USD"
                         value={previewUsd ?? usdAmount}
                         onChange={handleUsdInputChange}
                         className={clsx(
@@ -163,6 +165,7 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
                 placeholder={placeholder}
                 step={isNaN(step) ? 0.01 : step}
                 name={name}
+                ariaLabel={tokenAmountLabel}
                 ref={amountRef}
                 precision={fromCurrency?.precision}
                 tempValue={actionValue}

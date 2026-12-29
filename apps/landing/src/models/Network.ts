@@ -36,6 +36,9 @@ export class NetworkRoute extends Network {
 
 export class Token {
     symbol: string;
+    asset?: string;
+    display_asset?: string | null;
+    group?: string | null;
     logo: string;
     //TODO may be plain string
     contract: string | null | undefined;

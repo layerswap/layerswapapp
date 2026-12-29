@@ -4,6 +4,8 @@ import Head from "next/head";
 import AppWrapper from "./AppWrapper";
 import type { JSX } from 'react';
 
+const META_DESCRIPTION = "Layerswap is the most affordable way to swap & bridge crypto assets across Solana, Ethereum, Bitcoin, Starknet, TON, Fuel, and other blockchains.";
+
 type Props = {
   children: JSX.Element | JSX.Element[];
   themeData?: ThemeData | null
@@ -28,14 +30,14 @@ export default function Layout({ children, themeData }: Props) {
       <meta name="apple-mobile-web-app-title" content="Layerswap" />
       <meta name="msapplication-TileColor" content="#ffffff" />
       <meta name="theme-color" content={`rgb(${themeData?.secondary?.[900] || THEME_COLORS.default.secondary?.[900]})`} />
-      <meta name="description" content="Layerswap is the most affordable way to swap & bridge crypto assets across Solana, Ethereum, Bitcoin, Starknet, TON, Fuel, and 80+ more blockchains." />
+      <meta name="description" content={META_DESCRIPTION} />
       {isCanonical && <link rel="canonical" href="https://layerswap.io/app/" />}
 
       {/* Facebook Meta Tags */}
       <meta property="og:url" content={`https://www.layerswap.io/${basePath}`} />
       <meta property="og:type" content="website" />
       <meta property="og:title" content="Layerswap App I Bridge & Swap Tokens Across Chains" />
-      <meta property="og:description" content="Layerswap is the most affordable way to swap & bridge crypto assets across Solana, Ethereum, Bitcoin, Starknet, TON, Fuel, and 80+ more blockchains." />
+      <meta property="og:description" content={META_DESCRIPTION} />
       <meta property="og:image" content={`https://layerswap.io/${basePath}/opengraph.jpg?v=2`} />
 
       {/* Twitter Meta Tags */}
@@ -43,7 +45,7 @@ export default function Layout({ children, themeData }: Props) {
       <meta property="twitter:domain" content="layerswap.io" />
       <meta property="twitter:url" content={`https://www.layerswap.io/${basePath}`} />
       <meta name="twitter:title" content="Layerswap App I Bridge & Swap Tokens Across Chains" />
-      <meta name="twitter:description" content="Layerswap is the most affordable way to swap & bridge crypto assets across Solana, Ethereum, Bitcoin, Starknet, TON, Fuel, and 80+ more blockchains." />
+      <meta name="twitter:description" content={META_DESCRIPTION} />
       <meta name="twitter:image" content={`https://layerswap.io/${basePath}/opengraphtw.jpg`} />
 
       <meta name="color-scheme" content="light dark"></meta>

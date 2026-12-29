@@ -86,7 +86,7 @@ export default function RemoteWidget(props: Props) {
         <>
             <div ref={container} aria-busy={status === 'loading'} />
             {status !== 'ready' && (
-                <WidgetLoadingState failed={status === 'failed' || status === 'chunk-failed'} onRetry={handleRetry} />
+                <WidgetLoadingState kind={props.kind} failed={status === 'failed' || status === 'chunk-failed'} onRetry={handleRetry} />
             )}
         </>
     )

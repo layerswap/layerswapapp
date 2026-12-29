@@ -74,6 +74,8 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
 
     const showBalance = !hideBalance && !isExchange && (direction === 'to' || values.depositMethod === 'wallet')
     const triggerDataAttr = direction === "from" ? "from-route-picker" : "to-route-picker";
+    const directionLabel = direction === "from" ? "Source token" : "Destination token";
+    const triggerLabel = selectedRoute && selectedToken ? `${directionLabel}: ${selectedToken.asset} on ${selectedRoute.display_name}` : `${directionLabel}: not selected`;
     const triggerClassName = "group-[.exchange-picker]:bg-secondary-500 py-1.5 px-2 group-[.exchange-picker]:py-2! group-[.exchange-picker]:px-3! active:animate-press-down group-[.exchange-picker]:active:animate-none";
 
     return (
@@ -84,6 +86,7 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
                         type="button"
                         onClick={onTriggerClick}
                         data-attr={triggerDataAttr}
+                        aria-label={triggerLabel}
                         className={clsx("rounded-2xl focus-peer:ring-primary focus-peer:border-secondary-400 focus-peer:border focus-peer:ring-1 focus:outline-none disabled:cursor-not-allowed relative grow flex items-center text-left justify-bottom w-full px-2 pr-0 bg-secondary-300 hover:bg-secondary-200 font-semibold", triggerClassName)}
                     >
                         <SelectedRouteDisplay route={selectedRoute} token={selectedToken} placeholder="Select token" />
@@ -91,7 +94,7 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
                 </div>
             ) : (
                 <Selector>
-                    <SelectorTrigger data-attr={triggerDataAttr} disabled={false} className={triggerClassName}>
+                    <SelectorTrigger data-attr={triggerDataAttr} aria-label={triggerLabel} disabled={false} className={triggerClassName}>
                         <SelectedRouteDisplay route={selectedRoute} token={selectedToken} placeholder="Select token" />
                     </SelectorTrigger>
                     <SelectorContent

@@ -21,11 +21,12 @@ type Input = {
     onChange?: (e: ChangeEvent<HTMLInputElement>) => void;
     onFocus?: () => void;
     onBlur?: () => void;
+    ariaLabel?: string;
 }
 
 // Use with Formik
 const NumericInput: FC<Input> = forwardRef<HTMLInputElement, Input>(
-    function NumericInput({ label, disabled, tempValue, placeholder, minLength, maxLength, precision, step, name, className, children, onChange, onFocus, onBlur }, ref) {
+    function NumericInput({ label, disabled, tempValue, placeholder, minLength, maxLength, precision, step, name, className, children, onChange, onFocus, onBlur, ariaLabel }, ref) {
         const { handleChange } = useFormikContext<SwapFormValues>();
         const [field] = useField(name)
 
@@ -72,6 +73,7 @@ const NumericInput: FC<Input> = forwardRef<HTMLInputElement, Input>(
                         step={step}
                         name={name}
                         id={name}
+                        aria-label={ariaLabel}
                         ref={ref}
                         className={classNames(
                             'disabled:cursor-not-allowed h-12 leading-4 border-secondary-500 placeholder:text-secondary-text bg-secondary-700 focus:ring-primary focus:border-primary block min-w-0 rounded-lg font-semibold border-0',

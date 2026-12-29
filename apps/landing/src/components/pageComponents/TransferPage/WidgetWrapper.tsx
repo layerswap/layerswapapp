@@ -6,7 +6,7 @@ import { walletDefaults, widgetConfig } from '@/lib/widgetConfig'
 import RemoteWidget from '../RemoteWidget'
 
 type WidgetWrapperProps = {
-    initialValues: WidgetConfig['initialValues']
+    initialValues?: WidgetConfig['initialValues']
 }
 
 export const WidgetWrapper = ({ initialValues }: WidgetWrapperProps) => {
@@ -16,7 +16,7 @@ export const WidgetWrapper = ({ initialValues }: WidgetWrapperProps) => {
     }), [initialValues])
 
     return (
-        <div className="sm:w-[600px]">
+        <div className="w-full">
             <RemoteWidget kind="swap" options={options} />
         </div>
     )

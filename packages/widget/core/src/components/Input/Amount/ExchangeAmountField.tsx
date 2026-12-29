@@ -55,6 +55,7 @@ const ExchangeAmountField = forwardRef(function ExchangeAmountField(
 
     const step = 1 / Math.pow(10, fromCurrency?.precision || 1);
     const disabled = Boolean(fromExchange && !toCurrency);
+    const amountLabel = fromCurrency?.asset ? `Amount in ${fromCurrency.asset}` : 'Amount';
 
     return (
         <div className={clsx("flex flex-col bg-secondary-500 space-y-0.5 relative w-full group focus-within:[&_.usd-suffix]:invisible", className)}>
@@ -63,6 +64,7 @@ const ExchangeAmountField = forwardRef(function ExchangeAmountField(
                 placeholder="0"
                 step={isNaN(step) ? 0.01 : step}
                 name="amount"
+                ariaLabel={amountLabel}
                 ref={amountRef}
                 precision={fromCurrency?.precision}
                 tempValue={actionValue}
