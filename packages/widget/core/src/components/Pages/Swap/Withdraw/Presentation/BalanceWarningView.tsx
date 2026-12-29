@@ -24,17 +24,18 @@ function UsdcFundingOptions({ chainId, contract, needsGas, hasEth }: FundingSour
         <details className="mt-3 text-sm text-primary-text">
             <summary className="cursor-pointer">Get USDC on {network.name} via Bitpont</summary>
             <p className="my-2 text-xs text-secondary-text">
-                Bitpont opens in a new tab and may charge fees. Verify the receiving wallet, then return and refresh your balance.
+                Bitpont opens in a new tab and may charge fees. Check that the minimum received covers your shortfall.
+                Verify the receiving address, then refresh your balance after USDC arrives in your {network.name} wallet.
             </p>
             {needsGas && (
                 <p className="py-1">You also need ETH for gas on {network.name}. Bridging USDC alone won’t cover it.</p>
             )}
             {hasEth && !needsGas && (
-                <a className="block py-1 underline" href={`https://www.bitpont.com/swap/${slug}/eth/usdc/`} target="_blank" rel="noopener noreferrer">
+                <a className="block py-1 underline" href={`https://www.bitpont.com/swap/${slug}/eth/usdc/#swap-workspace`} target="_blank" rel="noopener noreferrer">
                     Swap ETH for USDC on {network.name}
                 </a>
             )}
-            <a className="block py-1 underline" href={`https://www.bitpont.com/bridge/solana/usdc/${slug}/usdc/`} target="_blank" rel="noopener noreferrer">
+            <a className="block py-1 underline" href={`https://www.bitpont.com/bridge/solana/usdc/${slug}/usdc/#bridgeTicket`} target="_blank" rel="noopener noreferrer">
                 Bridge USDC from Solana to {network.name}
             </a>
         </details>
