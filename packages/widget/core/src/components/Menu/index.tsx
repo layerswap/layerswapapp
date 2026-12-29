@@ -67,10 +67,10 @@ function MenuContent() {
                         <div className="flex min-w-0 w-full items-center">
                             {goBack && (
                                 <div className="-ml-2 shrink-0">
-                                    <IconButton className="flex" aria-label="Back" onClick={goBack} icon={<ChevronLeft strokeWidth={2} />} />
+                                    <IconButton aria-label="Back" onClick={goBack} icon={<ChevronLeft strokeWidth={2} />} />
                                 </div>
                             )}
-                            <h2 className="truncate">{currentStepName as string}</h2>
+                            <h2 className="truncate text-left text-lg font-semibold text-secondary-text">{currentStepName as string}</h2>
                         </div>
                     }
                 >

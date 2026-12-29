@@ -83,7 +83,7 @@ export const ModalContent = forwardRef<HTMLDivElement, ModalContentProps>((props
                 <div className="relative z-20 shrink-0">
                     <WidgetHeaderView
                         start={header && (
-                            <div className="flex w-full min-w-0 justify-end text-left text-lg font-semibold text-secondary-text">
+                            <div className="flex w-full min-w-0 justify-end">
                                 {header}
                             </div>
                         )}
