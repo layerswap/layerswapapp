@@ -127,6 +127,10 @@ const nextConfig = {
   ],
   rewrites: async () => [
     {
+      source: '/transfer/:slug((?!(?:usdc|dai)-to-|.+-to-(?:usdc|dai)$).+-to-.+)',
+      destination: '/transfer/:slug',
+    },
+    {
       source: '/transfer/:slug((?:.*-)?ton(?:-.*)?)',
       destination: '/transfer/ton',
     },
@@ -147,9 +151,14 @@ const nextConfig = {
     ...partnerRedirects,
     ...blog_redirects,
     {
+      source: '/transfer/:asset(usdc|dai)-to-starknet',
+      destination: '/transfer/starknet',
+      permanent: true
+    },
+    {
       // Redirects run before rewrites. Keep the bare token aliases, but only
       // redirect longer slugs that name Starknet so usdc-to-solana reaches Solana.
-      source: '/transfer/:slug(dai|usdc|starknet_usdc|(?!starknet$)(?:[^/]+-)?starknet(?:-[^/]+)?)',
+      source: '/transfer/:slug(dai|usdc|starknet_usdc|(?!starknet$|.+-to-)(?:[^/]+-)?starknet(?:-[^/]+)?)',
       destination: '/transfer/starknet',
       permanent: true
     },

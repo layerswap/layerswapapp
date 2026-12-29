@@ -1,13 +1,15 @@
 import type { GetServerSideProps } from 'next'
-import { fetchNetworkCatalogue } from '@/lib/networkSeo/server'
+import { fetchNetworkCatalogue, fetchTopRoutes } from '@/lib/networkSeo/server'
 
 export const getServerSideProps: GetServerSideProps = async ({ res }) => {
     const networks = await fetchNetworkCatalogue().catch(() => null)
+    const topRoutes = networks ? await fetchTopRoutes(networks) : []
     // Include only real, indexable landing pages owned by this app.
     const paths = [
         '/',
         '/networks',
         ...(networks ?? []).filter(network => network.canSend || network.canReceive).map(network => `/transfer/${network.slug}`),
+        ...topRoutes.map(({ from, to }) => `/transfer/${from.slug}-to-${to.slug}`),
         '/help',
     ]
     const urls = paths.map((path) => `<url><loc>https://layerswap.io${path}</loc></url>`).join('')

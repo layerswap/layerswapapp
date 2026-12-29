@@ -44,7 +44,7 @@ function activeSymbols(match: NetworkRoute) {
 
 export function buildRouteGroup(
     network: NetworkPage, networks: NetworkPage[], direction: RouteGroup['direction'],
-    { all, direct, own }: Record<'all' | 'direct' | 'own', NetworkRoute[]>,
+    { all, direct, own }: Record<'all' | 'direct' | 'own', NetworkRoute[]>, from?: NetworkPage,
 ): RouteGroup {
     const incoming = direction === 'to'
     const rank = (item: Ranked) => (incoming ? item.source_rank : item.destination_rank) || Infinity
@@ -62,7 +62,7 @@ export function buildRouteGroup(
         if (seen.has(match.name)) continue
         seen.add(match.name)
         const peer = catalogue.get(match.name)
-        if (!peer || peer.id === network.id) continue
+        if (!peer || peer.id === network.id || (from && peer.id !== from.id)) continue
         const peerTokens = new Map(peer.tokens.filter(token => incoming ? token.canSend : token.canReceive).map(token => [token.symbol, token]))
         const active = activeSymbols(match)
         const tokens = match.tokens.filter(token => active.has(token.symbol) && peerTokens.has(token.symbol))
@@ -73,12 +73,13 @@ export function buildRouteGroup(
                 || localTokens.find(local => token.group && local.group === token.group) || {}
             return network.tokens.find(local => local.symbol === symbol)
         }
-        const token = tokens.find(token => directTokens.get(match.name)?.has(token.symbol) && localToken(token))
+        const directToken = tokens.find(token => directTokens.get(match.name)?.has(token.symbol) && localToken(token))
+        const token = directToken || (from && tokens[0])
         if (!token || routes.length === 6) {
             others.push(peer)
             continue
         }
-        const local = endpoint(network, localToken(token))
+        const local = endpoint(network, localToken(token) || network.tokens.find(token => incoming ? token.canReceive : token.canSend))
         const remote = endpoint(peer, peerTokens.get(token.symbol))
         routes.push({
             ...(incoming ? { from: remote, to: local } : { from: local, to: remote }),

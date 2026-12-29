@@ -17,6 +17,10 @@ function Resources({ resources, className = '' }: { resources: NetworkPageConten
     </li>)}</ul>
 }
 
+function NetworkLink({ slug, name }: Pick<BridgeRoute['from'], 'slug' | 'name'>) {
+    return <Link href={`/transfer/${slug}`} className="text-primary-text font-medium hover:underline">{name}</Link>
+}
+
 function PickerIllustration({ name, logo, tokens }: { name: string; logo: string | null; tokens: BridgeRoute['tokens'] }) {
     return <AppShell className="space-y-2">
         <div className="flex h-10 items-center gap-2 rounded-lg bg-secondary-500 px-2 text-primary-text-placeholder">
@@ -47,8 +51,8 @@ function HistoryIllustration({ transfers }: { transfers: Transfer[] }) {
     </AppShell>
 }
 
-export default function NetworkTransfer({ network, content, routes, onSelectRoute, onMoreRoutes, onSelectToken, widget }: {
-    network: NetworkSummary; content: NetworkPageContent; routes: Routes
+export default function NetworkTransfer({ network, content, routes, bridge, topRoutes, onSelectRoute, onMoreRoutes, onSelectToken, widget }: {
+    network: NetworkSummary; content: NetworkPageContent; routes: Routes; bridge: BridgeRoute | null; topRoutes: { slug: string; name: string }[]
     onSelectRoute: (route: BridgeRoute, direction: 'to' | 'from') => void; onMoreRoutes: (direction: 'to' | 'from') => void
     onSelectToken: (token: PageToken) => void; widget: ReactNode
 }) {
@@ -60,8 +64,9 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
     const others = (group?.total ?? 0) - peers.length
     const peerList = listWithMore(peers, others, 'network', others ? 'conjunction' : 'disjunction')
     const onlyToken = tokenCount === 1 ? tokens[0].symbol : null
+    const arrival = onlyToken ? ` It arrives as ${onlyToken}.` : ''
     const summary = direction === 'to'
-        ? `Send crypto to ${name}${peerList && ` from ${peerList}`}.${onlyToken ? ` It arrives as ${onlyToken}.` : ''}`
+        ? `Send crypto to ${name}${peerList && ` from ${peerList}`}.${arrival}`
         : `Send ${onlyToken ?? 'crypto'} from ${name}${peerList && ` to ${peerList}`}.`
     const route = examples[0]
     const token = ['USDC', 'USDT'].map(symbol => tokens.find(token => token.symbol === symbol)).find(Boolean) ?? tokens[0]
@@ -101,8 +106,8 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 <div className="grid items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,488px)] lg:gap-24">
                     <div className="max-w-xl max-lg:mx-auto max-lg:text-center">
                         <div className="mb-6 flex h-12 max-lg:justify-center"><NetworkIcon name={name} logo={network.logo} size={48} className="rounded-lg" priority /></div>
-                        <h1 id="network-heading" className="text-balance text-4xl font-semibold md:text-6xl">Bridge {direction} {name}</h1>
-                        <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{summary}{content.intro ? ` ${content.intro}` : null}</p>
+                        <h1 id="network-heading" className="text-balance text-4xl font-semibold md:text-6xl">{content.heading}</h1>
+                        <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{bridge ? <>Send crypto to <NetworkLink {...bridge.to} /> from <NetworkLink {...bridge.from} />.{arrival}</> : summary}{content.intro ? ` ${content.intro}` : null}</p>
                         {tokenCount ? <div className="mt-12 grid max-w-sm grid-cols-[2fr_3fr] max-lg:mx-auto sm:grid-cols-2">
                             <div className="space-y-2 *:block">
                                 <span className="text-base font-semibold sm:text-lg">{tokenCount} <span className="text-secondary-text">{tokenCount === 1 ? 'token' : 'tokens'}</span></span>
@@ -138,7 +143,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                 </div>
             </div>
         </section>
-        <NetworkRoutes name={name} tokens={network.tokens} routes={routes} onSelect={onSelectRoute} onMore={onMoreRoutes} />
+        {bridge ? null : <NetworkRoutes name={name} tokens={network.tokens} routes={routes} topRoutes={topRoutes} onSelect={onSelectRoute} onMore={onMoreRoutes} />}
         <NetworkTokens slug={network.slug} name={name} logo={network.logo} tokens={network.tokens.all} onSelect={onSelectToken} />
         {content.sections.length ? <section className="py-16 md:py-32" aria-labelledby="network-guide-heading">
             <div className="mx-auto w-full max-w-356 px-4 md:px-8">

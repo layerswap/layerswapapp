@@ -5,6 +5,7 @@ import { buildNetworkCatalogue, type NetworkPage } from './catalogue'
 import { buildRouteGroup, routeRequests, type NetworkRoutes, type RouteFacts } from './routes'
 
 export const refreshSeconds = 60
+const topRouteCount = 50
 
 const api = new LayerSwapApiClient()
 api._unauthInterceptor.defaults.timeout = 10_000
@@ -16,9 +17,9 @@ async function data<T>(load: () => Promise<ApiResponse<T[]>>): Promise<T[]> {
     return response.data
 }
 
-function shared<T>(key: string, load: () => Promise<ApiResponse<T[]>>): Promise<T[]> {
+function shared<T>(key: string, load: () => Promise<ApiResponse<T[]>>, seconds = refreshSeconds): Promise<T[]> {
     const last = saved.get(key) as { time: number; data: Promise<T[]> } | undefined
-    if (last && Date.now() - last.time < refreshSeconds * 1000) return last.data
+    if (last && Date.now() - last.time < seconds * 1000) return last.data
     const next = data(load).catch(error => {
         if (last) return last.data
         saved.delete(key)
@@ -39,14 +40,32 @@ export async function fetchNetworkCatalogue(): Promise<NetworkPage[]> {
     return buildNetworkCatalogue(networks, sources, destinations)
 }
 
-export async function fetchNetworkRoutes(network: NetworkPage, networks: NetworkPage[]): Promise<NetworkRoutes> {
-    const groups = await Promise.all(routeRequests(network).map(async ({ direction, all, direct, own }) => {
+export async function fetchNetworkRoutes(network: NetworkPage, networks: NetworkPage[], from?: NetworkPage): Promise<NetworkRoutes> {
+    const requests = routeRequests(network).filter(({ direction }) => !from || direction === 'to')
+    const groups = await Promise.all(requests.map(async ({ direction, all, direct, own }) => {
         const [allRoutes, directRoutes, ownRoutes] = await Promise.all([
             data<NetworkRoute>(request(all)), data<NetworkRoute>(request(direct)), shared<NetworkRoute>(own, request(own)),
         ])
-        return buildRouteGroup(network, networks, direction, { all: allRoutes, direct: directRoutes, own: ownRoutes })
+        return buildRouteGroup(network, networks, direction, { all: allRoutes, direct: directRoutes, own: ownRoutes }, from)
     }))
     return { groups }
+}
+
+export async function fetchTopRoutes(networks: NetworkPage[]): Promise<Record<'from' | 'to', NetworkPage>[]> {
+    const volumes = await shared('analytics', async () => {
+        const { data, error } = await api.GetAnalyticsAsync()
+        return { data: data?.networks, error }
+    }, 60 * 60).catch(() => [])
+    const byId = new Map(networks.map(network => [network.id, network]))
+    return volumes
+        .flatMap(({ network, source_chains }) => source_chains.map(source => ({
+            from: byId.get(source.network.name),
+            to: byId.get(network.name),
+            usd: source.amount_in_usd,
+        })))
+        .filter(({ from, to }) => from?.canSend && to?.canReceive && from !== to)
+        .sort((a, b) => b.usd - a.usd)
+        .slice(0, topRouteCount)
 }
 
 export async function fetchRouteFacts({ groups }: NetworkRoutes): Promise<RouteFacts | null> {
