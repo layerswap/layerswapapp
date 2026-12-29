@@ -9,11 +9,12 @@ export const configureAndSendCurrentTransaction = async (
     signTransaction: SignerWalletAdapterProps['signTransaction'],
 ) => {
 
+    await simulateBeforeSigning(transaction, connection);
+
+    // a blockhash lasts about 30 seconds, so fetch it right before the wallet prompt
     const blockHash = await connection.getLatestBlockhash();
     transaction.recentBlockhash = blockHash.blockhash;
     transaction.lastValidBlockHeight = blockHash.lastValidBlockHeight;
-
-    await simulateBeforeSigning(transaction, connection);
 
     const signed = await signTransaction(transaction);
 

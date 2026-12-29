@@ -6,6 +6,8 @@ import type {
     TransactionError,
 } from "@solana/web3.js";
 import { sleep } from "@layerswap/utils";
+import { ActionMessageType } from "@layerswap/widget-types";
+import { walletActionError } from "@layerswap/wallet-core/errors";
 
 type TransactionSenderAndConfirmationWaiterArgs = {
     connection: Connection;
@@ -25,6 +27,12 @@ export async function transactionSenderAndConfirmationWaiter({
     serializedTransaction,
     blockhashWithExpiryBlockHeight,
 }: TransactionSenderAndConfirmationWaiterArgs): Promise<string> {
+    // The widget re-prompts on TransactionExpired, so only use it while nothing has been sent.
+    const blockHeight = await connection.getBlockHeight("confirmed").catch(() => undefined);
+    if (blockHeight !== undefined && blockHeight > blockhashWithExpiryBlockHeight.lastValidBlockHeight) {
+        throw walletActionError(ActionMessageType.TransactionExpired, { message: "Transaction expired before it was approved" });
+    }
+
     const signature = await connection.sendRawTransaction(
         serializedTransaction,
         SEND_OPTIONS

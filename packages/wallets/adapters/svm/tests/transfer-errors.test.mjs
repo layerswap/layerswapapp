@@ -32,6 +32,8 @@ test('Solana pre-flight balance and unexpected failures keep their labels withou
     const mapped = toTransferError(funds)
     expectNotRejected(mapped, funds, 'InsufficientFunds')
     assert.equal(mapped.message, 'Insufficient balance for: SOL')
+    const expired = Object.assign(new Error('expired'), { name: 'TransactionExpired' })
+    expectNotRejected(toTransferError(expired), expired, 'TransactionExpired')
     for (const original of [new Error('No transaction signature returned'), new Error('Transaction rejected by node'), 'signer unavailable']) {
         const thrown = toTransferError(original)
         expectNotRejected(thrown, original, 'UnexpectedErrorMessage')

@@ -18,17 +18,22 @@ const status = (err = null) => ({
 })
 const pending = () => new Promise(() => { })
 
-function createConnection({ confirm, signatureStatus = pending }) {
+function createConnection({ confirm, signatureStatus = pending, blockHeight = async () => 100 }) {
     const statusRequests = []
+    const sent = []
     const connection = {
-        sendRawTransaction: async () => signature,
+        getBlockHeight: blockHeight,
+        sendRawTransaction: async transaction => {
+            sent.push(transaction)
+            return signature
+        },
         confirmTransaction: confirm,
         getSignatureStatus: async (_signature, config) => {
             statusRequests.push(config)
             return signatureStatus(config)
         },
     }
-    return { connection, statusRequests }
+    return { connection, statusRequests, sent }
 }
 
 function send(connection) {
@@ -74,4 +79,20 @@ test('throws the expiry when the transaction never landed', async () => {
     })
 
     await assert.rejects(send(connection), TransactionExpiredBlockheightExceededError)
+})
+
+test('an approval that outlived its blockhash expires without being sent', async () => {
+    const { connection, sent } = createConnection({ confirm: pending, blockHeight: async () => 101 })
+
+    await assert.rejects(send(connection), { name: 'TransactionExpired' })
+    assert.equal(sent.length, 0)
+})
+
+test('an unavailable block height does not block the transfer', async () => {
+    const { connection } = createConnection({
+        confirm: async () => ({ value: { err: null } }),
+        blockHeight: async () => { throw new Error('429 Too Many Requests') },
+    })
+
+    assert.equal(await send(connection), signature)
 })

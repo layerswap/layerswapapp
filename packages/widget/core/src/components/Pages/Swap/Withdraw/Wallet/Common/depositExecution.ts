@@ -71,7 +71,7 @@ export const executeWalletTransfer = async (ctx: DepositExecutionContext, onClic
                 provider: selectedWallet.providerName,
             },
             onLifecycle,
-            // Keep one timing operation across the Stellar refresh and both wallet requests.
+            // Keep one timing operation across the refresh and both wallet requests.
             onSettled: finishTelemetry,
             reportsSubmission: !approval,
             shouldReportError: error => !(retriesExpiry && isExpiredTransaction(error)),
@@ -101,7 +101,7 @@ export const executeWalletTransfer = async (ctx: DepositExecutionContext, onClic
             )
             const refreshedAction = getActionableDepositAction(refreshed?.data)
             if (!refreshedAction || !isTransferAction(refreshedAction) || refreshedAction.step !== action.step) {
-                throw new Error('Could not refresh the expired Stellar deposit action. Please try again.')
+                throw new Error('Could not refresh the expired deposit action. Please try again.')
             }
             refreshedProps = resolveTransactionData(swapData, refreshedAction, swapBasicData, selectedWallet)
         } catch (refreshError) {
