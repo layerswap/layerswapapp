@@ -74,7 +74,8 @@ const DepositAddressForm: FC<Props> = ({ partner, isSwapPage, hideDestinationPic
     const initialSettings = useInitialSettings();
     const { provider: sourceWalletProvider } = useWallet(from, 'withdrawal');
     const isManualLocked = initialSettings.hideDepositMethod && initialSettings.depositMethod === 'deposit_address';
-    const canUseWallet = isSwapPage && !isManualLocked
+    // The From row switches back to a wallet, unless the integrator hides it.
+    const canUseWallet = isSwapPage && initialSettings.hideFrom && !isManualLocked
         && (!from || (!!sourceWalletProvider && !!from.deposit_methods?.includes('wallet')));
 
     useEffect(() => {

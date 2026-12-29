@@ -33,6 +33,26 @@ let root, container, values, initialSettings, provider, providersReady, finishCo
 const connect = () => new Promise(resolve => { finishConnect = resolve })
 const Drawer = ({ show, header, children }) => show ? h('section', { role: 'dialog' }, header, children) : null
 Drawer.Snap = ({ children }) => children
+const SelectorState = React.createContext({})
+const { FundingPill } = loadSource('components/Input/FundingPicker.tsx', {
+    react: React,
+    formik: { useFormikContext: () => ({ values, setValues: next => { values = next } }) },
+    'lucide-react': { ChevronDown: empty, QrCode: empty },
+    clsx: { default: () => '' },
+    '@layerswap/ui-kit/internal': { ImageWithFallback: empty, SearchComponent: empty, WalletIcon: empty },
+    '@/components/Select/Selector/Index': {
+        Selector: ({ children }) => { const [isOpen, setIsOpen] = React.useState(false); return h(SelectorState.Provider, { value: { isOpen, setIsOpen, setShouldFocus() {} } }, children) },
+        SelectorContent: ({ children }) => { const { isOpen, setIsOpen } = React.useContext(SelectorState); return isOpen ? h('section', { role: 'dialog' }, children({ closeModal: () => setIsOpen(false) })) : null },
+        useSelectorState: () => React.useContext(SelectorState),
+    },
+    '@/components/Select/Selector/SelectItem': { SelectItem: Object.assign(({ children }) => children, { Title: ({ children }) => children }) },
+    '@/components/NavigatableList': { default: ({ children }) => children, NavigatableItem: ({ children, onClick }) => h('button', { onClick }, children({})) },
+    '@/context/settings': { ...settingsContext, useSettingsState: () => ({ sourceExchanges: [{ name: 'KRAKEN', display_name: 'Kraken' }, { name: 'BINANCE', display_name: 'Binance' }] }) },
+    '@/helpers/manualSources': loadSource('helpers/manualSources.ts'),
+    '@/helpers/manualTransferAvailable': { manualTransferAvailable },
+    '@/hooks/useWallet': { default: () => ({ provider }) },
+    '@/hooks/useWindowDimensions': { default: () => ({}) },
+})
 const { FormSourceWalletButton } = loadSource('components/Input/SourceWalletPicker.tsx', {
     react: React,
     formik: { useFormikContext: () => ({ values, setFieldValue: (key, value) => { values = { ...values, [key]: value } } }) },
@@ -51,6 +71,7 @@ const { FormSourceWalletButton } = loadSource('components/Input/SourceWalletPick
     '@/context/swapAccounts': { useSelectedAccount: () => undefined, useSelectSwapAccount: () => account => { selectedAccount = account } },
     '@/stores/addressBookStore': { useNamedAddress: () => '' },
     './ManualTransferOption': { default: ManualTransferOption },
+    './FundingPicker': { FundingPill },
     '@/context/settings': settingsContext,
     '@/helpers/manualTransferAvailable': { manualTransferAvailable },
 })
@@ -166,17 +187,21 @@ test('missing address opens the existing picker despite validation and quote loa
     await click(container.querySelector('button'))
     assert.equal(addressOpened, 1)
 })
-test('manual transfer stays available while wallet providers load', async () => {
+test('the start screen has one main button and a picker for the other ways to pay', async () => {
     providersReady = false
-    values.amount = ''
-    await render(h(FormButton, { values, disabled: true, error: 'Enter an amount', isQuoteLoading: true, isSubmitting: false, shouldConnectWallet: true }))
-    const [connectWallet, manual] = container.querySelectorAll('button')
-    assert.match(connectWallet.textContent, /Connect wallet/)
-    assert.equal(connectWallet.disabled, true)
-    assert.match(manual.textContent, /Transfer manually/)
-    const before = { ...values }
-    await click(manual)
-    assert.deepEqual(values, { ...before, depositMethod: 'deposit_address' })
+    await render(h(FormButton, { values, disabled: true, error: 'Enter an amount', isSubmitting: false, shouldConnectWallet: true }))
+    assert.equal(container.textContent, 'Connect wallet')
+
+    // Works before providers load and before a token is picked.
+    values = { ...values, from: undefined, fromAsset: undefined }
+    await render(h(FundingPill))
+    await click(container.querySelector('button'))
+    const options = () => [...container.querySelectorAll('[role=dialog] button')]
+    assert.deepEqual(options().map(option => option.textContent), ['Wallet', 'Transfer manually', 'Binance', 'Kraken'])
+    const before = values
+    await click(options()[2])
+    assert.deepEqual(values, { ...before, depositMethod: 'deposit_address', fromExchange: { name: 'BINANCE', display_name: 'Binance' } })
+    assert.equal(container.querySelector('[role=dialog]'), null)
 })
 test('connected users also get a manual option, and wallet selection records the account and method', async () => {
     provider.connectedWallets = [{ id: 'Test wallet', address: validAddress, providerName: 'evm' }]
@@ -197,6 +222,8 @@ test('manual transfer is not offered for unsupported or partner-restricted route
     assert.equal(manualTransferAvailable(values, {}), false)
     await render(h(FormSourceWalletButton))
     assert.equal(container.textContent, 'Connect wallet')
+    await render(h(FundingPill))
+    assert.equal(container.textContent, '')
 })
 test('a new compatible wallet selects wallet funding without changing the pair, amount or recipient', async () => {
     const before = { ...values, destination_address: validAddress }

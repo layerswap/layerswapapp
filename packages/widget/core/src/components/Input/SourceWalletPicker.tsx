@@ -13,6 +13,7 @@ import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { useSelectedAccount, useSelectSwapAccount } from "@/context/swapAccounts";
 import { useNamedAddress } from "@/stores/addressBookStore";
 
+import { FundingPill } from "./FundingPicker";
 import ManualTransferOption from "./ManualTransferOption";
 import { useInitialSettings } from "@/context/settings";
 import { manualTransferAvailable } from "@/helpers/manualTransferAvailable";
@@ -58,6 +59,9 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
         }
         setOpenModal(false)
     }, [provider, setFieldValue, selectSourceAccount])
+
+    if (!selectedSourceAccount?.address && !hideManualTransfer)
+        return <FundingPill />
 
     if (!values.from || !source_token)
         return <></>
@@ -147,7 +151,8 @@ export const FormSourceWalletButton: FC<{ isDisabled?: boolean }> = ({ isDisable
         >
             {actionLabel}
         </SubmitButton>
-        {canTransferManually ? (
+        {/* Hiding the source also hides the funding picker, so the option moves here. */}
+        {canTransferManually && initialSettings.hideFrom && values.from ? (
             <SubmitButton
                 onClick={handleManualTransfer}
                 type="button"
