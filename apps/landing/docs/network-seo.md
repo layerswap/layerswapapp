@@ -42,6 +42,18 @@ question as a standard one, the page shows the standard answer.
 
 `src/pages/sitemap.xml.tsx` lists `/networks`, every network page that has transfers, and the handwritten pages.
 
+`lastmod` is the later of two dates: the one set for that kind of page in `sitemap.xml.tsx`, and the day the network's
+newest transferable token was listed (on either network, for route pages). When you change a page's text or markup,
+update its date there. Daily fee changes don't count, because Google ignores `lastmod` when it changes without a real
+update.
+
+## Structured data
+
+Every page has the `Organization` from `src/content/siteMetadata.ts`, added in `_document.tsx`. Network and route pages
+also have a `BreadcrumbList` and an `FAQPage` from `src/lib/networkSeo/structuredData.ts`, built from the same FAQs the
+page shows. Google no longer shows FAQ results, so use the [Schema.org validator](https://validator.schema.org/) to
+check `FAQPage`.
+
 ## IndexNow
 
 Set `INDEXNOW_KEY` on the landing project's Vercel Production environment and redeploy to enable or rotate it.
@@ -65,6 +77,7 @@ Preview builds and local development skip submissions.
 
 Run `node --test scripts/check-indexnow.mjs` from `apps/landing` with Node 24 to test the key file and mock submissions.
 
-`scripts/check-seo.mjs` checks the HTML of every page in the sitemap, including that each network page is under 500 KB. It
-also checks the Starknet and Fuel pages, links between network pages, and the old guide redirects. Previews send
-`x-robots-tag: noindex`, so it can't pass against one.
+`scripts/check-seo.mjs` checks the HTML of every page in the sitemap, including that each network page is under 500 KB,
+its structured data matches the page, and every sitemap entry has a `lastmod`. It also checks the Starknet and Fuel
+pages, links between network pages, and the old guide redirects. Previews send `x-robots-tag: noindex`, so it can't
+pass against one.

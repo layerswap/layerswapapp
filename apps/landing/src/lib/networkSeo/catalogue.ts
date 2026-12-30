@@ -7,13 +7,14 @@ export type NetworkPage = {
     name: string
     logo: string | null
     rank: number
+    updated: string
     tokens: PageToken[]
     canSend: boolean
     canReceive: boolean
 }
 
 export type TokenGroup = { count: number; tokens: PageToken[] }
-export type NetworkSummary = Omit<NetworkPage, 'tokens' | 'rank'> & { tokens: Record<'all' | 'to' | 'from', TokenGroup> }
+export type NetworkSummary = Omit<NetworkPage, 'tokens' | 'rank' | 'updated'> & { tokens: Record<'all' | 'to' | 'from', TokenGroup> }
 
 export const firstShown = 8
 export const moreShown = 32
@@ -34,6 +35,10 @@ function networkLogo(value: unknown): string | null {
     } catch {
         return null
     }
+}
+
+export function latestDate(dates: (string | undefined)[]): string {
+    return dates.reduce((latest, date) => date > latest ? date : latest, '')
 }
 
 export function buildNetworkCatalogue(
@@ -61,6 +66,9 @@ export function buildNetworkCatalogue(
         })).sort((a, b) => (tokenOrder.get(a.symbol) ?? 3) - (tokenOrder.get(b.symbol) ?? 3))
         pages.push({
             id: network.name, slug, name: network.display_name.trim(), logo: networkLogo(network.logo), rank: network.destination_rank || 999, tokens,
+            updated: latestDate(network.tokens
+                .filter(({ symbol }) => sourceTokens.get(network.name)?.has(symbol) || destinationTokens.get(network.name)?.has(symbol))
+                .map(token => token.listing_date?.slice(0, 10))),
             canSend: tokens.some(token => token.canSend),
             canReceive: tokens.some(token => token.canReceive),
         })
@@ -74,7 +82,7 @@ export function bridgeableTokens(network: NetworkPage): PageToken[] {
 }
 
 export function networkSummary(network: NetworkPage): NetworkSummary {
-    const { rank, ...summary } = network
+    const { rank, updated, ...summary } = network
     const group = (tokens: PageToken[], size: number): TokenGroup => ({ count: tokens.length, tokens: tokens.slice(0, size) })
     return {
         ...summary,

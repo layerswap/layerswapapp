@@ -2,6 +2,7 @@ import type { WidgetConfig } from '@layerswap/widget-js'
 import { waitUntil } from '@vercel/functions'
 import type { GetStaticPaths, GetStaticProps, InferGetStaticPropsType } from 'next'
 import { useMemo, useState } from 'react'
+import JsonLd from '@/components/JsonLd'
 import TransferLayout from '@/components/pageComponents/TransferPage/TransferLayout'
 import { WidgetWrapper } from '@/components/pageComponents/TransferPage/WidgetWrapper'
 import NetworkTransfer from '@/components/pageComponents/TransferPage/NetworkTransfer'
@@ -11,6 +12,7 @@ import { networkLink, networkSummary, transferInitialValues, type NetworkSummary
 import { bridgePageContent, networkPageContent, type NetworkPageContent } from '@/lib/networkSeo/content'
 import { notifyIndexNow } from '@/lib/networkSeo/indexNow'
 import { fetchNetworkCatalogue, fetchNetworkRoutes, fetchRouteFacts, refreshSeconds } from '@/lib/networkSeo/server'
+import { transferStructuredData } from '@/lib/networkSeo/structuredData'
 import { routeInitialValues, type BridgeRoute, type NetworkRoutes } from '@/lib/networkSeo/routes'
 
 type Props = { slug: string; network: NetworkSummary; content: NetworkPageContent; routes: NetworkRoutes; bridge: BridgeRoute | null }
@@ -61,6 +63,7 @@ function NetworkBridgeContent({ slug, network, content, routes, bridge }: Props)
     }
     return (
         <TransferLayout canonicalUrl={`https://layerswap.io/transfer/${slug}`} metadata={content}>
+            <JsonLd data={transferStructuredData(network.slug, content, bridge)} />
             <NetworkTransfer network={network} content={content} routes={routes} bridge={bridge} onSelectRoute={selectRoute} onMoreRoutes={direction => openPicker(network.name, direction)}
                 onSelectToken={selectToken}
                 widget={<div className="lg:min-h-[677px]">
