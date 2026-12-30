@@ -2,7 +2,7 @@ import LayerSwapApiClient from '../layerswapApiClient'
 import type { ApiResponse } from '@/models/ApiResponse'
 import type { NetworkRoute } from '@/models/Network'
 import { buildNetworkCatalogue, type NetworkPage } from './catalogue'
-import { buildRouteGroup, routeRequests, type NetworkRoutes } from './routes'
+import { buildRouteGroup, routeRequests, type NetworkRoutes, type RouteFacts } from './routes'
 
 export const refreshSeconds = 60
 
@@ -47,4 +47,33 @@ export async function fetchNetworkRoutes(network: NetworkPage, networks: Network
         return buildRouteGroup(network, networks, direction, { all: allRoutes, direct: directRoutes, own: ownRoutes })
     }))
     return { groups }
+}
+
+export async function fetchRouteFacts({ groups }: NetworkRoutes): Promise<RouteFacts | null> {
+    const route = groups.find(group => group.direction === 'to')?.routes[0]
+    if (!route) return null
+    const { from, to } = route
+    try {
+        const networks = await shared('networks', () => api.GetLSNetworksAsync())
+        const token = networks.find(network => network.name === from.id).tokens.find(token => token.symbol === from.symbol)
+        const params = { source_network: from.id, source_token: from.symbol, destination_network: to.id, destination_token: to.symbol }
+        const amount = (usd: number) => (usd / token.price_in_usd).toFixed(token.precision)
+        const [small, large, limits] = await Promise.all([
+            api.GetQuoteAsync(params, amount(100)),
+            api.GetQuoteAsync(params, amount(1000)).catch(() => null),
+            api.GetLimitsAsync(params).catch(() => null),
+        ])
+        const { total_fee_in_usd, avg_completion_time } = small.data.quote
+        const [hours, minutes, seconds] = avg_completion_time.split(':').map(Number)
+        return {
+            symbol: from.symbol,
+            peer: from.name,
+            fee: total_fee_in_usd,
+            largeFee: large?.data?.quote.total_fee_in_usd ?? null,
+            seconds: hours * 3600 + minutes * 60 + seconds,
+            minimum: limits?.data?.min_amount_in_usd ?? null,
+        }
+    } catch {
+        return null
+    }
 }

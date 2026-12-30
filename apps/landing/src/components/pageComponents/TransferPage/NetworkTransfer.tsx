@@ -102,7 +102,7 @@ export default function NetworkTransfer({ network, content, routes, onSelectRout
                     <div className="max-w-xl max-lg:mx-auto max-lg:text-center">
                         <div className="mb-6 flex h-12 max-lg:justify-center"><NetworkIcon name={name} logo={network.logo} size={48} className="rounded-lg" priority /></div>
                         <h1 id="network-heading" className="text-balance text-4xl font-semibold md:text-6xl">Bridge {direction} {name}</h1>
-                        <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{summary}</p>
+                        <p className="text-secondary-text mb-6 mt-6 max-w-md text-balance text-lg max-lg:mx-auto">{summary}{content.intro ? ` ${content.intro}` : null}</p>
                         {tokenCount ? <div className="mt-12 grid max-w-sm grid-cols-[2fr_3fr] max-lg:mx-auto sm:grid-cols-2">
                             <div className="space-y-2 *:block">
                                 <span className="text-base font-semibold sm:text-lg">{tokenCount} <span className="text-secondary-text">{tokenCount === 1 ? 'token' : 'tokens'}</span></span>

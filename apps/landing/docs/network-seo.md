@@ -25,7 +25,7 @@ There is nothing to add by hand for a new network.
   visitor gets an error page and the next visit tries again.
 - A page holds the token counts and its first 42 tokens, to stay well under Googlebot's 2 MB HTML limit.
   `/api/network-tokens/[network]` serves the full list, which loads when a visitor asks for more tokens or searches.
-- The network list and the lists every page shares are fetched at most once a minute, so a page makes at most 4 API
+- The network list and the lists every page shares are fetched at most once a minute, so a page makes at most 7 API
   requests of its own.
 - If the network list fails to load, the sitemap lists only the fixed pages, for one minute.
 - A new network gets its page on the first visit, without a deploy. A network whose page address is already taken

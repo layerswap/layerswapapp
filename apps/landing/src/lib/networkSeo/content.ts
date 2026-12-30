@@ -1,5 +1,6 @@
 import { bridgeNetworks, type BridgeFAQ, type BridgeSection } from '../../content/bridgeNetworks'
 import type { NetworkPage } from './catalogue'
+import { listWithMore, type NetworkRoutes, type RouteFacts } from './routes'
 
 type Editorial = {
     name?: string
@@ -40,22 +41,52 @@ const editorial: Record<string, Editorial> = {
     },
 }
 
-export function networkPageContent(network: NetworkPage) {
+function dollars(value: number) {
+    return value < 0.01 ? 'less than $0.01' : `$${value.toFixed(2)}`
+}
+
+function duration(seconds: number) {
+    if (seconds < 45) return 'under a minute'
+    return seconds < 90 ? 'about a minute' : `about ${Math.round(seconds / 60)} minutes`
+}
+
+function factTexts({ symbol, peer, fee, largeFee, seconds, minimum }: RouteFacts) {
+    const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    return {
+        intro: `A $100 ${symbol} transfer from ${peer} costs ${fee < 0.01 ? '' : 'about '}${dollars(fee)} and takes ${duration(seconds)}.`,
+        cost: `A $100 ${symbol} transfer from ${peer} costs ${dollars(fee)}${largeFee === null ? '' : `, and a $1,000 one costs ${dollars(largeFee)}`}, as of ${day}.${minimum >= 1 ? ` The minimum is about $${Math.ceil(minimum)}.` : ''} Fees change, so check the widget before you send.`,
+        time: `${symbol} transfers from ${peer} usually take ${duration(seconds)}.`,
+    }
+}
+
+function tokensAnswer(network: NetworkPage, name: string, { groups }: NetworkRoutes) {
+    const tokens = network.tokens.filter(token => token.canReceive).map(token => token.symbol)
+    const list = (symbols: string[], count: number) => listWithMore(symbols.slice(0, 3), count - Math.min(symbols.length, 3), 'token', 'conjunction')
+    const only = tokens.length === 1 ? 'only ' : ''
+    const own = `You can ${only}receive ${list(tokens, tokens.length)} on ${name}`
+    const route = groups.find(group => group.direction === 'to')?.routes[0]
+    if (!route) return `${own}.`
+    const others = only && route.tokenCount > 1 ? ', but you can send other tokens too' : ''
+    return `${own}${others}. From ${route.from.name}, you can send ${list(route.tokens.map(token => token.symbol), route.tokenCount)}.`
+}
+
+export function networkPageContent(network: NetworkPage, routes: NetworkRoutes = { groups: [] }, facts: RouteFacts | null = null) {
     const copy = editorial[network.id] || {}
     const name = copy.name || network.name
     const direction = !network.canReceive && network.canSend ? 'from' : 'to'
     const walletNote = !network.canReceive && network.canSend
         ? `Use a wallet compatible with ${name} to send your tokens. Use a receiving address compatible with the destination network you select in the widget.`
         : copy.walletNote || `Use a wallet and receiving address compatible with ${name}. Check the network selected in your wallet before transferring.`
+    const texts = facts && factTexts(facts)
     const genericFaqs = [
         {
             question: `How do I bridge ${direction} ${name} with Layerswap?`,
             answer: `Select ${name} as the ${direction === 'to' ? 'destination' : 'source'}, then choose a supported route, tokens, and amount. Enter the receiving address, review the quote, and follow the deposit instructions in the widget.`,
         },
-        { question: `Which tokens can I bridge on ${name}?`, answer: 'The supported-token table shows the catalogue and transfer directions at the last page refresh. Select a route and amount in the widget to confirm current availability and the exact token you will receive.' },
+        { question: `Which tokens can I bridge on ${name}?`, answer: network.canReceive ? tokensAnswer(network, name, routes) : 'The supported-token table shows the catalogue and transfer directions at the last page refresh. Select a route and amount in the widget to confirm current availability and the exact token you will receive.' },
         { question: `Which wallet should I use for ${name}?`, answer: walletNote },
-        { question: `What does a ${name} bridge transfer cost?`, answer: 'Fees depend on the route, tokens, and amount. Review the current quote and amount received in the widget before proceeding, along with any transaction or withdrawal fee charged by the service you send from.' },
-        { question: `How long does bridging ${direction} ${name} take?`, answer: 'Use the estimate shown for your selected route in the widget. Completion depends on the source deposit, network confirmations, and current route availability.' },
+        { question: `What does a ${name} bridge transfer cost?`, answer: texts?.cost ?? 'Fees depend on the route, tokens, and amount. Review the current quote and amount received in the widget before proceeding, along with any transaction or withdrawal fee charged by the service you send from.' },
+        { question: `How long does bridging ${direction} ${name} take?`, answer: texts?.time ?? 'Use the estimate shown for your selected route in the widget. Completion depends on the source deposit, network confirmations, and current route availability.' },
     ]
     const isAvailable = ({ requiresDirection }: { requiresDirection?: 'to' | 'from' }) => (
         !requiresDirection || (requiresDirection === 'to' ? network.canReceive : network.canSend)
@@ -67,6 +98,7 @@ export function networkPageContent(network: NetworkPage) {
         direction,
         title: `${name} Bridge | How to Bridge ${direction} ${name} | Layerswap`,
         description: (bidirectional && copy.description) || `Bridge ${direction} ${name} with Layerswap. Explore supported tokens, check transfer availability, and review your route, fees, and receiving amount before sending.`,
+        intro: texts?.intro ?? null,
         overview: (bidirectional && copy.introduction) || null,
         sections: (copy.sections || []).filter(isAvailable),
         faqs: [...genericFaqs, ...(copy.faqs || []).filter(faq => isAvailable(faq) && !questions.has(faq.question))],
