@@ -126,6 +126,11 @@ const nextConfig = {
     '@layerswap/wallet-imtbl-passport',
   ],
   rewrites: async () => [
+    // Next.js reserves pages/api for API routes, so the /api page lives at another path.
+    {
+      source: '/api',
+      destination: '/cross-chain-bridge-api',
+    },
     {
       source: '/transfer/:slug((?:.*-)?ton(?:-.*)?)',
       destination: '/transfer/ton',
@@ -194,7 +199,7 @@ const nextConfig = {
     },
     {
       source: '/integration',
-      destination: 'https://playground.layerswap.io/',
+      destination: '/api',
       permanent: true
     },
     {

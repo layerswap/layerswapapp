@@ -17,6 +17,7 @@ const columns = [
         { label: 'Starknet bridge', href: '/transfer/starknet' },
     ] },
     { name: 'Developers', links: [
+        { label: 'Cross-chain bridge API', href: '/api' },
         { label: 'Documentation', href: 'https://docs.layerswap.io/home' },
         { label: 'Testnet', href: 'https://testnet.layerswap.io/' },
         { label: 'GitHub', href: 'https://github.com/layerswap' },
