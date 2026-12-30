@@ -63,7 +63,12 @@ export function OrganizationNameStep({ email, onCreated }: OrganizationNameStepP
     const submit = (event: FormEvent) => {
         event.preventDefault()
         const typedName = cleanOrganizationName(name)
-        if (typedName) void create(typedName)
+        if (!typedName) return
+        if (!/^[a-zA-Z0-9-]+$/.test(typedName)) {
+            setError("Only letters, numbers and hyphens are allowed.")
+            return
+        }
+        void create(typedName)
     }
 
     return (
@@ -79,7 +84,10 @@ export function OrganizationNameStep({ email, onCreated }: OrganizationNameStepP
             <Input
                 id="organization-name"
                 value={name}
-                onChange={event => setName(event.target.value)}
+                onChange={event => {
+                    setName(event.target.value)
+                    setError(undefined)
+                }}
                 placeholder="Company or project name"
                 maxLength={organizationNameMaxLength}
                 autoComplete="organization"

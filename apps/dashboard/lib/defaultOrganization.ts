@@ -1,6 +1,6 @@
 import { apiClient, Organization } from "@/lib/layerSwapApiClient"
 
-export const organizationNameMaxLength = 64
+export const organizationNameMaxLength = 100
 
 /** The name a new user's first organization gets when they give no other. */
 export function emailOrganizationName(email: string): string {
