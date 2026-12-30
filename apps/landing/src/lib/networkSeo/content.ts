@@ -1,6 +1,6 @@
 import { bridgeNetworks, type BridgeFAQ, type BridgeSection } from '../../content/bridgeNetworks'
 import type { NetworkPage } from './catalogue'
-import { listWithMore, type NetworkRoutes, type RouteFacts } from './routes'
+import { listWithMore, type BridgeRoute, type NetworkRoutes, type RouteFacts } from './routes'
 
 type Editorial = {
     name?: string
@@ -47,6 +47,7 @@ function dollars(value: number) {
 
 function duration(seconds: number) {
     if (seconds < 45) return 'under a minute'
+    if (seconds >= 86400) return 'over a day'
     return seconds < 90 ? 'about a minute' : `about ${Math.round(seconds / 60)} minutes`
 }
 
@@ -70,6 +71,10 @@ function tokensAnswer(network: NetworkPage, name: string, { groups }: NetworkRou
     return `${own}${others}. From ${route.from.name}, you can send ${list(route.tokens.map(token => token.symbol), route.tokenCount)}.`
 }
 
+function pageDescription(heading: string) {
+    return `${heading} with Layerswap. Explore supported tokens, check transfer availability, and review your route, fees, and receiving amount before sending.`
+}
+
 export function networkPageContent(network: NetworkPage, routes: NetworkRoutes = { groups: [] }, facts: RouteFacts | null = null) {
     const copy = editorial[network.id] || {}
     const name = copy.name || network.name
@@ -91,13 +96,15 @@ export function networkPageContent(network: NetworkPage, routes: NetworkRoutes =
     const isAvailable = ({ requiresDirection }: { requiresDirection?: 'to' | 'from' }) => (
         !requiresDirection || (requiresDirection === 'to' ? network.canReceive : network.canSend)
     )
+    const heading = `Bridge ${direction} ${name}`
     const bidirectional = network.canSend && network.canReceive
     const questions = new Set(genericFaqs.map(faq => faq.question))
     return {
         name,
         direction,
+        heading,
         title: `${name} Bridge | How to Bridge ${direction} ${name} | Layerswap`,
-        description: (bidirectional && copy.description) || `Bridge ${direction} ${name} with Layerswap. Explore supported tokens, check transfer availability, and review your route, fees, and receiving amount before sending.`,
+        description: (bidirectional && copy.description) || pageDescription(heading),
         intro: texts?.intro ?? null,
         overview: (bidirectional && copy.introduction) || null,
         sections: (copy.sections || []).filter(isAvailable),
@@ -107,3 +114,18 @@ export function networkPageContent(network: NetworkPage, routes: NetworkRoutes =
 }
 
 export type NetworkPageContent = ReturnType<typeof networkPageContent>
+
+export function bridgePageContent(network: NetworkPage, routes: NetworkRoutes, facts: RouteFacts | null, { from, to }: BridgeRoute): NetworkPageContent {
+    const content = networkPageContent(network, routes, facts)
+    const token = from.symbol === to.symbol ? `${from.symbol} ` : ''
+    const heading = `Bridge ${token}from ${from.name} to ${content.name}`
+    return {
+        ...content,
+        heading,
+        title: `${heading} | Layerswap`,
+        description: pageDescription(heading),
+        overview: null,
+        sections: [],
+        resources: [],
+    }
+}

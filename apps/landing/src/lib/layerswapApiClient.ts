@@ -40,19 +40,9 @@ export default class LayerSwapApiClient {
         return await this.UnauthenticatedRequest("GET", `/limits?${new URLSearchParams(route)}`)
     }
 
-    // async GetSourceRoutesAsync(): Promise<ApiResponse<{
-    //     network: string;
-    //     asset: string;
-    // }[]>> {
-    //     return await axios.get(`${LayerSwapApiClient.apiBaseEndpoint}/api/routes/sources?version=${LayerSwapApiClient.apiVersion}`).then(res => res.data);
-    // }
-
-    // async GetDestinationRoutesAsync(): Promise<ApiResponse<{
-    //     network: string;
-    //     asset: string;
-    // }[]>> {
-    //     return await axios.get(`${LayerSwapApiClient.apiBaseEndpoint}/api/routes/destinations?version=${LayerSwapApiClient.apiVersion}`).then(res => res.data);
-    // }
+    async GetAnalyticsAsync(): Promise<ApiResponse<{ networks: { network: { name: string }, source_chains: { network: { name: string }, amount_in_usd: number }[] }[] }>> {
+        return await this.UnauthenticatedRequest("GET", `/explorer/analytics?version=mainnet&period=30d`)
+    }
 
     async GetNetworkBalances({ network, address, assets }: { network: string, address: string, assets: string[] }): Promise<ApiResponse<Balances>> {
         return await axios.post(`${LayerSwapApiClient.apiBaseEndpoint}/api/networks/${network}/balances?address=${address}&version=${LayerSwapApiClient.apiVersion}`, { assets: assets }).then(res => res.data);
