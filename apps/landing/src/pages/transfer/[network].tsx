@@ -20,7 +20,13 @@ export const getStaticPaths: GetStaticPaths = async () => ({ paths: [], fallback
 export const getStaticProps: GetStaticProps<Props | { unavailable: UnavailableNetwork }> = async ({ params }) => {
     const networks = await fetchNetworkCatalogue()
     const slug = String(params?.network)
-    const found = slug.split('-to-').map(slug => networks.find(network => network.slug === slug))
+    const names = slug.split('-to-')
+    const found = names.map(name => networks.find(network => network.slug === name))
+    const known = found.find(Boolean)
+    const token = names.length === 2 && names[found.indexOf(undefined)]
+    if (known && networks.some(({ tokens }) => tokens.some(({ symbol }) => symbol.toLowerCase() === token))) {
+        return { redirect: { destination: `/transfer/${known.slug}`, permanent: false }, revalidate: refreshSeconds }
+    }
     if (found.length > 2 || found.includes(undefined)) return { notFound: true, revalidate: refreshSeconds }
     const network = found.at(-1)
     const from = found.length === 2 ? found[0] : undefined
@@ -34,7 +40,7 @@ export const getStaticProps: GetStaticProps<Props | { unavailable: UnavailableNe
     const facts = await fetchRouteFacts(routes)
     const content = bridge ? bridgePageContent(network, routes, facts, bridge) : networkPageContent(network, routes, facts)
     const props = { slug, network: networkSummary(network), content, routes, bridge }
-    waitUntil(notifyIndexNow(slug, { ...props, content: networkPageContent(network, routes) }))
+    waitUntil(notifyIndexNow(slug, { ...props, content: bridge ? bridgePageContent(network, routes, null, bridge) : networkPageContent(network, routes) }))
     return { props, revalidate: refreshSeconds }
 }
 
