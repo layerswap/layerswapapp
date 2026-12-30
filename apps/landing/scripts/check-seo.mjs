@@ -29,6 +29,34 @@ function textContent(html) {
     return html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
 }
 
+function visibleText(html) {
+    const entities = { amp: '&', lt: '<', gt: '>', quot: '"', '#x27': "'" }
+    return textContent(html).replace(/&(amp|lt|gt|quot|#x27);/g, (_, name) => entities[name])
+}
+
+function checkStructuredData(html, path) {
+    const items = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap(([, json]) => {
+        const data = JSON.parse(json)
+        assert.equal(data['@context'], 'https://schema.org', `${path}: structured data uses schema.org`)
+        return data['@graph'] ?? [data]
+    })
+    const only = (type) => {
+        const matches = items.filter((item) => item['@type'] === type)
+        assert.equal(matches.length, 1, `${path}: exactly one ${type}`)
+        return matches[0]
+    }
+    assert.ok(only('Organization').sameAs.length > 0, `${path}: Organization has sameAs links`)
+    if (!path.startsWith('/transfer/')) return
+    const crumbs = only('BreadcrumbList').itemListElement
+    assert.deepEqual(crumbs.map(({ position }) => position), crumbs.map((_, index) => index + 1), `${path}: breadcrumb positions are in order`)
+    assert.equal(crumbs.at(-1).item, `${origin}${path}`, `${path}: breadcrumb ends at this page`)
+    const main = withoutScripts(html).match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)[1]
+    const questions = [...main.matchAll(/<button\b[^>]*aria-expanded=[^>]*>([\s\S]*?)<\/button>/gi)].map(([, question]) => visibleText(question))
+    const answers = [...main.matchAll(/<div\b[^>]*role="region"[^>]*>([\s\S]*?)<\/div>/gi)].map(([, answer]) => visibleText(answer))
+    assert.deepEqual(only('FAQPage').mainEntity.map(({ name, acceptedAnswer }) => [name, acceptedAnswer.text]),
+        questions.map((question, index) => [question, answers[index]]), `${path}: FAQPage matches the visible FAQ`)
+}
+
 function checkCanonical(html, path) {
     const links = tags(html, 'link').filter((tag) => tag.rel === 'canonical')
     assert.equal(links.length, 1, `${path}: exactly one canonical`)
@@ -66,6 +94,9 @@ assert.equal(new Set(urls).size, urls.length, 'no duplicate sitemap URLs')
 for (const path of ['/', '/help', ...guideSlugs.map((slug) => `/transfer/${slug}`)]) {
     assert.ok(urls.includes(`${origin}${path}`), `${path}: in sitemap`)
 }
+const lastmods = [...sitemap.matchAll(/<\/loc><lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map(([, date]) => date)
+assert.equal(lastmods.length, urls.length, 'every sitemap URL has a lastmod date')
+assert.ok(lastmods.every((date) => Date.parse(date) <= Date.now()), 'no lastmod is in the future')
 const titles = new Set()
 const descriptions = new Set()
 const socialImages = new Set()
@@ -78,6 +109,7 @@ for (const url of urls) {
     assert.ok(!/noindex/i.test(response.headers.get('x-robots-tag') || ''), `${path}: no noindex header`)
     const html = await response.text()
     checkCanonical(html, path)
+    checkStructuredData(html, path)
     const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]
     const meta = tags(html, 'meta')
     const description = meta.find((tag) => tag.name === 'description')?.content
@@ -161,4 +193,4 @@ for (const query of ['', '?theme=gitbook', '?theme=light']) {
 assert.equal((await get('/bridge/not-a-real-network')).status, 404, 'unknown networks return a real 404')
 assert.equal((await get('/transfer/not-a-real-network')).status, 404, 'unknown guides return a real 404')
 assert.equal((await get('/transfer/usdc-to-not-a-real-network')).status, 404, 'unknown USDC destinations return a real 404')
-console.log(`SEO checks passed: ${urls.length} sitemap URLs, ${guideSlugs.length} server-rendered guides and FAQs, unique metadata, social images, canonicals, internal links, redirects, robots, and 404 handling.`)
+console.log(`SEO checks passed: ${urls.length} sitemap URLs, ${guideSlugs.length} server-rendered guides and FAQs, unique metadata, structured data, lastmod dates, social images, canonicals, internal links, redirects, robots, and 404 handling.`)
