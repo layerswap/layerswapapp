@@ -6,6 +6,8 @@ import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { SelectItem } from "@/components/Select/Selector/SelectItem";
 import { SwapDirection } from "@/components/Pages/Swap/Form/SwapFormValues";
 import TitleRow from "./TitleRow";
+import type { Exchange } from "@/Models/Exchange";
+import { EXCHANGE_GROUP, ExchangeGroupRow, ExchangeRow } from "./ExchangeRows";
 import { NavigatableItem } from "@/components/NavigatableList";
 
 type Props = {
@@ -16,6 +18,7 @@ type Props = {
     direction: SwapDirection;
     toggleContent: (itemName: string) => void;
     onSelect: (route: NetworkRoute, token: Token) => void;
+    onSelectExchange: (exchange: Exchange) => void;
     openValues: string[];
     scrollContainerRef: RefObject<HTMLDivElement | null>;
     index: number;
@@ -31,6 +34,7 @@ function Row({
     searchQuery,
     toggleContent,
     onSelect,
+    onSelectExchange,
     openValues,
     scrollContainerRef,
     index,
@@ -81,6 +85,18 @@ function Row({
                 </NavigatableItem>
             );
         }
+        case "exchange":
+            return <ExchangeRow exchange={item.exchange} index={index} onSelect={onSelectExchange} />
+        case "exchange_group":
+            return (
+                <ExchangeGroupRow
+                    exchanges={item.exchanges}
+                    index={index}
+                    isOpen={openValues.includes(EXCHANGE_GROUP)}
+                    toggleContent={toggleContent}
+                    onSelect={onSelectExchange}
+                />
+            )
         case "group_title":
             return <TitleRow item={item} hideTokenSwitch={hideTokenSwitch} />
         case "sceleton_token":

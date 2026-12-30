@@ -6,9 +6,10 @@ const fieldMapping: Record<string, string> = {
     from: "name",
     fromAsset: "symbol",
     toAsset: "symbol",
+    fromExchange: "name",
 };
 
-const allowedFields = ['from', 'to', 'fromAsset', 'toAsset'];
+const allowedFields = ['from', 'to', 'fromAsset', 'toAsset', 'fromExchange'];
 
 /**
  * Update a single query‐param (add/update or remove).
@@ -83,7 +84,7 @@ function updateQueriesBulk(
 
 /**
  * Bulk‐update URL queries for specific form fields only.
- * Only includes: from, to, fromAsset, toAsset
+ * Only includes: from, to, fromAsset, toAsset, fromExchange
  */
 export async function updateFormBulk(
     values: Partial<SwapFormValues>,

@@ -62,8 +62,7 @@ function mapLegacySettings(params: InitialSettings): InitialSettings {
   return {
     ...params,
     ...(params.destAddress ? { destination_address: params.destAddress } : {}),
-    ...(params.fromExchange ? { from: params.fromExchange } : {}),
-    ...(params.sourceExchangeName ? { from: params.sourceExchangeName } : {}),
+    ...(params.sourceExchangeName ? { fromExchange: params.sourceExchangeName } : {}),
     ...(params.destNetwork ? { to: params.destNetwork } : {}),
     ...(params.lockExchange ? { lockFrom: params.lockExchange } : {}),
     ...(params.lockNetwork ? { lockTo: params.lockNetwork } : {}),
@@ -75,17 +74,19 @@ function mapLegacySettings(params: InitialSettings): InitialSettings {
 
 /**
  * Exchange sources and the former CEX / Easy deposit tabs open the swap form
- * with a manual transfer selected. An exchange is not a network, so it can't
- * stay as `from`.
+ * with a manual transfer selected. Links may also carry the exchange in `from`,
+ * which otherwise names the network it withdraws on.
  */
 export function mapManualTransferEntry(params: InitialSettings, settings: Pick<LayerSwapAppSettings, 'sourceExchanges'>): InitialSettings {
-  const from = params.from?.toLowerCase()
-  const fromExchange = !!from && !!settings?.sourceExchanges?.some(exchange => exchange.name.toLowerCase() === from)
+  const findExchange = (name?: string) => settings?.sourceExchanges?.find(e => e.name.toLowerCase() === name?.toLowerCase())?.name
+  const exchangeInFrom = findExchange(params.from)
+  const fromExchange = findExchange(params.fromExchange) ?? exchangeInFrom
   if (!fromExchange && params.defaultTab !== 'cex' && params.defaultTab !== 'deposit') return params
 
   return {
     ...params,
-    depositMethod: params.depositMethod || 'deposit_address',
-    ...(fromExchange ? { from: undefined, lockFrom: undefined, hideFrom: undefined } : {}),
+    fromExchange,
+    depositMethod: fromExchange ? 'deposit_address' : params.depositMethod || 'deposit_address',
+    ...(exchangeInFrom ? { from: undefined, lockFrom: undefined, hideFrom: undefined } : {}),
   }
 }

@@ -7,8 +7,8 @@ import { mergeExtendedSourceRoutes } from "./extendedRoutes/registry";
 
 export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryParams: InitialSettings, type: 'cross-chain' | 'deposit-address', connectedAutofillNetworks?: Set<string>): SwapFormValues {
     queryParams = withDefaultSwapPair(settings, queryParams, type)
-    const { destination_address, amount, fromAsset, toAsset, from, to, lockFromAsset, lockToAsset, depositMethod } = queryParams
-    const { sourceRoutes: backendSourceRoutes, destinationRoutes, networks, extendedRouteFlags } = settings || {}
+    const { destination_address, amount, fromAsset, toAsset, from, to, lockFromAsset, lockToAsset, depositMethod, fromExchange } = queryParams
+    const { sourceExchanges, sourceRoutes: backendSourceRoutes, destinationRoutes, networks, extendedRouteFlags } = settings || {}
 
     // Resolve the raw query params to canonical settings names before the merge:
     // provider resolvers (e.g. the self-swap exclusion in pickPolymarketDestination)
@@ -87,6 +87,7 @@ export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryP
         (lockedDestinationCurrency && amount) || (initialDestinationCurrency ? amount : '')
 
     const result: SwapFormValues = {
+        fromExchange: type === 'cross-chain' && fromExchange ? sourceExchanges?.find(e => e.name.toLowerCase() === fromExchange.toLowerCase()) : undefined,
         from: initialSource,
         to: initialDestination,
         amount: type === 'cross-chain' ? initialAmount : undefined,
@@ -129,6 +130,7 @@ export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, r
         destination_network,
         source_token,
         destination_token,
+        source_exchange,
         use_deposit_address
     } = swapResponse
 
@@ -141,6 +143,7 @@ export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, r
     const toCurrency = to?.tokens.find(c => c.symbol === destination_token.symbol);
 
     const result: SwapFormValues = {
+        fromExchange: use_deposit_address ? source_exchange : undefined,
         from,
         to,
         amount: requested_amount,

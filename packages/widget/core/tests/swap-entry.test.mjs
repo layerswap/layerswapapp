@@ -136,6 +136,10 @@ test('links to the former CEX and easy deposit tabs open the form with a manual 
     assert.equal(exchange.depositMethod, 'deposit_address')
     assert.equal(exchange.from, undefined)
     assert.equal(exchange.lockFrom, undefined)
+    assert.equal(entry({ from: 'binance', to: eth.name }).fromExchange, settings.sourceExchanges[0])
+    const withNetwork = entry({ fromExchange: 'BINANCE', from: btc.name, to: eth.name })
+    assert.equal(withNetwork.fromExchange, settings.sourceExchanges[0])
+    assert.equal(withNetwork.from, btc)
     const network = { from: eth.name, defaultTab: 'swap' }
     assert.equal(mapManualTransferEntry(network, settings), network)
 })

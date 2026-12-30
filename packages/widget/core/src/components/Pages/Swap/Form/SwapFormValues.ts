@@ -1,3 +1,4 @@
+import { Exchange } from "@/Models/Exchange";
 import type { GasWithToken } from '@layerswap/widget-types';
 import type { AmountMode } from '@/lib/amountPresets';
 import { NetworkRoute, Token } from "@layerswap/widget-types";
@@ -18,6 +19,8 @@ export type SwapFormValues = {
   fromAsset?: Token & { manuallySet?: boolean };
   toAsset?: Token & { manuallySet?: boolean };
   refuel?: boolean;
+  /** Labels a manual transfer with the exchange it is sent from; `from` stays the network it withdraws on. */
+  fromExchange?: Exchange;
   from?: NetworkRoute;
   to?: NetworkRoute;
   depositMethod?: 'wallet' | 'deposit_address',

@@ -25,7 +25,7 @@ const DepositMethodComponent: FC = () => {
         setFieldValue,
     } = useFormikContext<SwapFormValues>();
     const { depositMethod: defaultDepositMethod } = useInitialSettings()
-    const { from, depositMethod, fromAsset } = values
+    const { from, depositMethod, fromAsset, fromExchange } = values
     const { provider } = useWallet(from, 'withdrawal')
     const providersReady = useWalletProvidersReady()
     const { swapModalOpen } = useSwapDataState()
@@ -43,8 +43,8 @@ const DepositMethodComponent: FC = () => {
     }, [depositMethod])
 
     useEffect(() => {
-        // Submitting makes the method explicit; it must not change under an open swap.
-        if (swapModalOpen) {
+        // Submitting or picking an exchange makes the method explicit.
+        if (swapModalOpen || fromExchange) {
             forcedDepositAddress.current = false
             return
         }
@@ -60,7 +60,7 @@ const DepositMethodComponent: FC = () => {
         const nextMethod = defaultMethod ? defaultMethod.id : menuItems?.[0]?.id
         forcedDepositAddress.current = nextMethod === 'deposit_address' && !walletAvailable
         setFieldValue(name, nextMethod, true)
-    }, [from, fromAsset, provider, providersReady, swapModalOpen])
+    }, [from, fromAsset, provider, providersReady, swapModalOpen, fromExchange])
 
     return null
 };

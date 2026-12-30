@@ -218,6 +218,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
             amountPresetBalance: values.amountPresetBalance,
             amountPresetGas: values.amountPresetGas,
             source_network: values.from,
+            source_exchange: values.fromExchange,
             destination_network: values.to,
             source_token: values.fromAsset,
             destination_token: values.toAsset,
@@ -538,7 +539,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
         if (!values)
             throw new Error("No swap data")
 
-        const { to, fromAsset: fromCurrency, toAsset: toCurrency, from, refuel, depositMethod, amount, destination_address } = values
+        const { to, fromAsset: fromCurrency, toAsset: toCurrency, from, refuel, fromExchange, depositMethod, amount, destination_address } = values
         const depositAddressFlow = isDepositAddressFlow(depositMethod)
         if (!to || !fromCurrency || !toCurrency || !from || !destination_address || !depositMethod)
             throw new Error("Form data is missing")
@@ -606,6 +607,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                 useFrontendSwap,
             }) : {
                 amount: amount || undefined,
+                source_exchange: fromExchange?.name,
                 source_network: from.name,
                 destination_network: to.name,
                 source_token: fromCurrency.symbol,
@@ -653,7 +655,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                     {
                         name: 'recentRoutes.updateRecentNetworks',
                         run: () => updateRecentTokens({
-                            from: { network: from.name, token: fromCurrency.symbol },
+                            from: !fromExchange ? { network: from.name, token: fromCurrency.symbol } : undefined,
                             to: { network: to.name, token: toCurrency.symbol }
                         }),
                     },
@@ -661,7 +663,7 @@ export function SwapDataProvider({ children, initialSwapData }: { children: Reac
                         name: 'swapRouteHistory.recordSwapRouteHistory',
                         run: swap => {
                             void recordSwapRouteHistory(swap, {
-                                sourceRoute: { network: from.name, token: fromCurrency.symbol },
+                                sourceRoute: fromExchange ? null : { network: from.name, token: fromCurrency.symbol },
                                 destinationRoute: { network: to.name, token: toCurrency.symbol },
                             })
                         },

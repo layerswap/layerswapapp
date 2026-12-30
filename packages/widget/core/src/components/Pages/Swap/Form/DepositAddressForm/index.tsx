@@ -170,6 +170,7 @@ const DepositAddressForm: FC<Props> = ({ destinationPicker, inSwapDrawer }) => {
             <div className="w-full flex flex-col justify-between flex-1 relative min-h-60">
                 <div className="flex flex-col w-full gap-3">
                     <PayFromPicker
+                        exchange={values.fromExchange}
                         selectedSource={from && fromAsset ? { network: from, token: fromAsset } : null}
                         onSourceChange={(network, token) => {
                             resetSwap(network, token);

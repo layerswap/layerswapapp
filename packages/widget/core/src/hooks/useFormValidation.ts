@@ -18,6 +18,8 @@ interface Params {
     quoteError?: QuoteError,
     /** The deposit widget's address step: the source is auto-picked and no amount is asked for. */
     depositFlow?: boolean
+    /** The selected exchange has no network that reaches the destination. */
+    exchangeUnavailable?: boolean
 }
 
 export const FORM_VALIDATION_ERROR_CODES = {
@@ -34,7 +36,7 @@ export const FORM_VALIDATION_ERROR_CODES = {
 }
 
 
-export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isUsdMode, sourceAddress, sameAccountNetwork, quoteError, depositFlow }: Params): { message: string; code?: string } {
+export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isUsdMode, sourceAddress, sameAccountNetwork, quoteError, depositFlow, exchangeUnavailable }: Params): { message: string; code?: string } {
     let amount = values.amount ? Number(values.amount) : undefined;
 
     const manualTransfer = isDepositAddressFlow(values.depositMethod);
@@ -51,6 +53,9 @@ export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmou
     }
     if (!values.toAsset) {
         return { message: 'Select destination asset' };
+    }
+    if (exchangeUnavailable) {
+        return { message: 'Route not found', code: FORM_VALIDATION_ERROR_CODES.ROUTE_NOT_FOUND };
     }
     // An amount is optional for a manual transfer, but one that was entered must fit the limits.
     const checkAmount = !manualTransfer || (!depositFlow && !!amount);

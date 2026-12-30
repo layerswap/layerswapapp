@@ -21,7 +21,7 @@ const swapCreation = loadSource('lib/swapCreation.ts', {
 })
 const context = createSwapContext({
     Client: class {
-        CreateSwapAsync() { return state.request() }
+        CreateSwapAsync(params) { state.created = params; return state.request() }
     },
     getSwapId: () => undefined,
     getAccount: () => undefined,
@@ -82,6 +82,15 @@ test('history is recorded only after creation, using displayed routes rather tha
         sourceRoute: { network: 'DISPLAYED_SOURCE', token: 'SRC' },
         destinationRoute: { network: 'DESTINATION', token: 'DST' },
     } }])
+})
+
+test('an exchange transfer is created with its exchange and records only the destination', async () => {
+    await updates.createSwap({ ...values, depositMethod: 'deposit_address', fromExchange: { name: 'EXCHANGE' } }, {})
+    assert.equal(state.created.source_exchange, 'EXCHANGE')
+    assert.deepEqual(state.history[0].overrides, {
+        sourceRoute: null,
+        destinationRoute: { network: 'DESTINATION', token: 'DST' },
+    })
 })
 
 for (const failure of ['rejection', 'error envelope', 'missing id']) {

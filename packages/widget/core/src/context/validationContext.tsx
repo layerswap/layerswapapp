@@ -1,3 +1,4 @@
+import useExchangeNetworks from '@/hooks/useExchangeNetworks';
 import React, { createContext, useMemo, ReactNode, useEffect } from 'react';
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { useFormikContext } from 'formik';
@@ -64,6 +65,8 @@ export const ValidationProvider: React.FC<{ children: ReactNode, depositFlow?: b
 
     const isUsdMode = useUsdModeStore(s => s.isUsdMode);
 
+    const { networks: exchangeNetworks } = useExchangeNetworks({ exchange: values.fromExchange, destinationNetwork: values.to?.name, destinationToken: values.toAsset?.symbol });
+
     const formValidation = resolveFormValidation({
         values,
         maxAllowedAmount,
@@ -75,6 +78,7 @@ export const ValidationProvider: React.FC<{ children: ReactNode, depositFlow?: b
         sameAccountNetwork,
         quoteError: routeError,
         depositFlow,
+        exchangeUnavailable: exchangeNetworks?.length === 0,
     })
 
     const validationCode = formValidation.code
