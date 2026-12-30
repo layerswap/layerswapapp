@@ -47,6 +47,7 @@ function dollars(value: number) {
 
 function duration(seconds: number) {
     if (seconds < 45) return 'under a minute'
+    if (seconds >= 86400) return 'over a day'
     return seconds < 90 ? 'about a minute' : `about ${Math.round(seconds / 60)} minutes`
 }
 

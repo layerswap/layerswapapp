@@ -85,13 +85,13 @@ export async function fetchRouteFacts({ groups }: NetworkRoutes): Promise<RouteF
             api.GetLimitsAsync(params).catch(() => null),
         ])
         const { total_fee_in_usd, avg_completion_time } = small.data.quote
-        const [hours, minutes, seconds] = avg_completion_time.split(':').map(Number)
+        const [, days, hours, minutes, seconds] = avg_completion_time.match(/^(?:(\d+)\.)?(\d+):(\d+):(.+)$/).map(part => Number(part ?? 0))
         return {
             symbol: from.symbol,
             peer: from.name,
             fee: total_fee_in_usd,
             largeFee: large?.data?.quote.total_fee_in_usd ?? null,
-            seconds: hours * 3600 + minutes * 60 + seconds,
+            seconds: days * 86400 + hours * 3600 + minutes * 60 + seconds,
             minimum: limits?.data?.min_amount_in_usd ?? null,
         }
     } catch {
