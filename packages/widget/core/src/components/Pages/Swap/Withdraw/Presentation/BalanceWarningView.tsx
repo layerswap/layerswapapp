@@ -5,7 +5,7 @@ import { ICON_CLASSES_WARNING } from '../../Form/SecondaryComponents/validationE
 
 // A bridged token may have the same ticker but a different contract.
 const usdcNetworks = [
-    { chainId: '1', name: 'Ethereum', contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', gasToken: 'ETH', ethSwap: true, solanaBridge: true },
+    { chainId: '1', name: 'Ethereum', contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', gasToken: 'ETH', ethSwap: false, solanaBridge: true },
     { chainId: '8453', name: 'Base', contract: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', gasToken: 'ETH', ethSwap: true, solanaBridge: true },
     { chainId: '42161', name: 'Arbitrum', contract: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', gasToken: 'ETH', ethSwap: true, solanaBridge: true },
     { chainId: '10', name: 'Optimism', contract: '0x0b2c639c533813f4aa9d7837caf62653d097ff85', gasToken: 'ETH', ethSwap: true, solanaBridge: true },
