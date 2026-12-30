@@ -32,7 +32,6 @@ test('optional USDC funding preserves refresh and opens only the selected networ
 })
 
 for (const [network, chainId, contract] of [
-    ['Ethereum', '1', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'],
     ['Base', base.chainId, base.contract],
     ['Arbitrum', '42161', '0xaf88d065e77c8cc2239327c5edb3a432268e5831'],
     ['Optimism', '10', '0x0b2c639c533813f4aa9d7837caf62653d097ff85'],
@@ -99,4 +98,13 @@ test('no links by default, while refreshing, or on an unsupported network or tok
         assert.equal(view.querySelector('a'), null)
         assert.ok(view.querySelector('button'))
     }
+})
+
+
+test('Ethereum offers only the Solana bridge while the ETH swap provider is unverified', () => {
+    const funding = { chainId: '1', contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', hasEth: true, needsGas: false }
+    const view = warning({ network: 'Ethereum', funding })
+    assert.deepEqual(Array.from(view.querySelectorAll('a'), link => link.href), [
+        'https://www.bitpont.com/bridge/solana/usdc/ethereum/usdc/#bridgeTicket',
+    ])
 })
