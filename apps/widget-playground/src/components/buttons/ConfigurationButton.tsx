@@ -14,7 +14,7 @@ const ToggleRow = ({ label, checked, onCheckedChange }: { label: string, checked
 export function ConfigurationButton() {
     const { themeData, updateTheme } = useWidgetContext();
 
-    const handleHeaderChange = (key: 'hideMenu' | 'hideTabs' | 'hideWallets', value: boolean) => {
+    const handleHeaderChange = (key: 'hideMenu' | 'hideWallets', value: boolean) => {
         updateTheme('header', {
             ...themeData?.header,
             [key]: value,
@@ -31,11 +31,6 @@ export function ConfigurationButton() {
                 label="Hide Menu"
                 checked={themeData?.header?.hideMenu ?? false}
                 onCheckedChange={(val) => handleHeaderChange('hideMenu', val)}
-            />
-            <ToggleRow
-                label="Hide Tabs"
-                checked={themeData?.header?.hideTabs ?? false}
-                onCheckedChange={(val) => handleHeaderChange('hideTabs', val)}
             />
             <ToggleRow
                 label="Hide Wallets"

@@ -3,7 +3,6 @@ import { type Wallet } from '@layerswap/widget-types';
 import { Context, createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, } from "react"
 import * as UiKit from "@layerswap/ui-kit/internal"
 import type { WalletConnectionProvider } from "@layerswap/wallet-core/types";
-import type { DrawerPlacement } from '@layerswap/ui-kit/internal';
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 
 export type { WalletModalConnector } from "@layerswap/wallet-core/types"
@@ -12,22 +11,12 @@ export type { ModalWalletProvider, ConnectPresentation } from "@layerswap/ui-kit
 type ConnectOptions = {
     title?: string
     bottomContent?: ReactNode
-    placement?: DrawerPlacement
-    dismissible?: boolean
-    topContent?: ReactNode
-    fullHeight?: boolean
-    hideHeader?: boolean
 }
 
 type ConnectModalContextType = Omit<ReturnType<typeof UiKit.useConnectModal>, 'connect'> & {
     connect: (provider?: WalletConnectionProvider, options?: ConnectOptions) => Promise<Wallet | undefined>
     title: string | undefined
     bottomContent: ReactNode
-    placement: DrawerPlacement
-    dismissible: boolean
-    topContent: ReactNode
-    fullHeight: boolean
-    hideHeader: boolean
 }
 
 const ConnectModalContext = createContext<ConnectModalContextType | null>(null)
@@ -46,11 +35,6 @@ function WalletModalShell({ children }: { children: ReactNode }) {
     const { connect: connectFlow, open } = flow
     const [title, setTitle] = useState<string>();
     const [bottomContent, setBottomContent] = useState<ReactNode>(null);
-    const [placement, setPlacement] = useState<DrawerPlacement>("default")
-    const [dismissible, setDismissible] = useState(true)
-    const [topContent, setTopContent] = useState<ReactNode>(null)
-    const [fullHeight, setFullHeight] = useState(false)
-    const [hideHeader, setHideHeader] = useState(false)
 
     const connect = useCallback(async (
         provider?: WalletConnectionProvider,
@@ -58,11 +42,6 @@ function WalletModalShell({ children }: { children: ReactNode }) {
     ) => {
         setTitle(options.title)
         setBottomContent(options.bottomContent ?? null)
-        setPlacement(options.placement ?? "default")
-        setDismissible(options.dismissible ?? true)
-        setTopContent(options.topContent ?? null)
-        setFullHeight(options.fullHeight ?? false)
-        setHideHeader(options.hideHeader ?? false)
         const finishTelemetry = widgetTelemetry.beginOperation('wallet_connection', { timing_kind: 'user_wait_included' })
         try {
             const wallet = await connectFlow(provider)
@@ -78,11 +57,6 @@ function WalletModalShell({ children }: { children: ReactNode }) {
         if (open) return
         setTitle(undefined)
         setBottomContent(null)
-        setPlacement("default")
-        setDismissible(true)
-        setTopContent(null)
-        setFullHeight(false)
-        setHideHeader(false)
     }, [open])
 
     const value = useMemo<ConnectModalContextType>(() => ({
@@ -90,12 +64,7 @@ function WalletModalShell({ children }: { children: ReactNode }) {
         title,
         bottomContent,
         connect,
-        placement,
-        dismissible,
-        topContent,
-        fullHeight,
-        hideHeader,
-    }), [flow, connect, title, bottomContent, placement, dismissible, topContent, fullHeight, hideHeader])
+    }), [flow, connect, title, bottomContent])
 
     return <ConnectModalContext.Provider value={value}>{children}</ConnectModalContext.Provider>
 }

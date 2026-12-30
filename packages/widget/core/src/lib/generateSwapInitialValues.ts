@@ -5,7 +5,7 @@ import { SwapBasicData } from "./apiClients/layerSwapApiClient";
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues";
 import { mergeExtendedSourceRoutes } from "./extendedRoutes/registry";
 
-export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryParams: InitialSettings, type: 'cross-chain' | 'exchange' | 'deposit-address', connectedAutofillNetworks?: Set<string>): SwapFormValues {
+export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryParams: InitialSettings, type: 'cross-chain' | 'deposit-address', connectedAutofillNetworks?: Set<string>): SwapFormValues {
     queryParams = withDefaultSwapPair(settings, queryParams, type)
     const { destination_address, amount, fromAsset, toAsset, from, to, lockFromAsset, lockToAsset, depositMethod, fromExchange } = queryParams
     const { sourceExchanges, sourceRoutes: backendSourceRoutes, destinationRoutes, networks, extendedRouteFlags } = settings || {}
@@ -86,17 +86,15 @@ export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryP
     let initialAmount =
         (lockedDestinationCurrency && amount) || (initialDestinationCurrency ? amount : '')
 
-    const isNetworkSourceType = type === 'cross-chain' || type === 'deposit-address'
-
     const result: SwapFormValues = {
-        fromExchange: undefined,
-        from: isNetworkSourceType ? initialSource : undefined,
+        fromExchange: type === 'cross-chain' && fromExchange ? sourceExchanges?.find(e => e.name.toLowerCase() === fromExchange.toLowerCase()) : undefined,
+        from: initialSource,
         to: initialDestination,
         amount: type === 'cross-chain' ? initialAmount : undefined,
-        fromAsset: isNetworkSourceType ? initialSourceCurrency : undefined,
+        fromAsset: initialSourceCurrency,
         toAsset: initialDestinationCurrency,
         destination_address: initialAddress ? initialAddress : '',
-        depositMethod: (type === 'exchange' || type === 'deposit-address')
+        depositMethod: type === 'deposit-address'
             ? 'deposit_address'
             : ((depositMethod === "wallet" || depositMethod === "deposit_address") ? depositMethod : undefined),
     }
@@ -106,7 +104,7 @@ export function generateSwapInitialValues(settings: LayerSwapAppSettings, queryP
 
 /** Defaults are only for an unconfigured swap, never a partial partner route. */
 function withDefaultSwapPair(settings: LayerSwapAppSettings, query: InitialSettings, type: string): InitialSettings {
-    const hasConfiguredRoute = query.from || query.to || query.fromAsset || query.toAsset || query.fromExchange
+    const hasConfiguredRoute = query.from || query.to || query.fromAsset || query.toAsset
     const hasRouteRestrictions = query.lockFrom || query.lockTo || query.lockFromAsset || query.lockToAsset || query.hideFrom || query.hideTo
     if (type !== 'cross-chain' || hasConfiguredRoute || hasRouteRestrictions) {
         return query
@@ -124,7 +122,7 @@ function withDefaultSwapPair(settings: LayerSwapAppSettings, query: InitialSetti
 }
 
 
-export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, refuel: boolean, settings: LayerSwapAppSettings, type: 'cross-chain' | 'exchange' | 'deposit-address'): SwapFormValues {
+export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, refuel: boolean, settings: LayerSwapAppSettings): SwapFormValues {
     const {
         destination_address,
         requested_amount,
@@ -145,6 +143,7 @@ export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, r
     const toCurrency = to?.tokens.find(c => c.symbol === destination_token.symbol);
 
     const result: SwapFormValues = {
+        fromExchange: use_deposit_address ? source_exchange : undefined,
         from,
         to,
         amount: requested_amount,
@@ -157,7 +156,6 @@ export function generateSwapInitialValuesFromSwap(swapResponse: SwapBasicData, r
         toAsset: toCurrency,
         destination_address,
         refuel: !!refuel,
-        fromExchange: type === "exchange" ? source_exchange : undefined,
         depositMethod: use_deposit_address ? 'deposit_address' : 'wallet',
     }
 

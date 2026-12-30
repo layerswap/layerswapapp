@@ -9,8 +9,8 @@ import {
 type Props = Omit<
     DepositAddressFormButtonViewProps,
     'waitingForAddress' | 'copied' | 'onCopy'
-> & { values: SwapFormValues };
-const DepositAddressFormButton: FC<Props> = ({ values, ...props }) => {
+> & { values: SwapFormValues; onCopied?: () => void };
+const DepositAddressFormButton: FC<Props> = ({ values, onCopied, ...props }) => {
     const [copied, copy] = useCopyClipboard();
     return (
         <DepositAddressFormButtonView
@@ -18,7 +18,9 @@ const DepositAddressFormButton: FC<Props> = ({ values, ...props }) => {
             waitingForAddress={!values?.destination_address}
             copied={copied}
             onCopy={() => {
-                if (props.depositAddress) copy(props.depositAddress);
+                if (!props.depositAddress) return;
+                copy(props.depositAddress);
+                onCopied?.();
             }}
         />
     );

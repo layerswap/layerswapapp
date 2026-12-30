@@ -73,7 +73,6 @@ export const getServerSideProps = async (ctx) => {
 
   const redirect = resolveSwapPageRedirect({
     swap: swapData?.swap,
-    query: ctx.query,
     persistentParams: resolvePersistantQueryParams(ctx.query),
     formattedAmount: swapData ? formatTokenAmount(swapData.swap.requested_amount, swapData.swap.source_token.decimals) : '',
   })

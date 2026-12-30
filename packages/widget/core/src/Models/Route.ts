@@ -25,9 +25,19 @@ export type GroupedTokenElement = {
 export type TokenSceletonElement = {
     type: 'sceleton_token';
 }
+export type ExchangeElement = {
+    type: 'exchange';
+    exchange: Exchange;
+}
+export type ExchangeGroupElement = {
+    type: 'exchange_group';
+    exchanges: Exchange[];
+}
 export type RowElement = {}
     & (NetworkElement
         | NetworkTokenElement
         | TitleElement
         | GroupedTokenElement
-        | TokenSceletonElement);
+        | TokenSceletonElement
+        | ExchangeElement
+        | ExchangeGroupElement);

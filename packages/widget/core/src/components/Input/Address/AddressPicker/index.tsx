@@ -66,7 +66,7 @@ const AddressPicker: FC<Input> = forwardRef<HTMLInputElement, Input>(function Ad
     } = useFormikContext<SwapFormValues>();
 
     const initialSettings = useInitialSettings()
-    const { destination_address, to: destination, toExchange } = values
+    const { destination_address, to: destination } = values
     const selectDestinationAccount = useSelectSwapAccount("to");
 
     const { provider, unAvailableWallets } = useWallet(destination, 'autofill')

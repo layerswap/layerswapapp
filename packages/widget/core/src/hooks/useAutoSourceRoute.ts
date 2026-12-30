@@ -31,7 +31,7 @@ export function pickAutoSource(sourceRoutes: NetworkRoute[] | undefined): { netw
  * Auto-selects a source network and token for the deposit address flow.
  * Fetches available sources for the selected destination and picks the first active one.
  */
-export default function useAutoSourceRoute() {
+export default function useAutoSourceRoute({ enabled = true }: { enabled?: boolean } = {}) {
     const { values, setFieldValue } = useFormikContext<SwapFormValues>()
     const { to, toAsset, from, fromAsset } = values
 
@@ -63,14 +63,14 @@ export default function useAutoSourceRoute() {
     // Deliberately false when sources fetch failed or returned no sources — those
     // cases warrant a real server response (and error toast) rather than silent
     // blocking, since this hook will not be picking a new source.
-    const isAutoSourceUpdating = (
+    const isAutoSourceUpdating = enabled && ((
         hasDestination && isLoading
     ) || (
         !!sourceRoutes && sourceRoutes.length > 0 && !isSourceInRoutes
-    )
+    ))
 
     useEffect(() => {
-        if (!sourceRoutes || sourceRoutes.length === 0) return
+        if (!enabled || !sourceRoutes || sourceRoutes.length === 0) return
 
         if (isSourceInRoutes) return
 
@@ -79,7 +79,7 @@ export default function useAutoSourceRoute() {
             setFieldValue('from', pick.network, true)
             setFieldValue('fromAsset', pick.token, true)
         }
-    }, [sourceRoutes, isSourceInRoutes])
+    }, [enabled, sourceRoutes, isSourceInRoutes])
 
     return { sourceRoutes, isLoading, isAutoSourceUpdating }
 }

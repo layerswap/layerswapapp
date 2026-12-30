@@ -54,26 +54,20 @@ const { useManualWithdrawController } = loadSource('components/Pages/Swap/Withdr
   }),
   '@/lib/depositAddressError': loadSource('lib/depositAddressError.ts'),
   '../Form/DepositAddressForm/DepositAddressRecoveryView': recoveryView,
-  './Presentation/ManualSourceSelectorView': { ManualSourceSelectorView: ({ onSelect }) => { state.selectSource = onSelect; return createElement('span', null, 'Source selector') } },
-  './Presentation/DepositQRCodeView': { DepositQRCodeView: empty },
+  './Presentation/ManualDepositView': { ManualDepositView: ({ children }) => createElement('section', null, 'Source', children) },
+  '../Form/DepositAddressForm/DepositAddressInfo': { default: ({ depositAddress }) => depositAddress || 'Loading address' },
   './Presentation/ManualDepositButtonView': loadSource('components/Pages/Swap/Withdraw/Presentation/ManualDepositButtonView.tsx', { '@/components/Buttons/submitButton': { default: button } }),
-  '@/components/Widget/Index': { Widget: {} },
-  '@/context/asyncModal': { useAsyncModal: () => ({}) },
-  '@/context/settings': { useInitialSettings: () => ({}) },
-  '@/context/swap': { useSwapDataState: () => state, useSwapDataUpdate: () => ({ mutateDepositActions: async () => { state.retries++; if (state.mutate) return state.mutate(); await state.refresh?.() } }) },
+  '@/context/swap': { useSwapDataState: () => ({ ...state, depositActionsResponse: state.actions }), useSwapDataUpdate: () => ({ mutateDepositActions: async () => { state.retries++; if (state.mutate) return state.mutate(); await state.refresh?.() } }) },
   '@/helpers/depositActions': loadSource('helpers/depositActions.ts'),
-  '@/hooks/useExchangeNetworks': { default: () => ({}) },
-  '@/hooks/useWallet': { default: () => ({ wallets: [] }) },
-  '@/lib/address/Address': { Address: { isValid: () => false } },
-  '@/stores/addressBookStore': { useAddressName: () => undefined },
   '@layerswap/utils/react': { useCopyClipboard: () => [false, () => { state.copies++ }] },
-  '@layerswap/ui-kit/internal': { CopyButton: empty, ExtendedAddress: empty },
-  '../Form/FeeDetails': { default: empty },
-  './Presentation/ManualInstructionsView': { ManualInstructionsView: ({ depositAddress, sourceSelector }) => createElement('section', null, 'Amount and quote', sourceSelector, depositAddress || 'Loading address') },
-  './QuoteUpdate': { handleLimitsUpdate: () => { throw new Error('Declined network change') } },
-  '@/context/callbackProvider': callbacks,
-  '@/lib/swapLifecycle': { lifecycleContextFromSwap: (_, swap) => ({ swapId: swap.id }) },
-  '@/hooks/useLifecycleObservation': { useLifecycleObservation },
+  '@/hooks/useDepositAddressLifecycle': loadSource('hooks/useDepositAddressLifecycle.ts', {
+    react: React,
+    '@layerswap/widget-types': widgetTypes,
+    '@/context/callbackProvider': callbacks,
+    '@/context/swap': { useSwapDataState: () => ({ swapBasicData, ...state }) },
+    '@/lib/swapLifecycle': { lifecycleContextFromSwap: (_, swap) => ({ swapId: swap?.id }) },
+    '@/hooks/useLifecycleObservation': { useLifecycleObservation },
+  }),
 })
 let root, container
 const swapBasicData = { source_network: { name: 'source' }, destination_network: { name: 'destination' }, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'ETH' } }
@@ -84,7 +78,7 @@ function View() {
     state.depositActionsError = request.error?.message
     state.mutate = request.mutate
   }
-  const model = useManualWithdrawController({ swapBasicData, depositActions: state.actions }, state.active)
+  const model = useManualWithdrawController(swapBasicData, state.active)
   return createElement(React.Fragment, null, model.controls, state.active ? model.footer : null)
 }
 const render = () => act(async () => {
@@ -116,7 +110,7 @@ for (const error of [false, true]) {
     assert.match(container.textContent, /No deposit address|API unavailable/)
     assert.match(container.querySelector('[role="alert"]').textContent, /Couldn't generate deposit address/)
     assert.equal(container.querySelector('button').type, 'button')
-    assert.match(container.textContent, /Amount and quoteSource selector/)
+    assert.match(container.textContent, /Source/)
     assert.equal(events[0].stage, 'input_transfer')
     state.refresh = () => { state.actions = [{ type: 'manual_transfer', to_address: 'usable-address' }]; state.depositActionsError = undefined }
     await act(async () => container.querySelector('button').click())
@@ -161,7 +155,7 @@ test('real SWR failure, overlapping retry invocations, and recovery preserve the
   await render()
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
   assert.deepEqual(events.map(event => event.reasonCode), ['deposit_actions_unavailable'])
-  assert.match(container.textContent, /Amount and quoteSource selector/)
+  assert.match(container.textContent, /Source/)
   let finish
   let calls = 0
   state.fetchActions = () => { calls++; return new Promise(resolve => { finish = resolve }) }
@@ -182,15 +176,10 @@ test('real SWR failure, overlapping retry invocations, and recovery preserve the
   assert.deepEqual(events.map(event => event.step), ['transfer_blocked', 'awaiting_user_deposit'])
 })
 
-test('a declined source change does not re-emit awaiting-user-deposit', async () => {
-  state.actions = [{ type: 'manual_transfer', to_address: 'original-address' }]
+test('copying the address reports it once per click', async () => {
+  state.actions = [{ type: 'manual_transfer', to_address: 'copied-address' }]
   await render()
-  const originalError = console.error
-  console.error = () => {}
-  try {
-    await act(async () => state.selectSource(swapBasicData.source_network, swapBasicData.source_token))
-  } finally {
-    console.error = originalError
-  }
-  assert.deepEqual(events.map(event => event.step), ['awaiting_user_deposit'])
+  await act(async () => container.querySelector('button').click())
+  assert.equal(state.copies, 1)
+  assert.deepEqual(events.map(event => event.step), ['awaiting_user_deposit', 'deposit_address_copied'])
 })

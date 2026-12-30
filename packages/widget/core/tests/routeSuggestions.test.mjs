@@ -184,4 +184,11 @@ describe('route sorting helpers', () => {
         const updated = { BASE: { balances: [{ token: 'USDC', amount: 7 }] } }
         assert.equal(getTokenBalanceAmount(updated, 'BASE', 'USDC'), 7)
     })
+
+    it('exchanges sit above the full list and can be found by search', () => {
+        const exchanges = [{ name: 'BINANCE', display_name: 'Binance' }, { name: 'KRAKEN', display_name: 'Kraken' }]
+        const rows = options => groupRoutes({ routes: [], exchanges, direction: 'from', balances: null, groupBy: 'token', recents: {}, ...options })
+        assert.deepEqual(rows().map(row => row.type), ['exchange_group', 'group_title'])
+        assert.deepEqual(rows({ search: 'krak' }).filter(row => row.type === 'exchange').map(row => row.exchange.name), ['KRAKEN'])
+    })
 })

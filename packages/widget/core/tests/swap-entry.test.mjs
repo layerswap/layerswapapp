@@ -113,16 +113,35 @@ test('explicit reverse pairs and partial partner selections take precedence', ()
     }
 })
 test('defaults do not invent unsupported assets or change other form modes', () => {
-    for (const mode of ['exchange', 'deposit-address']) {
-        const result = generateSwapInitialValues(routes, {}, mode)
-        assert.equal(result.from, undefined)
-        assert.equal(result.to, undefined)
-    }
+    const depositWidget = generateSwapInitialValues(routes, {}, 'deposit-address')
+    assert.equal(depositWidget.from, undefined)
+    assert.equal(depositWidget.to, undefined)
     for (const settings of [{ ...routes, sourceRoutes: [] }, { ...routes, destinationRoutes: [{ ...eth, tokens: [{ ...eth.tokens[0], status: 'inactive' }] }] }]) {
         const result = generateSwapInitialValues(settings, {}, 'cross-chain')
         assert.equal(result.from, undefined)
         assert.equal(result.to, undefined)
     }
+})
+test('links to the former CEX and easy deposit tabs open the form with a manual transfer', () => {
+    const { mapManualTransferEntry } = loadSource('context/settings.tsx', {
+        react: React, '@layerswap/utils/common': {}, '../Models/LayerSwapAppSettings': {},
+    })
+    const settings = { ...routes, sourceExchanges: [{ name: 'BINANCE' }] }
+    const entry = params => generateSwapInitialValues(settings, mapManualTransferEntry(params, settings), 'cross-chain')
+    for (const params of [{ defaultTab: 'cex' }, { defaultTab: 'deposit' }]) {
+        assert.equal(entry(params).depositMethod, 'deposit_address')
+        assert.equal(entry(params).from, btc)
+    }
+    const exchange = mapManualTransferEntry({ from: 'binance', lockFrom: true, to: eth.name }, settings)
+    assert.equal(exchange.depositMethod, 'deposit_address')
+    assert.equal(exchange.from, undefined)
+    assert.equal(exchange.lockFrom, undefined)
+    assert.equal(entry({ from: 'binance', to: eth.name }).fromExchange, settings.sourceExchanges[0])
+    const withNetwork = entry({ fromExchange: 'BINANCE', from: btc.name, to: eth.name })
+    assert.equal(withNetwork.fromExchange, settings.sourceExchanges[0])
+    assert.equal(withNetwork.from, btc)
+    const network = { from: eth.name, defaultTab: 'swap' }
+    assert.equal(mapManualTransferEntry(network, settings), network)
 })
 test('missing address opens the existing picker despite validation and quote loading, without nested buttons', async () => {
     values.depositMethod = 'deposit_address'

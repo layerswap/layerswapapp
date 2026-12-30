@@ -390,7 +390,7 @@ test('closing an unsubmitted swap preserves its gasless preference and failure s
     createElement(SWRConfig, { value: swrConfig },
       createElement(CallbackProvider, null,
         createElement(ErrorProvider, null,
-          createElement(FormWrapper, { type: 'cross-chain' })))))))
+          createElement(FormWrapper, {})))))))
   await act(async () => state.closeModal(false))
 
   assert.equal(state.swap.swapModalOpen, false)
@@ -419,7 +419,7 @@ test(`a transient completed ${initialPublish ? 'known' : 'late'} publication pre
       createElement(DepositActionsSchedule),
       createElement(CallbackProvider, { callbacks: { onSwapLifecycle: e => lifecycle.push(e) } },
         createElement(ErrorProvider, { onError: e => errors.push(e) },
-          createElement(FormWrapper, { type: 'cross-chain' })))))))
+          createElement(FormWrapper, {})))))))
   assert.equal(amount(), '1')
   await act(async () => { container.querySelector('button').click() })
   assert.equal(signs, 1)

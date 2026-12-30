@@ -13,6 +13,7 @@ type DepositAddressInfoProps = {
     refuel: boolean;
     depositAddress: string | undefined;
     isCreatingSwap: boolean;
+    onCopied?: () => void;
 };
 
 const DepositAddressInfo: FC<DepositAddressInfoProps> = ({
@@ -24,11 +25,14 @@ const DepositAddressInfo: FC<DepositAddressInfoProps> = ({
     refuel,
     depositAddress,
     isCreatingSwap,
+    onCopied,
 }) => {
     const [copied, copy] = useCopyClipboard();
 
     const handleCopy = () => {
-        if (depositAddress) copy(depositAddress);
+        if (!depositAddress) return;
+        copy(depositAddress);
+        onCopied?.();
     };
 
     return (

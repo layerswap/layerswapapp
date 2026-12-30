@@ -7,8 +7,8 @@ export type AmountPreset = 'min' | 'half' | 'max'
 // Quick fills keep the chosen token amount fixed, including in USD display mode.
 export type AmountMode = 'manual' | 'fixed' | AmountPreset
 
-export function isWalletAmountFlow(values: { depositMethod?: string; fromExchange?: unknown }): boolean {
-    return values.depositMethod === 'wallet' && !values.fromExchange
+export function isWalletAmountFlow(values: { depositMethod?: string }): boolean {
+    return values.depositMethod === 'wallet'
 }
 
 export function isAmountPreset(mode: string | undefined): mode is AmountPreset {

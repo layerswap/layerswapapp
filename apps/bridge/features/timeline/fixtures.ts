@@ -885,7 +885,16 @@ const manual = (exchange = false, patch: Partial<Page2LoadedSnapshot> = {}) =>
                   }
                 : undefined,
         },
-        manual: { loading: false, address: deposit },
+        manual: {
+            loading: false,
+            address: deposit,
+            quote: {
+                minimum: '5 USDC',
+                maximum: '10,000 USDC',
+                fees: '$1',
+                estimatedTime: '1 minute',
+            },
+        },
         ...patch,
     });
 const manualScenarios = [false, true].map(
@@ -901,9 +910,7 @@ const manualScenarios = [false, true].map(
                 0,
                 'loading',
                 'Loading instructions',
-                exchange
-                    ? 'Available exchange withdrawal networks are loading.'
-                    : 'Deposit instructions are being prepared.',
+                'Deposit instructions are being prepared.',
                 manual(exchange, { manual: { loading: true } }),
             ),
             m(
@@ -917,14 +924,14 @@ const manualScenarios = [false, true].map(
                 12,
                 'address-ready',
                 'Deposit address ready',
-                'The address and expected received amount are displayed.',
+                'The address, its QR code and the deposit details are displayed.',
                 manual(exchange),
             ),
             m(
                 20,
                 'details',
                 'Deposit details expanded',
-                'The quote details are expanded.',
+                'The deposit details are expanded.',
                 manual(exchange, {
                     quoteState: { status: 'ready', expanded: true },
                 }),
@@ -2919,57 +2926,6 @@ export const scenarios: readonly TimelineScenario[] = [
     },
     ...depositScenarios,
     ...manualScenarios,
-    ...[true, false].map(
-        (isBelowMin): TimelineScenario => ({
-            id: isBelowMin ? 'minimum-update' : 'maximum-update',
-            label: isBelowMin
-                ? 'Minimum amount adjusted'
-                : 'Maximum amount adjusted',
-            group: 'manual-deposit',
-            section: 'quotes-and-balances',
-            milestones: [
-                m(
-                    0,
-                    'ready',
-                    'Deposit instructions ready',
-                    'The user can choose an exchange withdrawal network.',
-                    manual(true),
-                ),
-                m(
-                    5,
-                    'limits',
-                    'Transfer limits changed',
-                    'Switching the withdrawal network requires confirmation of its amount limits.',
-                    manual(true, {
-                        manual: { ...manual(true).manual!, loading: true },
-                        quoteUpdate: {
-                            isBelowMin,
-                            minAllowedAmount: isBelowMin ? 200 : 5,
-                            maxAllowedAmount: isBelowMin ? 10000 : 50,
-                        },
-                    }),
-                ),
-                m(
-                    15,
-                    'adjusted',
-                    'Amount adjusted',
-                    'The user accepted the new transfer limit.',
-                    manual(true, {
-                        swap: {
-                            ...manual(true).swap,
-                            requested_amount: isBelowMin ? '200' : '50',
-                        },
-                        quote: {
-                            ...quote,
-                            requested_amount: isBelowMin ? 200 : 50,
-                            receive_amount: isBelowMin ? 199 : 49,
-                            min_receive_amount: isBelowMin ? 198 : 48.75,
-                        },
-                    }),
-                ),
-            ],
-        }),
-    ),
     ...walletScenarios,
     ...quoteScenarios,
     ...gaslessScenarios,

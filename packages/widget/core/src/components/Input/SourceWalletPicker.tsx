@@ -4,7 +4,7 @@ import useWallet from "@/hooks/useWallet";
 import { useProvidersConnectReady } from "@layerswap/wallet-core";
 import { ChevronDown } from "lucide-react";
 import { SelectAccountProps } from "@layerswap/wallet-core/types";
-import { WalletIcon } from "@layerswap/ui-kit/internal";
+import { ImageWithFallback, WalletIcon } from "@layerswap/ui-kit/internal";
 import { WalletIconView } from "@layerswap/ui-kit/internal";
 import SubmitButton from "@/components/Buttons/submitButton";
 import { useConnectModal } from "@/components/Wallet/WalletModal";
@@ -46,6 +46,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
     }
 
     const handleSelectWallet = useCallback((props?: SelectAccountProps) => {
+        setFieldValue('fromExchange', undefined, false)
         if (props) {
             selectSourceAccount({
                 id: props.walletId,
@@ -60,6 +61,11 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
         setOpenModal(false)
     }, [provider, setFieldValue, selectSourceAccount])
 
+    const manualLabel = values.fromExchange ? <>
+        <ImageWithFallback src={values.fromExchange.logo} alt="" width="16" height="16" className="rounded object-contain" />
+        <span>{values.fromExchange.display_name}</span>
+    </> : <span>Manual Transfer</span>
+
     if (!values.from || !source_token)
         return <></>
 
@@ -71,16 +77,16 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
                         provider && !manualMethodLocked
                             ? <button type="button" onClick={handleWalletChange} className="flex items-center space-x-2 text-sm rounded-lg hover:bg-secondary-400 py-1 pl-2 pr-1 outline-hidden">
                                 <div className="flex space-x-1 items-center">
-                                    <div className="text-secondary-text">
-                                        Manual Transfer
+                                    <div className="text-secondary-text flex items-center gap-1">
+                                        {manualLabel}
                                     </div>
                                     <div className="w-5 h-5 items-center flex text-secondary-text">
                                         <ChevronDown className="h-4 w-4" aria-hidden="true" />
                                     </div>
                                 </div>
                             </button>
-                            : <div className="text-secondary-text text-sm  rounded-lg hover:bg-secondary-400 py-1 pl-2 pr-1">
-                                Manual Transfer
+                            : <div className="text-secondary-text text-sm  rounded-lg hover:bg-secondary-400 py-1 pl-2 pr-1 flex items-center gap-1">
+                                {manualLabel}
                             </div>
                     )
                     :
@@ -112,7 +118,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
             {canTransferManually && !selectedConnector && !selectedMultiChainConnector ? (
                 <ManualTransferOption
                     onSelect={() => handleSelectWallet()}
-                    selected={values.depositMethod === 'deposit_address'}
+                    selected={values.depositMethod === 'deposit_address' && !values.fromExchange}
                 />
             ) : null}
         </SourceWalletDrawer>
@@ -123,7 +129,7 @@ export const FormSourceWalletButton: FC<{ isDisabled?: boolean }> = ({ isDisable
     const [openModal, setOpenModal] = useState(false);
     const { values, setFieldValue } = useFormikContext<SwapFormValues>();
     const initialSettings = useInitialSettings();
-    const walletNetwork = values.fromExchange ? undefined : values.from;
+    const walletNetwork = values.from;
     const { provider } = useWallet(walletNetwork, 'withdrawal');
     const { cancel, connect } = useConnectModal();
     const providersReady = useProvidersConnectReady();

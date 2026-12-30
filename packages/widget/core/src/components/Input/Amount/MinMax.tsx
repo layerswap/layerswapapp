@@ -38,7 +38,7 @@ const MinMax = (props: MinMaxProps) => {
     const { wallets } = useWallet(from, 'withdrawal')
     const wallet = wallets.find(w => w.id === selectedSourceAccount?.id)
     const isWalletConnected = !!wallet
-    const walletFlow = isWalletAmountFlow({ depositMethod, fromExchange: values.fromExchange })
+    const walletFlow = isWalletAmountFlow({ depositMethod })
     const live = walletFlow && isWalletConnected && !!selectedSourceAccount?.address && supportsLiveAmountPreset(from, fromCurrency)
     const selectedPreset = live ? values.amountMode : undefined
     const { balances, mutate: mutateBalances } = useBalance(selectedSourceAccount?.address, from)

@@ -343,7 +343,7 @@ export const SelectedRouteDisplay = ({ route, token, placeholder }: SelectedRout
                             />
                         </div>
                     </div>
-                    <div className="ml-2 flex flex-col grow text-primary-text overflow-hidden min-w-0 max-w-3/4 group-[.exchange-picker]:max-w-full xs:max-w-[60px]"                    >
+                    <div className="ml-2 flex flex-col grow text-primary-text overflow-hidden min-w-0 max-w-3/4 xs:max-w-[60px]"                    >
                         <p className="text-base leading-5 font-medium">{token.asset}</p>
                         <p className="text-secondary-text grow text-sm font-normal leading-4 truncate whitespace-nowrap">
                             {route.display_name}
@@ -365,7 +365,7 @@ export const SelectedRoutePlaceholder = ({ placeholder }: { placeholder: string 
         <div className="inline-flex items-center relative py-1">
             <RoutePickerIcon className="w-7 h-7" />
         </div>
-        <span className="flex text-secondary-text text-base font-normal leading-5 flex-auto items-center max-w-3/4 group-[.exchange-picker]:max-w-full">
+        <span className="flex text-secondary-text text-base font-normal leading-5 flex-auto items-center max-w-3/4">
             <span className="ml-2 text-sm sm:text-base sm:leading-4 ">{placeholder}</span>
         </span>
     </>

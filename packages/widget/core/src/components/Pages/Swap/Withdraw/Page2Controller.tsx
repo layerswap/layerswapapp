@@ -103,18 +103,8 @@ function WalletController(props: Props) {
 }
 
 function ManualController(props: Props) {
-    const state = useSwapDataState();
     const active = useResolvedSwapStatus().showWithdrawScreen;
-    const model = useManualWithdrawController(
-        {
-            ...props,
-            depositActions: state.depositActionsResponse,
-            refuel: state.refuel,
-            quote: state.quote,
-            isQuoteLoading: state.quoteIsLoading,
-        },
-        active,
-    );
+    const model = useManualWithdrawController(props.swapBasicData, active);
     return props.children({
         controls: active ? model.controls : null,
         footer: active ? model.footer : null,

@@ -1,32 +1,27 @@
-'use client'
-import useSWR from "swr";
-import { resolveExchangeHistoricalNetworksURL } from "@/helpers/routes";
-import type { ApiResponse } from "@layerswap/widget-types";
-import { ExchangeNetwork } from "@/Models/Exchange";
 import { useMemo } from "react";
+import useSWR from "swr";
+import type { ApiResponse, Network, Token } from "@layerswap/widget-types";
 import LayerSwapApiClient from "@/lib/apiClients/layerSwapApiClient";
+import type { Exchange } from "@/Models/Exchange";
 
-type Props = {
-    fromExchange?: string | undefined;
-    to?: string | undefined;
-    toAsset?: string | undefined;
+type ExchangeNetwork = { network: Network; token: Token };
+type Params = { exchange: Exchange | undefined; destinationNetwork: string | undefined; destinationToken: string | undefined };
+
+/** Networks an exchange can withdraw on for a destination. Undefined until they are known. */
+export default function useExchangeNetworks({ exchange, destinationNetwork, destinationToken }: Params) {
+    const url = exchange && destinationNetwork && destinationToken
+        ? `/exchange_withdrawal_networks?${new URLSearchParams({
+            source_exchange: exchange.name,
+            destination_network: destinationNetwork,
+            destination_token: destinationToken,
+        })}`
+        : null;
+    const apiClient = useMemo(() => new LayerSwapApiClient(), []);
+    const { data, isLoading } = useSWR<ApiResponse<ExchangeNetwork[]>>(url, apiClient.fetcher, { dedupingInterval: 10000, revalidateIfStale: false });
+
+    return { networks: data?.data, isLoading };
 }
 
-export default function useExchangeNetworks({ fromExchange, to, toAsset }: Props) {
-    const exchangeNetworksURL = resolveExchangeHistoricalNetworksURL("from", { fromExchange, to, toAsset });
-
-    const apiClient = new LayerSwapApiClient()
-    const {
-        data: apiResponse,
-        isLoading,
-        isValidating
-    } = useSWR<ApiResponse<ExchangeNetwork[]>>(exchangeNetworksURL, apiClient.fetcher,
-        {
-            keepPreviousData: true,
-            dedupingInterval: 10000,
-            revalidateIfStale: false
-        })
-    //As the response does not give the statuses and it does not include not active tokens, we can assume all are active
-    const networks = useMemo(() => (apiResponse?.data?.map(n => ({ ...n, token: { ...n.token, status: "active" as "active" } }))), [apiResponse])
-    return { networks, isLoading, isValidating }
+export function exchangeSupports(networks: ExchangeNetwork[], network: string | undefined, token: string | undefined) {
+    return networks.some(n => n.network.name === network && n.token.symbol === token);
 }

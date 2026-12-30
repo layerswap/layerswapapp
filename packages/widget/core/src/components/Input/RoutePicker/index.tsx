@@ -1,7 +1,10 @@
 import { useFormikContext } from "formik";
-import { FC, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
+import { FC, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Selector, SelectorContent, SelectorTrigger } from "@/components/Select/Selector/Index";
 import { SelectedRouteDisplay } from "./Routes";
+import { useInitialSettings, useSettingsState } from "@/context/settings";
+import useExchangeNetworks, { exchangeSupports } from "@/hooks/useExchangeNetworks";
+import type { Exchange } from "@/Models/Exchange";
 import useFormRoutes, { useRouteElements } from "@/hooks/useFormRoutes";
 import Balance from "../Amount/Balance";
 import { Content } from "./Content";
@@ -17,15 +20,22 @@ import useSuggestionsLimit from "@/hooks/useSuggestionsLimit";
 import useWallet from "@/hooks/useWallet";
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 
-const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, className?: string, minAllowedAmount?: number, maxAllowedAmount?: number, quote?: SwapQuote, quoteTokenPrices?: QuoteTokenPrices, hideBalance?: boolean, onTriggerClick?: () => void }> = ({ direction, isExchange = false, className, minAllowedAmount, maxAllowedAmount, quote, quoteTokenPrices, hideBalance = false, onTriggerClick }) => {
+const RoutePicker: FC<{ direction: SwapDirection, className?: string, minAllowedAmount?: number, maxAllowedAmount?: number, quote?: SwapQuote, quoteTokenPrices?: QuoteTokenPrices, hideBalance?: boolean, onTriggerClick?: () => void }> = ({ direction, className, minAllowedAmount, maxAllowedAmount, quote, quoteTokenPrices, hideBalance = false, onTriggerClick }) => {
     const {
         values,
         setFieldValue,
+        setValues,
     } = useFormikContext<SwapFormValues>();
 
     const ref = useRef<HTMLDivElement>(null);
 
     const { allRoutes, isLoading, selectedRoute, selectedToken } = useFormRoutes({ direction, values })
+    const exchanges = useSourceExchanges(direction)
+    const { networks: exchangeNetworks } = useExchangeNetworks({
+        exchange: direction === 'from' ? values.fromExchange : undefined,
+        destinationNetwork: values.to?.name,
+        destinationToken: values.toAsset?.symbol,
+    })
     const currencyFieldName = direction === 'from' ? 'fromAsset' : 'toAsset';
 
     useEffect(() => {
@@ -58,6 +68,9 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
         widgetTelemetry.interaction(direction === 'from' ? 'select_source_route' : 'select_destination_route', 'selection', true,
             { selected_network: route.name, selected_token: token.symbol })
         swapInProgress.current = false;
+        if (direction === 'from' && exchangeNetworks && !exchangeSupports(exchangeNetworks, route.name, token.symbol)) {
+            await setFieldValue('fromExchange', undefined, false)
+        }
         await updateForm({
             formDataKey: currencyFieldName,
             formDataValue: token,
@@ -70,13 +83,19 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
             shouldValidate: true,
             setFieldValue
         })
-    }, [currencyFieldName, direction])
+    }, [currencyFieldName, direction, exchangeNetworks])
 
-    const showBalance = !hideBalance && !isExchange && (direction === 'to' || values.depositMethod === 'wallet')
+    const handleSelectExchange = useCallback((exchange: Exchange) => {
+        widgetTelemetry.interaction('select_source_exchange', 'selection', true)
+        swapInProgress.current = false;
+        setValues(current => ({ ...current, fromExchange: exchange, depositMethod: 'deposit_address' }), true)
+    }, [setValues])
+
+    const showBalance = !hideBalance && (direction === 'to' || values.depositMethod === 'wallet')
     const triggerDataAttr = direction === "from" ? "from-route-picker" : "to-route-picker";
     const directionLabel = direction === "from" ? "Source token" : "Destination token";
     const triggerLabel = selectedRoute && selectedToken ? `${directionLabel}: ${selectedToken.asset} on ${selectedRoute.display_name}` : `${directionLabel}: not selected`;
-    const triggerClassName = "group-[.exchange-picker]:bg-secondary-500 py-1.5 px-2 group-[.exchange-picker]:py-2! group-[.exchange-picker]:px-3! active:animate-press-down group-[.exchange-picker]:active:animate-none";
+    const triggerClassName = "py-1.5 px-2 active:animate-press-down";
 
     return (
         <div className={clsx("flex flex-col self-end relative items-center", className)}>
@@ -106,6 +125,8 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
                         {({ closeModal }) => (
                             <PickerContent
                                 routes={allRoutes}
+                                exchanges={exchanges}
+                                onSelectExchange={handleSelectExchange}
                                 direction={direction}
                                 oppositeNetwork={direction === 'to' ? values.from?.name : values.to?.name}
                                 onSelect={handleSelect}
@@ -125,8 +146,22 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
     )
 };
 
+/** Exchanges can only fund a manual transfer, and a partner-locked source leaves nothing to pick. */
+function useSourceExchanges(direction: SwapDirection) {
+    const { sourceExchanges } = useSettingsState()
+    const { lockFrom, lockFromAsset, hideDepositMethod, depositMethod } = useInitialSettings()
+    const unavailable = direction === 'to' || lockFrom || lockFromAsset || (hideDepositMethod && depositMethod === 'wallet')
+
+    return useMemo(
+        () => unavailable ? undefined : [...(sourceExchanges ?? [])].sort((a, b) => a.display_name.localeCompare(b.display_name)),
+        [unavailable, sourceExchanges]
+    )
+}
+
 type PickerContentProps = {
     routes: NetworkRoute[];
+    exchanges?: Exchange[];
+    onSelectExchange: (exchange: Exchange) => void;
     direction: SwapDirection;
     oppositeNetwork: string | undefined;
     onSelect: (route: NetworkRoute, token: Token) => Promise<void>;
@@ -135,16 +170,17 @@ type PickerContentProps = {
     selectedToken: string | undefined;
 }
 
-const PickerContent: FC<PickerContentProps> = ({ routes, direction, oppositeNetwork, onSelect, closeModal, selectedRoute, selectedToken }) => {
+const PickerContent: FC<PickerContentProps> = ({ routes, exchanges, onSelectExchange, direction, oppositeNetwork, onSelect, closeModal, selectedRoute, selectedToken }) => {
     const [searchQuery, setSearchQuery] = useState("")
     const deferredSearchQuery = useDeferredValue(searchQuery)
     const { wallets } = useWallet()
     const { suggestionsLimit } = useSuggestionsLimit({ hasWallet: wallets.length > 0 });
-    const rowElements = useRouteElements({ routes, direction, oppositeNetwork, search: deferredSearchQuery, suggestionsLimit })
+    const rowElements = useRouteElements({ routes, exchanges, direction, oppositeNetwork, search: deferredSearchQuery, suggestionsLimit })
 
     return (
         <Content
             onSelect={(route, token) => { onSelect(route, token); closeModal(); }}
+            onSelectExchange={(exchange) => { onSelectExchange(exchange); closeModal(); }}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             resultsQuery={deferredSearchQuery}

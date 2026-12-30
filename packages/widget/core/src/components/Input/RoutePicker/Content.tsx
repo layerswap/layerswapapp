@@ -3,6 +3,8 @@ import { NetworkElement, RowElement } from "@/Models/Route";
 import { useVirtualizer } from "@/lib/virtual";
 import { Accordion } from "@layerswap/ui-kit/internal";
 import Row from "./Rows";
+import { EXCHANGE_GROUP } from "./Rows/ExchangeRows";
+import type { Exchange } from "@/Models/Exchange";
 import { LayoutGroup, motion } from "framer-motion";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import useWallet from "@/hooks/useWallet";
@@ -16,6 +18,7 @@ import { useSelectorState } from "@/components/Select/Selector/Index";
 
 export type ContentProps = {
     onSelect: (route: NetworkRoute, token: Token) => Promise<void> | void;
+    onSelectExchange?: (exchange: Exchange) => void;
     searchQuery: string;
     setSearchQuery: (query: string) => void;
     /** The query `rowElements` were built from; may lag behind `searchQuery`. */
@@ -34,15 +37,18 @@ export const Content: FC<ContentProps> = (props) => {
     const [isItemsScrolling, setIsItemsScrolling] = useState(false);
     const onSelectRef = useRef(props.onSelect);
     useLayoutEffect(() => { onSelectRef.current = props.onSelect; });
+    const onSelectExchangeRef = useRef(props.onSelectExchange);
+    useLayoutEffect(() => { onSelectExchangeRef.current = props.onSelectExchange; });
+    const onSelectExchange = useCallback((exchange: Exchange) => onSelectExchangeRef.current?.(exchange), []);
     const onSelect = useCallback((route: NetworkRoute, token: Token) => onSelectRef.current(route, token), []);
 
     return <>
         <RouteSearch searchQuery={props.searchQuery} setSearchQuery={props.setSearchQuery} shouldFocus={true} direction={props.direction} />
-        <Items {...props} onSelect={onSelect} searchQuery={props.resultsQuery} isSearchPending={props.searchQuery !== props.resultsQuery} isScrolling={isItemsScrolling} setIsScrolling={setIsItemsScrolling} />
+        <Items {...props} onSelect={onSelect} onSelectExchange={onSelectExchange} searchQuery={props.resultsQuery} isSearchPending={props.searchQuery !== props.resultsQuery} isScrolling={isItemsScrolling} setIsScrolling={setIsItemsScrolling} />
     </>
 }
 
-const Items: FC<ContentProps & { isScrolling: boolean; setIsScrolling: (isScrolling: boolean) => void; isSearchPending: boolean; }> = ({ searchQuery, setSearchQuery, rowElements, selectedToken, selectedRoute, direction, onSelect, isScrolling, setIsScrolling, isSearchPending, hideTokenSwitch, hideBalances, hideConnectButton }) => {
+const Items: FC<ContentProps & { onSelectExchange: (exchange: Exchange) => void; isScrolling: boolean; setIsScrolling: (isScrolling: boolean) => void; isSearchPending: boolean; }> = ({ searchQuery, setSearchQuery, rowElements, selectedToken, selectedRoute, direction, onSelect, onSelectExchange, isScrolling, setIsScrolling, isSearchPending, hideTokenSwitch, hideBalances, hideConnectButton }) => {
     const parentRef = useRef<HTMLDivElement>(null)
     const [openValues, setOpenValues] = useState<string[]>(selectedRoute ? [selectedRoute] : [])
     const { wallets } = useWallet()
@@ -97,6 +103,9 @@ const Items: FC<ContentProps & { isScrolling: boolean; setIsScrolling: (isScroll
         count: rowElements.length,
         estimateSize: (index) => {
             const item = rowElements[index];
+            if (item.type === 'exchange_group') {
+                return openValues.includes(EXCHANGE_GROUP) ? 52 + item.exchanges.length * 52 + 20 : 52;
+            }
             const key = (item as any)?.route?.name || (item as any)?.symbol;
             const isOpen = openValues.includes(key);
             // Better size estimation based on open state
@@ -179,6 +188,7 @@ const Items: FC<ContentProps & { isScrolling: boolean; setIsScrolling: (isScroll
                                                 scrollContainerRef={parentRef}
                                                 openValues={openValues}
                                                 onSelect={onSelect}
+                                                onSelectExchange={onSelectExchange}
                                                 direction={direction}
                                                 item={data}
                                                 selectedRoute={selectedRoute}

@@ -19,7 +19,7 @@ export const SettingsProvider: FC<{
 }> = ({ children, initialLayerswapData, initialSettings: initialSettings = {} }) => {
   const value: SettingsContextValue = {
     settings: initialLayerswapData,
-    initialSettings: mapLegacySettings(initialSettings),
+    initialSettings: mapManualTransferEntry(mapLegacySettings(initialSettings), initialLayerswapData),
     isEmbedded: false,
   };
 
@@ -62,13 +62,31 @@ function mapLegacySettings(params: InitialSettings): InitialSettings {
   return {
     ...params,
     ...(params.destAddress ? { destination_address: params.destAddress } : {}),
-    ...(params.fromExchange ? { from: params.fromExchange } : {}),
-    ...(params.sourceExchangeName ? { from: params.sourceExchangeName } : {}),
+    ...(params.sourceExchangeName ? { fromExchange: params.sourceExchangeName } : {}),
     ...(params.destNetwork ? { to: params.destNetwork } : {}),
     ...(params.lockExchange ? { lockFrom: params.lockExchange } : {}),
     ...(params.lockNetwork ? { lockTo: params.lockNetwork } : {}),
     ...(params.addressSource ? { appName: params.addressSource } : {}),
     ...(params.asset ? { [params.to ? "toAsset" : "fromAsset"]: params.asset } : {}),
     ...(params.lockAsset ? { [params.to ? "lockToAsset" : "lockFromAsset"]: params.lockAsset } : {}),
+  }
+}
+
+/**
+ * Exchange sources and the former CEX / Easy deposit tabs open the swap form
+ * with a manual transfer selected. Links may also carry the exchange in `from`,
+ * which otherwise names the network it withdraws on.
+ */
+export function mapManualTransferEntry(params: InitialSettings, settings: Pick<LayerSwapAppSettings, 'sourceExchanges'>): InitialSettings {
+  const findExchange = (name?: string) => settings?.sourceExchanges?.find(e => e.name.toLowerCase() === name?.toLowerCase())?.name
+  const exchangeInFrom = findExchange(params.from)
+  const fromExchange = findExchange(params.fromExchange) ?? exchangeInFrom
+  if (!fromExchange && params.defaultTab !== 'cex' && params.defaultTab !== 'deposit') return params
+
+  return {
+    ...params,
+    fromExchange,
+    depositMethod: fromExchange ? 'deposit_address' : params.depositMethod || 'deposit_address',
+    ...(exchangeInFrom ? { from: undefined, lockFrom: undefined, hideFrom: undefined } : {}),
   }
 }

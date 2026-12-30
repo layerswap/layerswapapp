@@ -3,8 +3,6 @@ type QueryParams = Record<string, string | string[] | undefined>
 export type SwapForRedirect = {
     transactions?: unknown[]
     use_deposit_address: boolean
-    source_exchange?: unknown
-    requested_amount: number | string
     source_network: { name: string }
     destination_network: { name: string }
     source_token: { symbol: string }
@@ -13,20 +11,13 @@ export type SwapForRedirect = {
 
 export type SwapPageRedirect = { destination: string, permanent: false }
 
-function awaitsManualDeposit(swap: SwapForRedirect, query: QueryParams): boolean {
-    return swap.use_deposit_address
-        && !swap.source_exchange
-        && Number(swap.requested_amount) > 0
-        && query.defaultTab !== 'deposit'
-}
-
-export function resolveSwapPageRedirect({ swap, query, persistentParams, formattedAmount }: {
+export function resolveSwapPageRedirect({ swap, persistentParams, formattedAmount }: {
     swap: SwapForRedirect | undefined
-    query: QueryParams
     persistentParams: QueryParams | null
     formattedAmount: string
 }): SwapPageRedirect | null {
-    if (!swap || swap.transactions?.length !== 0 || awaitsManualDeposit(swap, query)) return null
+    // An unfunded manual transfer still shows its deposit address on the swap page.
+    if (!swap || swap.transactions?.length !== 0 || swap.use_deposit_address) return null
 
     const params = new URLSearchParams()
     for (const [key, value] of Object.entries(persistentParams ?? {})) {

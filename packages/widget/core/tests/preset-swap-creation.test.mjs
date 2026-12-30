@@ -75,12 +75,12 @@ beforeEach(async () => {
 
 for (const mode of ['min', 'max']) {
   for (const firstSubmit of [true, false]) {
-    test(`${mode}: direct exchange submission succeeds ${firstSubmit ? 'before any draft has rendered' : 'after changing source routes'}`, async () => {
+    test(`${mode}: direct manual submission succeeds ${firstSubmit ? 'before any draft has rendered' : 'after changing source routes'}`, async () => {
       state.account = undefined
       await render(firstSubmit ? 'fresh' : undefined)
       if (firstSubmit) assert.equal(data.swapBasicData, undefined)
       const source = firstSubmit ? network : { ...network, name: 'OTHER_MAINNET' }
-      const submitted = { ...values, from: source, amountMode: mode, depositMethod: 'deposit_address', fromExchange: { name: 'exchange' },
+      const submitted = { ...values, from: source, amountMode: mode, depositMethod: 'deposit_address',
         amountPresetSource: amountPresets.amountPresetSource(source.name, token.symbol) }
       state.preparation.resolve(submitted.amount)
       await act(async () => {
@@ -254,10 +254,10 @@ test('provider execution leases cannot release each other or the regular wallet 
 })
 
 for (const limit of [0.5, 2]) {
-  test(`exchange shortcuts never revise the submitted amount when route cap changes to ${limit}`, async () => {
+  test(`manual shortcuts never revise the submitted amount when route cap changes to ${limit}`, async () => {
     state.account = undefined
     state.limits = { min_amount: 0.1, max_amount: limit }
-    const submitted = { ...values, amountMode: 'fixed', depositMethod: 'deposit_address', fromExchange: { name: 'exchange' } }
+    const submitted = { ...values, amountMode: 'fixed', depositMethod: 'deposit_address' }
     await act(async () => {
       updates.setSubmitedFormValues(submitted)
       await updates.createSwap(submitted, {})

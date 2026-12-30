@@ -363,6 +363,7 @@ test('quote disclosures work in both modes and reset on timeline navigation with
         assert.ok(button, label);
         await act(async () => (button.querySelector('span') ?? button).click());
     };
+    const toggleDepositDetails = () => act(async () => previewElement().querySelector('[data-page2-quote-disclosure]').click());
     const choose = async (label) => {
         const groupId = scenarios.find(s => s.label === label).group;
         const group = scenarioGroups.find(group => group.id === groupId).label;
@@ -435,22 +436,22 @@ test('quote disclosures work in both modes and reset on timeline navigation with
             await click('Next →');
             await click('Next →');
             assert.equal(expanded(), false);
-            await click('See details', previewElement());
+            await toggleDepositDetails();
             assert.equal(expanded(), true);
-            await click('Close details', previewElement());
+            await toggleDepositDetails();
             assert.equal(expanded(), false);
             await click('Next →');
             assert.equal(expanded(), true);
-            await click('Close details', previewElement());
+            await toggleDepositDetails();
             await click('← Previous');
             assert.equal(expanded(), false);
             await click('Next →');
             assert.equal(expanded(), true);
-            await click('Close details', previewElement());
+            await toggleDepositDetails();
             await scrub(12);
             await scrub(20);
             assert.equal(expanded(), true, 'slider navigation restores a snapshot whose quote starts open');
-            await click('Close details', previewElement());
+            await toggleDepositDetails();
             await selectMilestone(12);
             await selectMilestone(20);
             assert.equal(expanded(), true, 'milestone navigation restores a snapshot whose quote starts open');

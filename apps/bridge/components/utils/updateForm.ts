@@ -84,7 +84,7 @@ function updateQueriesBulk(
 
 /**
  * Bulk‐update URL queries for specific form fields only.
- * Only includes: from, to, fromAsset, toAsset, fromExchange, amount
+ * Only includes: from, to, fromAsset, toAsset, fromExchange
  */
 export async function updateFormBulk(
     values: Partial<SwapFormValues>,

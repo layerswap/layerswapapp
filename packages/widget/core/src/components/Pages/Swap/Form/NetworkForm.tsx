@@ -28,6 +28,7 @@ import RefuelModal from "./FeeDetails/RefuelModal";
 import { SwapFormValues } from "./SwapFormValues";
 import { useCallbacks } from "@/context/callbackProvider";
 import { Slippage } from "./FeeDetails/Slippage";
+import useExchangeSource from "@/hooks/useExchangeSource";
 import { reversedFunding } from "@/helpers/reversedFunding";
 
 type Props = {
@@ -69,7 +70,10 @@ const NetworkForm: FC<Props> = ({ partner }) => {
     const { formValidation, autoSlippageWouldWork, isTestingAutoSlippage } = useValidationContext();
     const initialSettings = useInitialSettings();
 
-    const isValid = !formValidation.message;
+    // A manual transfer accepts any amount within the limits, so an estimate is optional.
+    const quoteRequired = depositMethod !== 'deposit_address' || Number(values.amount) > 0;
+    const exchangeSourcePending = useExchangeSource();
+    const isValid = !formValidation.message && !exchangeSourcePending;
     const error = formValidation.message;
 
     const { onFormChange } = useCallbacks()
@@ -149,7 +153,7 @@ const NetworkForm: FC<Props> = ({ partner }) => {
                     <FormButton
                         shouldConnectWallet={shouldConnectWallet}
                         values={values}
-                        disabled={!isValid || isSubmitting || !quote || isQuoteLoading}
+                        disabled={!isValid || isSubmitting || (quoteRequired && (!quote || isQuoteLoading))}
                         error={error}
                         isSubmitting={isSubmitting}
                         isQuoteLoading={isQuoteLoading}
@@ -210,6 +214,7 @@ const ValueSwapperButton: FC<{ values: SwapFormValues, setValues: FormikHelpers<
 
         const newVales: SwapFormValues = {
             ...values,
+            fromExchange: undefined,
             from: newFrom,
             to: newTo,
             fromAsset: newFromToken,

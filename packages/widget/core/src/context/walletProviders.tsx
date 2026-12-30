@@ -31,7 +31,7 @@ export const AvailableSourceNetworkTypesPublisher: React.FC<PropsWithChildren> =
 
 export const ConnectModalHost: React.FC = () => {
     const { providers } = useWallet()
-    const { goBack, onFinish, open, setOpen, presentation, selectedConnector, selectedMultiChainConnector, placement, dismissible, topContent, fullHeight, hideHeader, title, bottomContent } = useConnectModal()
+    const { goBack, onFinish, open, setOpen, presentation, selectedConnector, selectedMultiChainConnector, title, bottomContent } = useConnectModal()
     const header = connectHeader({
         view: "connect",
         ecosystem: !!selectedMultiChainConnector && !selectedConnector,
@@ -49,14 +49,11 @@ export const ConnectModalHost: React.FC = () => {
             setShow={setOpen}
             onClose={onFinish}
             modalId={"connectNewWallet"}
-            placement={placement}
-            dismissible={dismissible}
             nonModal
-            header={<ConnectDrawerHeaderView header={hideHeader ? { ...header, title: "" } : header} onBack={goBack} />}>
-            <VaulDrawer.Snap openFullHeight id='item-1' className={clsx("h-full max-h-[83svh] sm:max-h-full", fullHeight && "openpicker")}>
+            header={<ConnectDrawerHeaderView header={header} onBack={goBack} />}>
+            <VaulDrawer.Snap openFullHeight id='item-1' className="h-full max-h-[83svh] sm:max-h-full">
                 {open ? (
                     <div className="flex flex-col gap-2 h-full">
-                        {!selectedConnector && !selectedMultiChainConnector ? topContent : null}
                         <div className="flex-1 min-h-0">
                             <Suspense fallback={<ConnectorsListFallback />}>
                                 <ConnectorsList

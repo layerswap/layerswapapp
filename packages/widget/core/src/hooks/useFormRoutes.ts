@@ -3,14 +3,13 @@ import useSWR from "swr";
 import { useEffect, useMemo, useState } from "react";
 import type { ApiResponse } from "@layerswap/widget-types";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
+import type { Exchange } from "@/Models/Exchange";
 import { useInitialSettings, useSettingsState } from "../context/settings";
 import { NetworkElement, RowElement, NetworkTokenElement, TitleElement, GroupedTokenElement, TokenSceletonElement } from "../Models/Route";
 import { useResolvedWithdrawalBalances, useWithdrawalBalancesInit } from "./useAllWithdrawalBalances";
 import { NetworkBalance } from "@layerswap/widget-types";
-import { resolveExchangesURLForSelectedToken, resolveNetworkRoutesURL } from "../helpers/routes";
+import { resolveNetworkRoutesURL } from "../helpers/routes";
 import LayerSwapApiClient from "@/lib/apiClients/layerSwapApiClient";
-import { Exchange } from "@/Models/Exchange";
-import useExchangeNetworks from "./useExchangeNetworks";
 import useWallet from "./useWallet";
 import { filterSourceNetworks } from "../helpers/filterSourceNetworks";
 import { RoutesHistory, useRecentNetworksStore } from "@/stores/recentRoutesStore";
@@ -31,27 +30,16 @@ export default function useFormRoutes({ direction, values }: Props) {
     useWithdrawalBalancesInit();
     useHydrateSwapRouteHistory();
     const { routes, isLoading: routesLoading } = useRoutes({ direction, values });
-    const { exchangesRoutes, isLoading: exchangesRoutesLoading } = useExchangeRoutes({ direction, values })
-    const { networks: withdrawalNetworks, isLoading: exchangeSourceNetworksLoading } = useExchangeNetworks({
-        fromExchange: values.fromExchange?.name,
-        to: values.to?.name,
-        toAsset: values.toAsset?.symbol
-    });
     const { lockFrom, from, lockTo, to, lockFromAsset, fromAsset, lockToAsset, toAsset } = useInitialSettings()
     // Apply query-based filtering
     const filteredRoutes = useMemo(() => {
         let filtered = filterRoutesByQuery(routes, direction, { lockFrom, from, lockTo, to, lockFromAsset, fromAsset, lockToAsset, toAsset });
-        // In exchange flow (deposit_address), only show source networks that support deposit_address
+        // A manual transfer can only start from networks that support deposit addresses
         if (direction === 'from' && values.depositMethod === 'deposit_address') {
             filtered = filtered.filter(r => r.deposit_methods?.includes('deposit_address'));
         }
         return filtered;
     }, [routes, direction, lockFrom, from, lockTo, to, lockFromAsset, fromAsset, lockToAsset, toAsset, values.depositMethod]);
-
-    const exchanges = useMemo(() => {
-        return groupExchanges(exchangesRoutes, undefined, direction, { lockFrom, from, lockTo, to });
-    }, [exchangesRoutes, direction, lockFrom, from, lockTo, to]);
-
 
     const selectedRoute = useMemo(() => resolveSelectedRoute(values, direction), [values, direction]);
     const selectedToken = useMemo(() => resolveSelectedToken(values, direction), [values, direction]);
@@ -59,19 +47,11 @@ export default function useFormRoutes({ direction, values }: Props) {
     return useMemo(() => ({
         allRoutes: filteredRoutes,
         isLoading: routesLoading,
-        exchanges,
-        exchangesRoutesLoading,
-        exchangeNetworks: withdrawalNetworks,
-        exchangeSourceNetworksLoading,
         selectedRoute,
         selectedToken,
     }), [
         filteredRoutes,
         routesLoading,
-        exchanges,
-        exchangesRoutesLoading,
-        withdrawalNetworks,
-        exchangeSourceNetworksLoading,
         selectedRoute,
         selectedToken
     ]);
@@ -79,13 +59,14 @@ export default function useFormRoutes({ direction, values }: Props) {
 
 type RouteElementsProps = {
     routes: NetworkRoute[];
+    exchanges?: Exchange[];
     direction: SwapDirection;
     oppositeNetwork?: string;
     search?: string;
     suggestionsLimit?: number;
 };
 
-export function useRouteElements({ routes, direction, oppositeNetwork, search, suggestionsLimit = 4 }: RouteElementsProps): RowElement[] {
+export function useRouteElements({ routes, exchanges, direction, oppositeNetwork, search, suggestionsLimit = 4 }: RouteElementsProps): RowElement[] {
     const groupByToken = useRouteTokenSwitchStore((s) => s.showTokens)
     const sortingOption = useRouteSortingStore((s) => s.sortingOption)
     const { balances, partialPublished, isLoading } = useResolvedWithdrawalBalances();
@@ -96,6 +77,7 @@ export function useRouteElements({ routes, direction, oppositeNetwork, search, s
     return useMemo(() =>
         groupRoutes({
             routes,
+            exchanges,
             direction,
             balances,
             groupBy: groupByToken ? "token" : "network",
@@ -107,7 +89,7 @@ export function useRouteElements({ routes, direction, oppositeNetwork, search, s
             sortingOption,
             oppositeNetwork
         }),
-        [routes, balances, direction, search, groupByToken, routesHistory, swapRecency, loadingSuggestions, suggestionsLimit, sortingOption, oppositeNetwork]);
+        [routes, exchanges, balances, direction, search, groupByToken, routesHistory, swapRecency, loadingSuggestions, suggestionsLimit, sortingOption, oppositeNetwork]);
 }
 
 function useRoutesData<T extends object>(url: string | null, defaultData: T[], fetcher: (url: string) => Promise<ApiResponse<T[]>>) {
@@ -594,6 +576,12 @@ function resolveSearch(routes: NetworkRoute[], search: string, direction: SwapDi
 }
 
 
+const searchInExchanges = (exchanges: Exchange[], search: string): RowElement[] => {
+    const lower = search.toLowerCase().trim();
+    const matched = exchanges.filter(e => [e.name, e.display_name].some(name => name.toLowerCase().includes(lower)));
+    return matched.length ? [resolveTitle('Exchanges'), ...matched.map(exchange => ({ type: 'exchange' as const, exchange }))] : [];
+}
+
 const searchInNetworks = (routes: NetworkRoute[], search: string, direction: SwapDirection, balances: Record<string, NetworkBalance> | null): NetworkElement[] => {
     const lower = search.toLowerCase().trim();
 
@@ -641,6 +629,7 @@ const searchInTokens = (routes: NetworkRoute[], search: string): NetworkTokenEle
 
 export type GroupRoutesProps = {
     routes: NetworkRoute[];
+    exchanges?: Exchange[];
     direction: SwapDirection;
     balances: Record<string, NetworkBalance> | null;
     groupBy: 'token' | 'network';
@@ -659,11 +648,11 @@ export type GroupRoutesProps = {
 }
 
 export function groupRoutes(
-    { routes, direction, balances, groupBy, recents, swapRecency, balancesLoaded, search, suggestionsLimit = 4, sortingOption = SortingOption.RELEVANCE, skipBalanceGate = false, hideSuggestions = false, oppositeNetwork }: GroupRoutesProps
+    { routes, exchanges = [], direction, balances, groupBy, recents, swapRecency, balancesLoaded, search, suggestionsLimit = 4, sortingOption = SortingOption.RELEVANCE, skipBalanceGate = false, hideSuggestions = false, oppositeNetwork }: GroupRoutesProps
 ): RowElement[] {
 
     if (search) {
-        return resolveSearch(routes, search, direction, balances, recents, swapRecency)
+        return [...searchInExchanges(exchanges, search), ...resolveSearch(routes, search, direction, balances, recents, swapRecency)]
     }
 
     // Suggestions always use relevance-based sorting (unchanged)
@@ -678,13 +667,13 @@ export function groupRoutes(
     if (groupBy === "token") {
         const groupedTokens = resolveTokenRoutes(routes, balances, direction, recents, sortingOption)
             .map(group => ({ ...group, items: moveToFront(group.items, i => isSameNetworkSwap(i.route.route.name, [i.route.token], pinnedNetwork)) }))
-        return mergeGroups(suggestedRoutes, groupedTokens)
+        return mergeGroups(suggestedRoutes, groupedTokens, exchanges)
     }
     const groupedNetworks = moveToFront(
         resolveNetworkRoutes(routes, balances, direction, recents, sortingOption),
         n => isSameNetworkSwap(n.route.name, n.route.tokens, pinnedNetwork)
     )
-    return mergeGroups(suggestedRoutes, groupedNetworks)
+    return mergeGroups(suggestedRoutes, groupedNetworks, exchanges)
 }
 
 const isSameNetworkSwap = (networkName: string, tokens: Token[] | undefined, oppositeNetwork?: string) =>
@@ -696,10 +685,11 @@ function moveToFront<T>(items: T[], predicate: (item: T) => boolean): T[] {
     return [items[index], ...items.slice(0, index), ...items.slice(index + 1)]
 }
 
-const mergeGroups = (suggestedRoutes: (NetworkTokenElement | TokenSceletonElement)[], allRoutes: GroupedTokenElement[] | NetworkElement[]) => {
+const mergeGroups = (suggestedRoutes: (NetworkTokenElement | TokenSceletonElement)[], allRoutes: GroupedTokenElement[] | NetworkElement[], exchanges: Exchange[]): RowElement[] => {
     const allRoutesTitle = allRoutes.find(() => true)?.type === "grouped_token" ? 'All Tokens' : 'All Networks'
     return [
         ...(suggestedRoutes.length ? [resolveTitle('Suggestions'), ...suggestedRoutes] : []),
+        ...(exchanges.length ? [{ type: 'exchange_group' as const, exchanges }] : []),
         resolveTitle(allRoutesTitle),
         ...allRoutes
     ]
@@ -733,40 +723,6 @@ const resolveTokenRoutes = (
 ): GroupedTokenElement[] => {
     const groupedRoutes = groupByTokens(routes);
     return sortGroupedTokens(groupedRoutes, sortingOption, direction, balances, routesHistory);
-}
-
-function filterExchangesByQuery(
-    exchanges: Exchange[],
-    direction: SwapDirection,
-    queryParams: QueryFilterParams
-): Exchange[] {
-    const { lockFrom, from, lockTo, to } = queryParams;
-
-    const hasNetworkLock = direction === 'from' ? !!lockFrom : !!lockTo;
-    if (!hasNetworkLock) return exchanges;
-
-    const lockedExchangeName = direction === 'from'
-        ? (lockFrom && from ? normalize(from) : undefined)
-        : (lockTo && to ? normalize(to) : undefined);
-
-    if (lockedExchangeName) return exchanges.filter(e => normalize(e.name) === lockedExchangeName);
-
-    return exchanges;
-}
-
-function groupExchanges(exchangesRoutes: (Exchange)[], search?: string, direction?: SwapDirection, queryParams?: QueryFilterParams): Exchange[] {
-    let exchanges = exchangesRoutes.map((r): Exchange => ({ ...r }));
-
-    // Apply query-based filtering if parameters are provided
-    if (direction && queryParams) {
-        exchanges = filterExchangesByQuery(exchanges, direction, queryParams);
-    }
-
-    if (search) {
-        exchanges = exchanges.filter(r => r.name.toLowerCase().includes(search.toLowerCase()));
-    }
-
-    return exchanges.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // ---------- Token Grouping ----------
@@ -815,30 +771,6 @@ function resolveSelectedRoute(values: SwapFormValues, direction: SwapDirection):
 
 function resolveSelectedToken(values: SwapFormValues, direction: SwapDirection) {
     return direction === 'from' ? values.fromAsset : values.toAsset;
-}
-
-// ---------- Exchange ----------
-
-function useExchangeRoutes({ values }: Props) {
-    const { sourceExchanges, sourceRoutes } = useSettingsState();
-
-    const apiClient = new LayerSwapApiClient()
-    const exchangeRoutesURL = useMemo(() => resolveExchangesURLForSelectedToken(values, sourceRoutes), [values, sourceRoutes])
-    const {
-        data: apiResponse,
-        isLoading,
-    } = useSWR<ApiResponse<Exchange[]>>(exchangeRoutesURL, apiClient.fetcher, { keepPreviousData: true, dedupingInterval: 10000 })
-
-    const defaultData = sourceExchanges || []
-    const [exchangesRoutes, setExchangesData] = useState<Exchange[]>(defaultData)
-
-    useEffect(() => {
-        if (!isLoading && apiResponse?.data) setExchangesData(apiResponse.data)
-    }, [apiResponse])
-
-    const res = useMemo(() => exchangesRoutes.map(r => ({ ...r, cex: true } as { cex: true } & Exchange)), [exchangesRoutes])
-
-    return { exchangesRoutes: res, isLoading }
 }
 
 function getSuggestedRoutes(routes: NetworkRoute[], balances: Record<string, NetworkBalance> | null, routesHistory: RoutesHistory, direction: SwapDirection, balancesLoading: boolean, limit: number = 4, skipBalanceGate: boolean = false, swapRecency?: SwapRouteRecency): (NetworkTokenElement | TokenSceletonElement)[] {
