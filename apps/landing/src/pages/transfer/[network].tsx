@@ -34,7 +34,7 @@ export const getStaticProps: GetStaticProps<Props | { unavailable: UnavailableNe
     const facts = await fetchRouteFacts(routes)
     const content = bridge ? bridgePageContent(network, routes, facts, bridge) : networkPageContent(network, routes, facts)
     const props = { slug, network: networkSummary(network), content, routes, bridge }
-    waitUntil(notifyIndexNow(slug, props))
+    waitUntil(notifyIndexNow(slug, { ...props, content: networkPageContent(network, routes) }))
     return { props, revalidate: refreshSeconds }
 }
 
