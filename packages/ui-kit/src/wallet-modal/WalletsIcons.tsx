@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from "../lib/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import type { ReactNode } from 'react';
 import WalletIconView from "./WalletIconView"
@@ -25,6 +26,7 @@ const ConnectedWalletIcon = ({ wallet, renderIcon }: { wallet: WalletsIconsProps
 }
 
 export const WalletsIcons = ({ wallets, renderIcon }: WalletsIconsProps) => {
+    const t = useTranslation()
 
     const uniqueWallets = wallets.filter((wallet, index, self) => index === self.findIndex((t) => t.id === wallet.id))
 
@@ -32,7 +34,7 @@ export const WalletsIcons = ({ wallets, renderIcon }: WalletsIconsProps) => {
     const secondWallet = uniqueWallets[1]
 
     return (
-        <div className="-space-x-2 flex" aria-label="Connected wallets">
+        <div className="-space-x-2 flex" aria-label={t("Connected wallets")}>
             {
                 firstWallet?.displayName &&
                 <ConnectedWalletIcon wallet={firstWallet} renderIcon={renderIcon} />

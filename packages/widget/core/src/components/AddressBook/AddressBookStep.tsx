@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useEffect, useMemo, useState } from 'react'
 import { useAddressBookStore, SavedAddress } from '@/stores/addressBookStore'
 import { MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -18,6 +19,7 @@ type EditingState =
     | { kind: 'edit', entry: SavedAddress }
 
 const AddressRow: FC<{ entry: SavedAddress, onEdit: () => void, onDelete: () => void }> = ({ entry, onEdit, onDelete }) => {
+    const t = useTranslation()
     const raw = entry.address
     const { items, summary } = useAddressScope(raw, entry.networkTypes, entry.networks)
     return (
@@ -36,7 +38,7 @@ const AddressRow: FC<{ entry: SavedAddress, onEdit: () => void, onDelete: () => 
             <NetworkLogoStack items={items} summary={summary} />
             <Popover>
                 <PopoverTrigger asChild>
-                    <button type="button" aria-label="More actions" className="p-2 rounded-md hover:bg-secondary-400 text-secondary-text hover:text-primary-text transition">
+                    <button type="button" aria-label={t("More actions")} className="p-2 rounded-md hover:bg-secondary-400 text-secondary-text hover:text-primary-text transition">
                         <MoreVertical className="h-4 w-4" />
                     </button>
                 </PopoverTrigger>
@@ -47,7 +49,7 @@ const AddressRow: FC<{ entry: SavedAddress, onEdit: () => void, onDelete: () => 
                         className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm text-primary-text hover:bg-secondary-400 transition"
                     >
                         <Pencil className="h-4 w-4" />
-                        <span>Edit</span>
+                        <span>{t("Edit")}</span>
                     </button>
                     <button
                         type="button"
@@ -55,7 +57,7 @@ const AddressRow: FC<{ entry: SavedAddress, onEdit: () => void, onDelete: () => 
                         className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm text-error-foreground hover:bg-secondary-400 transition"
                     >
                         <Trash2 className="h-4 w-4" />
-                        <span>Delete</span>
+                        <span>{t("Delete")}</span>
                     </button>
                 </PopoverContent>
             </Popover>
@@ -64,6 +66,7 @@ const AddressRow: FC<{ entry: SavedAddress, onEdit: () => void, onDelete: () => 
 }
 
 const AddressBookStep: FC<{ onBack?: () => void }> = ({ onBack }) => {
+    const t = useTranslation()
     const savedAddresses = useAddressBookStore(s => s.savedAddresses)
     const removeAddress = useAddressBookStore(s => s.removeAddress)
     const { setGoBack } = useFormWizardaUpdate()
@@ -101,7 +104,7 @@ const AddressBookStep: FC<{ onBack?: () => void }> = ({ onBack }) => {
             : editing.initial
         return (
             <div className="flex flex-col h-full text-primary-text">
-                <h2 className="text-lg font-semibold mb-3">{isEdit ? 'Edit address' : 'Add address'}</h2>
+                <h2 className="text-lg font-semibold mb-3">{isEdit ? t("Edit address") : t("Add address")}</h2>
                 <AddressBookEntryForm initial={initial} onClose={closeForm} />
             </div>
         )
@@ -113,12 +116,12 @@ const AddressBookStep: FC<{ onBack?: () => void }> = ({ onBack }) => {
                 <HistoryItemSceleton className="scale-[.63] w-full shadow-card mr-7" />
                 <HistoryItemSceleton className="scale-[.63] -mt-12 shadow-card ml-7 w-full" />
                 <div className="mt-2 text-center space-y-2">
-                    <h1 className="text-secondary-text text-[28px] font-bold tracking-wide">No saved addresses</h1>
-                    <p className="max-w-xs text-center text-primary-text-tertiary text-base font-normal mx-auto">Label a wallet so its name shows up across the app.</p>
+                    <h1 className="text-secondary-text text-[28px] font-bold tracking-wide">{t("No saved addresses")}</h1>
+                    <p className="max-w-xs text-center text-primary-text-tertiary text-base font-normal mx-auto">{t("Label a wallet so its name shows up across the app.")}</p>
                 </div>
                 <button type="button" onClick={() => setEditing({ kind: 'create' })} className="mt-10 flex items-center gap-2 text-base text-secondary-text font-normal bg-secondary-500 hover:bg-secondary-400 py-2 px-3 rounded-lg">
                     <Plus className="w-4 h-4" />
-                    <p>Add address</p>
+                    <p>{t("Add address")}</p>
                 </button>
             </div>
         )
@@ -129,13 +132,13 @@ const AddressBookStep: FC<{ onBack?: () => void }> = ({ onBack }) => {
             <SearchComponent
                 searchQuery={query}
                 setSearchQuery={setQuery}
-                placeholder="Search by name or address"
+                placeholder={t("Search by name or address")}
                 containerClassName="mb-2"
             />
             <div className="flex flex-col gap-2">
                 {filteredAddresses.length === 0 && (
                     <div className="flex items-baseline gap-1 px-1 py-3 text-sm text-secondary-text min-w-0">
-                        <span className="shrink-0">No addresses match</span>
+                        <span className="shrink-0">{t("No addresses match")}</span>
                         <span className="truncate min-w-0">&quot;{query}&quot;</span>
                     </div>
                 )}
@@ -154,7 +157,7 @@ const AddressBookStep: FC<{ onBack?: () => void }> = ({ onBack }) => {
                 className="mt-2 flex items-center justify-center gap-2 w-full h-12 rounded-xl text-base font-medium bg-secondary-500 hover:bg-secondary-400 text-primary-text transition"
             >
                 <Plus className="h-5 w-5" />
-                <span>Add address</span>
+                <span>{t("Add address")}</span>
             </button>
         </div>
     )

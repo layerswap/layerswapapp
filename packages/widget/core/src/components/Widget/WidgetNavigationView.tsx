@@ -1,20 +1,23 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { ArrowLeft, MenuIcon } from 'lucide-react';
 import { IconButton, WalletIcon } from '@layerswap/ui-kit/internal';
 
 export function WidgetBackButton({ onClick }: { onClick?: () => void }) {
+    const t = useTranslation();
     return (
         <IconButton
             onClick={onClick}
-            aria-label="Go back"
+            aria-label={t("Go back")}
             icon={<ArrowLeft strokeWidth={2} />}
         />
     );
 }
 
 export function WidgetMenuButton({ onClick }: { onClick?: () => void }) {
+    const t = useTranslation();
     return (
         <IconButton
-            aria-label="Menu"
+            aria-label={t("Menu")}
             onClick={onClick}
             icon={<MenuIcon strokeWidth={2} />}
         />

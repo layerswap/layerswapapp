@@ -1,3 +1,4 @@
+import { english, type Translator } from "@layerswap/ui-kit/localization"
 import type { ReactNode } from 'react';
 import type {
     DepositAction,
@@ -63,7 +64,7 @@ export function getWalletWorkflowState(data: WalletProgressData) {
     };
 }
 
-export function getWalletProgress(data: WalletProgressData) {
+export function getWalletProgress(data: WalletProgressData, t: Translator = english) {
     const {
         isMultiStepWorkflow,
         hasError,
@@ -71,10 +72,10 @@ export function getWalletProgress(data: WalletProgressData) {
         showStepError,
     } = getWalletWorkflowState(data);
     if (data.submissionTimedOut && confirmingSubmission) {
-        return getSubmittedTransactionProgress(data);
+        return getSubmittedTransactionProgress(data, t);
     }
     if (!isMultiStepWorkflow) {
-        return confirmingSubmission ? getSubmittedTransactionProgress(data) : null;
+        return confirmingSubmission ? getSubmittedTransactionProgress(data, t) : null;
     }
     // Prepared actions describe what can run; they do not mean execution has started.
     if (data.walletExecutionStarted === false && !confirmingSubmission && !hasError) {
@@ -84,7 +85,7 @@ export function getWalletProgress(data: WalletProgressData) {
     // Transfer receipts need a confirmation panel even when their single deposit
     // action has not caught up. Do not turn that action into an approval workflow.
     if (confirmingSubmission && data.flow?.kind === 'wallet-transfer') {
-        return getSubmittedTransactionProgress(data);
+        return getSubmittedTransactionProgress(data, t);
     }
 
     const progress = getDepositWorkflowProgress({
@@ -99,12 +100,12 @@ export function getWalletProgress(data: WalletProgressData) {
                 <WalletMessageDetails>{data.errorMessage}</WalletMessageDetails>
             ) : undefined,
         actionStateText: confirmingSubmission
-            ? 'Confirming transaction'
+            ? t("Confirming transaction")
             : data.actionStateText,
         destinationToken: data.quote?.destination_token,
         receiveAmount: data.quote?.receive_amount,
         showDeliveryStep: data.showSwapProgress,
-    });
+    }, t);
 
     if (progress || !confirmingSubmission) {
         return progress;
@@ -112,20 +113,20 @@ export function getWalletProgress(data: WalletProgressData) {
 
     // A receipt can restore before action history. Keep confirmation visible
     // without inventing approval/signature steps or advancing the API phase.
-    return getSubmittedTransactionProgress(data);
+    return getSubmittedTransactionProgress(data, t);
 }
 
-function getSubmittedTransactionProgress(data: WalletProgressData): ProgressPanelData {
+function getSubmittedTransactionProgress(data: WalletProgressData, t: Translator = english): ProgressPanelData {
     const progressSubject = {
-        deposit: 'Deposit',
-        transfer: 'Transfer',
-        swap: 'Swap',
+        deposit: t("Deposit"),
+        transfer: t("Transfer"),
+        swap: t("Swap"),
     }[data.flow?.processingTitle ?? 'swap'];
     const token = data.quote?.destination_token;
     const amount = data.quote?.receive_amount;
     const steps: StatusStep[] = [{
         id: 'input_transfer',
-        name: data.submissionTimedOut ? 'Transaction not detected yet' : 'Confirming transaction',
+        name: data.submissionTimedOut ? t("Transaction not detected yet") : t("Confirming transaction"),
         status: ProgressStatus.Current,
         isLoading: !data.submissionTimedOut,
         readOnly: data.readOnly,
@@ -138,7 +139,7 @@ function getSubmittedTransactionProgress(data: WalletProgressData): ProgressPane
             : `${truncateDecimals(amount, token.precision ?? token.decimals)} `;
         steps.push({
             id: 'output_transfer',
-            name: `Receive ${receiveAmount}${token.asset}`,
+            name: t("Receive {amount}{asset}", { amount: receiveAmount, asset: token.asset }),
             status: ProgressStatus.Upcoming,
             readOnly: data.readOnly,
             index: 2,
@@ -146,10 +147,10 @@ function getSubmittedTransactionProgress(data: WalletProgressData): ProgressPane
     }
 
     return {
-        title: `${progressSubject} in progress`,
-        label: `${progressSubject} progress`,
+        title: t("{subject} in progress", { subject: progressSubject }),
+        label: t("{subject} progress", { subject: progressSubject }),
         progress: 0,
-        announcement: data.submissionTimedOut ? 'Transaction not detected yet. Tracking continues automatically.' : 'Confirming transaction.',
+        announcement: data.submissionTimedOut ? t("Transaction not detected yet. Tracking continues automatically.") : t("Confirming transaction."),
         steps,
     };
 }

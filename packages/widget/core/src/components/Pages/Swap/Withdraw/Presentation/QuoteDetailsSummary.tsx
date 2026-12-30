@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import AverageCompletionTime from '@/components/Common/AverageCompletionTime';
 import NumFlowWithFallback from '@/components/Common/NumFlowWithFallback';
 import Clock from '@/components/Icons/Clock';
@@ -30,6 +31,7 @@ export function QuoteDetailsSummary({
     reward?: QuoteReward;
     showReward?: boolean;
 }) {
+    const t = useTranslation();
     return (
         <div className="flex items-center gap-1 space-x-3">
             {gasFeeInUsd || isGasless ? (
@@ -97,7 +99,7 @@ export function QuoteDetailsSummary({
                     <div className="text-right text-primary-text inline-flex items-center gap-1">
                         <div className="p-0.5">
                             <Suspense fallback={null}>
-                                <CupIcon alt="Reward" width={16} height={16} />
+                                <CupIcon alt={t("Reward")} width={16} height={16} />
                             </Suspense>
                         </div>
                         <NumFlowWithFallback

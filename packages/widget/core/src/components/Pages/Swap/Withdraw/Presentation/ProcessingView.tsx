@@ -1,5 +1,7 @@
+import { useTranslation, english, type Translator } from "@layerswap/ui-kit/localization"
 import {
     SwapPhase,
+    formatElapsedTime,
     type ResolvedSwapStatus,
 } from '@/components/utils/resolveSwapPhase';
 import { truncateDecimals } from '@layerswap/utils';
@@ -35,9 +37,10 @@ export function ProcessingView({
     available = true,
     ...props
 }: Parameters<typeof getProcessingProgress>[0] & { available?: boolean }) {
+    const t = useTranslation()
     return (
         <ProgressPanelView
-            data={available ? getProcessingProgress(props) : null}
+            data={available ? getProcessingProgress(props, t) : null}
             animateOnMount={props.animateOnMount}
         />
     );
@@ -82,7 +85,7 @@ export function getProcessingProgress({
     quote?: SwapQuote;
     walletProgress?: WalletProgressData;
     animateOnMount?: boolean;
-}) {
+}, t: Translator = english) {
     const { source_network, destination_network, destination_token } =
         swapBasicData;
     const { fail_reason } = swapDetails;
@@ -149,19 +152,19 @@ export function getProcessingProgress({
     const progressStates: ProgressStates = {
         input_transfer: {
             upcoming: {
-                name: 'Waiting for your transfer',
+                name: t("Waiting for your transfer"),
                 description: null,
             },
             current: {
                 name: isDepositFlow
-                    ? 'Processing your transfer'
-                    : 'Processing your deposit',
+                    ? t("Processing your transfer")
+                    : t("Processing your deposit"),
                 description:
                     inputConfirmations != null &&
                     inputMaxConfirmations != null &&
                     inputConfirmations > 0 ? (
                         <span>
-                            Confirmations{' '}
+                            {t("Confirmations")}{' '}
                             <span className="text-primary-text">
                                 {Math.min(
                                     inputConfirmations,
@@ -174,33 +177,32 @@ export function getProcessingProgress({
             },
             complete: {
                 name: isDepositFlow
-                    ? `Transfer confirmed`
-                    : `Deposit confirmed`,
-                description: `We've received your ${isDepositFlow ? 'transfer' : 'deposit'}.`,
+                    ? t("Transfer confirmed")
+                    : t("Deposit confirmed"),
+                description: isDepositFlow ? t("We've received your transfer.") : t("We've received your deposit."),
             },
             failed: {
-                name: `The transfer failed`,
+                name: t("The transfer failed"),
                 description: inputFailureMessage || (
                     <div className="flex space-x-1">
                         <div className="space-x-1 text-primary-text">
                             {fail_reason ==
                             SwapFailReasons.RECEIVED_MORE_THAN_VALID_RANGE ? (
-                                "Your deposit is higher than the max limit. We'll review and approve your transaction in up to 2 hours."
+                                t("Your deposit is higher than the max limit. We'll review and approve your transaction in up to 2 hours.")
                             ) : fail_reason ==
                               SwapFailReasons.RECEIVED_LESS_THAN_VALID_RANGE ? (
-                                "Your deposit is lower than the minimum required amount. Unfortunately, we can't process the transaction. Please contact support to check if you're eligible for a refund."
+                                t("Your deposit is lower than the minimum required amount. Unfortunately, we can't process the transaction. Please contact support to check if you're eligible for a refund.")
                             ) : (
                                 <div>
                                     <span className="text-secondary-text">
-                                        Something went wrong while processing
-                                        the transfer.
+                                        {t("Something went wrong while processing the transfer.")}
                                     </span>{' '}
                                     <span
                                         className="underline hover:cursor-pointer text-secondary-text"
                                         onClick={() => onGetHelp?.()}
                                     >
                                         {' '}
-                                        please contact our support.
+                                        {t("please contact our support.")}
                                     </span>
                                 </div>
                             )}
@@ -209,60 +211,59 @@ export function getProcessingProgress({
                 ),
             },
             delayed: {
-                name: `This transfer is being delayed by Coinbase`,
+                name: t("This transfer is being delayed by Coinbase"),
                 description: null,
             },
         },
         output_transfer: {
             upcoming: {
                 name: isDepositFlow
-                    ? 'Completing your deposit'
-                    : `Sending ${destination_token.asset} to your address`,
+                    ? t("Completing your deposit")
+                    : t("Sending {asset} to your address", { asset: destination_token.asset }),
                 description: null,
             },
             current: {
                 name: isDepositFlow
-                    ? 'Completing your deposit'
-                    : `Sending ${destination_token.asset} to your address`,
+                    ? t("Completing your deposit")
+                    : t("Sending {asset} to your address", { asset: destination_token.asset }),
                 description: null,
             },
             complete: {
-                name: `${swapOutputTransaction?.amount && truncateDecimals(swapOutputTransaction?.amount, destination_token.precision ?? destination_token.decimals)} ${destination_token.asset} ${isDepositFlow ? 'deposited' : 'was sent to your address'}`,
+                name: `${swapOutputTransaction?.amount && truncateDecimals(swapOutputTransaction?.amount, destination_token.precision ?? destination_token.decimals)} ${destination_token.asset} ${isDepositFlow ? t("deposited") : t("was sent to your address")}`,
                 description: null,
             },
             failed: {
                 name:
                     swapDetails.status === SwapStatus.PendingRefund ||
                     swapDetails.status === SwapStatus.Refunded
-                        ? 'Processing Failed'
+                        ? t("Processing Failed")
                         : fail_reason ==
                             SwapFailReasons.RECEIVED_MORE_THAN_VALID_RANGE
-                          ? `The transfer is on hold`
-                          : 'The transfer has failed',
+                          ? t("The transfer is on hold")
+                          : t("The transfer has failed"),
                 description: (
                     <div className="flex space-x-1">
                         <div className="space-x-1 text-secondary-text">
                             {swapDetails.status === SwapStatus.PendingRefund ||
                             swapDetails.status === SwapStatus.Refunded ? (
-                                "There was an issue completing the transfer. We're refunding your deposit."
+                                t("There was an issue completing the transfer. We're refunding your deposit.")
                             ) : fail_reason ==
                               SwapFailReasons.RECEIVED_MORE_THAN_VALID_RANGE ? (
-                                "Your deposit is higher than the max limit. We'll review and approve your transaction in up to 2 hours."
+                                t("Your deposit is higher than the max limit. We'll review and approve your transaction in up to 2 hours.")
                             ) : fail_reason ==
                               SwapFailReasons.RECEIVED_LESS_THAN_VALID_RANGE ? (
-                                "Your deposit is lower than the minimum required amount. Unfortunately, we can't process the transaction. Please contact support to check if you're eligible for a refund."
+                                t("Your deposit is lower than the minimum required amount. Unfortunately, we can't process the transaction. Please contact support to check if you're eligible for a refund.")
                             ) : (
                                 <div>
                                     <span className="text-secondary-text">
-                                        Something went wrong while processing
-                                        the transfer.
+                                        {t("Something went wrong while processing the transfer.")}
                                     </span>{' '}
                                     <span
                                         className="underline hover:cursor-pointer text-secondary-text"
                                         onClick={() => onGetHelp?.()}
                                     >
                                         {' '}
-                                        please contact our support.
+                                        {t("please contact our support.")}
                                     </span>
                                 </div>
                             )}
@@ -271,59 +272,59 @@ export function getProcessingProgress({
                 ),
             },
             delayed: {
-                name: `This swap is being delayed by Coinbase`,
+                name: t("This swap is being delayed by Coinbase"),
                 description: null,
             },
         },
         refuel: {
             upcoming: {
-                name: `Sending ${refuel?.token?.asset} to your address`,
+                name: t("Sending {asset} to your address", { asset: refuel?.token?.asset }),
                 description: null,
             },
             current: {
-                name: `Sending ${refuel?.token?.asset} to your address`,
+                name: t("Sending {asset} to your address", { asset: refuel?.token?.asset }),
                 description: null,
             },
             complete: {
-                name: `${truncatedRefuelAmount} ${refuel?.token?.asset} was sent to your address`,
+                name: t("{amount} {asset} was sent to your address", { amount: truncatedRefuelAmount, asset: refuel?.token?.asset }),
                 description: null,
             },
             delayed: {
-                name: `This transfers is being delayed`,
+                name: t("This transfers is being delayed"),
                 description: null,
             },
         },
         refund: {
             upcoming: {
-                name: 'Refund Pending',
+                name: t("Refund Pending"),
                 description: null,
             },
             current: {
-                name: 'Refund Pending',
+                name: t("Refund Pending"),
                 description: (
                     <div className="text-secondary-text">
-                        Your refund is being processed.
+                        {t("Your refund is being processed.")}
                     </div>
                 ),
             },
             complete: {
-                name: 'Refund sent',
+                name: t("Refund sent"),
                 description:
-                    'The full deposit amount has been sent back to your wallet.',
+                    t("The full deposit amount has been sent back to your wallet."),
             },
             failed: {
-                name: 'Refund Failed',
+                name: t("Refund Failed"),
                 description: (
                     <div className="space-x-1 text-secondary-text">
                         <span>
-                            Something went wrong while processing the refund.
+                            {t("Something went wrong while processing the refund.")}
                         </span>{' '}
                         <span
                             className="underline hover:cursor-pointer text-secondary-text"
                             onClick={() => onGetHelp?.()}
                         >
                             {' '}
-                            please contact our support.
+                            {t("please contact our support.")}
                         </span>
                     </div>
                 ),
@@ -385,7 +386,7 @@ export function getProcessingProgress({
         );
         allSteps.unshift({
             id: `action:${approvalStep}`,
-            name: getDepositActionLabel({ step: approvalStep }),
+            name: t(getDepositActionLabel({ step: approvalStep })),
             status:
                 approvalAction?.status === 'failed'
                     ? ProgressStatus.Failed
@@ -411,12 +412,13 @@ export function getProcessingProgress({
     const displayedElapsedTime = isTokenSwap ? null : elapsedTime;
     const statusTitle =
         isTokenSwap && showsEstimatedTime
-            ? 'Swap in progress'
-            : generalStatus.title;
-    const statusDescription =
-        phase === SwapPhase.Completed && isTokenSwap
-            ? null
-            : generalStatus.subTitle;
+            ? t("Swap in progress")
+            : t(generalStatus.title);
+    let statusDescription = generalStatus.subTitle && t(generalStatus.subTitle);
+    if (phase === SwapPhase.Completed) {
+        const inputTransaction = swapDetails.transactions?.find(tx => tx.type === TransactionType.Input);
+        statusDescription = isTokenSwap ? null : formatElapsedTime(inputTransaction, swapOutputTransaction, t);
+    }
     // Only a wallet-published swap has a publish step to carry into processing.
     // Sign-only gasless swaps and receipts without action history keep the
     // transaction timeline for the whole processing/completion lifecycle.
@@ -431,7 +433,7 @@ export function getProcessingProgress({
             readOnly,
             ...walletProgress,
             flow,
-        });
+        }, t);
     } else if (showUnifiedProgress) {
         progress = getDepositWorkflowProgress({
             executionKind: flow.kind === 'atomic-batch' ? 'atomic-batch' : undefined,
@@ -459,14 +461,14 @@ export function getProcessingProgress({
                 elapsedTime: displayedElapsedTime,
                 inputDescription:
                     stepStatuses.input_transfer === ProgressStatus.Current ? (
-                        <p>Confirming transaction</p>
+                        <p>{t("Confirming transaction")}</p>
                     ) : undefined,
                 outputDescription:
                     stepStatuses.output_transfer === ProgressStatus.Current
-                        ? `Sending to ${shortenString(swapBasicData.destination_address)}`
+                        ? t("Sending to {address}", { address: shortenString(swapBasicData.destination_address) })
                         : undefined,
             },
-        });
+        }, t);
     } else {
         progress = {
             title: statusTitle,

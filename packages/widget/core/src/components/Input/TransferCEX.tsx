@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react";
 import { useFormikContext } from "formik";
 import { ImageWithFallback } from "@layerswap/ui-kit/internal";
@@ -8,6 +9,7 @@ type Props = {
 }
 
 const TransferCEX: FC<Props> = ({ direction }) => {
+    const t = useTranslation();
     const {
         values,
     } = useFormikContext<SwapFormValues>();
@@ -24,18 +26,18 @@ const TransferCEX: FC<Props> = ({ direction }) => {
         <div className="w-full px-2.5 space-y-2">
             <div className="flex items-center mb-">
                 <p className="text-primary-text-tertiary text-base leading-5">
-                    <span>Please select an intermediary network available on </span>
+                    <span>{t("Please select an intermediary network available on")} </span>
                     <span>{fromExchange ? fromExchange.display_name : toExchange?.display_name}&nbsp;</span>
-                    <span>to be used for </span>
+                    <span>{t("to be used for")} </span>
                     <span>{fromExchange ? 'withdrawal' : 'deposit'}</span><span>.</span>
-                    <a target='_blank' href={learnMoreUrl} className='text-primary-text-tertiary underline hover:no-underline decoration-primary-text-tertiary ml-1 cursor-pointer'>Learn more</a>
+                    <a target='_blank' href={learnMoreUrl} className='text-primary-text-tertiary underline hover:no-underline decoration-primary-text-tertiary ml-1 cursor-pointer'>{t("Learn more")}</a>
                 </p>
             </div>
             <div className="relative flex items-center space-x-2 py-2">
                 <div className="shrink-0 h-6 w-6 relative">
                     {sourceLogo && <ImageWithFallback
                         src={sourceLogo!}
-                        alt="Project Logo"
+                        alt={t("Project Logo")}
                         height="40"
                         width="40"
                         loading="eager"
@@ -46,7 +48,7 @@ const TransferCEX: FC<Props> = ({ direction }) => {
                 <div className="shrink-0 h-8 w-8 relative">
                     {exchangeNetwork ? <ImageWithFallback
                         src={exchangeNetwork.logo}
-                        alt="Project Logo"
+                        alt={t("Project Logo")}
                         height="40"
                         width="40"
                         loading="eager"
@@ -59,7 +61,7 @@ const TransferCEX: FC<Props> = ({ direction }) => {
                 <div className="shrink-0 h-6 w-6 relative">
                     {destinationLogo && <ImageWithFallback
                         src={destinationLogo!}
-                        alt="Project Logo"
+                        alt={t("Project Logo")}
                         height="40"
                         width="40"
                         loading="eager"

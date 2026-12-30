@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { Address } from "@/lib/address/Address";
 import { ChevronDown, PlusIcon } from "lucide-react";
@@ -10,6 +11,7 @@ import { useNamedAddress } from "@/stores/addressBookStore";
 import { AddressIcon } from "@layerswap/ui-kit/internal";
 
 const DestinationWalletPicker = (props: AddressTriggerProps) => {
+    const t = useTranslation();
     const { addressItem, connectedWallet, partner, destination } = props
     const label = useNamedAddress(addressItem?.address, destination)
     return destination && <div
@@ -42,7 +44,7 @@ const DestinationWalletPicker = (props: AddressTriggerProps) => {
                     </div>
                     <div className="text-secondary-text break-keep">
                         <p>
-                            Add Address
+                            {t("Add Address")}
                         </p>
                     </div>
                     <div className="w-4 h-4 items-center flex text-secondary-text">
@@ -60,10 +62,11 @@ type AdderssIconprops = {
     destination: AddressTriggerProps['destination']
 }
 const ResolvedIcon = (props: AdderssIconprops) => {
+    const t = useTranslation();
     const { addressItem, wallet, partner, destination } = props
     if (partner?.is_wallet && addressItem.group === AddressGroup.FromQuery) {
         return <ImageWithFallback
-            alt="Partner logo"
+            alt={t("Partner logo")}
             className='rounded-md object-contain'
             src={partner.logo}
             width="16"

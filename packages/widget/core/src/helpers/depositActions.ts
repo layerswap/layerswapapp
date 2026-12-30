@@ -1,3 +1,4 @@
+import type { Translator } from '@layerswap/ui-kit/localization'
 import type { BatchTransferDepositAction, DepositAction, SignDepositAction, TransferDepositAction } from "@/lib/apiClients/layerSwapApiClient";
 
 export function resolveDepositAddress(
@@ -70,21 +71,22 @@ export const getDepositActionLabel = (action: DepositAction): string =>
     isBatchTransferAction(action) ? (action.calls?.length ?? 0) > 1 ? 'Approve and swap' : 'Confirm swap'
         : action.step ? DEPOSIT_ACTION_LABELS[action.step] ?? 'Continue' : 'Continue'
 
-export const getDepositActionDescription = (action: DepositAction): string | undefined => {
+export const getDepositActionDescription = (action: DepositAction, t?: Translator): string | undefined => {
+    const translate = t ?? ((message: string) => message)
     if (isBatchTransferAction(action)) return (action.calls?.length ?? 0) > 1
-        ? 'Approve the token and swap in one atomic batch' : 'Submit the swap transaction'
+        ? translate('Approve the token and swap in one atomic batch') : translate('Submit the swap transaction')
     switch (action.step) {
         case 'approve':
         case 'approve_permit2':
             return action.token?.symbol
-                ? `Allow ${action.token.symbol} for this swap`
-                : 'Allow the token for this swap'
+                ? t?.("Allow {asset} for this swap", { asset: action.token.symbol }) ?? `Allow ${action.token.symbol} for this swap`
+                : translate('Allow the token for this swap')
         case 'sign':
-            return 'Confirm the swap authorization'
+            return translate('Confirm the swap authorization')
         case 'publish':
-            return 'Submit the swap transaction'
+            return translate('Submit the swap transaction')
         case 'deposit':
-            return 'Send funds to start the swap'
+            return translate('Send funds to start the swap')
         default:
             return undefined
     }

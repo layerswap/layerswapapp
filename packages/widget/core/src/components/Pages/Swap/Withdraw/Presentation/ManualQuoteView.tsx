@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import {
     Accordion,
     AccordionContent,
@@ -26,6 +27,7 @@ export function ManualQuoteView({
     details: ReactNode;
     animate?: boolean;
 }) {
+    const t = useTranslation()
     return (
         <>
             {available && (
@@ -47,8 +49,8 @@ export function ManualQuoteView({
                             data-page2-quote-disclosure
                             aria-label={
                                 isAccordionOpen
-                                    ? 'Close details'
-                                    : 'See details'
+                                    ? t("Close details")
+                                    : t("See details")
                             }
                             className={clsx(
                                 'p-3.5 pr-5 w-full rounded-2xl flex items-center justify-between transition-colors duration-200 hover:bg-secondary-400',
@@ -62,7 +64,7 @@ export function ManualQuoteView({
                             )}
                         >
                             {isAccordionOpen ? (
-                                <p className="text-sm">Details</p>
+                                <p className="text-sm">{t("Details")}</p>
                             ) : (
                                 detailsButton
                             )}

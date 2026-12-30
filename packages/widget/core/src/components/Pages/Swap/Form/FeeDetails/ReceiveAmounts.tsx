@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react";
 import { Token } from "@layerswap/widget-types";
 import { truncateDecimals } from "@layerswap/utils";
@@ -12,6 +13,7 @@ type WillReceiveProps = {
 }
 
 export const ReceiveAmounts: FC<WillReceiveProps> = ({ source_token, destination_token, fee, isFeeLoading }) => {
+    const t = useTranslation();
     const receive_amount = fee?.quote.receive_amount
     const parsedReceiveAmount = truncateDecimals(receive_amount ?? 0, destination_token?.precision);
     const receiveTokenPriceInUsd = resolveTokenUsdPrice(destination_token, fee?.quote)
@@ -20,7 +22,7 @@ export const ReceiveAmounts: FC<WillReceiveProps> = ({ source_token, destination
     return <div className="w-full h-full mt-3">
         <div className="flex flex-col justify-between w-full px-2 pb-2">
             <span className="block font-normal text-secondary-text text-base leading-5">
-                You will receive
+                {t("You will receive")}
             </span>
             {isFeeLoading ? (
                 <div className='h-[10px] w-16 inline-flex bg-gray-500 rounded-xs animate-pulse self-center' />

@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { FC, type ReactNode } from "react";
 import type { WalletModalConnector } from "@layerswap/wallet-core/types";
 import { Link2Off, RotateCw } from "lucide-react";
@@ -6,6 +7,7 @@ import WalletIcon from "../icons/WalletIcon";
 import { isMobile } from "@layerswap/utils";
 
 export const LoadingConnect: FC<{ onRetry: () => void, selectedConnector: WalletModalConnector, connectionError: string | undefined, brandMark?: ReactNode }> = ({ onRetry, selectedConnector, connectionError, brandMark }) => {
+    const t = useTranslation();
     const connectorIconSrc = selectedConnector.icon
     const isMobilePlatform = isMobile();
 
@@ -42,13 +44,13 @@ export const LoadingConnect: FC<{ onRetry: () => void, selectedConnector: Wallet
                         <div className="text-center">
                             {connectionError ? (
                                 <>
-                                    <p className="text-base font-medium text-primary-text">Connection failed</p>
-                                    <p className="text-sm font-normal text-secondary-text mt-1">{connectionError}</p>
+                                    <p className="text-base font-medium text-primary-text">{t("Connection failed")}</p>
+                                    <p className="text-sm font-normal text-secondary-text mt-1">{t(connectionError)}</p>
                                 </>
                             ) : (
                                 <>
-                                    <p className="text-base font-medium">{isMobilePlatform || selectedConnector.showQrCode === false ? 'Approve connection in your wallet' : 'Approve connection in your wallet pop-up'}</p>
-                                    <p className="text-sm font-normal text-secondary-text">{isMobilePlatform || selectedConnector.showQrCode === false ? "Don't see the request? Check your wallet app." : "Don't see a pop-up? Check your browser windows."}</p>
+                                    <p className="text-base font-medium">{isMobilePlatform || selectedConnector.showQrCode === false ? t("Approve connection in your wallet") : t("Approve connection in your wallet pop-up")}</p>
+                                    <p className="text-sm font-normal text-secondary-text">{isMobilePlatform || selectedConnector.showQrCode === false ? t("Don't see the request? Check your wallet app.") : t("Don't see a pop-up? Check your browser windows.")}</p>
                                 </>
                             )}
                         </div>
@@ -63,7 +65,7 @@ export const LoadingConnect: FC<{ onRetry: () => void, selectedConnector: Wallet
                     onClick={onRetry}
                 >
                     <RotateCw className='h-4 w-4' />
-                    <span>Try again</span>
+                    <span>{t("Try again")}</span>
                 </button>
             }
         </div>

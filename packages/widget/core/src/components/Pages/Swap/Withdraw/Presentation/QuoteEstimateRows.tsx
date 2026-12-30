@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import AverageCompletionTime from '@/components/Common/AverageCompletionTime';
 import {
     Tooltip,
@@ -36,6 +37,7 @@ export const Fees = ({
     quote: SwapQuote | undefined;
     values: SwapValues;
 }) => {
+    const t = useTranslation();
     const feeDiscount = quote?.fee_discount;
     const hasDiscount = feeDiscount != null && feeDiscount > 0;
 
@@ -68,7 +70,7 @@ export const Fees = ({
 
     const isFree = discountedFee !== undefined && discountedFee === 0;
     const displayLsFeeInUsd = isFree
-        ? 'Free'
+        ? t("Free")
         : discountedFeeInUsd != null
           ? discountedFeeInUsd < 0.01
               ? '<$0.01'
@@ -82,7 +84,7 @@ export const Fees = ({
             : undefined;
 
     return (
-        <RowWrapper title="Fees">
+        <RowWrapper title={t("Fees")}>
             <Tooltip>
                 <TooltipTrigger asChild>
                     {displayLsFeeInUsd !== undefined && (
@@ -113,8 +115,9 @@ export const Fees = ({
     );
 };
 export const Estimates = ({ quote }: { quote: SwapQuote | undefined }) => {
+    const t = useTranslation();
     return (
-        <RowWrapper title="Est. time">
+        <RowWrapper title={t("Est. time")}>
             <AverageCompletionTime
                 avgCompletionTime={quote?.avg_completion_time}
             />
@@ -123,8 +126,9 @@ export const Estimates = ({ quote }: { quote: SwapQuote | undefined }) => {
 };
 
 export const Reward = ({ reward }: { reward: QuoteReward }) => {
+    const t = useTranslation();
     return (
-        <RowWrapper title="Reward">
+        <RowWrapper title={t("Reward")}>
             <Tooltip>
                 <TooltipTrigger asChild>
                     {reward?.amount_in_usd !== undefined && (
@@ -147,11 +151,12 @@ type RateProps = {
     rate?: number;
 };
 export const Rate = ({ fromAsset, toAsset, rate }: RateProps) => {
+    const t = useTranslation();
     if (!fromAsset || !toAsset || !rate) {
         return null;
     }
     return (
-        <RowWrapper title="Rate">
+        <RowWrapper title={t("Rate")}>
             <RateElement fromAsset={fromAsset} toAsset={toAsset} rate={rate} />
         </RowWrapper>
     );

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { NetworkType } from '@layerswap/widget-types';
 import { useMemo } from 'react'
 import { useSettingsState } from '@/context/settings'
@@ -20,6 +21,7 @@ export type AddressScope = {
  *  - A whole provider type with no explicit networks → every network of that type.
  */
 export function useAddressScope(address: string, networkTypes?: string[], networks?: string[]): AddressScope {
+    const t = useTranslation();
     const { networks: allNetworks } = useSettingsState()
 
     return useMemo<AddressScope>(() => {
@@ -53,7 +55,7 @@ export function useAddressScope(address: string, networkTypes?: string[], networ
             // If the picked set covers every network of a single type, call it "all".
             const single = types.length === 1 ? allNetworks.filter(n => n.type === types[0]) : []
             const isAll = single.length > 0 && items.length >= single.length
-            return finalize(items, isAll ? `All ${addressTypeLabel(types[0])} networks` : undefined)
+            return finalize(items, isAll ? t("All {type} networks", { type: addressTypeLabel(types[0]) }) : undefined)
         }
         // Overlapping types — represent each provider type.
         if (types.length > 1) {
@@ -62,7 +64,7 @@ export function useAddressScope(address: string, networkTypes?: string[], networ
         // Whole single type with no explicit networks — every network of that type.
         return finalize(
             allNetworks.filter(n => n.type === types[0]).map(n => ({ name: n.display_name, logo: n.logo })),
-            `All ${addressTypeLabel(types[0])} networks`,
+            t("All {type} networks", { type: addressTypeLabel(types[0]) }),
         )
-    }, [allNetworks, address, networkTypes, networks])
+    }, [t, allNetworks, address, networkTypes, networks])
 }

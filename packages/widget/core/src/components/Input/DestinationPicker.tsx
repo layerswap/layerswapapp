@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { PlusIcon } from "lucide-react";
 import RoutePicker from "./RoutePicker";
 import Address from "./Address";
@@ -17,6 +18,7 @@ type Props = {
 }
 
 const DestinationPicker = (props: Props) => {
+    const t = useTranslation();
     const { partner } = props
     const { values } = useFormikContext<SwapFormValues>()
     const { toAsset: toCurrency } = values
@@ -28,7 +30,7 @@ const DestinationPicker = (props: Props) => {
     return <div className="flex flex-col w-full bg-secondary-500 rounded-2xl p-4 pb-3.75 space-y-6.75">
         <div className="grid grid-cols-9 gap-2 items-center h-7">
             <label htmlFor="To" className="block col-span-4 font-normal text-secondary-text text-base leading-5 w-30">
-                Receive at
+                {t("Receive at")}
             </label>
             <div className="col-span-5 justify-self-end">
                 <Address partner={partner}>
@@ -55,8 +57,9 @@ const DestinationPicker = (props: Props) => {
 };
 
 export const SecondDestinationWalletPicker = () => {
+    const t = useTranslation();
     return <div className=" justify-center w-full pl-3 pr-2 py-2 bg-secondary-400 items-center flex font-light space-x-2 mx-auto rounded-lg focus-peer:ring-primary focus-peer:border-secondary-400 focus-peer:border focus-peer:ring-1 focus:outline-none disabled:cursor-not-allowed relative grow h-12 ">
-        <PlusIcon className="stroke-1" /> <span>Destination Address</span>
+        <PlusIcon className="stroke-1" /> <span>{t("Destination Address")}</span>
     </div>
 }
 

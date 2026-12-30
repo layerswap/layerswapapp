@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import React, { ComponentProps, forwardRef } from 'react'
 import { classNames } from '@layerswap/utils'
 
@@ -6,6 +7,7 @@ interface IconButtonProps extends Omit<ComponentProps<'button'>, 'color' | 'ref'
 }
 
 const IconButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, IconButtonProps>(function IconButton({ className, icon, ...props }, ref) {
+    const t = useTranslation()
     const theirProps = props as object;
 
     return (
@@ -17,7 +19,7 @@ const IconButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, IconButtonP
                     </div>
                 </div>
 
-                <span className="sr-only">Icon description</span>
+                <span className="sr-only">{t("Icon description")}</span>
             </button>
         </div>
     )

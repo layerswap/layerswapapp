@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { type InternalConnector } from '@layerswap/widget-types';
 import { ButtonHTMLAttributes, DetailedHTMLProps, FC } from "react";
 import type { WalletModalConnector } from "@layerswap/wallet-core/types";
@@ -14,6 +15,7 @@ type Connector = DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTML
 }
 
 const Connector: FC<Connector> = ({ connector, connectingConnector, onClick, isRecent, isProviderReady = true, ...props }) => {
+    const t = useTranslation();
     const connectorName = connector?.name
 
     const iconSrc = connector.icon
@@ -48,15 +50,15 @@ const Connector: FC<Connector> = ({ connector, connectingConnector, onClick, isR
                         <p className='text-base text-left truncate w-full'>{connectorName}</p>
                         {
                             isInstalled && !isRecent &&
-                            <p className='text-xs text-secondary-text font-medium'>Installed</p>
+                            <p className='text-xs text-secondary-text font-medium'>{t("Installed")}</p>
                         }
                         {
                             isRecent &&
-                            <p className='text-xs text-primary-buttonTextColor font-semibold bg-primary-700 px-1 py-0.5 rounded-md'>Recent</p>
+                            <p className='text-xs text-primary-buttonTextColor font-semibold bg-primary-700 px-1 py-0.5 rounded-md'>{t("Recent")}</p>
                         }
                         {
                             connector.isMultiChain && !isRecent && !isInstalled &&
-                            <p className='text-xs text-secondary-text font-medium'>Multichain</p>
+                            <p className='text-xs text-secondary-text font-medium'>{t("Multichain")}</p>
                         }
                     </div>
                     {

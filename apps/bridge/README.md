@@ -12,6 +12,12 @@ The bridge uses `https://api.layerswap.io` and defaults to mainnet. For
 testnets, set `NEXT_PUBLIC_API_KEY` in `apps/bridge/.env.local` and restart the
 dev server. [Testnet setup](../../README.md#run-against-testnets)
 
+## Languages
+
+The bridge menu lets users switch between English and Russian without restarting a transfer. Cached pages render in English. After hydration, the bridge reads `layerswap:locale` from local storage. If no valid selection is saved, a Russian browser locale such as `ru-RU` selects Russian. Other locales fall back to English.
+
+Use `useTranslation()` from `@layerswap/ui-kit/localization` for new interface copy. Pass the English message to `t` and add its translation to [the Russian catalog](lib/i18n/ru.ts). Use named placeholders for dynamic values, as in `t("Amount in {asset}", { asset })`. Keep network identifiers, wallet names, API codes and analytics events unchanged. Run `pnpm --filter @layerswap/bridge test` to check translations and persistence.
+
 ## Routes
 
 Pages and API routes use the normal `.tsx`, `.ts`, `.jsx`, or `.js` extensions.

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { ceilToDecimals, truncateDecimals, truncateToDecimals } from '@layerswap/utils';
 import { Widget } from '@/components/Widget/Index';
@@ -43,6 +44,7 @@ const AWAITING_WALLET_ACTION: ObservedLifecycleEvent = {
 }
 
 export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: SwapFormValues) => void) {
+    const t = useTranslation();
     const { swapBasicData, swapDetails, swapId, amountPresetLocked, depositActionsResponse, refuel, quoteIsLoading } =
         useSwapDataState();
     const { startFreshSwapAttempt, canAdjustAmount } = useSwapDataUpdate();
@@ -252,7 +254,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         const { requiredFee, availableBalance, symbol } = shownGasShortage;
         const precision = source_network?.token?.precision ?? 6;
         warning = <GasWarningView
-            message={`Required maximum gas fee: ${formatTokenAmount(ceilToDecimals(requiredFee, precision), precision)} ${symbol}. Available native balance: ${truncateDecimals(availableBalance, precision)} ${symbol}. Add ${symbol} to your source account; reducing the token amount will not fund gas.`}
+            message={t("Required maximum gas fee: {fee} {asset}. Available native balance: {balance} {asset}. Add {asset} to your source account; reducing the token amount will not fund gas.", { fee: formatTokenAmount(ceilToDecimals(requiredFee, precision), precision), asset: symbol, balance: truncateDecimals(availableBalance, precision) })}
             adjustButton={<RefreshBalanceButton onRefresh={mutate} isLoading={isLoading} />}
         />;
     } else if (!hasSubmittedTransfer && swapBasicData?.use_deposit_address === false && outOfGas && !presetIsSyncing) {

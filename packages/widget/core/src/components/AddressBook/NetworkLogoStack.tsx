@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from 'react'
 import clsx from 'clsx'
 import { ImageWithFallback } from "@layerswap/ui-kit/internal";
@@ -23,6 +24,7 @@ const ItemLogo: FC<{ item: ScopeItem, size: number, className?: string }> = ({ i
         : <span style={{ width: size, height: size }} className={clsx('rounded-md bg-secondary-800', className)} />
 
 const NetworkLogoStack: FC<Props> = ({ items, summary, max = 3, ringClassName = 'border-secondary-500 bg-secondary-500' }) => {
+    const t = useTranslation()
     if (items.length === 0) return null
 
     const shown = items.slice(0, max)
@@ -51,7 +53,7 @@ const NetworkLogoStack: FC<Props> = ({ items, summary, max = 3, ringClassName = 
                 ) : (
                     <div className="flex flex-col gap-1.5">
                         <div className="px-0.5 text-[11px] font-medium text-secondary-text">
-                            {items.length === 1 ? '1 network' : `${items.length} networks`}
+                            {items.length === 1 ? t("1 network") : t("{count} networks", { count: items.length })}
                         </div>
                         <div className="flex flex-col gap-1">
                             {listed.map(item => (
@@ -61,7 +63,7 @@ const NetworkLogoStack: FC<Props> = ({ items, summary, max = 3, ringClassName = 
                                 </div>
                             ))}
                             {listOverflow > 0 && (
-                                <span className="px-0.5 text-[11px] text-secondary-text">+{listOverflow} more</span>
+                                <span className="px-0.5 text-[11px] text-secondary-text">+{listOverflow} {t("more")}</span>
                             )}
                         </div>
                     </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { WalletsHeaderView } from './WalletsHeaderView';
 import { WalletHeaderIcon } from '@/components/Widget/WidgetNavigationView';
 import { type Wallet } from '@layerswap/widget-types';
@@ -21,13 +22,14 @@ export const WalletsHeader = () => {
 }
 
 const WalletsHeaderWalletsList = ({ wallets }: { wallets: Wallet[] }) => {
+    const t = useTranslation();
     const [openModal, setOpenModal] = useState<boolean>(false)
     return <>
         <WalletsHeaderView wallets={wallets} icons={<WalletsIcons wallets={wallets} />} onManage={() => setOpenModal(true)} />
         <VaulDrawer
             show={openModal}
             setShow={setOpenModal}
-            header={`Connected wallets`}
+            header={t("Connected wallets")}
             modalId="connectedWallets"
         >
             <VaulDrawer.Snap id="item-1">
@@ -54,6 +56,7 @@ export const WalletsMenu = () => {
 }
 
 const WalletsMenuWalletsList = ({ wallets }: { wallets: Wallet[] }) => {
+    const t = useTranslation();
     const wallet = wallets[0]
     const [openModal, setOpenModal] = useState<boolean>(false)
     const labeledAddress = useLabeledAddress(wallet?.address, null, wallet?.providerName)
@@ -63,7 +66,7 @@ const WalletsMenuWalletsList = ({ wallets }: { wallets: Wallet[] }) => {
         <VaulDrawer
             show={openModal}
             setShow={setOpenModal}
-            header={`Connected wallets`}
+            header={t("Connected wallets")}
             modalId="connectedWallets"
         >
             <VaulDrawer.Snap id="item-1">

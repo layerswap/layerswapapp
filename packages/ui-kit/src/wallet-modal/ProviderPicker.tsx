@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { FC, useMemo, useRef, useState } from "react";
 import type { WalletConnectionProvider } from "@layerswap/wallet-core/types"
 import clsx from "clsx";
@@ -6,6 +7,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "../shadcn/popover";
 import { Checkbox } from "../shadcn/checkbox";
 
 export const ProviderPicker: FC<{ providers: WalletConnectionProvider[], selectedProviderNames: string[], setSelectedProviderNames: (providerNames: string[]) => void }> = ({ providers, selectedProviderNames, setSelectedProviderNames }) => {
+    const t = useTranslation();
     const values = useMemo(() => providers.map(p => p.name).sort(), [providers])
     const [open, setOpen] = useState(false)
     const rootRef = useRef<HTMLDivElement>(null)
@@ -28,7 +30,7 @@ export const ProviderPicker: FC<{ providers: WalletConnectionProvider[], selecte
         <div ref={rootRef}>
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger
-                    aria-label="Filter by provider"
+                    aria-label={t("Filter by provider")}
                     className={clsx('p-2 border border-secondary-500 rounded-lg bg-secondary-600 hover:brightness-125  relative overflow-visible z-50', {
                         'bg-secondary-300! brightness-125': selectedProviderNames.length > 0,
                     })}
@@ -67,7 +69,7 @@ export const ProviderPicker: FC<{ providers: WalletConnectionProvider[], selecte
                             onClick={handleClear}
                             className="w-full px-3 py-1 mt-1 text-sm font-medium text-secondary-text hover:text-primary-text bg-secondary-300 hover:bg-secondary-200 rounded-lg transition-colors duration-200"
                         >
-                            Clear
+                            {t("Clear")}
                         </button>
                     )}
                 </PopoverContent>

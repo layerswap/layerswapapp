@@ -1,3 +1,5 @@
+import type { Translator } from '@layerswap/ui-kit/localization';
+
 export type TimeParts = { hours: number; minutes: number; seconds: number };
 
 export function msToParts(ms: number): TimeParts {
@@ -49,20 +51,28 @@ export function formatHmsClock(parts: TimeParts): string {
 }
 
 /** Verbose elapsed: "1h 23m 45s" — drops zero leading units. */
-export function formatElapsedHms(parts: TimeParts): string {
+export function formatElapsedHms(parts: TimeParts, t?: Translator): string {
     const out: string[] = [];
-    if (parts.hours) out.push(`${parts.hours}h`);
-    if (parts.minutes) out.push(`${parts.minutes}m`);
-    if (!parts.hours && (parts.seconds || !parts.minutes)) out.push(`${parts.seconds}s`);
+    if (parts.hours) out.push(t ? t("{count}h", { count: parts.hours }) : `${parts.hours}h`);
+    if (parts.minutes) out.push(t ? t("{count}m", { count: parts.minutes }) : `${parts.minutes}m`);
+    if (!parts.hours && (parts.seconds || !parts.minutes)) out.push(t ? t("{count}s", { count: parts.seconds }) : `${parts.seconds}s`);
     return out.join(' ');
 }
 
 /** Pluralized words: "1 hour 23 minutes" / "45 secs". */
-export function formatVerboseHms(parts: TimeParts): string {
+export function formatVerboseHms(parts: TimeParts, t?: Translator): string {
     const { hours, minutes, seconds } = parts;
     const segments: string[] = [];
-    if (hours > 0) segments.push(`${hours} ${hours > 1 ? 'hours' : 'hour'}`);
-    if (minutes > 0) segments.push(`${minutes} ${minutes > 1 ? 'minutes' : 'minute'}`);
-    if (seconds > 0 && minutes === 0 && hours === 0) segments.push(`${seconds} secs`);
+    if (hours > 0) {
+        const unit = hours === 1 ? 'hour' : 'hours';
+        segments.push(`${hours} ${t ? t(unit) : unit}`);
+    }
+    if (minutes > 0) {
+        const unit = minutes === 1 ? 'minute' : 'minutes';
+        segments.push(`${minutes} ${t ? t(unit) : unit}`);
+    }
+    if (seconds > 0 && minutes === 0 && hours === 0) {
+        segments.push(`${seconds} ${t ? t('secs') : 'secs'}`);
+    }
     return segments.join(' ');
 }

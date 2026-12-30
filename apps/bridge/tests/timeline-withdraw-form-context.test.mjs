@@ -65,7 +65,7 @@ const { outputText } = ts.transpileModule(readFileSync(new URL('src/components/P
 });
 const module = { exports: {} };
 new Function('require', 'module', 'exports', outputText)(name => {
-    if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === 'react' || name === 'react/jsx-runtime' || name === '@layerswap/ui-kit/localization') return require(name);
     if (name in imports) return imports[name];
     throw new Error(`Unexpected dependency: ${name}`);
 }, module, module.exports);

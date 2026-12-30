@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { NetworkBalance } from "@layerswap/widget-types";
@@ -45,6 +46,7 @@ export const FlatContent: FC<Props> = ({
     onlyWithBalance,
     emptyState,
 }) => {
+    const t = useTranslation();
     const parentRef = useRef<HTMLDivElement>(null);
     const [isScrolling, setIsScrolling] = useState(false);
     const scrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -105,7 +107,7 @@ export const FlatContent: FC<Props> = ({
             >
                 {wallets.length === 0 && direction === "from" && (
                     <ConnectWalletButton
-                        descriptionText="Connect your wallet to browse your assets and choose easier"
+                        descriptionText={t("Connect your wallet to browse your assets and choose easier")}
                         className="w-full my-2.5"
                         disabled={!isProvidersReady}
                     />
@@ -178,21 +180,24 @@ export const FlatContent: FC<Props> = ({
     );
 };
 
-const TokenSkeletonRow: FC = () => (
-    <SelectItem className="animate-pulse">
-        <SelectItem.Logo altText="skeleton logo" className="rounded-full bg-secondary-500" />
-        <SelectItem.Title>
-            <div className="grid gap-0 leading-5 align-middle space-y-0.5 font-medium">
-                <span className="align-middle h-3.5 my-1 w-12 bg-secondary-500 rounded-sm" />
-                <div className="flex items-center space-x-1 align-middle">
-                    <div className="w-2 h-2 my-1 bg-secondary-500 rounded-sm" />
-                    <span className="bg-secondary-500 text-xs whitespace-nowrap h-2 my-1 w-20 rounded-sm" />
+const TokenSkeletonRow: FC = () => {
+    const t = useTranslation()
+    return (
+        <SelectItem className="animate-pulse">
+            <SelectItem.Logo altText={t("skeleton logo")} className="rounded-full bg-secondary-500" />
+            <SelectItem.Title>
+                <div className="grid gap-0 leading-5 align-middle space-y-0.5 font-medium">
+                    <span className="align-middle h-3.5 my-1 w-12 bg-secondary-500 rounded-sm" />
+                    <div className="flex items-center space-x-1 align-middle">
+                        <div className="w-2 h-2 my-1 bg-secondary-500 rounded-sm" />
+                        <span className="bg-secondary-500 text-xs whitespace-nowrap h-2 my-1 w-20 rounded-sm" />
+                    </div>
                 </div>
-            </div>
-            <span className="text-sm text-secondary-text text-right my-auto leading-4 font-medium">
-                <div className="text-primary-text text-lg leading-[22px] bg-secondary-500 h-3 my-1 w-16 ml-auto rounded-sm" />
-                <div className="text-xs leading-4 bg-secondary-500 h-2 my-1 w-10 ml-auto rounded-sm" />
-            </span>
-        </SelectItem.Title>
-    </SelectItem>
-);
+                <span className="text-sm text-secondary-text text-right my-auto leading-4 font-medium">
+                    <div className="text-primary-text text-lg leading-[22px] bg-secondary-500 h-3 my-1 w-16 ml-auto rounded-sm" />
+                    <div className="text-xs leading-4 bg-secondary-500 h-2 my-1 w-10 ml-auto rounded-sm" />
+                </span>
+            </SelectItem.Title>
+        </SelectItem>
+    )
+};

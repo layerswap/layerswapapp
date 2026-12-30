@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, ReactNode, useCallback, useState } from "react";
 import { CopyButton } from "@layerswap/ui-kit/internal";
 import LayerSwapLogo from "../Icons/layerSwapLogo";
@@ -28,6 +29,7 @@ const CopyLogoButton = ({ children, label }: { children: ReactNode; label: strin
 };
 
 const LogoWithDetails: FC<Props> = (({ className, onlyFullVersion }) => {
+    const t = useTranslation();
 
     return (
         <ContextMenuPrimitive.Root>
@@ -54,16 +56,16 @@ const LogoWithDetails: FC<Props> = (({ className, onlyFullVersion }) => {
             </ContextMenuPrimitive.Trigger>
             <ContextMenuPrimitive.Content className="dialog-overlay absolute z-40 border h-fit text-secondary-text border-secondary-100 mt-2 w-fit rounded-md shadow-lg bg-secondary-700 ring-1 ring-black/5 focus:outline-hidden">
                 <ContextMenuPrimitive.ContextMenuItem className="dialog-content px-4 py-2 text-sm text-left w-full rounded-t hover:bg-secondary-400 whitespace-nowrap">
-                    <CopyLogoButton label="Copy logo as SVG"><LayerSwapLogo /></CopyLogoButton>
+                    <CopyLogoButton label={t("Copy logo as SVG")}><LayerSwapLogo /></CopyLogoButton>
                 </ContextMenuPrimitive.ContextMenuItem >
                 <ContextMenuPrimitive.ContextMenuItem className="dialog-content px-4 py-2 text-sm text-left w-full hover:bg-secondary-400 whitespace-nowrap">
-                    <CopyLogoButton label="Copy symbol as SVG"><LayerSwapLogoSmall /></CopyLogoButton>
+                    <CopyLogoButton label={t("Copy symbol as SVG")}><LayerSwapLogoSmall /></CopyLogoButton>
                 </ContextMenuPrimitive.ContextMenuItem >
                 <hr className="horizontal-gradient" />
                 <ContextMenuPrimitive.ContextMenuItem className="dialog-content">
                     <a href="https://layerswap.notion.site/layerswap/Layerswap-brand-guide-0822bc4f1a2d4af7bc2f1acbb05119e2" target='_blank' className='flex space-x-1 items-center px-4 py-2 rounded-b text-sm text-left w-full hover:bg-secondary-400 whitespace-nowrap'>
                         <Paperclip width={16} />
-                        <p>Brand Guidelines</p>
+                        <p>{t("Brand Guidelines")}</p>
                     </a>
                 </ContextMenuPrimitive.ContextMenuItem >
             </ContextMenuPrimitive.Content>

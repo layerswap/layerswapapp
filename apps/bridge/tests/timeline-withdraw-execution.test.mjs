@@ -27,7 +27,7 @@ function loadSource(path, imports = {}) {
     const module = { exports: {} };
     new Function('require', 'module', 'exports', outputText)(
         (name) => {
-            if (name === 'react' || name === 'react/jsx-runtime')
+            if (name === 'react' || name === 'react/jsx-runtime' || name === '@layerswap/ui-kit/localization')
                 return req(name);
             if (name in imports) return imports[name];
             if (name === '@/lib/gases/depositTransfer') return depositTransfer;

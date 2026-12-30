@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useState } from 'react';
 import type { SwapBasicData } from '@/lib/apiClients/layerSwapApiClient';
 import type { SelectAccountProps } from '@layerswap/wallet-core/types';
@@ -12,6 +13,7 @@ type Props = {
 };
 
 export function UnsupportedSourceWallet({ swapData, walletName }: Props) {
+    const t = useTranslation();
     const [openModal, setOpenModal] = useState(false);
     const selectSourceAccount = useSelectSwapAccount('from');
 
@@ -28,10 +30,10 @@ export function UnsupportedSourceWallet({ swapData, walletName }: Props) {
         <div className="flex flex-col gap-2 w-full">
             <WalletMessage
                 status="error"
-                header="Choose a compatible wallet"
-                details={`${walletName} cannot send from ${swapData.source_network.display_name ?? swapData.source_network.name}. Choose a compatible source wallet or connect another one.`}
+                header={t("Choose a compatible wallet")}
+                details={t("{wallet} cannot send from {network}. Choose a compatible source wallet or connect another one.", { wallet: t(walletName), network: swapData.source_network.display_name ?? swapData.source_network.name })}
             />
-            <ButtonWrapper onClick={() => setOpenModal(true)}>Choose source wallet</ButtonWrapper>
+            <ButtonWrapper onClick={() => setOpenModal(true)}>{t("Choose source wallet")}</ButtonWrapper>
             <SourceWalletDrawer
                 network={swapData.source_network}
                 token={swapData.source_token}

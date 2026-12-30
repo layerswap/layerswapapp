@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { FC } from "react"
 import type { JSX } from 'react';
@@ -16,7 +17,8 @@ type AddressButtonProps = {
 }
 
 const AddressButton: FC<AddressButtonProps> = ({ openAddressModal, children, destination }) => {
-    return <button type="button" aria-label="Select destination address" className="navigation-focus-ring-child w-full outline-hidden" onClick={openAddressModal} tabIndex={destination ? 0 : -1}>
+    const t = useTranslation();
+    return <button type="button" aria-label={t("Select destination address")} className="navigation-focus-ring-child w-full outline-hidden" onClick={openAddressModal} tabIndex={destination ? 0 : -1}>
         {children}
     </button>
 }

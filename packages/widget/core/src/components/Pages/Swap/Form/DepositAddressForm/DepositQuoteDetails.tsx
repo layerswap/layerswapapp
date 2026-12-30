@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useDetailedQuote } from '@/hooks/useDetailedQuote';
 import { Network, Token } from '@layerswap/widget-types';
@@ -27,6 +28,7 @@ const DepositQuoteDetails: FC<DepositQuoteDetailsProps> = ({
     refuel,
     isCreatingSwap,
 }) => {
+    const t = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const [showCalculator, setShowCalculator] = useState(false);
 
@@ -84,12 +86,12 @@ const DepositQuoteDetails: FC<DepositQuoteDetailsProps> = ({
     const feeDisplay = sortedTiers[0]
         ? formatFee(
               sortedTiers[0].total_percentage_fee,
-              sortedTiers[0].total_fixed_fee_in_usd,
+              sortedTiers[0].total_fixed_fee_in_usd, t,
           )
         : null;
 
     const estTime = bestQuote
-        ? formatVerboseHms(msToParts(bestQuote.avg_completion_milliseconds))
+        ? formatVerboseHms(msToParts(bestQuote.avg_completion_milliseconds), t)
         : null;
     const routeSpeed = resolveRouteSpeedFromMs(
         bestQuote?.avg_completion_milliseconds,

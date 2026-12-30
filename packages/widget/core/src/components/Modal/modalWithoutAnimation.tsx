@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { createContext, DetailedHTMLProps, forwardRef, HTMLAttributes, ReactNode, SetStateAction, useContext, useEffect, useState } from "react";
 import type { JSX } from 'react';
 import { createPortal } from "react-dom";
@@ -48,6 +49,7 @@ type ModalContentProps = {
 }
 
 export const ModalContent = forwardRef<HTMLDivElement, ModalContentProps>((props, ref) => {
+    const t = useTranslation();
     const { children, header, className = "", showCloseButton = true } = props
     const { isOpen, setIsOpen, setShouldFocus, shouldFocus } = useModalState();
     const closeModal = () => { setIsOpen(false); setShouldFocus(false) };
@@ -88,7 +90,7 @@ export const ModalContent = forwardRef<HTMLDivElement, ModalContentProps>((props
                             </div>
                         )}
                         end={showCloseButton && (
-                            <IconButton aria-label="Close" onClick={closeModal} icon={<X strokeWidth={2} />} />
+                            <IconButton aria-label={t("Close")} onClick={closeModal} icon={<X strokeWidth={2} />} />
                         )}
                     />
                 </div>

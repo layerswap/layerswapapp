@@ -1,3 +1,4 @@
+import { useTranslation, english, type Translator } from "@layerswap/ui-kit/localization"
 import { isUserRejection } from '../Wallet/Common/isUserRejection';
 import { normalizeWalletErrorCode } from '@layerswap/wallet-core/errors';
 import { ActionMessageType, type Network } from '@layerswap/widget-types';
@@ -27,7 +28,7 @@ export function getActionMessage({
     swapError,
     depositActionsError,
     expanded,
-}: ActionMessageViewProps) {
+}: ActionMessageViewProps, t: Translator = english) {
     if (gaslessUnavailable) {
         return (
             <ActionMessages.GaslessUnavailableMessage
@@ -66,14 +67,14 @@ export function getActionMessage({
     }
     // A generic swap flag must not hide an actionable wallet failure.
     if (error) {
-        const message = walletErrorMessage(normalizeWalletErrorCode(error), sourceNetwork);
+        const message = walletErrorMessage(normalizeWalletErrorCode(error), sourceNetwork, t);
         if (message) return <WalletMessage {...message} />;
     }
     if (depositActionsError) {
         return <WalletMessage
             status="error"
-            header="Couldn't prepare transaction"
-            details="Couldn't load the transaction instructions. Please try again."
+            header={t("Couldn't prepare transaction")}
+            details={t("Couldn't load the transaction instructions. Please try again.")}
         />;
     } else if (swapError) {
         return <ActionMessages.SwapErrorMessage />;
@@ -82,4 +83,7 @@ export function getActionMessage({
     } else return null;
 }
 
-export const ActionMessageView = getActionMessage;
+export function ActionMessageView(props: ActionMessageViewProps) {
+    const t = useTranslation();
+    return getActionMessage(props, t);
+}

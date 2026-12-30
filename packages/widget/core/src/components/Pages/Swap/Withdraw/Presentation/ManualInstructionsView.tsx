@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import Content from '@/components/Widget/Content';
 import {
     RecipientAddressView,
@@ -38,6 +39,7 @@ export function ManualInstructionsView({
     addressCopy?: ReactNode;
     quoteDetails?: ReactNode;
 }) {
+    const t = useTranslation();
     const destinationLogo = swapBasicData.destination_network.logo;
     const depositAddressUnavailable = !depositAddress && !!depositAddressError;
     const requestAmount = (
@@ -58,7 +60,7 @@ export function ManualInstructionsView({
             {destinationLogo && (
                 <ImageWithFallback
                     src={destinationLogo!}
-                    alt="Project Logo"
+                    alt={t("Project Logo")}
                     height="16"
                     width="16"
                     loading="eager"
@@ -87,7 +89,7 @@ export function ManualInstructionsView({
                                 number={1}
                                 label={
                                     <div className="flex items-center justify-between gap-2 relative">
-                                        <span>Copy the deposit address</span>
+                                        <span>{t("Copy the deposit address")}</span>
                                         <div className="relative">{qr}</div>
                                     </div>
                                 }
@@ -113,9 +115,9 @@ export function ManualInstructionsView({
                                 number={2}
                                 label={
                                     <span className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
-                                        <span>Send</span>
+                                        <span>{t("Send")}</span>
                                         {requestAmount}
-                                        <span>via</span>
+                                        <span>{t("via")}</span>
                                         {swapBasicData?.source_exchange ? (
                                             sourceSelector
                                         ) : (
@@ -126,7 +128,7 @@ export function ManualInstructionsView({
                                                             ?.source_network
                                                             ?.logo
                                                     }
-                                                    alt="Project Logo"
+                                                    alt={t("Project Logo")}
                                                     height="16"
                                                     width="16"
                                                     loading="eager"
@@ -141,7 +143,7 @@ export function ManualInstructionsView({
                                                 </span>
                                             </span>
                                         )}
-                                        <span>to the deposit address</span>
+                                        <span>{t("to the deposit address")}</span>
                                     </span>
                                 }
                             />
@@ -149,7 +151,7 @@ export function ManualInstructionsView({
                                 number={3}
                                 label={
                                     <span className="flex items-center gap-1">
-                                        <span>Receive</span>{' '}
+                                        <span>{t("Receive")}</span>{' '}
                                         <span>
                                             {truncateDecimals(
                                                 quote?.receive_amount ?? 0,
@@ -163,7 +165,7 @@ export function ManualInstructionsView({
                                                     ?.asset
                                             }
                                         </span>{' '}
-                                        <span>at</span>{' '}
+                                        <span>{t("at")}</span>{' '}
                                         <span>{destinationNetwork}</span>
                                     </span>
                                 }

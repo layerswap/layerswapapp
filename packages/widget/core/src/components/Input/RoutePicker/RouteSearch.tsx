@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useMemo } from "react";
 import { SearchComponent } from "@layerswap/ui-kit/internal";
 import { useSettingsState } from "@/context/settings";
@@ -11,6 +12,7 @@ type RouteSearchProps = {
 }
 
 const RouteSearch: FC<RouteSearchProps> = ({ searchQuery, setSearchQuery, shouldFocus, direction }) => {
+    const t = useTranslation();
     const { sourceRoutes, destinationRoutes } = useSettingsState();
     const routes = useMemo(() => direction === 'from' ? sourceRoutes : destinationRoutes, [direction, sourceRoutes, destinationRoutes]);
 
@@ -21,10 +23,10 @@ const RouteSearch: FC<RouteSearchProps> = ({ searchQuery, setSearchQuery, should
             .filter((route) => route.tokens?.length)
             .map((route) => {
                 const token = route.tokens[Math.floor(Math.random() * route.tokens.length)];
-                return `Try "${token.asset} ${route.display_name || route.name}"`;
+                return t("Try \"{asset} {network}\"", { asset: token.asset, network: route.display_name || route.name });
             });
-        return ["Search by token and network", ...routeTexts];
-    }, [routes])
+        return [t("Search by token and network"), ...routeTexts];
+    }, [routes, t])
     
     return <div>
         <SearchComponent

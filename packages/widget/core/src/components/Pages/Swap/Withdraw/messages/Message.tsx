@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import {
     Accordion,
     AccordionContent,
@@ -28,8 +29,9 @@ export type WalletMessageProps = {
     status: 'pending' | 'error';
 };
 const WalletMessage: FC<WalletMessageProps> = ({ header, details, status }) => {
+    const t = useTranslation()
     const inline = useContext(InlineWalletMessageContext);
-    if (inline) return <>{details || header}</>;
+    if (inline) return <>{t(details || header)}</>;
 
     return (
         <>
@@ -53,11 +55,11 @@ const WalletMessage: FC<WalletMessageProps> = ({ header, details, status }) => {
                     </span>
                     <div className="flex flex-col gap-1">
                         <p className="text-white font-medium leading-4 text-base mt-0.5">
-                            {header}
+                            {t(header)}
                         </p>
                         {details ? (
                             <p className="text-secondary-text text-sm leading-[18px]">
-                                {details}
+                                {t(details)}
                             </p>
                         ) : null}
                     </div>
@@ -70,6 +72,7 @@ const WalletMessage: FC<WalletMessageProps> = ({ header, details, status }) => {
 export const WalletUnknownError: FC<{ expanded?: boolean }> = ({
     expanded,
 }) => {
+    const t = useTranslation()
     const inline = useContext(InlineWalletMessageContext);
     return (
         <div className="text-left space-y-1 w-full max-w-2xl rounded-2xl ">
@@ -95,12 +98,11 @@ export const WalletUnknownError: FC<{ expanded?: boolean }> = ({
                         <div className="flex flex-col gap-1 items-start">
                             {!inline && (
                                 <p className="text-white font-medium leading-4 text-base">
-                                    Wallet error
+                                    {t("Wallet error")}
                                 </p>
                             )}
                             <p className={`${inline ? 'text-xs' : 'text-sm'} text-secondary-text text-left wrap-anywhere whitespace-pre-wrap`}>
-                                An error occurred, the swap wasn’t initiated
-                                your assets were not moved.
+                                {t("An error occurred, the swap wasn’t initiated your assets were not moved.")}
                             </p>
                         </div>
                         <ChevronDown className="h-4 w-4 self-start shrink-0 text-primary-text transition-transform duration-200 group-aria-expanded:rotate-180" />
@@ -108,21 +110,19 @@ export const WalletUnknownError: FC<{ expanded?: boolean }> = ({
                     <AccordionContent>
                         <div className={`text-left space-y-1 ${inline ? 'pt-2' : 'bg-secondary-500 px-10 py-3'}`}>
                             <div className={`${inline ? 'text-xs' : 'text-sm'} text-secondary-text wrap-anywhere whitespace-pre-wrap`}>
-                                <span>Try one of the following:</span>
+                                <span>{t("Try one of the following:")}</span>
                                 <ul className="list-outside pl-6 list-disc">
-                                    <li>Reconnect your wallet</li>
+                                    <li>{t("Reconnect your wallet")}</li>
                                     <li>
-                                        Switch the wallet network, to match the
-                                        swap’s source network
+                                        {t("Switch the wallet network, to match the swap’s source network")}
                                     </li>
                                     <li>
-                                        Restart the browser and the wallet app
+                                        {t("Restart the browser and the wallet app")}
                                     </li>
                                 </ul>
                                 <br />
                                 <p>
-                                    If the error persists try the manual
-                                    transfer options
+                                    {t("If the error persists try the manual transfer options")}
                                 </p>
                             </div>
                         </div>

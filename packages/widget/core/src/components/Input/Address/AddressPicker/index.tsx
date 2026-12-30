@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { useFormikContext } from "formik";
 import { FC, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -58,6 +59,7 @@ interface Input {
 
 const AddressPicker: FC<Input> = forwardRef<HTMLInputElement, Input>(function Address
     ({ showAddressModal, setShowAddressModal, name, canFocus, close, partner, children, inline, disableAutoFill }, ref) {
+    const t = useTranslation();
 
     const {
         values,
@@ -276,7 +278,7 @@ const AddressPicker: FC<Input> = forwardRef<HTMLInputElement, Input>(function Ad
                 destination={destination}
             >{children ? children({ destination, addressItem: destinationAddressItem, connectedWallet: connectedWallet, partner }) : <></>}</AddressButton>
             <VaulDrawer
-                header='Send To'
+                header={t("Send To")}
                 show={showAddressModal}
                 setShow={setShowAddressModal}
                 modalId="address"

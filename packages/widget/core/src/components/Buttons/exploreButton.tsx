@@ -1,4 +1,5 @@
-import {  ExternalLink } from 'lucide-react'
+import { useTranslation } from "@layerswap/ui-kit/localization"
+import { ExternalLink } from 'lucide-react'
 import { classNames } from '../utils/classNames'
 import React, { AnchorHTMLAttributes, FC, forwardRef } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from "@layerswap/ui-kit/internal"
@@ -10,8 +11,9 @@ interface ExploreButtonProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   iconClassName?: string
 }
 
-const ExploreButton: FC<ExploreButtonProps> = forwardRef<HTMLAnchorElement, ExploreButtonProps>(function co({ className, children, iconSize, iconClassName, ...rest }, ref) {
+const ExploreButton: FC<ExploreButtonProps> = forwardRef<HTMLAnchorElement, ExploreButtonProps>(function ExploreButton({ className, children, iconSize, iconClassName, ...rest }, ref) {
 
+  const t = useTranslation()
   return (
       <Tooltip>
         <TooltipTrigger>
@@ -23,7 +25,7 @@ const ExploreButton: FC<ExploreButtonProps> = forwardRef<HTMLAnchorElement, Expl
           </div>
         </TooltipTrigger>
           <TooltipContent>
-            <p>View in explorer</p>
+            <p>{t("View in explorer")}</p>
           </TooltipContent>
       </Tooltip>
   );

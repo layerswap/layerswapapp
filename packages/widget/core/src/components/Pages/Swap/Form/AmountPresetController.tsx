@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useContext, useEffect, useRef } from 'react'
 import { useFormikContext } from 'formik'
 import useSWR from 'swr'
@@ -25,6 +26,7 @@ export default function AmountPresetController() {
 }
 
 function ActiveAmountPreset({ mode }: { mode: AmountPreset }) {
+    const t = useTranslation()
     const { values, setValues } = useFormikContext<SwapFormValues>()
     const swap = useContext(SwapDataStateContext)
     const updates = useContext(SwapDataUpdateContext)
@@ -80,10 +82,10 @@ function ActiveAmountPreset({ mode }: { mode: AmountPreset }) {
         : error instanceof AmountPresetUnavailableError ? error.message
         : error && !retrying ? 'Network fee unavailable'
         : amount !== undefined && Number(amount) <= 0
-            ? feeExhaustsBalance ? `Not enough ${feeToken?.symbol ?? values.fromAsset?.symbol} for network fees`
-                : `Insufficient ${values.fromAsset?.symbol} balance`
+            ? feeExhaustsBalance ? t("Not enough {asset} for network fees", { asset: feeToken?.symbol ?? values.fromAsset?.symbol })
+                : t("Insufficient {asset} balance", { asset: values.fromAsset?.symbol })
         : amount !== undefined && minAllowedAmount != null && Number(amount) < minAllowedAmount
-            ? minimumAmountMessage(minAllowedAmount, values.fromAsset, minAllowedAmountInUsd, isUsdMode) : undefined
+            ? minimumAmountMessage(minAllowedAmount, values.fromAsset, minAllowedAmountInUsd, isUsdMode, t) : undefined
     const pending = liveSupported && sameSource && !message && (amount === undefined || retrying)
 
     useEffect(() => {

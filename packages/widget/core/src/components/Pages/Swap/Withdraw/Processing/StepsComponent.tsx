@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import type { ReactNode } from 'react';
 import Step from './Step';
 import type { StatusStep } from './types';
@@ -21,8 +22,9 @@ export function StepsPanel({
 }
 
 export default function Steps({ steps }: { steps: StatusStep[] }) {
+    const t = useTranslation();
     return (
-        <nav aria-label="Progress">
+        <nav aria-label={t("Progress")}>
             <ol role="list" className="space-y-1">
                 {steps.map((step) => (
                     <Step key={step.id} step={step} />

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { useFormikContext } from "formik";
 import { Dispatch, FC, SetStateAction, useCallback, useState } from "react";
@@ -23,6 +24,7 @@ type SourceWalletPickerProps = {
 }
 
 const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer }) => {
+    const t = useTranslation();
     const [openModal, setOpenModal] = useState<boolean>(false)
 
     const {
@@ -70,7 +72,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
                             ? <button type="button" onClick={handleWalletChange} className="flex items-center space-x-2 text-sm rounded-lg hover:bg-secondary-400 py-1 pl-2 pr-1 outline-hidden">
                                 <div className="flex space-x-1 items-center">
                                     <div className="text-secondary-text">
-                                        Manual Transfer
+                                        {t("Manual Transfer")}
                                     </div>
                                     <div className="w-5 h-5 items-center flex text-secondary-text">
                                         <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -78,7 +80,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
                                 </div>
                             </button>
                             : <div className="text-secondary-text text-sm  rounded-lg hover:bg-secondary-400 py-1 pl-2 pr-1">
-                                Manual Transfer
+                                {t("Manual Transfer")}
                             </div>
                     )
                     :
@@ -114,7 +116,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
                     <div className="flex items-center justify-center gap-2 text-secondary-text order-2">
                         <hr className="border-secondary-400 w-full" />
                         <p>
-                            or
+                            {t("or")}
                         </p>
                         <hr className="border-secondary-400 w-full" />
                     </div>
@@ -128,7 +130,7 @@ const SourceWalletPicker: FC<SourceWalletPickerProps> = ({ hideManualTransfer })
                         <div className="flex items-center gap-2">
                             <QrCode className="w-5 h-5" />
                             <div className="text-base">
-                                Transfer Manually
+                                {t("Transfer Manually")}
                             </div>
                         </div>
                         {
@@ -240,6 +242,7 @@ export const FormSourceWalletButton: FC<{ isDisabled?: boolean }> = ({ isDisable
 }
 
 const Connect: FC<{ connectFn?: () => Promise<Wallet | undefined | void>; setMountWalletPortal?: Dispatch<SetStateAction<boolean>>; isDisabled?: boolean }> = ({ connectFn, setMountWalletPortal, isDisabled }) => {
+    const t = useTranslation();
     const { connect } = useConnectModal()
     const isProvidersReady = useProvidersConnectReady()
 
@@ -256,16 +259,17 @@ const Connect: FC<{ connectFn?: () => Promise<Wallet | undefined | void>; setMou
         icon={<WalletIcon className="h-6 w-6" strokeWidth={2} />}
         isDisabled={isDisabled || !isProvidersReady}
     >
-        Connect a wallet
+        {t("Connect a wallet")}
     </SubmitButton>
 }
 
 const ContinueWithoutWallet: FC<{ onClick: () => void }> = ({ onClick }) => {
+    const t = useTranslation();
     //TODO: bg-secondary-700 is a hotfix, should refactor and fix sticky footer for VaulDrawer
     return (
         <div className="inline-flex items-center max-sm:pb-2 gap-1.5 justify-center w-full pt-2 bg-secondary-700">
             <button type="button" onClick={onClick} className="underline hover:no-underline text-base text-center text-secondary-text cursor-pointer ">
-                Continue without a wallet
+                {t("Continue without a wallet")}
             </button>
             <Popover>
                 <PopoverTrigger>
@@ -274,7 +278,7 @@ const ContinueWithoutWallet: FC<{ onClick: () => void }> = ({ onClick }) => {
                     </div>
                 </PopoverTrigger>
                 <PopoverContent side="top" className="max-w-[250px] text-xs">
-                    <p>Get a deposit address, send your crypto from any external wallet or exchange, and we&apos;ll handle the rest.</p>
+                    <p>{t("Get a deposit address, send your crypto from any external wallet or exchange, and we'll handle the rest.")}</p>
                 </PopoverContent>
             </Popover>
         </div>

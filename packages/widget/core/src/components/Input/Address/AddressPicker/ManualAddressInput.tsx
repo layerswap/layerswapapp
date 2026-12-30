@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { NetworkType, type Wallet } from '@layerswap/widget-types';
 import { ChangeEvent, FC, useCallback, useState } from "react";
 import { Pencil } from "lucide-react";
@@ -26,9 +27,10 @@ type AddressInput = {
 }
 
 const ManualAddressInput: FC<AddressInput> = ({ manualAddress, setManualAddress, setNewAddress, values, name, inputReference, setFieldValue, close, addresses, partner }) => {
+    const t = useTranslation();
     const { to: destination } = values || {}
     const [isFocused, setIsFocused] = useState(false);
-    const placeholder = "Enter address"
+    const placeholder = t("Enter address")
 
     const handleRemoveNewDepositeAddress = useCallback(async () => {
         setManualAddress('')
@@ -53,7 +55,7 @@ const ManualAddressInput: FC<AddressInput> = ({ manualAddress, setManualAddress,
 
     let errorMessage = '';
     if (manualAddress && !Address.isValid(manualAddress, destination) && values.to?.display_name) {
-        errorMessage = `Enter a valid ${values.to?.display_name} address`
+        errorMessage = t("Enter a valid {network} address", { network: values.to?.display_name })
     }
 
     const addressFromList = destination && addresses?.find(a => Address.equals(a.address, manualAddress, destination))

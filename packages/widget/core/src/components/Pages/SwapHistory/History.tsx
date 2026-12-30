@@ -1,3 +1,4 @@
+import { useTranslation, useLocalization } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { ChevronUp, Plug, Plus, RefreshCw } from 'lucide-react'
 import { FC, ReactElement, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
@@ -32,6 +33,7 @@ type ListProps = {
 }
 
 const Comp: FC<ListProps> = ({ onNewTransferClick }) => {
+    const t = useTranslation();
     const { networks } = useSettingsState()
     const { wallets } = useWallet()
 
@@ -96,7 +98,7 @@ const Comp: FC<ListProps> = ({ onNewTransferClick }) => {
             {filtersNode}
             {historyWalletAddresses.length > MAX_HISTORY_ADDRESSES ? (
                 <p className="pb-3 text-sm text-secondary-text">
-                    Showing swaps for {effectiveAddresses.length} of {historyWalletAddresses.length} connected wallet addresses. Select wallets to change which addresses are included.
+                    {t("Showing swaps for")} {effectiveAddresses.length} {t("of")} {historyWalletAddresses.length} {t("connected wallet addresses. Select wallets to change which addresses are included.")}
                 </p>
             ) : null}
             <div className="flex-1 min-h-0">
@@ -141,6 +143,7 @@ const SwapsList: FC<SwapsListProps> = ({
     clearFilters,
     onNewTransferClick,
 }) => {
+    const t = useTranslation();
     const [showAll, setShowAll] = useState(false)
     const [expanded, setExpanded] = useState<string | undefined>(undefined)
     const [isScrolling, setIsScrolling] = useState(false)
@@ -171,7 +174,7 @@ const SwapsList: FC<SwapsListProps> = ({
     )
 
     const grouppedSwaps = useMemo(() => Object
-        .entries(groupBy(filteredCompleted, ({ swap }) => new Date(swap.created_date).toLocaleDateString()))
+        .entries(groupBy(filteredCompleted, ({ swap }) => new Date(swap.created_date).setHours(0, 0, 0, 0).toString()))
         .map(([key, values]) => ({ key, values })), [filteredCompleted])
 
     const flattenedSwaps = useMemo(
@@ -313,7 +316,7 @@ const SwapsList: FC<SwapsListProps> = ({
                                                     onClick={() => setExpanded(undefined)}
                                                     className="inline-flex items-center gap-1 leading-5 text-sm text-secondary-text hover:text-primary-text transition-colors"
                                                 >
-                                                    <span>Hide details</span>
+                                                    <span>{t("Hide details")}</span>
                                                     <ChevronUp className="w-4 h-4" />
                                                 </button>
                                             </div>
@@ -333,7 +336,7 @@ const SwapsList: FC<SwapsListProps> = ({
                                                 {showAll ? (
                                                     <ChevronUp className="transition-transform duration-200 w-6 h-6" />
                                                 ) : (
-                                                    <span className="select-none">+{hiddenPendingCount} more</span>
+                                                    <span className="select-none">+{hiddenPendingCount} {t("more")}</span>
                                                 )}
                                             </button>
                                         </div>
@@ -347,7 +350,7 @@ const SwapsList: FC<SwapsListProps> = ({
                                             className="text-primary inline-flex gap-1 items-center justify-center disabled:opacity-80 m-auto w-full"
                                         >
                                             <RefreshCw className={`w-4 h-4 ${(pendingDeposit.isLoading || pendingDeposit.isValidating) && 'animate-spin'}`} />
-                                            <span>Load more pending swaps</span>
+                                            <span>{t("Load more pending swaps")}</span>
                                         </button>
                                     }
                                     {virtualRow.index === list.length - 1 && completed.hasMore &&
@@ -358,7 +361,7 @@ const SwapsList: FC<SwapsListProps> = ({
                                             className="text-primary inline-flex gap-1 items-center justify-center disabled:opacity-80 m-auto w-full py-4"
                                         >
                                             <RefreshCw className={`w-4 h-4 ${(isLoadingAny || isValidatingAny) && 'animate-spin'}`} />
-                                            <span>Load more</span>
+                                            <span>{t("Load more")}</span>
                                         </button>
                                     }
                                 </div>
@@ -396,59 +399,66 @@ type BlankHistoryProps = {
     onNewTransferClick?: () => void,
 }
 
-const BlankHistory = ({ onNewTransferClick }: BlankHistoryProps) => (
-    <HistoryEmptyState
-        title="No Transfer History"
-        description="Transfers you make with this wallet/account will appear here after excution."
-        action={
-            <a onClick={onNewTransferClick} href={"/"} className="flex items-center gap-2 text-base text-secondary-text font-normal bg-secondary-500 hover:bg-secondary-400 py-2 px-3 rounded-lg">
-                <Plus className="w-4 h-4" />
-                <p>New Transfer</p>
-            </a>
-        }
-    />
-)
+const BlankHistory = ({ onNewTransferClick }: BlankHistoryProps) => {
+    const t = useTranslation()
+    return (
+        <HistoryEmptyState
+            title={t("No Transfer History")}
+            description={t("Transfers you make with this wallet/account will appear here after execution.")}
+            action={
+                <a onClick={onNewTransferClick} href={"/"} className="flex items-center gap-2 text-base text-secondary-text font-normal bg-secondary-500 hover:bg-secondary-400 py-2 px-3 rounded-lg">
+                    <Plus className="w-4 h-4" />
+                    <p>{t("New Transfer")}</p>
+                </a>
+            }
+        />
+    )
+}
 
-const ConnectWalletCard = () => (
-    <HistoryEmptyState
-        title="Connect wallet"
-        description={
-            <>
-                <span>In order to see your transfer history you need to connect your wallet. You can also see history by address in the </span>
-                <a href={AppSettings.ExplorerURl} target="_blank" rel="noopener noreferrer" aria-label="Open Layerswap explorer (opens in new tab)" className="text-primary hover:underline">explorer</a>
-                <span>.</span>
-            </>
-        }
-        action={
-            <ConnectButton>
-                <div className="flex items-center gap-2 text-base text-secondary-text font-normal bg-secondary-500 hover:bg-secondary-400 py-2 px-3 rounded-lg">
-                    <Plug className="w-4 h-4" />
-                    <p>Connect Wallet</p>
-                </div>
-            </ConnectButton>
-        }
-    />
-)
+const ConnectWalletCard = () => {
+    const t = useTranslation()
+    return (
+        <HistoryEmptyState
+            title={t("Connect wallet")}
+            description={
+                <>
+                    <span>{t("In order to see your transfer history you need to connect your wallet. You can also see history by address in the")} </span>
+                    <a href={AppSettings.ExplorerURl} target="_blank" rel="noopener noreferrer" aria-label={t("Open Layerswap explorer (opens in new tab)")} className="text-primary hover:underline">{t("explorer")}</a>
+                    <span>.</span>
+                </>
+            }
+            action={
+                <ConnectButton>
+                    <div className="flex items-center gap-2 text-base text-secondary-text font-normal bg-secondary-500 hover:bg-secondary-400 py-2 px-3 rounded-lg">
+                        <Plug className="w-4 h-4" />
+                        <p>{t("Connect Wallet")}</p>
+                    </div>
+                </ConnectButton>
+            }
+        />
+    )
+}
 
 type DaysAgoProps = {
     dateInput: string
 }
 function DaysAgo({ dateInput }: DaysAgoProps) {
-    const today = new Date();
-    const inputDate = new Date(dateInput);
-    const timeDiff = today.getTime() - inputDate.getTime();
-    const dayDiff = Math.floor(timeDiff / (1000 * 3600 * 24));
+    const { locale, t } = useLocalization();
+    const inputDate = new Date(Number(dateInput));
+    const today = new Date().setHours(0, 0, 0, 0);
+    // Both are local midnights. A day can be 23 or 25 hours across DST.
+    const dayDiff = Math.round((today - inputDate.getTime()) / 86_400_000);
 
     switch (dayDiff) {
-        case 0: return "Today";
-        case 1: return "Yesterday";
-        case 2: return "2 days ago";
-        case 3: return "3 days ago";
-        case 4: return "4 days ago";
-        case 5: return "5 days ago";
-        case 6: return "6 days ago";
+        case 0: return t("Today");
+        case 1: return t("Yesterday");
+        case 2: return t("2 days ago");
+        case 3: return t("3 days ago");
+        case 4: return t("4 days ago");
+        case 5: return t("5 days ago");
+        case 6: return t("6 days ago");
         default:
-            return dateInput;
+            return inputDate.toLocaleDateString(locale);
     }
 }
 

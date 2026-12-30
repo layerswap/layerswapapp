@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import type { ReactNode } from 'react';
 import { RouteOff } from 'lucide-react';
 import { ErrorDisplay } from '../../Form/SecondaryComponents/validationError/ErrorDisplay';
@@ -13,18 +14,19 @@ export function QuoteAvailabilityView({
     available: boolean;
     children?: ReactNode;
 }) {
+    const t = useTranslation();
     if (error)
         return (
             <ErrorDisplay
                 icon={<RouteOff className={ICON_CLASSES_WARNING} />}
-                title={errorMessage || 'Unable to retrieve quote'}
-                message={errorMessage ? undefined : 'Unable to retrieve quote'}
+                title={errorMessage || t("Unable to retrieve quote")}
+                message={errorMessage ? undefined : t("Unable to retrieve quote")}
             />
         );
     if (!available)
         return (
             <div
-                aria-label="Loading quote"
+                aria-label={t("Loading quote")}
                 className="h-[150px] w-full rounded-xl bg-secondary-500 animate-pulse"
             />
         );

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react"
 import { useSwapDataState } from "@/context/swap"
 import Summary from "./Summary"
@@ -8,6 +9,7 @@ import { useInitialSettings } from "@/context/settings"
 import { useSelectedAccount } from "@/context/swapAccounts"
 
 const SwapSummary: FC = () => {
+    const t = useTranslation()
 
     const {
         hideFrom,
@@ -44,10 +46,10 @@ const SwapSummary: FC = () => {
         sourceAccountAddress = Address.fromEmail(swapDetails.exchange_account_name, 10).toShortString();
     }
     else if (source_exchange) {
-        sourceAccountAddress = "Exchange"
+        sourceAccountAddress = t("Exchange")
     }
     else {
-        sourceAccountAddress = "Network"
+        sourceAccountAddress = t("Network")
     }
 
     const swapData = {

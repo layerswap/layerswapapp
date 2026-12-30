@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { Info } from "lucide-react";
 import { ExtendedAddress } from "@layerswap/ui-kit/internal";
@@ -96,6 +97,7 @@ type NativeTokenTitleProps = {
 }
 
 const NativeTokenTitle = ({ item, route, onTooltipOpenChange, onPopoverOpenChange, isPopoverOpen, isTooltipOpen }: NativeTokenTitleProps) => {
+    const t = useTranslation();
     return (
         <div onClick={(e) => e.stopPropagation()}>
             <Popover open={isPopoverOpen} onOpenChange={onPopoverOpenChange} modal={true}>
@@ -112,7 +114,7 @@ const NativeTokenTitle = ({ item, route, onTooltipOpenChange, onPopoverOpenChang
                                 </span>
                             </TooltipTrigger>
                             <TooltipContent side="bottom" className="pointer-events-none">
-                                <p>View token details</p>
+                                <p>{t("View token details")}</p>
                             </TooltipContent>
                         </Tooltip>
                     </div>
@@ -144,7 +146,7 @@ const NativeTokenTitle = ({ item, route, onTooltipOpenChange, onPopoverOpenChang
                     </div>
 
                     <p className="text-secondary-text text-sm leading-5 break-all text-left font-mono">
-                        {route.display_name} <span>{item.asset}</span>{' native coin'}
+                        {route.display_name} <span>{item.asset}</span>{t("native coin")}
                     </p>
                 </PopoverContent>
             </Popover>

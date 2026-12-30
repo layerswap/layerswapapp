@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useCallback, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { ISelectMenuItem, SelectMenuItem } from '../Shared/Props/selectMenuItem'
@@ -36,6 +37,7 @@ export default function CommandSelectWrapper<T>({
     modalContent,
     valueDetails,
 }: CommandSelectWrapperProps) {
+    const t = useTranslation()
     const [showModal, setShowModal] = useState(false)
 
     function openModal() {
@@ -62,7 +64,7 @@ export default function CommandSelectWrapper<T>({
                                 <div className="shrink-0 h-6 w-6 relative">
                                     <ImageWithFallback
                                         src={value.imgSrc}
-                                        alt="Project Logo"
+                                        alt={t("Project Logo")}
                                         height="40"
                                         width="40"
                                         loading="eager"

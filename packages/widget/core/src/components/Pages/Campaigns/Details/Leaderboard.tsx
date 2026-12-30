@@ -1,4 +1,5 @@
 "use client";
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useMemo, useState } from "react"
 import LayerSwapApiClient, { Campaign, Leaderboard, Reward } from "@/lib/apiClients/layerSwapApiClient"
 import { RewardsComponentLeaderboardSceleton } from "@/components/Common/Sceletons"
@@ -20,6 +21,7 @@ type Props = {
     campaign: Campaign
 }
 const Component: FC<Props> = ({ campaign }) => {
+    const t = useTranslation();
     const [openTopModal, setOpenTopModal] = useState(false)
 
     const selectedSourceAccount = useSelectedAccount("from", campaign.network?.name)
@@ -47,12 +49,12 @@ const Component: FC<Props> = ({ campaign }) => {
     return <div className="space-y-2">
         {leaderboard?.leaderboard?.length > 0 &&
             <div className="flex items-center justify-between">
-                <p className="font-bold text-left leading-5 text-primary-text">Leaderboard</p>
+                <p className="font-bold text-left leading-5 text-primary-text">{t("Leaderboard")}</p>
                 <button onClick={handleOpenTopModal} type="button" className=" leading-4 text-base text-primary underline hover:no-underline hover:text-primary/80">
-                    Top 10
+                    {t("Top 10")}
                 </button>
             </div>}
-        <p className="text-sm text-secondary-text">Users who earn the most throughout the program will be featured here.</p>
+        <p className="text-sm text-secondary-text">{t("Users who earn the most throughout the program will be featured here.")}</p>
         <LeaderbordComponent
             campaign={campaign}
             leaderboardData={leaderboardData}
@@ -60,7 +62,7 @@ const Component: FC<Props> = ({ campaign }) => {
             address={address}
             lines={3}
         />
-        <VaulDrawer header='Leaderboard' show={openTopModal} setShow={setOpenTopModal} modalId="leaderBoard">
+        <VaulDrawer header={t("Leaderboard")} show={openTopModal} setShow={setOpenTopModal} modalId="leaderBoard">
             <VaulDrawer.Snap id="item-1">
                 <LeaderbordComponent
                     campaign={campaign}
@@ -82,6 +84,7 @@ const LeaderbordComponent: FC<{
     lines?: number,
     className?: string,
 }> = ({ campaign, leaderboardData, rewardsData, address, lines, className }) => {
+    const t = useTranslation();
 
     const leaderboard = leaderboardData?.data
     const network = campaign.network
@@ -129,7 +132,7 @@ const LeaderbordComponent: FC<{
                                         <div>
                                             <div className="text-sm font-bold text-primary-text leading-3">
                                                 {network?.account_explorer_template && <a target="_blank" className="hover:opacity-80" href={getExplorerUrl(network?.account_explorer_template, address)} rel="noopener noreferrer">
-                                                    <span className="text-primary">You</span>
+                                                    <span className="text-primary">{t("You")}</span>
                                                 </a>}
                                             </div>
                                             <p className="mt-1 text-sm font-medium text-secondary-text leading-3">{truncateDecimals(rewards.user_reward.total_amount, token?.precision)} {token?.asset}</p>
@@ -153,6 +156,7 @@ const LeaderboardItem: FC<{
     network: Network,
     token: Token,
 }> = ({ user, leaderboardRewards, leaderboard, rewards, network, token }) => {
+    const t = useTranslation();
     const addressInstance = useMemo(
         () => new Address(user.address, network),
         [user, network]
@@ -166,7 +170,7 @@ const LeaderboardItem: FC<{
                 <div>
                     <div className="text-sm font-bold text-primary-text leading-3">
                         {user?.address && network?.account_explorer_template && <a target="_blank" className="hover:opacity-80" href={getExplorerUrl(network?.account_explorer_template, user?.address)}>
-                            {user.position === rewards?.user_reward?.position ? <span className="text-primary">You</span> : displayName}
+                            {user.position === rewards?.user_reward?.position ? <span className="text-primary">{t("You")}</span> : displayName}
                         </a>}
                     </div>
                     <p className="mt-1 text-sm font-medium text-secondary-text leading-3">{truncateDecimals(user.amount, token?.precision)} {token?.asset}</p>
@@ -182,7 +186,7 @@ const LeaderboardItem: FC<{
                         <div className="h-3.5 w-3.5 relative">
                             <ImageWithFallback
                                 src={network?.logo || ''}
-                                alt="Address Logo"
+                                alt={t("Address Logo")}
                                 height="40"
                                 width="40"
                                 loading="eager"

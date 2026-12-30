@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useFormikContext } from "formik";
 import { FC, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import { Selector, SelectorContent, SelectorTrigger } from "@/components/Select/Selector/Index";
@@ -18,6 +19,7 @@ import useWallet from "@/hooks/useWallet";
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 
 const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, className?: string, minAllowedAmount?: number, maxAllowedAmount?: number, quote?: SwapQuote, quoteTokenPrices?: QuoteTokenPrices, hideBalance?: boolean, onTriggerClick?: () => void }> = ({ direction, isExchange = false, className, minAllowedAmount, maxAllowedAmount, quote, quoteTokenPrices, hideBalance = false, onTriggerClick }) => {
+    const t = useTranslation();
     const {
         values,
         setFieldValue,
@@ -74,8 +76,8 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
 
     const showBalance = !hideBalance && !isExchange && (direction === 'to' || values.depositMethod === 'wallet')
     const triggerDataAttr = direction === "from" ? "from-route-picker" : "to-route-picker";
-    const directionLabel = direction === "from" ? "Source token" : "Destination token";
-    const triggerLabel = selectedRoute && selectedToken ? `${directionLabel}: ${selectedToken.asset} on ${selectedRoute.display_name}` : `${directionLabel}: not selected`;
+    const directionLabel = direction === "from" ? t("Source token") : t("Destination token");
+    const triggerLabel = selectedRoute && selectedToken ? t("{direction}: {asset} on {network}", { direction: directionLabel, asset: selectedToken.asset, network: selectedRoute.display_name }) : t("{direction}: not selected", { direction: directionLabel });
     const triggerClassName = "group-[.exchange-picker]:bg-secondary-500 py-1.5 px-2 group-[.exchange-picker]:py-2! group-[.exchange-picker]:px-3! active:animate-press-down group-[.exchange-picker]:active:animate-none";
 
     return (
@@ -89,17 +91,17 @@ const RoutePicker: FC<{ direction: SwapDirection, isExchange?: boolean, classNam
                         aria-label={triggerLabel}
                         className={clsx("rounded-2xl focus-peer:ring-primary focus-peer:border-secondary-400 focus-peer:border focus-peer:ring-1 focus:outline-none disabled:cursor-not-allowed relative grow flex items-center text-left justify-bottom w-full px-2 pr-0 bg-secondary-300 hover:bg-secondary-200 font-semibold", triggerClassName)}
                     >
-                        <SelectedRouteDisplay route={selectedRoute} token={selectedToken} placeholder="Select token" />
+                        <SelectedRouteDisplay route={selectedRoute} token={selectedToken} placeholder={t("Select token")} />
                     </button>
                 </div>
             ) : (
                 <Selector>
                     <SelectorTrigger data-attr={triggerDataAttr} aria-label={triggerLabel} disabled={false} className={triggerClassName}>
-                        <SelectedRouteDisplay route={selectedRoute} token={selectedToken} placeholder="Select token" />
+                        <SelectedRouteDisplay route={selectedRoute} token={selectedToken} placeholder={t("Select token")} />
                     </SelectorTrigger>
                     <SelectorContent
                         isLoading={isLoading}
-                        searchHint="Search"
+                        searchHint={t("Search")}
                         header={<PickerWalletConnect direction={direction} />}
                         ref={ref}
                     >

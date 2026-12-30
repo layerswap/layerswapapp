@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react";
 import { motion } from "framer-motion";
 import TokenIcon from "@/components/Icons/TokenIcon";
@@ -12,6 +13,7 @@ const switchValues = [
 ]
 
 const RouteTokenSwitch: FC = () => {
+    const t = useTranslation()
 
     const showTokens = useRouteTokenSwitchStore((s) => s.showTokens)
     const setShowTokens = useRouteTokenSwitchStore((s) => s.setShowTokens)
@@ -43,7 +45,7 @@ const RouteTokenSwitch: FC = () => {
                                 </span>
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p>{item.label}</p>
+                                <p>{t(item.label)}</p>
                             </TooltipContent>
                         </Tooltip>
                     ))}

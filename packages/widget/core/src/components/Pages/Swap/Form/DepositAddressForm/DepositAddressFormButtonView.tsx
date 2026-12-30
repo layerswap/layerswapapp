@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from 'react';
 import SubmitButton from '@/components/Buttons/submitButton';
 
@@ -34,10 +35,11 @@ export const DepositAddressFormButtonView: FC<
     onDepositMore,
     onRetry,
 }) => {
+    const t = useTranslation();
     if (isCompleted) {
         return (
             <SubmitButton type="button" onClick={onDepositMore}>
-                Deposit more
+                {t("Deposit more")}
             </SubmitButton>
         );
     }
@@ -55,7 +57,7 @@ export const DepositAddressFormButtonView: FC<
                 isDisabled={!isValid}
                 isSubmitting={isSubmitting}
             >
-                Retry
+                {t("Retry")}
             </SubmitButton>
         );
     }
@@ -63,7 +65,7 @@ export const DepositAddressFormButtonView: FC<
     if (showDepositInfo && depositAddress) {
         return (
             <SubmitButton type="button" onClick={onCopy}>
-                {copied ? 'Copied!' : 'Copy deposit address'}
+                {copied ? t("Copied!") : t("Copy deposit address")}
             </SubmitButton>
         );
     }
@@ -71,8 +73,8 @@ export const DepositAddressFormButtonView: FC<
     const label =
         error ||
         (waitingForAddress
-            ? 'Enter destination address'
-            : 'Generating deposit address');
+            ? t("Enter destination address")
+            : t("Generating deposit address"));
 
     return (
         <SubmitButton

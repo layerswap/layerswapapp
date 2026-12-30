@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from 'react'
 import clsx from 'clsx'
 import { classifyAddress, addressTypeLabel } from '@layerswap/utils'
@@ -13,7 +14,8 @@ const scopeLabel = ({ address, networkTypes }: BadgeEntry): string | null => {
 }
 
 const AddressBadge: FC<{ entry?: BadgeEntry, duplicate?: boolean }> = ({ entry, duplicate }) => {
-    const text = duplicate ? 'Already saved' : (entry ? scopeLabel(entry) : null)
+    const t = useTranslation()
+    const text = duplicate ? t("Already saved") : (entry ? scopeLabel(entry) : null)
     if (!text) return null
     return (
         <span className={clsx(
@@ -21,7 +23,7 @@ const AddressBadge: FC<{ entry?: BadgeEntry, duplicate?: boolean }> = ({ entry, 
             duplicate ? 'bg-error-foreground/10 text-error-foreground' : 'bg-secondary-300 text-secondary-text'
         )}>
             <span className={clsx('w-1.5 h-1.5 rounded-full', duplicate ? 'bg-error-foreground' : 'bg-primary-text-tertiary')} />
-            <span>{text}</span>
+            <span>{t(text)}</span>
         </span>
     )
 }

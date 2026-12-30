@@ -1,4 +1,5 @@
 'use client'
+import { useLocalization, useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react"
 import BackgroundField from "@/components/Common/backgroundField";
 import { Clock } from "lucide-react"
@@ -17,6 +18,7 @@ type Props = {
 }
 
 const Rewards: FC<Props> = ({ campaign }) => {
+    const { t, locale } = useLocalization()
     const network = campaign?.network
 
     const { provider } = useWallet(network, 'autofill')
@@ -58,7 +60,7 @@ const Rewards: FC<Props> = ({ campaign }) => {
                         <span>{campaign.description}</span>
                         :
                         <>
-                            <span>Onboarding incentives that are earned by transferring to&nbsp;</span>
+                            <span>{t("Onboarding incentives that are earned by transferring to ")}</span>
                             {network?.display_name}
                             <span>.&nbsp;</span>
                         </>
@@ -67,13 +69,13 @@ const Rewards: FC<Props> = ({ campaign }) => {
             </div>
             <div className="bg-secondary-500 divide-y divide-secondary-500 rounded-lg shadow-lg border border-secondary-500 hover:border-secondary-400 transition duration-200">
                 {!campaignIsEnded &&
-                    <BackgroundField header={<span className="flex justify-between"><span className="flex items-center"><span>Pending Earnings&nbsp;</span><ClickTooltip text={`${campaign.token.asset} tokens that will be airdropped periodically.`} /> </span><span>Next Airdrop</span></span>} withoutBorder>
+                    <BackgroundField header={<span className="flex justify-between"><span className="flex items-center"><span>{t("Pending Earnings ")}</span><ClickTooltip text={t("{asset} tokens that will be airdropped periodically.", { asset: campaign.token.asset })} /> </span><span>{t("Next Airdrop")}</span></span>} withoutBorder>
                         <div className="flex justify-between w-full text-2xl">
                             <div className="flex items-center space-x-1">
                                 <div className="h-5 w-5 relative">
                                     <ImageWithFallback
                                         src={campaign.token?.logo || ''}
-                                        alt="Project Logo"
+                                        alt={t("Project Logo")}
                                         height="40"
                                         width="40"
                                         loading="eager"
@@ -86,19 +88,19 @@ const Rewards: FC<Props> = ({ campaign }) => {
                             <div className="flex items-center space-x-1">
                                 <Clock className="h-5" />
                                 <p>
-                                    {difference_in_days}d {difference_in_hours}h
+                                    {difference_in_days}{t("d")} {difference_in_hours}{t("h")}
                                 </p>
                             </div>
                         </div>
                     </BackgroundField>
                 }
-                <BackgroundField header={<span className="flex justify-between"><span className="flex items-center"><span>Total Earnings&nbsp;</span><ClickTooltip text={`${campaign.token.asset} tokens that you've earned so far (including Pending Earnings).`} /></span><span>Current Value</span></span>} withoutBorder>
+                <BackgroundField header={<span className="flex justify-between"><span className="flex items-center"><span>{t("Total Earnings ")}</span><ClickTooltip text={t("{asset} tokens that you've earned so far (including Pending Earnings).", { asset: campaign.token.asset })} /></span><span>{t("Current Value")}</span></span>} withoutBorder>
                     <div className="flex justify-between w-full text-slate-300 text-2xl">
                         <div className="flex items-center space-x-1">
                             <div className="h-5 w-5 relative">
                                 <ImageWithFallback
                                     src={campaign.token?.logo || ''}
-                                    alt="Project Logo"
+                                    alt={t("Project Logo")}
                                     height="40"
                                     width="40"
                                     loading="eager"
@@ -122,7 +124,7 @@ const Rewards: FC<Props> = ({ campaign }) => {
         {
             payouts.length > 0 &&
             <div className="space-y-1">
-                <p className="font-bold text-lg text-left">Payouts</p>
+                <p className="font-bold text-lg text-left">{t("Payouts")}</p>
                 <div className=" bg-secondary-700 divide-y divide-secondary-300 rounded-lg shadow-lg border border-secondary-700 hover:border-secondary-500 transition duration-200">
                     <div className="inline-block min-w-full align-middle">
                         <div className="overflow-hidden shadow-sm ring-1 ring-black/5 sm:rounded-lg">
@@ -130,13 +132,13 @@ const Rewards: FC<Props> = ({ campaign }) => {
                                 <thead className="bg-secondary-800/70">
                                     <tr>
                                         <th scope="col" className="py-3.5 pl-4 text-left text-sm font-semibold  sm:pl-6">
-                                            Tx Id
+                                            {t("Tx Id")}
                                         </th>
                                         <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold ">
-                                            Amount
+                                            {t("Amount")}
                                         </th>
                                         <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold ">
-                                            Date
+                                            {t("Date")}
                                         </th>
                                     </tr>
                                 </thead>
@@ -147,7 +149,7 @@ const Rewards: FC<Props> = ({ campaign }) => {
                                                 <a target={"_blank"} href={getExplorerUrl(network?.transaction_explorer_template, payout.transaction_id)}>{shortenString(payout.transaction_id)}</a>
                                             </td>
                                             <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-100">{payout.amount}</td>
-                                            <td className="px-3 py-4 text-sm text-gray-100">{new Date(payout.date).toLocaleString()}</td>
+                                            <td className="px-3 py-4 text-sm text-gray-100">{new Date(payout.date).toLocaleString(locale)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -161,6 +163,7 @@ const Rewards: FC<Props> = ({ campaign }) => {
 }
 
 const ProgressComponent: FC<{ campaign: Campaign, rewardsData: Reward | undefined }> = ({ campaign, rewardsData }) => {
+    const t = useTranslation()
 
     if (campaign.max_payout_amount) {
 
@@ -169,7 +172,7 @@ const ProgressComponent: FC<{ campaign: Campaign, rewardsData: Reward | undefine
         return <div className="bg-secondary-700 rounded-lg shadow-lg border border-secondary-700 hover:border-secondary-500 transition duration-200">
             <BackgroundField header={
                 <p>
-                    Weekly reward earned
+                    {t("Weekly reward earned")}
                 </p>
             } withoutBorder>
                 <div className="flex flex-col w-full gap-2">
@@ -177,7 +180,7 @@ const ProgressComponent: FC<{ campaign: Campaign, rewardsData: Reward | undefine
                     <div className="flex justify-between w-full font-semibold text-sm ">
                         <div className="text-primary"><span className="text-primary-text">{weeklyEarned.toFixed(0)}</span> <span>/</span> {campaign.max_payout_amount} {campaign.token.asset}</div>
                         <div>
-                            <span>Refreshes every </span> <span className="font-semibold">{campaign.reward_limit_period}</span> <span> days</span>
+                            <span>{t("Refreshes every")} </span> <span className="font-semibold">{campaign.reward_limit_period}</span> <span> {t("days")}</span>
                         </div>
                     </div>
                 </div>
@@ -193,8 +196,8 @@ const ProgressComponent: FC<{ campaign: Campaign, rewardsData: Reward | undefine
             <BackgroundField header={
                 <>
                     <div className="flex items-center">
-                        <span>{campaign.token.asset} pool</span>
-                        <ClickTooltip text={`The amount of ${campaign.token.asset} to be distributed during this round of the campaign.`} />
+                        <span>{campaign.token.asset} {t("pool")}</span>
+                        <ClickTooltip text={t("The amount of {asset} to be distributed during this round of the campaign.", { asset: campaign.token.asset })} />
                     </div>
                 </>
             } withoutBorder>

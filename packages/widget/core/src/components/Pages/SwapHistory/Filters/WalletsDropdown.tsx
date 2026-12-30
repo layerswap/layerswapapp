@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { FC, useMemo, useState } from 'react'
 import { ChevronDown, Settings2 } from 'lucide-react'
@@ -27,10 +28,11 @@ type Row = {
 }
 
 const WalletsDropdown: FC<WalletsDropdownProps> = ({ wallets, addresses, selectedAddresses, toggle, count }) => {
+    const t = useTranslation();
     const [open, setOpen] = useState(false)
     const [manageOpen, setManageOpen] = useState(false)
     const disabled = wallets.length === 0
-    const label = count > 0 ? `Wallets (${count})` : 'Wallets'
+    const label = count > 0 ? t("Wallets ({count})", { count }) : t("Wallets")
     const findName = useAddressNameFinder()
 
     const rows = useMemo<Row[]>(() => addresses.map(({ address, rawAddress, wallet, network }) => {
@@ -72,7 +74,7 @@ const WalletsDropdown: FC<WalletsDropdownProps> = ({ wallets, addresses, selecte
                             )
                         })}
                     </div>
-                    <p className="px-3 py-2 text-xs text-secondary-text">Select up to {MAX_HISTORY_ADDRESSES} addresses</p>
+                    <p className="px-3 py-2 text-xs text-secondary-text">{t("Select up to")} {MAX_HISTORY_ADDRESSES} {t("addresses")}</p>
                     {wallets.length > 0 && rows.length > 0 ? (
                         <div className="mx-3 my-1 h-px bg-secondary-400" />
                     ) : null}
@@ -83,7 +85,7 @@ const WalletsDropdown: FC<WalletsDropdownProps> = ({ wallets, addresses, selecte
                             className="w-full flex items-center gap-2 px-3 py-2 rounded-2xl text-sm text-primary-text hover:bg-secondary-400"
                         >
                             <Settings2 className="w-4 h-4" />
-                            <span>Manage wallets</span>
+                            <span>{t("Manage wallets")}</span>
                         </button>
                     ) : null}
                 </PopoverContent>
@@ -91,7 +93,7 @@ const WalletsDropdown: FC<WalletsDropdownProps> = ({ wallets, addresses, selecte
             <VaulDrawer
                 show={manageOpen}
                 setShow={setManageOpen}
-                header={`Connected wallets`}
+                header={t("Connected wallets")}
                 modalId="connectedWallets"
             >
                 <VaulDrawer.Snap id="item-1">

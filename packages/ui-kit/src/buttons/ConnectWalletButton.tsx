@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from "../lib/localization"
 import { ErrorHandler, type Wallet } from '@layerswap/widget-types';
 import { RefreshCw } from "lucide-react";
 import { FC, useCallback, useEffect, useRef, useState } from "react";
@@ -15,6 +16,7 @@ interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const ConnectWalletButton: FC<Props> = ({ provider, onConnect, descriptionText, ...rest }) => {
+    const t = useTranslation()
 
     const [isLoading, setIsLoading] = useState(false)
     const { connect } = useWalletListAdapters()
@@ -110,22 +112,22 @@ const ConnectWalletButton: FC<Props> = ({ provider, onConnect, descriptionText, 
                 className="grid grid-cols-2 gap-1 min-w-fit"
             />
             <div className="h-full space-y-2">
-                <p className="text-sm font-medium text-secondary-text text-start">{descriptionText ?? 'Connect your wallet to browse and select from your addresses'}</p>
+                <p className="text-sm font-medium text-secondary-text text-start">{descriptionText ?? t("Connect your wallet to browse and select from your addresses")}</p>
                 <div aria-live="polite" className="bg-primary-700/30 border-none text-primary! py-2 rounded-lg text-base font-semibold">
                     {
                         showInitializing ?
                             <div className="flex items-center gap-1 justify-center">
                                 <RefreshCw className="h-3 w-auto animate-spin" />
-                                <span className="ml-1">Initializing...</span>
+                                <span className="ml-1">{t("Initializing...")}</span>
                             </div>
                             :
                             isLoading ?
                                 <div className="flex items-center gap-1 justify-center">
                                     <RefreshCw className="h-3 w-auto animate-spin" />
-                                    <span className="ml-1">Connecting...</span>
+                                    <span className="ml-1">{t("Connecting...")}</span>
                                 </div>
                                 :
-                                <span>Connect Now</span>
+                                <span>{t("Connect Now")}</span>
                     }
                 </div>
             </div>

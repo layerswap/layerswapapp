@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useClientLayoutEffect } from '@/hooks/useClientLayoutEffect';
 import { useSwapDataUpdate } from '@/context/swap';
 import { ProgressPanelView } from '../Presentation/ProgressPanelView';
@@ -90,6 +91,7 @@ export function useWalletWithdrawalController({
     refuel,
     swapId
 }: WithdrawPageProps, active = true) {
+    const t = useTranslation();
 
     const { source_network, destination_network, destination_address } = swapBasicData
     const { selectedSourceAccount, provider, wallet, unsupported } = useSourceWalletSupport(source_network)
@@ -128,12 +130,12 @@ export function useWalletWithdrawalController({
     const reconnection = useReconnectWalletController(wallet);
     // Wallets that cannot disconnect keep Try again, which re-requests permission in place.
     const needsReconnect = !!wallet?.disconnect && send.error && normalizeWalletErrorCode(transfer.sendProps.walletError) === 'unauthorized';
-    const presentation = getSendTransactionPresentation(send);
+    const presentation = getSendTransactionPresentation(send, t);
     let controls: ReactNode = presentation.controls;
     const hasSubmittedTransfer = useHasSubmittedWalletTransaction();
     const observingSubmission = send.pendingSubmission || send.submissionAccepted || hasSubmittedTransfer;
     if (!observingSubmission && !send.loading && needsReconnect) {
-        controls = <ConnectWalletView {...reconnection}>Reconnect wallet</ConnectWalletView>;
+        controls = <ConnectWalletView {...reconnection}>{t("Reconnect wallet")}</ConnectWalletView>;
     }
     if (!observingSubmission && transfer.rpcMessage) controls = transfer.rpcMessage;
     if (!observingSubmission && !wallet) {
@@ -206,11 +208,12 @@ export const WalletWithdrawal: FC<WithdrawPageProps> = props => {
     return <RegularWalletWithdrawal {...props} />;
 };
 function RegularWalletWithdrawal(props: WithdrawPageProps) {
+    const t = useTranslation();
     const model = useWalletWithdrawalController(props);
     const { reportWalletActionFeedback } = useSwapDataUpdate();
     const { showProgress = true } = useWalletWithdrawalState();
     useClientLayoutEffect(() => reportWalletActionFeedback(model.feedback), [reportWalletActionFeedback, model.feedback]);
-    return <>{showProgress ? <ProgressPanelView data={getWalletProgress(model.walletProgress)} /> : null}{model.controls}</>;
+    return <>{showProgress ? <ProgressPanelView data={getWalletProgress(model.walletProgress, t)} /> : null}{model.controls}</>;
 }
 
 

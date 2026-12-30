@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { Command, CommandGroup, CommandItem, CommandList } from "@layerswap/ui-kit/internal";
 import { Address } from "@/lib/address/Address";
@@ -19,6 +20,7 @@ type AddressBookProps = {
 }
 
 const AddressBook: FC<AddressBookProps> = ({ addressBook, onSelectAddress, destination, destination_address, partner, onRemove }) => {
+    const t = useTranslation();
     const resolveName = useAddressNameFinder()
 
     return (
@@ -29,7 +31,7 @@ const AddressBook: FC<AddressBookProps> = ({ addressBook, onSelectAddress, desti
                         heading={
                             <div className="flex items-center space-x-1">
                                 <BookOpen className="h-4 w-4 stroke-2" aria-hidden="true" />
-                                <p className="text-sm text-secondary-text">Address Book</p>
+                                <p className="text-sm text-secondary-text">{t("Address Book")}</p>
                             </div>
                         }
                         className="[&_[cmdk-group-heading]]:pb-1! [&_[cmdk-group-heading]]:px-0! py-0! px-0! [&_.bg-secondary-800]:bg-transparent!"

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from 'react'
 import { Switch } from '@headlessui/react'
 import { classNames } from '../utils/classNames';
@@ -10,7 +11,8 @@ export class ToggleButtonProps {
 }
 
 const ToggleButton: FC<ToggleButtonProps> = ({ onChange, value, disabled = false, ariaLabel }) => {
-    const label = ariaLabel ?? 'Use setting'
+    const t = useTranslation()
+    const label = ariaLabel ?? t("Use setting")
     return (
         <Switch
             checked={value}

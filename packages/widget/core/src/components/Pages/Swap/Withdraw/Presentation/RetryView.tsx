@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import SubmitButton from '@/components/Buttons/submitButton';
 
 export function RetryView({
@@ -9,6 +10,7 @@ export function RetryView({
     onRetry?: () => void;
     onSwitchToStandard?: () => void;
 }) {
+    const t = useTranslation();
     return (
         <div className="flex flex-col gap-2">
             <SubmitButton
@@ -16,7 +18,7 @@ export function RetryView({
                 isSubmitting={false}
                 onClick={onRetry}
             >
-                Try again
+                {t("Try again")}
             </SubmitButton>
             {canSwitchToStandard && (
                 <SubmitButton
@@ -25,7 +27,7 @@ export function RetryView({
                     isSubmitting={false}
                     onClick={onSwitchToStandard}
                 >
-                    Switch to standard transfer
+                    {t("Switch to standard transfer")}
                 </SubmitButton>
             )}
         </div>

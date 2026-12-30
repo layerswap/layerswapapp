@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import FailIcon from '@/components/Icons/FailIcon';
 import {
     Tooltip,
@@ -15,6 +16,7 @@ export function RPCUnhealthyView({
     onCopy,
     handleAddRpc,
 }: MessageContentProps & { handleAddRpc?: () => void }) {
+    const t = useTranslation();
     return (
         <div className="flex w-full flex-col gap-2 h-fit text-primary-text">
             <MessageContent
@@ -30,8 +32,8 @@ export function RPCUnhealthyView({
                     isDisabled={isSuggestingRpc}
                 >
                     {isSuggestingRpc
-                        ? 'Confirm in wallet...'
-                        : 'Add RPC URL to wallet'}
+                        ? t("Confirm in wallet...")
+                        : t("Add RPC URL to wallet")}
                 </ButtonWrapper>
             )}
         </div>
@@ -53,26 +55,26 @@ const MessageContent: FC<MessageContentProps> = ({
     isCopied,
     onCopy,
 }) => {
+    const t = useTranslation();
     const title =
         rpcAddStatus === 'success'
-            ? 'RPC URL added successfully'
+            ? t("RPC URL added successfully")
             : rpcAddStatus === 'error'
-              ? 'Could not add RPC URL'
-              : 'Your wallet RPC has network issues';
+              ? t("Could not add RPC URL")
+              : t("Your wallet RPC has network issues");
 
     const getMessage = () => {
         if (isSuggestingRpc) {
             return (
                 <p className="text-secondary-text text-sm leading-[18px]">
-                    Please confirm the RPC change in your wallet...
+                    {t("Please confirm the RPC change in your wallet...")}
                 </p>
             );
         }
         if (rpcAddStatus === 'success') {
             return (
                 <p className="text-secondary-text text-sm leading-[18px]">
-                    RPC URL added! Please switch to the new RPC in your wallet
-                    settings.
+                    {t("RPC URL added! Please switch to the new RPC in your wallet settings.")}
                 </p>
             );
         }
@@ -83,13 +85,12 @@ const MessageContent: FC<MessageContentProps> = ({
                     aria-live="polite"
                 >
                     <p>
-                        We couldn’t add the RPC URL automatically. Copy it below
-                        and update it in your wallet’s network settings.
+                        {t("We couldn’t add the RPC URL automatically. Copy it below and update it in your wallet’s network settings.")}
                     </p>
                     <button
                         type="button"
                         onClick={onCopy}
-                        aria-label="Copy RPC URL"
+                        aria-label={t("Copy RPC URL")}
                         className="flex items-center gap-2 w-full text-left text-primary-text hover:underline"
                     >
                         <span className="break-all">{RPCUrl}</span>
@@ -104,7 +105,7 @@ const MessageContent: FC<MessageContentProps> = ({
         }
         return (
             <p className="text-secondary-text text-sm leading-[18px] space-x-1">
-                <span>Update your RPC URL manually or add our</span>
+                <span>{t("Update your RPC URL manually or add our")}</span>
                 <Tooltip>
                     <TooltipTrigger onClick={onCopy}>
                         <span className="text-primary-text cursor-pointer underline flex items-baseline gap-1">
@@ -113,7 +114,7 @@ const MessageContent: FC<MessageContentProps> = ({
                             ) : (
                                 <CopyIcon className="h-3 w-3" />
                             )}
-                            <span>RPC URL</span>
+                            <span>{t("RPC URL")}</span>
                         </span>
                     </TooltipTrigger>
                     <TooltipContent sticky="always">
@@ -122,7 +123,7 @@ const MessageContent: FC<MessageContentProps> = ({
                         </span>
                     </TooltipContent>
                 </Tooltip>
-                <span>to your wallet</span>
+                <span>{t("to your wallet")}</span>
             </p>
         );
     };

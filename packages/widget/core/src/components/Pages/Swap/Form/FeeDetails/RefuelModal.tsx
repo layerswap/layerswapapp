@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { Dispatch, FC, SetStateAction } from 'react';
 import { truncateDecimals } from '@layerswap/utils';
 import { useFormikContext } from 'formik';
@@ -14,6 +15,7 @@ type RefuelModalProps = {
 }
 
 const RefuelModal: FC<RefuelModalProps> = ({ openModal, setOpenModal, fee }) => {
+    const t = useTranslation();
     const {
         values,
     } = useFormikContext<SwapFormValues>();
@@ -31,18 +33,16 @@ const RefuelModal: FC<RefuelModalProps> = ({ openModal, setOpenModal, fee }) => 
                     <div className="relative z-10 flex items-center justify-center rounded-xl p-3 bg-secondary-500">
                         <GasIcon className="h-[52px] w-[52px] text-primary-200" aria-hidden="true" />
                     </div>
-                    <p className="text-2xl">About Refuel</p>
+                    <p className="text-2xl">{t("About Refuel")}</p>
                     <p className="text-secondary-text max-w-sm">
-                        {
-                            fee?.refuel && refuel ?
-                                <>
-                                    <span><span>We&apos;ll convert</span> <span>${fee?.refuel?.amount_in_usd}</span> <span>of your transfer into</span> <span>{nativeAsset?.asset}</span> <span>so you can start using your funds on the destination chain immediately.</span></span>
-                                </>
-                                :
-                                <>
-                                    <span><span>We&apos;ll convert a small portion of your transfer into</span> <span>{nativeAsset?.asset}</span> <span>so you can start using your funds on the destination chain immediately.</span></span>
-                                </>
-                        }
+                        {fee?.refuel && refuel
+                            ? t("We'll convert ${amount} of your transfer into {asset} so you can start using your funds on the destination chain immediately.", {
+                                amount: fee.refuel.amount_in_usd,
+                                asset: nativeAsset?.asset,
+                            })
+                            : t("We'll convert a small portion of your transfer into {asset} so you can start using your funds on the destination chain immediately.", {
+                                asset: nativeAsset?.asset,
+                            })}
                     </p>
                     {
                         (refuel || Number(destNativeTokenBalance?.amount) >= 0) ?
@@ -52,7 +52,7 @@ const RefuelModal: FC<RefuelModalProps> = ({ openModal, setOpenModal, fee }) => 
                                         <div className="gap-4 flex relative items-center outline-hidden w-full text-primary-text px-4 py-3 bg-secondary-500 rounded-xl">
                                             <div className="flex items-center justify-between w-full">
                                                 <div className="text-secondary-text">
-                                                    <span>Current balance</span>
+                                                    <span>{t("Current balance")}</span>
                                                 </div>
                                                 <p className='text-end'>
                                                     <span>{truncateDecimals(destNativeTokenBalance?.amount!, nativeAsset?.precision)} {nativeAsset?.asset}</span>
@@ -67,7 +67,7 @@ const RefuelModal: FC<RefuelModalProps> = ({ openModal, setOpenModal, fee }) => 
                                         <div className="gap-4 flex relative items-center outline-hidden w-full text-primary-text px-4 py-3 bg-secondary-500 rounded-xl">
                                             <div className="flex items-center justify-between w-full">
                                                 <div className="text-secondary-text">
-                                                    You will receive
+                                                    {t("You will receive")}
                                                 </div>
                                                 <p>
                                                     <span>{truncateDecimals(fee.refuel.amount, nativeAsset.precision)} {nativeAsset?.asset}</span>

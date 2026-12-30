@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import type { SwapFormValues } from '../Form/SwapFormValues';
 import { Page2Presenter } from './Presentation/Page2Presenter';
 import SwapSummary from './Summary';
@@ -179,6 +180,7 @@ function Page2Body({
     walletProgress?: WalletProgressData;
     inputFailureMessage?: string;
 }) {
+    const t = useTranslation();
     const { swapBasicData, swapDetails, quote, refuel } = useSwapDataState();
     // This host is mounted before creation; assigning a swap ID never reparents controllers.
     const processing = useProcessingController(
@@ -194,7 +196,7 @@ function Page2Body({
     return (
         <Page2Presenter
             {...props}
-            progress={swapDetails ? getProcessingProgress(processing) : null}
+            progress={swapDetails ? getProcessingProgress(processing, t) : null}
         />
     );
 }

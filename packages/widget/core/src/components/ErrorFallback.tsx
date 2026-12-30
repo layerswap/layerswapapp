@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useCallback, useEffect } from "react";
 import { useIntercom } from "react-use-intercom";
 import { Home, RotateCcw } from "lucide-react";
@@ -8,6 +9,7 @@ import { FallbackProps } from "react-error-boundary";
 import { ErrorHandler } from "@/lib/ErrorHandler";
 
 export default function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
+    const t = useTranslation();
 
     const { boot, show } = useIntercom()
 
@@ -38,18 +40,18 @@ export default function ErrorFallback({ error, resetErrorBoundary }: FallbackPro
                                         <NotFoundIcon />
                                     </div>
                                     <h1 className="text-center text-2xl font-semibold text-primary-text">
-                                        Unable to complete the request
+                                        {t("Unable to complete the request")}
                                     </h1>
                                 </MessageComponent.Header>
                                 <MessageComponent.Description>
                                     <p className="mx-auto text-center text-base font-normal leading-5 text-secondary-text px-9">
-                                        <span>Our team is informed and are now investigating the issue. Please try again, if the issue persists you can</span>
+                                        <span>{t("Our team is informed and are now investigating the issue. Please try again, if the issue persists you can")}</span>
                                         <button
                                             type="button"
                                             onClick={startIntercom}
                                             className="mx-1 underline decoration-gray-400 underline-offset-2 hover:decoration-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#0f1420] focus:ring-gray-400 rounded"
                                         >
-                                            <span>contact our support.</span>
+                                            <span>{t("contact our support.")}</span>
                                         </button>
                                     </p>
                                 </MessageComponent.Description>
@@ -60,7 +62,7 @@ export default function ErrorFallback({ error, resetErrorBoundary }: FallbackPro
                                         onClick={() =>
                                             resetErrorBoundary()
                                         } icon={<RotateCcw className="h-5 w-5" aria-hidden="true" />}>
-                                        <span>Try Again</span>
+                                        <span>{t("Try Again")}</span>
                                     </SubmitButton>
                                     <button
                                         onClick={resetErrorBoundary}
@@ -68,7 +70,7 @@ export default function ErrorFallback({ error, resetErrorBoundary }: FallbackPro
                                         className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-secondary-300 px-5 py-3 text-base font-semibold leading-6 hover:bg-secondary-400 focus:outline-none transition"
                                     >
                                         <Home className="h-5 w-5" aria-hidden="true" />
-                                        <span>Back to app</span>
+                                        <span>{t("Back to app")}</span>
                                     </button>
                                 </div>
                             </MessageComponent.Buttons>

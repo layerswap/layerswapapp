@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import QuestionIcon from '@/components/Icons/Question';
 import { SwapStatus } from '@layerswap/widget-types';
 export function FailedView({
@@ -9,6 +10,7 @@ export function FailedView({
     onGetHelp?: () => void;
     isDepositFlow?: boolean;
 }) {
+    const t = useTranslation();
     return (
         <>
             <div>
@@ -20,7 +22,7 @@ export function FailedView({
                         />
                     </span>
                     <label className="block text-sm md:text-base text-primary-text font-medium">
-                        What&apos;s happening?
+                        {t("What's happening?")}
                     </label>
                 </div>
                 <div className="mt-4 text-xs md:text-sm text-primary-text">
@@ -41,19 +43,21 @@ type Props = {
 };
 
 const Expired = ({ onGetHelp, isDepositFlow }: Props) => {
+    const t = useTranslation();
     return (
         <div>
             <span className="text-md text-left text-xs md:text-sm text-primary-text">
-                The transfer wasn&apos;t completed during the allocated
-                timeframe.
+                {t("The transfer wasn't completed during the allocated timeframe.")}
             </span>
             <span className="text-secondary-text">
-                <span>{` If you've already sent crypto for this ${isDepositFlow ? 'deposit' : 'swap'}, your funds are safe, `}</span>
+                <span>{' '}{isDepositFlow
+                    ? t("If you've already sent crypto for this deposit, your funds are safe,")
+                    : t("If you've already sent crypto for this swap, your funds are safe,")}{' '}</span>
                 <span
                     className="underline hover:cursor-pointer"
                     onClick={() => onGetHelp?.()}
                 >
-                    please contact our support.
+                    {t("please contact our support.")}
                 </span>
             </span>
         </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { isAmountPreset } from '@/lib/amountPresets';
 import { type Wallet } from '@layerswap/widget-types';
 import { FC, useEffect, useMemo, useState } from "react";
@@ -35,6 +36,7 @@ type Props = {
 };
 
 const ExchangeForm: FC<Props> = ({ partner }) => {
+    const t = useTranslation();
     const {
         values, isSubmitting
     } = useFormikContext<SwapFormValues>();
@@ -73,7 +75,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
                         <div className="flex flex-col w-full gap-2">
                             <div className="space-y-2">
                                 <label htmlFor="From" className="block font-normal text-secondary-text text-base leading-5">
-                                    Send from
+                                    {t("Send from")}
                                 </label>
                                 <div className="relative">
                                     <CexPicker />
@@ -81,7 +83,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
                             </div>
                             <div className="space-y-2">
                                 <label htmlFor="From" className="block font-normal text-secondary-text text-base leading-5">
-                                    Send to
+                                    {t("Send to")}
                                 </label>
                                 <div className="relative group exchange-picker">
                                     <RoutePicker direction="to" isExchange={true} />
@@ -99,7 +101,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
                                                     </>
                                                         :
                                                         <span className="flex items-center">
-                                                            <SelectedEchangePlaceholder placeholder='Enter destination address' />
+                                                            <SelectedEchangePlaceholder placeholder={t("Enter destination address")} />
                                                             <span className="absolute right-0 px-1 pr-5 pointer-events-none text-primary-text">
                                                                 <ChevronDown className="h-4 w-4 text-secondary-text" aria-hidden="true" />
                                                             </span>
@@ -112,7 +114,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
                             <div className="bg-secondary-500 rounded-2xl p-3 group space-y-2" onClick={setShowQuickActions} ref={parentRef}>
                                 <div className="flex min-h-6 justify-between items-center">
                                     <label htmlFor="From" className="block font-normal text-secondary-text text-base ml-2 leading-5">
-                                        Enter amount
+                                        {t("Enter amount")}
                                     </label>
                                     {
                                         from && fromCurrency && minAllowedAmount && maxAmountFromApi &&
@@ -132,7 +134,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
                                     />
                                     {quote &&
                                         <div className="mt-3 ml-2">
-                                            <span className="text-base leading-5 text-secondary-text">You will receive</span>
+                                            <span className="text-base leading-5 text-secondary-text">{t("You will receive")}</span>
                                             <ExchangeReceiveAmount
                                                 destination_token={toCurrency}
                                                 fee={quote}
@@ -167,6 +169,7 @@ const ExchangeForm: FC<Props> = ({ partner }) => {
 export default ExchangeForm;
 
 const AddressButton = ({ address, network, wallet, addressProviderIcon }: { address: string, network?: Network, wallet?: Wallet, addressProviderIcon?: string | undefined }) => {
+    const t = useTranslation();
     return <div className="justify-between w-full items-center flex font-light space-x-2 mx-auto rounded-lg focus-peer:ring-primary focus-peer:border-secondary-400 focus-peer:border focus-peer:ring-1 focus:outline-none disabled:cursor-not-allowed relative">
         <div className="flex items-center gap-2">
             <div className="flex bg-secondary-400 text-primary-text items-center justify-center rounded-md h-7 w-7 overflow-hidden">
@@ -180,7 +183,7 @@ const AddressButton = ({ address, network, wallet, addressProviderIcon }: { addr
                             height="28"
                         />
                     ) : addressProviderIcon ? (<ImageWithFallback
-                        alt="Partner logo"
+                        alt={t("Partner logo")}
                         className="rounded-md object-contain h-7 w-7"
                         src={addressProviderIcon}
                         width="36"

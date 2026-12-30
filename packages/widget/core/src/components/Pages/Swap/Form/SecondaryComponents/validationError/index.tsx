@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useValidationContext } from '@/context/validationContext';
 import { useSwapDataState } from '@/context/swap';
 import React, { useEffect } from 'react';
@@ -8,6 +9,7 @@ import FailIcon from '@/components/Icons/FailIcon';
 import ErrorDismissButton from './ErrorDismissButton';
 
 const ValidationError: React.FC<{ showSwapErrors?: boolean }> = ({ showSwapErrors = false }) => {
+    const t = useTranslation();
     const { routeValidation } = useValidationContext();
     const { swapError: _swapError, depositActionsError, setSwapError } = useSwapDataState();
     const { values } = useFormikContext<SwapFormValues>();
@@ -34,8 +36,8 @@ const ValidationError: React.FC<{ showSwapErrors?: boolean }> = ({ showSwapError
             <div className="mt-2">
                 <ErrorDisplay
                     icon={<FailIcon width={20} height={20} />}
-                    title="Couldn't create swap"
-                    message={swapError}
+                    title={t("Couldn't create swap")}
+                    message={t(swapError)}
                     action={setSwapError ? <ErrorDismissButton onClick={() => setSwapError(null)} /> : undefined}
                 />
             </div>
@@ -47,8 +49,8 @@ const ValidationError: React.FC<{ showSwapErrors?: boolean }> = ({ showSwapError
             <div className="mt-2">
                 <ErrorDisplay
                     icon={<FailIcon width={20} height={20} />}
-                    title="Couldn't generate deposit address"
-                    message={depositActionsError}
+                    title={t("Couldn't generate deposit address")}
+                    message={t(depositActionsError)}
                 />
             </div>
         );

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import type { NetworkRoute, Token } from '@layerswap/widget-types';
 import { SelectedRouteDisplay } from '@/components/Input/RoutePicker/Routes';
 import PickerTriggerContent from '@/components/Pages/Deposit/_shared/PickerTriggerContent';
@@ -11,21 +12,22 @@ export function PayFromTriggerContent({
     hasMultipleOptions: boolean;
     hideDestinationPicker?: boolean;
 }) {
+    const t = useTranslation();
     return (
         <>
             {hideDestinationPicker ? (
                 <PickerTriggerContent
-                    label="You send"
+                    label={t("You send")}
                     token={selectedSource?.token}
                     network={selectedSource?.network}
-                    placeholder="Select source"
+                    placeholder={t("Select source")}
                     showChevron={hasMultipleOptions}
                 />
             ) : (
                 <SelectedRouteDisplay
                     route={selectedSource?.network}
                     token={selectedSource?.token}
-                    placeholder="Select source"
+                    placeholder={t("Select source")}
                 />
             )}
         </>

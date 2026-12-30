@@ -178,6 +178,9 @@ importers:
       '@layerswap/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
+      '@layerswap/ui-kit':
+        specifier: workspace:^
+        version: link:../../packages/ui-kit
       '@layerswap/utils':
         specifier: workspace:^
         version: link:../../packages/utils
@@ -257,9 +260,6 @@ importers:
         specifier: 'catalog:'
         version: 4.5.7(@types/react@19.2.3)(immer@11.1.15)(react@19.2.3)
     devDependencies:
-      '@layerswap/ui-kit':
-        specifier: workspace:^
-        version: link:../../packages/ui-kit
       '@next/bundle-analyzer':
         specifier: ^15.5.28
         version: 15.5.28(bufferutil@4.1.0)(utf-8-validate@5.0.10)

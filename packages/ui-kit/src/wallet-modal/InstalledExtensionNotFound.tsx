@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { FC, type ReactNode } from "react";
 import type { WalletModalConnector } from "@layerswap/wallet-core/types";
 import { Download, ScanLine } from "lucide-react";
@@ -9,6 +10,7 @@ export const InstalledExtensionNotFound: FC<{
     onConnect: (connector: WalletModalConnector) => void
     brandMark?: ReactNode
 }> = ({ selectedConnector, onConnect, brandMark }) => {
+    const t = useTranslation();
     const connectorIconSrc = selectedConnector?.icon
     return <div className='w-full h-full flex flex-col justify-between'>
         <div className="flex grow items-center justify-center">
@@ -33,9 +35,9 @@ export const InstalledExtensionNotFound: FC<{
                     </div>
                 </div>
                 <div className="text-center">
-                    <p className="text-base font-medium text-primary-text">{selectedConnector?.name} not detected</p>
+                    <p className="text-base font-medium text-primary-text">{selectedConnector?.name} {t("not detected")}</p>
                     <p className="text-sm font-normal text-secondary-text mt-1">
-                        {selectedConnector?.hasBrowserExtension ? "Install the extension or connect with your phone" : "Install the extension to continue"}
+                        {selectedConnector?.hasBrowserExtension ? t("Install the extension or connect with your phone") : t("Install the extension to continue")}
                     </p>
                 </div>
             </div>
@@ -48,7 +50,7 @@ export const InstalledExtensionNotFound: FC<{
                     className="flex items-center justify-center gap-2 w-full text-primary-text bg-secondary-300 hover:bg-secondary-400 p-3.5 rounded-xl text-sm font-medium transition duration-200 ease-in-out hover:brightness-125 cursor-pointer"
                 >
                     <ScanLine className="w-4 h-4" />
-                    <span>Connect with your phone</span>
+                    <span>{t("Connect with your phone")}</span>
                 </button>
             )}
             {selectedConnector?.installUrl && (
@@ -60,7 +62,7 @@ export const InstalledExtensionNotFound: FC<{
                     className="flex items-center justify-center gap-2 w-full text-secondary-text hover:text-primary-text p-3.5 rounded-xl text-sm font-medium transition duration-200 ease-in-out cursor-pointer"
                 >
                     <Download className="w-4 h-4" />
-                    <span>Install {selectedConnector?.name}</span>
+                    <span>{t("Install")} {selectedConnector?.name}</span>
                 </button>
             )}
         </div>

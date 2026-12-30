@@ -1,3 +1,4 @@
+import type { Translator } from '@layerswap/ui-kit/localization';
 import { SwapStatus, type Refuel } from '@layerswap/widget-types';
 import {
     BackendTransactionStatus,
@@ -331,7 +332,7 @@ function transactionStatusToProgressStatus(
     }
 }
 
-function formatElapsedTime(inputTx: Transaction | undefined, outputTx: Transaction | undefined): string | null {
+export function formatElapsedTime(inputTx: Transaction | undefined, outputTx: Transaction | undefined, t?: Translator): string | null {
     const start = inputTx?.timestamp || inputTx?.created_date;
     const end = outputTx?.timestamp || outputTx?.created_date;
     if (!start || !end) return null;
@@ -341,5 +342,6 @@ function formatElapsedTime(inputTx: Transaction | undefined, outputTx: Transacti
 
     // Atomic token swaps can record input and output in the same transaction.
     // A zero timestamp difference is valid, not a missing completion duration.
-    return `Completed in ${diffMs < 1000 ? '<1s' : formatElapsedHms(msToParts(diffMs))}`;
+    const duration = diffMs < 1000 ? (t ? t('<1s') : '<1s') : formatElapsedHms(msToParts(diffMs), t);
+    return t ? t('Completed in {duration}', { duration }) : `Completed in ${duration}`;
 }

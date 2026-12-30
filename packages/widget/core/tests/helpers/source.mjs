@@ -12,6 +12,7 @@ export function loadSource(path, imports = {}) {
         if (name in imports) return imports[name]
         if (name === '@/lib/extendedRoutes/registry') return { getExtendedProviderForNetwork: () => undefined }
         if (name === '@/lib/lifecycleObservationScope') return loadSource('lib/lifecycleObservationScope.ts')
+        if (name === '@layerswap/ui-kit/localization') return require(name)
         if (name === 'react/jsx-runtime') return require(name)
         throw new Error(`Unexpected ${path} dependency: ${name}`)
     }, module, module.exports)

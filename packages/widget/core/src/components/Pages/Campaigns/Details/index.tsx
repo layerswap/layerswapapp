@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useCallback } from "react"
 import { Gift } from "lucide-react"
 import LayerSwapApiClient, { Campaign } from "@/lib/apiClients/layerSwapApiClient"
@@ -15,6 +16,7 @@ import useWallet from "@/hooks/useWallet"
 import { useConnectModal } from "@/components/Wallet/WalletModal"
 
 export const CampaignDetailsComponent: FC<{ campaignName: string | undefined; inlineBottomSpacing?: boolean }> = ({ campaignName, inlineBottomSpacing }) => {
+    const t = useTranslation()
 
     const apiClient = new LayerSwapApiClient()
     const { data: campaignsData, isLoading } = useSWR<ApiResponse<Campaign[]>>('/campaigns', apiClient.fetcher)
@@ -47,7 +49,7 @@ export const CampaignDetailsComponent: FC<{ campaignName: string | undefined; in
                         <div className="h-7 w-7 relative">
                             {(campaign.logo_url || network?.logo) && <ImageWithFallback
                                 src={(campaign.logo_url || network?.logo) as string}
-                                alt="Project Logo"
+                                alt={t("Project Logo")}
                                 height="40"
                                 width="40"
                                 loading="eager"
@@ -71,7 +73,7 @@ export const CampaignDetailsComponent: FC<{ campaignName: string | undefined; in
                     !isConnected &&
                     <Widget.Footer inlineBottomSpacing={inlineBottomSpacing}>
                         <SubmitButton data-attr="connect-wallet" isDisabled={false} isSubmitting={false} onClick={handleConnect} icon={<WalletIcon className="stroke-2 w-6 h-6" />}>
-                            Connect a wallet
+                            {t("Connect a wallet")}
                         </SubmitButton>
                     </Widget.Footer>
                 }
@@ -84,21 +86,24 @@ type BriefInformationProps = {
     campaign: Campaign,
 }
 const BriefInformation: FC<BriefInformationProps> = ({ campaign }) =>
-    <p className="text-secondary-text text-base">
+    {
+    const t = useTranslation()
+    return <p className="text-secondary-text text-base">
         {campaign.description ?
             campaign.description
             :
             <>
-                <span>You can earn $</span>
+                <span>{t("You can earn $")}</span>
                 <span>{campaign?.token.asset}</span>
-                <span>&nbsp;tokens by transferring assets to&nbsp;</span>
+                <span>{t(" tokens by transferring assets to ")}</span>
                 <span>{campaign.network.display_name}.</span>
-                <span> For each transaction, you&#39;ll receive&nbsp;</span>
+                <span> {t("For each transaction, you'll receive ")}</span>
                 <span>{campaign?.percentage}</span>
-                <span>% of paid fees back.&nbsp;</span>
+                <span>{t("% of paid fees back. ")}</span>
             </>
         }
     </p>
+}
 
 const Loading = () => <Widget.Content>
     <div className="absolute top-[calc(50%-5px)] left-[calc(50%-5px)]">
@@ -106,13 +111,16 @@ const Loading = () => <Widget.Content>
     </div>
 </Widget.Content>
 
-const NotFound = () => <Widget.Content>
+const NotFound = () => {
+    const t = useTranslation()
+    return <Widget.Content>
     <div className="h-[364px] flex flex-col items-center justify-center space-y-4">
         <Gift className="h-20 w-20 text-primary" />
-        <p className="font-bold text-center">Campaign not found</p>
-        <LinkWrapper className="text-xs underline hover:no-underline" href='/campaigns'>See all campaigns</LinkWrapper>
+        <p className="font-bold text-center">{t("Campaign not found")}</p>
+        <LinkWrapper className="text-xs underline hover:no-underline" href='/campaigns'>{t("See all campaigns")}</LinkWrapper>
     </div>
 </Widget.Content>
+}
 
 export const CampaignDetails: FC<{ campaignName: string; goBack: () => void }> = (props) => {
     return (

@@ -1,3 +1,4 @@
+import { useTranslation, type Translator } from "@layerswap/ui-kit/localization"
 import { FC, useState } from 'react'
 import { ChevronDown, Globe } from 'lucide-react'
 import clsx from 'clsx'
@@ -50,14 +51,15 @@ const RadioRow: FC<{ checked: boolean, onSelect: () => void, option: ScopeOption
     </div>
 )
 
-const describeSelection = (selected: string[], options: ScopeOption[], masterLabel: string): string => {
-    if (selected.length === 0) return 'None selected'
+const describeSelection = (selected: string[], options: ScopeOption[], masterLabel: string, t: Translator): string => {
+    if (selected.length === 0) return t("None selected")
     if (selected.length === options.length) return masterLabel
     if (selected.length <= 2) return options.filter(o => selected.includes(o.key)).map(o => o.label).join(', ')
-    return `${selected.length} selected`
+    return t("{count} selected", { count: selected.length })
 }
 
 const NetworkScopeSelector: FC<NetworkScopeSelectorProps> = ({ sectionLabel, masterLabel, overlapping, options, selected, onChange }) => {
+    const t = useTranslation()
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
     const { drawerRef, container: widget, modal } = useDrawerContext()
@@ -85,7 +87,7 @@ const NetworkScopeSelector: FC<NetworkScopeSelectorProps> = ({ sectionLabel, mas
     const showGlobe = allOn && !overlapping
     // Single-select overlap with nothing chosen yet needs a prompt, not "None selected".
     const placeholder = overlapping && selected.length === 0
-    const triggerLabel = placeholder ? 'Select network' : describeSelection(selected, options, masterLabel)
+    const triggerLabel = placeholder ? t("Select network") : describeSelection(selected, options, masterLabel, t)
 
     return (
         <div className="bg-secondary-500 rounded-2xl px-4 py-3">
@@ -104,7 +106,7 @@ const NetworkScopeSelector: FC<NetworkScopeSelectorProps> = ({ sectionLabel, mas
                 <PopoverContent container={modal ? drawerRef.current : undefined} collisionBoundary={widget ?? undefined} collisionPadding={8} align="start" className="w-[var(--radix-popover-trigger-width)]! max-w-none! bg-secondary-500! overflow-hidden">
                     {!overlapping && (
                         <div className="p-2 pb-1 border-b border-secondary-500">
-                            <SearchComponent searchQuery={query} setSearchQuery={setQuery} placeholder="Search networks" containerClassName="mb-0 h-9 bg-secondary-300! focus-within:bg-secondary-200!" className="bg-transparent!" />
+                            <SearchComponent searchQuery={query} setSearchQuery={setQuery} placeholder={t("Search networks")} containerClassName="mb-0 h-9 bg-secondary-300! focus-within:bg-secondary-200!" className="bg-transparent!" />
                         </div>
                     )}
                     <div className="overflow-y-auto styled-scroll p-1 max-h-60">
@@ -115,7 +117,7 @@ const NetworkScopeSelector: FC<NetworkScopeSelectorProps> = ({ sectionLabel, mas
                             </>
                         )}
                         {filtered.length === 0 ? (
-                            <div className="flex items-center h-12 px-3 text-base text-secondary-text"><span>No networks found</span></div>
+                            <div className="flex items-center h-12 px-3 text-base text-secondary-text"><span>{t("No networks found")}</span></div>
                         ) : overlapping ? (
                             filtered.map(o => (
                                 <RadioRow key={o.key} checked={selected.includes(o.key)} onSelect={() => { toggle(o.key); setOpen(false) }} option={o} />

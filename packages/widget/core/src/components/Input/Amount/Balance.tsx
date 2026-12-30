@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { truncateDecimals } from "@layerswap/utils";
 import { useSelectedAccount } from "@/context/swapAccounts";
 import { useBalance } from "@/lib/balances/useBalance";
@@ -12,6 +13,7 @@ import BalanceWarningTooltip from "@/components/Pages/Swap/Form/SecondaryCompone
 import { QuoteTokenPrices } from "@/hooks/useFee";
 
 const Balance = ({ values, direction, minAllowedAmount, maxAllowedAmount, quoteTokenPrices }: { values: SwapFormValues, direction: string, minAllowedAmount?: number, maxAllowedAmount?: number, quoteTokenPrices?: QuoteTokenPrices }) => {
+    const t = useTranslation();
 
     const { to, fromAsset: fromCurrency, toAsset: toCurrency, from, destination_address } = values
     const selectedSourceAccount = useSelectedAccount("from", from?.name);
@@ -70,16 +72,16 @@ const Balance = ({ values, direction, minAllowedAmount, maxAllowedAmount, quoteT
                         insufficientBalance ?
                             <BalanceWarningTooltip
                                 balance={displayedBalance}
-                                title="Insufficient balance"
-                                description={<span> <span>Tap</span> <span className="font-bold">Max</span> <span>to use your available balance, or refresh to check for new funds</span> </span>
+                                title={t("Insufficient balance")}
+                                description={<span> <span>{t("Tap")}</span> <span className="font-bold">{t("Max")}</span><span>{t(" to use your available balance, or refresh to check for new funds")}</span> </span>
                                 }
                                 onRefresh={mutate}
                             />
                             : isFromDirection && outOfGas ?
                                 <BalanceWarningTooltip
                                     balance={displayedBalance}
-                                    title="Insufficient balance for gas"
-                                    description="Your total balance must cover the transfer amount + gas fee. Tap Max to calculate the limit."
+                                    title={t("Insufficient balance for gas")}
+                                    description={t("Your total balance must cover the transfer amount + gas fee. Tap Max to calculate the limit.")}
                                 />
                                 : <span>{displayedBalance}</span>
                         : null

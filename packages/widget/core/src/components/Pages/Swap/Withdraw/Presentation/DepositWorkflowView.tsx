@@ -1,3 +1,4 @@
+import { useTranslation, english, type Translator } from "@layerswap/ui-kit/localization"
 import type { DepositAction } from '@/lib/apiClients/layerSwapApiClient';
 import type { Token } from '@layerswap/widget-types';
 import type { ReactNode } from 'react';
@@ -42,7 +43,8 @@ export type DepositWorkflowData = {
 };
 
 export function DepositWorkflowView(props: DepositWorkflowData) {
-    return <ProgressPanelView data={getDepositWorkflowProgress(props)} />;
+    const t = useTranslation();
+    return <ProgressPanelView data={getDepositWorkflowProgress(props, t)} />;
 }
 
 export function getDepositWorkflowProgress({
@@ -59,7 +61,7 @@ export function getDepositWorkflowProgress({
     processing,
     completed,
     readOnly,
-}: DepositWorkflowData): ProgressPanelData | null {
+}: DepositWorkflowData, t: Translator = english): ProgressPanelData | null {
     // Approval placeholders alone cannot distinguish sequential and atomic execution.
     const hasAtomicApproval =
         !!actions?.some((action) => action.step === 'approve') &&
@@ -100,8 +102,8 @@ export function getDepositWorkflowProgress({
         id: `action:${action.step}`,
         name:
             hasAtomicApproval && action.step === 'publish'
-                ? 'Approve and swap'
-                : getDepositActionLabel(action),
+                ? t("Approve and swap")
+                : t(getDepositActionLabel(action)),
         status:
             action.status === 'completed'
                 ? ProgressStatus.Complete
@@ -120,9 +122,9 @@ export function getDepositWorkflowProgress({
                 : index === currentStepIndex
                   ? errorDescription ||
                     (loading || action.status === 'pending'
-                        ? actionStateText
+                        ? actionStateText && t(actionStateText)
                         : undefined) ||
-                    getDepositActionDescription(action)
+                    getDepositActionDescription(action, t)
                   : undefined,
         explorerUrl:
             isApprovalAction(action) && (action.step !== 'approve'
@@ -159,7 +161,7 @@ export function getDepositWorkflowProgress({
     if (hasDeliveryStep) {
         steps.push({
             id: 'output_transfer',
-            name: `${completed ? 'Received' : 'Receive'} ${receiveAmount ? `${truncateDecimals(receiveAmount, destinationToken.precision ?? destinationToken.decimals)} ` : ''}${destinationToken.asset}`,
+            name: `${completed ? t("Received") : t("Receive")} ${receiveAmount ? `${truncateDecimals(receiveAmount, destinationToken.precision ?? destinationToken.decimals)} ` : ''}${destinationToken.asset}`,
             status: completed
                 ? ProgressStatus.Complete
                 : (processing?.outputStatus ?? ProgressStatus.Upcoming),
@@ -188,8 +190,8 @@ export function getDepositWorkflowProgress({
               steps.length) *
           100;
     const title = completed
-        ? 'Transfer complete'
-        : (processing?.title ?? 'Swap in progress');
+        ? t("Transfer complete")
+        : (processing?.title ?? t("Swap in progress"));
     const description = completed
         ? completed.completionTime
         : processing?.elapsedTime;
@@ -200,15 +202,15 @@ export function getDepositWorkflowProgress({
         progress,
         completed: !!completed,
         label: completed
-            ? 'Swap complete'
+            ? t("Swap complete")
             : hasDeliveryStep
-              ? 'Swap progress'
-              : 'Wallet confirmation progress',
+              ? t("Swap progress")
+              : t("Wallet confirmation progress"),
         announcement: completed
-            ? 'Transfer complete.'
+            ? t("Transfer complete.")
             : currentStep
-              ? `Step ${currentStep.index} of ${steps.length}: ${currentStep.name}. ${typeof currentStep.description === 'string' ? currentStep.description : ''}`
-              : 'Wallet confirmation steps complete.',
+              ? t("Step {index} of {count}: {name}. {description}", { index: currentStep.index, count: steps.length, name: currentStep.name, description: typeof currentStep.description === 'string' ? currentStep.description : '' })
+              : t("Wallet confirmation steps complete."),
         steps,
     };
 }

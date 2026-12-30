@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import CheckboxRow from './CheckboxRow'
@@ -14,6 +15,7 @@ type NetworksDropdownProps = {
 }
 
 const NetworksDropdown: FC<NetworksDropdownProps> = ({ networks, selectedNames, toggle, count }) => {
+    const t = useTranslation()
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
     const [orderedSnapshot, setOrderedSnapshot] = useState<FilterNetworkOption[]>(networks)
@@ -25,7 +27,7 @@ const NetworksDropdown: FC<NetworksDropdownProps> = ({ networks, selectedNames, 
             n.display_name.toLowerCase().includes(q) || n.name.toLowerCase().includes(q)
         )
         : orderedSnapshot
-    const label = count > 0 ? `Networks (${count})` : 'Networks'
+    const label = count > 0 ? t("Networks ({count})", { count }) : t("Networks")
 
     return (
         <Popover
@@ -53,14 +55,14 @@ const NetworksDropdown: FC<NetworksDropdownProps> = ({ networks, selectedNames, 
                     <SearchComponent
                         searchQuery={query}
                         setSearchQuery={setQuery}
-                        placeholder="Search networks"
+                        placeholder={t("Search networks")}
                         containerClassName="mb-0 h-9"
                     />
                 </div>
                 <div className="max-h-60 overflow-y-auto styled-scroll p-1">
                     {filtered.length === 0 ? (
                         <div className="px-3 py-6 text-center text-sm text-secondary-text">
-                            <span>No networks found</span>
+                            <span>{t("No networks found")}</span>
                         </div>
                     ) : (
                         filtered.map(n => (

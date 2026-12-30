@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, ReactNode, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { useAddressBookStore, NAME_MAX, COUNTER_SHOW_AT, SavedAddress } from '@/stores/addressBookStore'
@@ -13,6 +14,7 @@ export type AddressBookEntryFormProps = {
 }
 
 const AddressBookEntryForm: FC<AddressBookEntryFormProps> = ({ initial, availableNetworks, onClose }) => {
+    const t = useTranslation()
     const addAddress = useAddressBookStore(s => s.addAddress)
     const editAddress = useAddressBookStore(s => s.editAddress)
     const savedAddresses = useAddressBookStore(s => s.savedAddresses)
@@ -50,7 +52,7 @@ const AddressBookEntryForm: FC<AddressBookEntryFormProps> = ({ initial, availabl
         <div className="flex flex-col h-full">
             <div className="flex flex-col gap-2">
                 <Field
-                    label="Name"
+                    label={t("Name")}
                     hint={trimmedName.length > COUNTER_SHOW_AT && (
                         <span className={clsx('text-xs tabular-nums', trimmedName.length > NAME_MAX ? 'text-error-foreground' : 'text-secondary-text')}>
                             {trimmedName.length} / {NAME_MAX}
@@ -62,12 +64,12 @@ const AddressBookEntryForm: FC<AddressBookEntryFormProps> = ({ initial, availabl
                         value={name}
                         onChange={e => setName(e.target.value)}
                         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submit() } }}
-                        placeholder="My Layerswap wallet…"
+                        placeholder={t("My Layerswap wallet…")}
                         autoComplete="off"
                         className="w-full h-10 bg-transparent border-0 outline-none text-primary-text placeholder:text-secondary-text text-lg font-normal leading-7 focus:ring-0 p-0"
                     />
                 </Field>
-                <Field label="Address" hint={<AddressBadge entry={{ address, networkTypes: scope.entry.networkTypes }} duplicate={isDuplicate} />}>
+                <Field label={t("Address")} hint={<AddressBadge entry={{ address, networkTypes: scope.entry.networkTypes }} duplicate={isDuplicate} />}>
                     <input
                         type="text"
                         value={address}
@@ -84,10 +86,10 @@ const AddressBookEntryForm: FC<AddressBookEntryFormProps> = ({ initial, availabl
             </div>
             <div className="mt-2 flex gap-2">
                 <button type="button" onClick={submit} disabled={!canSubmit} className="flex-1 h-12 rounded-xl text-base font-medium bg-primary text-primary-buttonTextColor hover:brightness-110 disabled:bg-secondary-300 disabled:text-secondary-text disabled:cursor-not-allowed transition">
-                    Save
+                    {t("Save")}
                 </button>
                 <button type="button" onClick={onClose} className="flex-1 h-12 rounded-xl text-base font-medium bg-secondary-500 hover:bg-secondary-400 text-primary-text transition">
-                    Cancel
+                    {t("Cancel")}
                 </button>
             </div>
         </div>

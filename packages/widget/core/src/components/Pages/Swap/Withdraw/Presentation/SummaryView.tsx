@@ -1,4 +1,5 @@
 'use client';
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { truncateDecimals } from '@layerswap/utils';
 import type {
     Quote,
@@ -27,6 +28,7 @@ export type SwapInfoProps = Omit<SwapResponse, 'quote' | 'swap'> & {
 };
 
 const Summary: FC<SwapInfoProps> = (props) => {
+    const t = useTranslation();
     const { swap, quote, receiveAmount, sentAmountInUsd, receivedAmountInUsd } = props;
     const { refuel, quote: swapQuote } = quote;
     const {
@@ -180,7 +182,7 @@ const Summary: FC<SwapInfoProps> = (props) => {
                                     aria-hidden="true"
                                 />
                             </span>
-                            <p>Refuel</p>
+                            <p>{t("Refuel")}</p>
                         </div>
                         <div className="flex flex-col items-end">
                             <p className="text-primary-text text-sm">
@@ -207,12 +209,13 @@ type SwapRowProps = {
 };
 
 const SwapRow: FC<SwapRowProps> = ({ route, token, primary, secondary }) => {
+    const t = useTranslation();
     return (
         <div className="w-full flex items-center gap-4 text-left md:text-base min-w-0">
             <div className="inline-flex items-center relative shrink-0 h-8 w-8">
                 <ImageWithFallback
                     src={token.logo}
-                    alt="Token Logo"
+                    alt={t("Token Logo")}
                     height="28"
                     width="28"
                     loading="eager"
@@ -222,7 +225,7 @@ const SwapRow: FC<SwapRowProps> = ({ route, token, primary, secondary }) => {
                 <div className="absolute -right-0.5 -bottom-0.5 rounded border border-secondary-500 bg-secondary-400 overflow-hidden">
                     <ImageWithFallback
                         src={route.logo}
-                        alt="Route Logo"
+                        alt={t("Route Logo")}
                         height="16"
                         width="16"
                         loading="eager"
