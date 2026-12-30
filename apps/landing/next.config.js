@@ -198,6 +198,11 @@ const nextConfig = {
       permanent: true
     },
     {
+      source: '/cross-chain-bridge-api',
+      destination: '/api',
+      permanent: true
+    },
+    {
       source: '/integration',
       destination: '/api',
       permanent: true
