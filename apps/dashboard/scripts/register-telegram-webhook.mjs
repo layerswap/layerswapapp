@@ -16,7 +16,7 @@ const result = await fetch(`https://api.telegram.org/bot${TG_JOIN_BOT_TOKEN}/set
     method: "POST",
     headers: { "Content-Type": "application/json" },
     // Deliver joins serially so separate instances do not race to invite support.
-    body: JSON.stringify({ url, max_connections: 1, allowed_updates: ["chat_member"], secret_token: TG_WEBHOOK_SECRET }),
+    body: JSON.stringify({ url, max_connections: 1, allowed_updates: ["chat_member", "message"], secret_token: TG_WEBHOOK_SECRET }),
     redirect: "error",
     signal: AbortSignal.timeout(15000),
 }).then(response => response.json()).catch(() => undefined)
@@ -24,4 +24,4 @@ const result = await fetch(`https://api.telegram.org/bot${TG_JOIN_BOT_TOKEN}/set
 if (!result?.ok || !result.result) {
     throw new Error("Telegram webhook registration failed. Check the bot token and public HTTPS URL.")
 }
-console.log(`Registered Telegram membership updates at ${url}`)
+console.log(`Registered Telegram membership and message updates at ${url}`)

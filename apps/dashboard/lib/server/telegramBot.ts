@@ -76,6 +76,9 @@ export async function configuredJoinBot(dashboardHost: string) {
         })
         throw new TelegramWebhookConfigurationError("Telegram support chat is unavailable on this dashboard address.")
     }
+    if (!webhook.allowed_updates.includes("message")) {
+        console.warn("[telegram] Re-register the webhook to enable recovery from missed joins")
+    }
     return identity
 }
 
@@ -96,31 +99,48 @@ export async function shouldHandleJoin(chatId: number, userbotId: string): Promi
     const result = await botRequest("getChatAdministrators", { chat_id: chatId })
     const admins = z.array(administratorSchema).parse(result)
     const creator = admins.find(admin => admin.status === "creator")
-    if (!creator) return false
-    if (String(creator.user.id) === userbotId) return true
+    if (creator && String(creator.user.id) === userbotId) return true
 
     // Telegram omits other bots by default. A conflicting watcher title may
     // indicate a misconfigured user ID. It never grants permission to invite.
     if (admins.some(admin => admin.user.is_bot && admin.custom_title === watcherRank)) {
+        if (!creator) {
+            throw new Error("Telegram has not confirmed the support group owner")
+        }
         console.error("[telegram] unexpected creator for a marked support group, check TG_USERBOT_USER_ID", chatId)
         return false
     }
+    if (!creator) return false
 
     await removeJoinBot(chatId).catch(() => console.warn("[telegram] could not leave foreign group", chatId))
     return false
 }
 
+const supergroup = z.object({ id: z.number().int().negative().safe(), type: z.literal("supergroup") })
+const telegramUser = z.object({ id: z.number().int().positive().safe(), is_bot: z.boolean() })
+
 const memberSchema = z.object({
-    user: z.object({ id: z.number().int().positive().safe(), is_bot: z.boolean() }),
+    user: telegramUser,
     status: z.enum(["creator", "administrator", "member", "restricted", "left", "kicked"]),
     is_member: z.boolean().optional(),
 }).refine(member => member.status !== "restricted" || member.is_member !== undefined)
 
 const membershipUpdate = z.object({
     chat_member: z.object({
-        chat: z.object({ id: z.number().int().negative().safe(), type: z.literal("supergroup") }),
+        chat: supergroup,
         old_chat_member: memberSchema,
         new_chat_member: memberSchema,
+    }),
+})
+
+const groupMessage = z.object({
+    message: z.object({
+        chat: supergroup,
+        from: telegramUser.optional(),
+        sender_chat: z.never().optional(),
+        new_chat_members: z.array(telegramUser).optional(),
+        text: z.string().optional(),
+        caption: z.string().optional(),
     }),
 })
 
@@ -129,14 +149,24 @@ function isMember(member: z.infer<typeof memberSchema>): boolean {
     return member.status !== "left" && member.status !== "kicked"
 }
 
-export function memberJoined(body: unknown) {
+export function supportChatActivity(body: unknown) {
     const update = membershipUpdate.safeParse(body)
-    if (!update.success) return
+    if (update.success) {
+        // 'from' is the actor, which can be an admin. Check the subject of the change.
+        const { chat, old_chat_member: previous, new_chat_member: current } = update.data.chat_member
+        if (current.user.is_bot || previous.user.id !== current.user.id) return
+        if (isMember(previous) || !isMember(current)) return
+        return { chatId: chat.id, userIds: [String(current.user.id)] }
+    }
 
-    // 'from' is the actor, which can be an admin. The member is the subject of the change.
-    const { chat, old_chat_member: previous, new_chat_member: current } = update.data.chat_member
-    if (current.user.is_bot || previous.user.id !== current.user.id) return
-    if (isMember(previous) || !isMember(current)) return
-
-    return { chatId: chat.id, userId: current.user.id.toString() }
+    // A join service message or a customer's question can recover a missed chat_member.
+    const message = groupMessage.safeParse(body)
+    if (!message.success) return
+    const { chat, new_chat_members, from, text, caption } = message.data.message
+    if (new_chat_members) {
+        const userIds = new_chat_members.filter(user => !user.is_bot).map(user => String(user.id))
+        if (userIds.length) return { chatId: chat.id, userIds }
+    } else if (from && !from.is_bot && (text || caption)) {
+        return { chatId: chat.id, userIds: [String(from.id)] }
+    }
 }
