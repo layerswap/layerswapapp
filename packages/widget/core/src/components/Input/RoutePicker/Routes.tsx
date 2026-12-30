@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { truncateDecimals } from "@layerswap/utils";
 import { SelectItem } from "@/components/Select/Selector/SelectItem";
@@ -277,6 +278,7 @@ export const GroupedTokenHeader = ({
 
 
 export const SelectedCurrencyDisplay = (props: SelectedCurrencyDisplayProps) => {
+    const t = useTranslation();
     const { value, placeholder } = props
     return <span className='flex flex-col text-left items-center text-xs md:text-base'>
         {
@@ -284,7 +286,7 @@ export const SelectedCurrencyDisplay = (props: SelectedCurrencyDisplayProps) => 
                 <div className="shrink-0 h-6 w-6 relative">
                     <ImageWithFallback
                         src={value.logo}
-                        alt="Project Logo"
+                        alt={t("Project Logo")}
                         height="40"
                         width="40"
                         loading="eager"
@@ -313,6 +315,7 @@ type SelectedRouteDisplayProps = {
 }
 
 export const SelectedRouteDisplay = ({ route, token, placeholder }: SelectedRouteDisplayProps) => {
+    const t = useTranslation();
     const showContent = token && route;
 
     return (
@@ -323,7 +326,7 @@ export const SelectedRouteDisplay = ({ route, token, placeholder }: SelectedRout
                         <div className="h-6 w-6">
                             <ImageWithFallback
                                 src={token.logo}
-                                alt="Token Logo"
+                                alt={t("Token Logo")}
                                 height="24"
                                 width="24"
                                 loading="eager"
@@ -334,7 +337,7 @@ export const SelectedRouteDisplay = ({ route, token, placeholder }: SelectedRout
                         <div className="absolute left-[13px] top-3.5 h-4 w-4 rounded border border-secondary-500 bg-secondary-400 overflow-hidden">
                             <ImageWithFallback
                                 src={route.logo}
-                                alt="Network Logo"
+                                alt={t("Network Logo")}
                                 height="14"
                                 width="14"
                                 loading="eager"

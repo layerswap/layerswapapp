@@ -1,3 +1,4 @@
+import { useTranslation, type Translator } from "@layerswap/ui-kit/localization"
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useSettingsState } from "@/context/settings";
 import { UpdateSwapInterface, useSwapDataState, useSwapDataUpdate } from "@/context/swap";
@@ -46,6 +47,7 @@ type NetworkToConnect = {
 type SwapPageFormMode = Extract<SwapFormMode, 'cross-chain' | 'exchange' | 'deposit-address'>
 
 export default function FormWrapper({ children, type, partner }: { children?: React.ReactNode, type: SwapPageFormMode, partner?: Partner }) {
+    const t = useTranslation();
 
     const [showConnectNetworkModal, setShowConnectNetworkModal] = useState(false);
     const [isAddressFromQueryConfirmed, setIsAddressFromQueryConfirmed] = useState(false);
@@ -180,6 +182,7 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
 
         try {
             await handleCreateSwap({
+                t,
                 setSwapId,
                 values,
                 setSubmitedFormValues,
@@ -198,7 +201,7 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
         catch (error) {
             setSwapError && setSwapError(error?.message || 'Could not create swap')
         }
-    }, [createSwap, initialSettings, partner, swapBasicData, getProvider, settings, type, setSwapError, onSwapLifecycle])
+    }, [t, createSwap, initialSettings, partner, swapBasicData, getProvider, settings, type, setSwapError, onSwapLifecycle])
 
     // Formik has no `enableReinitialize`, so this is read once at mount — memoize
     // to keep post-mount re-renders (wallet events, balance revalidation) from
@@ -260,7 +263,7 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
                         mode="fitHeight"
                         show={swapModalOpen}
                         setShow={handleShowSwapModal}
-                        header='Complete the swap'
+                        header={t("Complete the swap")}
                         modalId="showSwap"
                         className="expandContainerHeight">
                         {
@@ -308,6 +311,7 @@ export default function FormWrapper({ children, type, partner }: { children?: Re
 }
 
 type SubmitProps = {
+    t: Translator;
     values: SwapFormValues;
     query: InitialSettings;
     partner?: Partner;
@@ -321,7 +325,7 @@ type SubmitProps = {
     type: SwapPageFormMode;
 }
 
-const handleCreateSwap = async ({ query, values, partner, setShowSwapModal, createSwap, setNetworkToConnect, setShowConnectNetworkModal, setSwapId, setSubmitedFormValues, type }: SubmitProps) => {
+const handleCreateSwap = async ({ t, query, values, partner, setShowSwapModal, createSwap, setNetworkToConnect, setShowConnectNetworkModal, setSwapId, setSubmitedFormValues, type }: SubmitProps) => {
     setSubmitedFormValues(values)
     if (values.depositMethod == 'wallet') {
         setSwapId(undefined)
@@ -341,7 +345,7 @@ const handleCreateSwap = async ({ query, values, partner, setShowSwapModal, crea
             throw new Error("You can't transfer to that address. Please double check.")
         }
         else if (data?.code === LSAPIKnownErrorCode.INVALID_ADDRESS_ERROR) {
-            throw new Error(`Enter a valid ${values.to?.display_name} address`)
+            throw new Error(t("Enter a valid {network} address", { network: values.to?.display_name }))
         }
         else if (data?.code === LSAPIKnownErrorCode.UNACTIVATED_ADDRESS_ERROR && values.to) {
             setNetworkToConnect({
@@ -350,11 +354,13 @@ const handleCreateSwap = async ({ query, values, partner, setShowSwapModal, crea
             })
             setShowConnectNetworkModal(true);
         } else if (data?.code === LSAPIKnownErrorCode.NETWORK_CURRENCY_DAILY_LIMIT_REACHED) {
-            if (data.metadata.AvailableTransactionAmount) {
-                throw new Error(`Daily limit of ${values.fromAsset?.asset} transfers from ${values.from?.display_name} is reached. Please try sending up to ${data.metadata.AvailableTransactionAmount} ${values.fromAsset?.asset}.`)
-            } else {
-                throw new Error(`Daily limit of ${values.fromAsset?.asset} transfers from ${values.from?.display_name} is reached.`)
-            }
+            const asset = values.fromAsset?.asset
+            const network = values.from?.display_name
+            const amount = data.metadata.AvailableTransactionAmount
+            const message = amount
+                ? t("Daily limit of {asset} transfers from {network} is reached. Please try sending up to {amount} {asset}.", { asset, network, amount })
+                : t("Daily limit of {asset} transfers from {network} is reached.", { asset, network })
+            throw new Error(message)
         } else if (data?.code === "QUOTE_REQUIRES_NO_DEPOSIT_ADDRESS") {
             throw new Error("This route isn't available with a deposit address. Try a different source or destination.")
         }

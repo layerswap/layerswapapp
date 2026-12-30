@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useHydratedReducedMotion } from '@layerswap/ui-kit/internal';
@@ -17,6 +18,7 @@ export function TransferStatusHeader({
     completed?: boolean;
     icon?: ReactNode;
 }) {
+    const t = useTranslation();
     const reducedMotion = useHydratedReducedMotion();
     return (
         <div className="flex items-center gap-2.5 border-b-2 border-dashed border-secondary-300 pb-4">
@@ -26,7 +28,7 @@ export function TransferStatusHeader({
                 <div
                     className="shrink-0"
                     role="progressbar"
-                    aria-label="Transfer progress"
+                    aria-label={t("Transfer progress")}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(progress)}

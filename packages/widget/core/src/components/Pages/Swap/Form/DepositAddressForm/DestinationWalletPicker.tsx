@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { useFormikContext } from "formik";
 import { ChevronDown, Wallet } from "lucide-react";
@@ -22,6 +23,7 @@ type DestinationWalletPickerProps = {
 }
 
 const DestinationWalletPicker: FC<DestinationWalletPickerProps> = ({ address, destination, token }) => {
+    const t = useTranslation();
     const [open, setOpen] = useState(false);
     const { setFieldValue } = useFormikContext<SwapFormValues>();
     const { wallets: allWallets, getProvider } = useWallet();
@@ -95,7 +97,7 @@ const DestinationWalletPicker: FC<DestinationWalletPickerProps> = ({ address, de
 
     const hasAddress = !!address;
     const walletIconSrc = account?.icon;
-    const walletName = account?.displayName?.split('-')[0] || 'Connected wallet';
+    const walletName = account?.displayName?.split('-')[0] || t("Connected wallet");
     const addr = hasAddress && destination ? new AddressClass(address!, destination) : undefined;
     const savedName = useAddressName(address, destination);
     const shortAddress = addr?.toShortString();
@@ -128,10 +130,10 @@ const DestinationWalletPicker: FC<DestinationWalletPickerProps> = ({ address, de
                 </div>
                 <div className="ml-2 flex flex-col grow overflow-hidden min-w-0 text-left">
                     <p className={`text-base leading-5 font-medium truncate ${hasAddress ? 'text-primary-text' : 'text-secondary-text'}`}>
-                        {hasAddress ? (savedName ?? shortAddress) : 'Select wallet'}
+                        {hasAddress ? (savedName ?? shortAddress) : t("Select wallet")}
                     </p>
                     <p className="text-secondary-text text-sm font-normal leading-4 truncate whitespace-nowrap">
-                        {hasAddress ? (savedName ? shortAddress : walletName) : 'Pick destination wallet'}
+                        {hasAddress ? (savedName ? shortAddress : walletName) : t("Pick destination wallet")}
                     </p>
                 </div>
                 <span className="ml-auto px-2 pointer-events-none text-primary-text shrink-0">
@@ -141,7 +143,7 @@ const DestinationWalletPicker: FC<DestinationWalletPickerProps> = ({ address, de
             <VaulDrawer
                 show={open}
                 setShow={setOpen}
-                header="Receive in"
+                header={t("Receive in")}
                 modalId="destinationWallet"
             >
                 <VaulDrawer.Snap id="item-1" className="pb-4 space-y-3">

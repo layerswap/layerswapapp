@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useFormikContext } from "formik";
 import useSWRGas from "@/lib/gases/useSWRGas";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
@@ -28,6 +29,7 @@ type MinMaxProps = {
 }
 
 const MinMax = (props: MinMaxProps) => {
+    const t = useTranslation();
 
     const layoutId = useId();
     const { setValues, values } = useFormikContext<SwapFormValues>();
@@ -104,8 +106,8 @@ const MinMax = (props: MinMaxProps) => {
         ? undefined
         : resolvePresetAmount('half', halfBase, 0, fromCurrency.decimals);
     const halfDescription = halfUsesRouteLimit
-        ? 'Set 50% of the route maximum once. Available when the route maximum has loaded.'
-        : live ? undefined : 'Set 50% once, using your wallet balance when available or the maximum amount otherwise.';
+        ? t("Set 50% of the route maximum once. Available when the route maximum has loaded.")
+        : live ? undefined : t("Set 50% once, using your wallet balance when available or the maximum amount otherwise.");
 
     // A selected preset stays available so it can be turned off while data refreshes.
     const minDisabled = selectedPreset !== 'min' && minValue === undefined;
@@ -158,13 +160,13 @@ const MinMax = (props: MinMaxProps) => {
 
     return (
         <LayoutGroup id={layoutId}>
-            <div role="group" aria-label={live ? 'Amount presets' : 'Amount shortcuts'} aria-disabled={allPresetsDisabled} className="group/presets relative isolate inline-flex gap-0.5 rounded-lg bg-secondary-300/35 p-0.5 text-xs font-medium leading-4 transition-opacity duration-150 aria-disabled:opacity-40 motion-reduce:transition-none" onMouseLeave={() => onActionHover(undefined)}>
+            <div role="group" aria-label={live ? t("Amount presets") : t("Amount shortcuts")} aria-disabled={allPresetsDisabled} className="group/presets relative isolate inline-flex gap-0.5 rounded-lg bg-secondary-300/35 p-0.5 text-xs font-medium leading-4 transition-opacity duration-150 aria-disabled:opacity-40 motion-reduce:transition-none" onMouseLeave={() => onActionHover(undefined)}>
                 <ActionButton
                     data-attr="min-amount"
-                    label="Min"
+                    label={t("Min")}
                     aria-pressed={live ? selectedPreset === 'min' : undefined}
-                    aria-label={live ? undefined : 'Set minimum amount'}
-                    description={live ? undefined : 'Set the current minimum once. The amount will not update automatically.'}
+                    aria-label={live ? undefined : t("Set minimum amount")}
+                    description={live ? undefined : t("Set the current minimum once. The amount will not update automatically.")}
                     disabled={minDisabled}
                     onMouseEnter={() => onActionHover(minValue === undefined ? undefined : Number(minValue), minUsdFormatted)}
                     onMouseLeave={() => onActionHover(undefined)}
@@ -182,10 +184,10 @@ const MinMax = (props: MinMaxProps) => {
                 />
                 <ActionButton
                     data-attr="max-amount"
-                    label="Max"
+                    label={t("Max")}
                     aria-pressed={live ? selectedPreset === 'max' : undefined}
-                    aria-label={live ? undefined : 'Set maximum amount'}
-                    description={!live ? 'Set the current maximum once. The amount will not update automatically.' : showMaxTooltip ? 'Network fees are reserved from your balance.' : undefined}
+                    aria-label={live ? undefined : t("Set maximum amount")}
+                    description={!live ? t("Set the current maximum once. The amount will not update automatically.") : showMaxTooltip ? t("Network fees are reserved from your balance.") : undefined}
                     disabled={maxDisabled}
                     onMouseEnter={() => onActionHover(maxValue === undefined ? undefined : Number(maxValue), maxUsdFormatted)}
                     onMouseLeave={() => onActionHover(undefined)}

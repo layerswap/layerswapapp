@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useMemo, type ReactNode } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { StyledQRCode } from '@layerswap/ui-kit/internal';
@@ -19,6 +20,7 @@ export function DepositAddressInfoView({
     onCopy?: () => void;
     quoteDetails?: ReactNode;
 }) {
+    const t = useTranslation();
     const depositAddressParts = useMemo(() => {
         if (!depositAddress || depositAddress.length <= 8) {
             return { start: depositAddress ?? '', middle: '', end: '' };
@@ -54,7 +56,7 @@ export function DepositAddressInfoView({
                                 type="button"
                                 onClick={onCopy}
                                 aria-label={
-                                    copied ? 'Copied' : 'Copy deposit address'
+                                    copied ? t("Copied") : t("Copy deposit address")
                                 }
                                 className="group/copy cursor-pointer text-left"
                                 style={{

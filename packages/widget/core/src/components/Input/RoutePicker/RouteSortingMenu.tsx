@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useState } from "react";
 import { useRouteSortingStore, SortingOption } from "@/stores/routeSortingStore";
 import { Popover, PopoverContent, PopoverTrigger } from "@layerswap/ui-kit/internal";
@@ -38,6 +39,7 @@ const sortingOptions: Array<{
     ];
 
 const RouteSortingMenu: FC = () => {
+    const t = useTranslation();
     const [open, setOpen] = useState(false);
     const sortingOption = useRouteSortingStore((s) => s.sortingOption);
     const setSortingOption = useRouteSortingStore((s) => s.setSortingOption);
@@ -53,7 +55,7 @@ const RouteSortingMenu: FC = () => {
                 <button
                     type="button"
                     className="flex items-center justify-center rounded-lg p-1 hover:bg-secondary-400 transition-colors"
-                    aria-label="Sort options"
+                    aria-label={t("Sort options")}
                 >
                     <ArrowUpDown className="w-4 h-4 text-primary-text-tertiary hover:text-primary-text transition-colors" />
                 </button>
@@ -76,7 +78,7 @@ const RouteSortingMenu: FC = () => {
                                 <span className={clsx("text-secondary-text font-normal", {
                                     "text-primary-text": sortingOption === option.value
                                 })}>
-                                    {option.label}
+                                    {t(option.label)}
                                 </span>
                                 {option.showInfo && (
                                     <Tooltip>
@@ -92,7 +94,7 @@ const RouteSortingMenu: FC = () => {
                                             </span>
                                         </TooltipTrigger>
                                         <TooltipContent side="right" className="max-w-[240px] text-xs">
-                                            <p>{option.infoText}</p>
+                                            <p>{option.infoText && t(option.infoText)}</p>
                                         </TooltipContent>
                                     </Tooltip>
                                 )}

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { isAmountPreset } from '@/lib/amountPresets';
 import SourceWalletPicker from "./SourceWalletPicker";
 import RoutePicker from "./RoutePicker";
@@ -22,6 +23,7 @@ type Props = {
 }
 
 const SourcePicker = ({ minAllowedAmount, maxAllowedAmount: maxAmountFromApi, minAllowedAmountInUsd, maxAllowedAmountInUsd, fee, quoteTokenPrices, hideManualTransfer, onRoutePickerTriggerClick }: Props) => {
+    const t = useTranslation();
     const { values } = useFormikContext<SwapFormValues>()
 
     const { fromAsset: fromCurrency, from, depositMethod } = values || {}
@@ -37,7 +39,7 @@ const SourcePicker = ({ minAllowedAmount, maxAllowedAmount: maxAmountFromApi, mi
     return <div className="flex flex-col w-full bg-secondary-500 rounded-2xl p-4 pb-3.75 space-y-6.75 group/source" onClick={setShowQuickActions} ref={parentRef}>
         <div className="grid grid-cols-9 gap-2 items-center h-7">
             <label htmlFor="From" className="block col-span-4 font-normal text-secondary-text text-base leading-5 mt-0.5">
-                Send from
+                {t("Send from")}
             </label>
             <div className="col-span-5 justify-self-end">
                 <SourceWalletPicker hideManualTransfer={hideManualTransfer} />

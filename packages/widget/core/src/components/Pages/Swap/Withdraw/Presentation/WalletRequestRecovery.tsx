@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useSyncExternalStore } from 'react'
 import { walletRequestStore } from '@layerswap/wallet-core'
 import type { Wallet } from '@layerswap/widget-types'
@@ -8,6 +9,7 @@ export function useWalletRequestRecovery({ wallet, active, afterSequence }: {
     active: boolean
     afterSequence: number
 }) {
+    const t = useTranslation()
     const request = useSyncExternalStore(walletRequestStore.subscribe, walletRequestStore.getSnapshot, walletRequestStore.getServerSnapshot)
     if (!active || !wallet || !request || request.sequence <= afterSequence) return null
     // Match the session, not the name: a wallet connected through the generic
@@ -19,9 +21,9 @@ export function useWalletRequestRecovery({ wallet, active, afterSequence }: {
 
     return <div className="text-center text-sm py-2">
         {request.href ? (
-            <a className="underline underline-offset-4" href={request.href}>Open wallet</a>
+            <a className="underline underline-offset-4" href={request.href}>{t("Open wallet")}</a>
         ) : (
-            <p>Open {request.walletName} manually to review the pending request.</p>
+            <p>{t("Open {wallet} manually to review the pending request.", { wallet: request.walletName })}</p>
         )}
     </div>
 }

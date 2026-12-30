@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { swapFlowTransition } from './swapFlowAnimation';
 import { motion } from 'framer-motion';
 import { useHydratedReducedMotion } from '@layerswap/ui-kit/internal';
@@ -38,6 +39,7 @@ export function QuoteSummaryView({
     detailsButton: ReactNode;
     compact?: boolean;
 }) {
+    const t = useTranslation();
     const reducedMotion = useHydratedReducedMotion();
     const transition = reducedMotion ? { duration: 0 } : swapFlowTransition;
     // Preserve the full summary's contents while its grid collapses. A polling
@@ -64,7 +66,7 @@ export function QuoteSummaryView({
                         className={`flex items-center w-full justify-between gap-1 text-sm px-2 py-3`}
                     >
                         <div className="inline-flex items-center text-left text-secondary-text gap-1 pr-4">
-                            <label>Send to</label>
+                            <label>{t("Send to")}</label>
                         </div>
                         <div className="text-right text-primary-text">
                             <RecipientAddressView
@@ -80,7 +82,7 @@ export function QuoteSummaryView({
 
             <div className="flex items-center w-full justify-between gap-1 text-sm px-2 py-3">
                 <div className="inline-flex items-center text-left text-secondary-text">
-                    <label>Receive at least</label>
+                    <label>{t("Receive at least")}</label>
                 </div>
                 <div className="text-right text-primary-text h-5">
                     {quoteData?.quote?.min_receive_amount !== undefined &&
@@ -129,10 +131,10 @@ export function QuoteSummaryView({
                                 onOpen?.();
                             }}
                             className="ml-auto flex shrink-0 items-center text-secondary-text text-sm whitespace-nowrap gap-0.5 hover:text-primary-text"
-                            aria-label="See details"
+                            aria-label={t("See details")}
                             aria-expanded={!!summaryOpen}
                         >
-                            <span>See details</span>
+                            <span>{t("See details")}</span>
                             <ChevronDown className="h-3.5 w-3.5" />
                         </button>
                     </div>

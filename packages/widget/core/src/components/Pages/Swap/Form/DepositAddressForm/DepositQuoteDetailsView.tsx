@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import type { ReactNode } from 'react';
 import { ChevronDown, CircleHelp, Clock } from 'lucide-react';
 import clsx from 'clsx';
@@ -56,6 +57,7 @@ export function DepositQuoteDetailsView({
     onOpenCalculator?: () => void;
     calculator?: ReactNode;
 }) {
+    const t = useTranslation();
     if (showQuoteSkeleton) {
         return (
             <div className="bg-secondary-500 rounded-2xl px-4 py-3.5">
@@ -90,7 +92,7 @@ export function DepositQuoteDetailsView({
                         {isOpen ? (
                             <div className="flex items-center w-full justify-between px-4 py-3.5 text-sm">
                                 <span className="text-primary-text">
-                                    Details
+                                    {t("Details")}
                                 </span>
                                 <ChevronDown className="h-3.5 w-3.5 text-secondary-text rotate-180 transition-transform" />
                             </div>
@@ -99,7 +101,7 @@ export function DepositQuoteDetailsView({
                                 <div className="flex items-center gap-1 space-x-3 min-w-0">
                                     <div className="inline-flex items-center gap-1.5 min-w-0">
                                         <span className="text-secondary-text shrink-0">
-                                            Min
+                                            {t("Min")}
                                         </span>
                                         {minDepositDisplay && (
                                             <span className="text-primary-text truncate">
@@ -142,25 +144,25 @@ export function DepositQuoteDetailsView({
                     <AccordionContent className="rounded-2xl">
                         <div className="flex flex-col px-2 pb-1">
                             {minDepositDisplay && (
-                                <RowWrapper title="Minimum">
+                                <RowWrapper title={t("Minimum")}>
                                     {minDepositDisplay}
                                 </RowWrapper>
                             )}
                             {maxDepositDisplay && (
-                                <RowWrapper title="Maximum">
+                                <RowWrapper title={t("Maximum")}>
                                     {maxDepositDisplay}
                                 </RowWrapper>
                             )}
                             {feeDisplay && (
                                 <RowWrapper
-                                    title="Fees"
+                                    title={t("Fees")}
                                     action={
                                         <Tooltip>
                                             <TooltipTrigger asChild>
                                                 <button
                                                     type="button"
                                                     onClick={onOpenCalculator}
-                                                    aria-label="Open fee calculator"
+                                                    aria-label={t("Open fee calculator")}
                                                     className="inline-flex items-center text-secondary-text hover:text-primary-text transition-colors"
                                                 >
                                                     <CircleHelp className="h-4 w-4" />
@@ -168,8 +170,7 @@ export function DepositQuoteDetailsView({
                                             </TooltipTrigger>
                                             <TooltipContent className="bg-secondary-300! border-secondary-300! text-primary-text!">
                                                 <span>
-                                                    Click to open the fee
-                                                    calculator
+                                                    {t("Click to open the fee calculator")}
                                                 </span>
                                             </TooltipContent>
                                         </Tooltip>

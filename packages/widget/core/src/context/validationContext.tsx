@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import React, { createContext, useMemo, ReactNode, useEffect } from 'react';
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { useFormikContext } from 'formik';
@@ -43,6 +44,7 @@ const defaultContext: ValidationContextType = {
 const ValidationContext = createContext<ValidationContextType>(defaultContext);
 
 export const ValidationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+    const t = useTranslation();
     const { values } = useFormikContext<SwapFormValues>();
     const initialSettings = useInitialSettings();
     const { sameAccountNetwork } = initialSettings
@@ -78,7 +80,7 @@ export const ValidationProvider: React.FC<{ children: ReactNode }> = ({ children
         sameAccountNetwork,
         quoteError: routeError,
         noExchangeWithdrawalRoute
-    })
+    }, t)
 
     const validationCode = formValidation.code
     useEffect(() => {

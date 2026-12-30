@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useState, useEffect } from "react"
 import { AddressIcon } from "@layerswap/ui-kit/internal"
 import { SwapFormValues } from "@/components/Pages/Swap/Form/SwapFormValues"
@@ -10,6 +11,7 @@ type Props = {
 }
 
 const ContractAddressNote: FC<Props> = ({ values, onDontShowAgainChange }) => {
+    const t = useTranslation()
     const [dontShowAgain, setDontShowAgain] = useState(false)
 
     const {
@@ -32,9 +34,11 @@ const ContractAddressNote: FC<Props> = ({ values, onDontShowAgainChange }) => {
                 <AddressIcon address={new Address(destination_address, destination).full} size={96} />
             </div>
             <div className="text-center max-w-xs space-y-1">
-                <p className="text-2xl">Address Confirmation</p>
+                <p className="text-2xl">{t("Address Confirmation")}</p>
                 <p className="text-secondary-text">
-                    <span>Destination address is a contract in a network but not in </span><span>{destination?.display_name || 'the destination'}</span><span> network. Please double-check your destination address.</span>
+                    {t("Destination address is a contract in a network but not in {network} network. Please double-check your destination address.", {
+                        network: destination.display_name || t("the destination"),
+                    })}
                 </p>
             </div>
             <div className="flex items-center gap-2 self-start">
@@ -44,7 +48,7 @@ const ContractAddressNote: FC<Props> = ({ values, onDontShowAgainChange }) => {
                     onClick={handleCheckboxChange}
                 />
                 <label htmlFor="dont-show-again" className="w-full cursor-pointer">
-                    <span className="text-sm text-secondary-text">Don&apos;t show this again</span>
+                    <span className="text-sm text-secondary-text">{t("Don't show this again")}</span>
                 </label>
             </div>
         </div>

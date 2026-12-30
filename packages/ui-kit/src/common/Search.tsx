@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { useWindowDimensions } from "@layerswap/utils/react"
 import { DetailedHTMLProps, InputHTMLAttributes, useEffect, useRef, useState } from "react"
 import FilledX from "../icons/FilledX"
@@ -16,6 +17,7 @@ type SearchComponentProps = DetailedHTMLProps<InputHTMLAttributes<HTMLInputEleme
 }
 
 export const SearchComponent = ({ searchQuery, setSearchQuery, isOpen, containerClassName, hideSearchIcon, animatedPlaceholders, animatedPlaceholderInterval = 3000, ...props }: SearchComponentProps) => {
+    const t = useTranslation()
     const { isDesktop } = useWindowDimensions()
     const inputRef = useRef<HTMLInputElement>(null)
     const [currentPlaceholderIndex, setCurrentPlaceholderIndex] = useState(0)
@@ -53,7 +55,7 @@ export const SearchComponent = ({ searchQuery, setSearchQuery, isOpen, container
                 value={searchQuery}
                 onChange={event => setSearchQuery(event.target.value)}
                 autoFocus={isDesktop}
-                placeholder={showAnimatedPlaceholder ? "" : (props.placeholder ?? "Search")}
+                placeholder={showAnimatedPlaceholder ? "" : (props.placeholder ?? t("Search"))}
                 autoComplete="off"
                 className={clsx("placeholder:text-primary-text-tertiary border-0 border-b-0 border-primary-text bg-secondary-500 focus:bg-secondary-300 focus:border-primary-text appearance-none block py-2 px-0 w-full text-base outline-none focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50",
                     props.className
@@ -89,7 +91,7 @@ export const SearchComponent = ({ searchQuery, setSearchQuery, isOpen, container
                     event.preventDefault()
                     setSearchQuery("")
                 }}
-                aria-label="Clear search"
+                aria-label={t("Clear search")}
             >
                 <FilledX className="w-4 h-4" />
             </button>

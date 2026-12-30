@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import MessageComponent from '@/components/Common/MessageComponent';
 import NotFoundIcon from '@/components/Icons/NotFoundIcon';
 import { Home } from 'lucide-react';
@@ -8,6 +9,7 @@ export function NotFoundView({
     startIntercom?: () => void;
     onBackClick?: () => void;
 }) {
+    const t = useTranslation();
     return (
         <MessageComponent>
             <MessageComponent.Content center>
@@ -16,23 +18,22 @@ export function NotFoundView({
                         <NotFoundIcon />
                     </div>
                     <h1 className="text-center text-2xl font-semibold text-primary-text">
-                        Swap not found
+                        {t("Swap not found")}
                     </h1>
                 </MessageComponent.Header>
                 <MessageComponent.Description>
                     <p className="mx-auto text-center text-base font-normal leading-5 text-secondary-text px-9">
                         <span>
-                            We couldn&#39;t find a swap with this link. If you
-                            believe there&#39;s an issue, please
+                            {t("We couldn't find a swap with this link. If you believe there's an issue, please")}
                         </span>
                         <button
                             type="button"
                             onClick={startIntercom}
                             className="mx-1 underline decoration-gray-400 underline-offset-2 hover:decoration-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#0f1420] focus:ring-gray-400 rounded"
                         >
-                            <span>contact our support</span>
+                            <span>{t("contact our support")}</span>
                         </button>
-                        <span>and we&#39;ll help you fix it.</span>
+                        <span>{t("and we'll help you fix it.")}</span>
                     </p>
                 </MessageComponent.Description>
             </MessageComponent.Content>
@@ -44,7 +45,7 @@ export function NotFoundView({
                         className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-secondary-300 px-5 py-4 text-base font-semibold leading-6 hover:bg-secondary-400 focus:outline-none transition"
                     >
                         <Home className="h-5 w-5" aria-hidden="true" />
-                        <span>Back to app</span>
+                        <span>{t("Back to app")}</span>
                     </button>
                 </div>
             </MessageComponent.Buttons>

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import {
     Accordion,
     AccordionContent,
@@ -21,6 +22,7 @@ export function QuoteView({
     animate?: boolean;
     compact?: boolean;
 }) {
+    const t = useTranslation()
     return (
         <Accordion
             type="single"
@@ -47,7 +49,7 @@ export function QuoteView({
                             onClick={() => setIsOpen?.(false)}
                             className="mx-auto flex items-center justify-center gap-1 text-sm text-secondary-text hover:text-primary-text"
                         >
-                            <span>Close details</span>
+                            <span>{t("Close details")}</span>
                             <ChevronDown className="h-3.5 w-3.5 rotate-180 transition-transform" />
                         </button>
                     </div>

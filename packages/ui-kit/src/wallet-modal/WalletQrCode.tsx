@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { FC, useEffect, useState, type RefObject } from "react";
 import type { WalletModalConnector } from "@layerswap/wallet-core/types";
 import StyledQRCode from "../qr-code/StyledQRCode";
@@ -7,6 +8,7 @@ import WalletIcon from "../icons/WalletIcon";
 import { motion } from "framer-motion";
 
 export const WalletQrCode: FC<{ selectedConnector: WalletModalConnector, portalContainerRef: RefObject<HTMLDivElement | null> }> = ({ selectedConnector, portalContainerRef }) => {
+    const t = useTranslation();
     const connectorIconSrc = selectedConnector.icon
     const [qrMode, setQrMode] = useState<'waiting' | 'help' | 'plain'>('waiting')
 
@@ -57,14 +59,14 @@ export const WalletQrCode: FC<{ selectedConnector: WalletModalConnector, portalC
             <p className="h-4 text-xs text-secondary-text">
                 {qrMode === 'help' ? (
                     <motion.button type="button" className="underline" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} onClick={() => setQrMode('plain')}>
-                        Trouble scanning? Show a regular QR
+                        {t("Trouble scanning? Show a regular QR")}
                     </motion.button>
-                ) : <span>Scan with your phone to connect</span>}
+                ) : <span>{t("Scan with your phone to connect")}</span>}
             </p>
         </div>
         <div className="w-full flex flex-col gap-2">
             <div className='bg-secondary-300 hover:bg-secondary-400 text-secondary-text w-full px-3 py-3 rounded-xl flex justify-center items-center text-sm font-medium transition duration-200 ease-in-out cursor-pointer'>
-                <CopyButton portalContainerRef={portalContainerRef} disabled={!selectedConnector?.qr?.value} toCopy={selectedConnector?.qr?.deepLink || selectedConnector?.qr?.value || ''}>Copy link</CopyButton>
+                <CopyButton portalContainerRef={portalContainerRef} disabled={!selectedConnector?.qr?.value} toCopy={selectedConnector?.qr?.deepLink || selectedConnector?.qr?.value || ''}>{t("Copy link")}</CopyButton>
             </div>
         </div>
     </div>

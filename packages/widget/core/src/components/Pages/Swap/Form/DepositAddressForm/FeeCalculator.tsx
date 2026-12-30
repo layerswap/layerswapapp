@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { Dispatch, FC, SetStateAction, memo, useMemo, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { Network, Token } from "@layerswap/widget-types";
@@ -56,6 +57,7 @@ const FeeCalculator: FC<FeeCalculatorProps> = ({
     destinationAddress,
     refuel,
 }) => {
+    const t = useTranslation();
     const [amount, setAmount] = useState('');
 
     const validatedDestinationAddress = useMemo(
@@ -87,7 +89,7 @@ const FeeCalculator: FC<FeeCalculatorProps> = ({
             show={show}
             setShow={setShow}
             modalId="fee-calculator"
-            header={<span>Fee calculator</span>}
+            header={<span>{t("Fee calculator")}</span>}
             onClose={() => setAmount('')}
         >
             <VaulDrawer.Snap id="item-1">
@@ -103,7 +105,7 @@ const FeeCalculator: FC<FeeCalculatorProps> = ({
                     {/* You transfer */}
                     <div className="bg-secondary-500 rounded-2xl p-4">
                         <label htmlFor="fee-calc-transfer" className="block text-secondary-text text-sm mb-1">
-                            You transfer
+                            {t("You transfer")}
                         </label>
                         <div className="flex items-center justify-between gap-2">
                             <input
@@ -123,7 +125,7 @@ const FeeCalculator: FC<FeeCalculatorProps> = ({
                     {/* You receive */}
                     <div className="bg-secondary-500 rounded-2xl p-4">
                         <label className="block text-secondary-text text-sm mb-1">
-                            You receive
+                            {t("You receive")}
                         </label>
                         <div className="flex items-center justify-between gap-2">
                             <div

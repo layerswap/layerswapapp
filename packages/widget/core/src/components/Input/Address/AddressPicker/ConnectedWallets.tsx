@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { ChevronDown, Plus, RefreshCw } from "lucide-react";
 import { Network } from "@layerswap/widget-types";
@@ -24,6 +25,7 @@ type Props = {
 }
 
 const ConnectedWallets: FC<Props> = ({ provider, onClick, onConnect, destination, destination_address, isLoading, setIsLoading }) => {
+    const t = useTranslation();
 
     const { connect } = useConnectModal()
     const connectedWallets = provider.connectedWallets?.filter(wallet => !wallet.isNotAvailable)
@@ -42,7 +44,7 @@ const ConnectedWallets: FC<Props> = ({ provider, onClick, onConnect, destination
             <div className="flex items-center justify-between w-full">
                 <div className="text-sm font-medium text-secondary-text flex items-center space-x-1">
                     <WalletIcon className="h-4 w-4 stroke-2" aria-hidden="true" />
-                    <p className="text-sm font-medium text-secondary-text"><span>Connected</span> <span>{connectedWallets.length > 1 ? 'Wallets' : 'Wallet'}</span></p>
+                    <p className="text-sm font-medium text-secondary-text">{connectedWallets.length > 1 ? t("Connected wallets") : t("Connected wallet")}</p>
                 </div>
                 <button
                     type="button"
@@ -56,7 +58,7 @@ const ConnectedWallets: FC<Props> = ({ provider, onClick, onConnect, destination
                             :
                             <Plus className="h-3 w-auto" />
                     }
-                    <p>Connect new</p>
+                    <p>{t("Connect new")}</p>
                 </button>
             </div>
             {
@@ -86,6 +88,7 @@ type NotCompatibleWalletsProps = {
 const MAX_ICONS = 3
 
 export const NotCompatibleWallets: FC<NotCompatibleWalletsProps> = ({ notCompatibleWallets, notCompatibleAddresses = [], destination, partner, isLoading }) => {
+    const t = useTranslation();
     const total = notCompatibleWallets.length + notCompatibleAddresses.length
     const [showIncompatibleWallets, setShowIncompatibleWallets] = useState(total === 1)
 
@@ -105,7 +108,7 @@ export const NotCompatibleWallets: FC<NotCompatibleWalletsProps> = ({ notCompati
                     className="flex items-center justify-between w-full"
                 >
                     <p className="text-sm font-medium text-secondary-text">
-                        <span>Not compatible with</span> <span>{destination.display_name}</span>
+                        <span>{t("Not compatible with")}</span> <span>{destination.display_name}</span>
                     </p>
                     <div
                         className="text-secondary-text hover:text-primary-text text-xs rounded-lg flex items-center gap-1.5 transition-colors duration-200"

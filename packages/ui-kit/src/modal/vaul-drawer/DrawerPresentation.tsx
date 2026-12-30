@@ -1,3 +1,4 @@
+import { useTranslation } from "../../lib/localization"
 import clsx from 'clsx';
 import { forwardRef, type ReactNode, type HTMLAttributes } from 'react';
 import { motion } from 'framer-motion';
@@ -148,10 +149,11 @@ export const DrawerCloseButton = forwardRef<
     HTMLDivElement,
     HTMLAttributes<HTMLDivElement>
 >(function DrawerCloseButton(props, ref) {
+    const t = useTranslation();
     return (
         <div {...props} ref={ref}>
             <IconButton
-                aria-label="Close modal"
+                aria-label={t("Close modal")}
                 className="inline-flex active:animate-press-down"
                 icon={<X strokeWidth={2} />}
             />

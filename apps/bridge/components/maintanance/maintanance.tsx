@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useEffect } from "react";
 import { useIntercom } from "react-use-intercom";
 import LayerswapLogo from "../Icons/layerSwapLogo";
@@ -7,6 +8,7 @@ import ThemeWrapper from "../AppWrapper";
 import { useMaintenanceRecovery } from "../../hooks/useMaintenanceRecovery";
 
 function Comp() {
+    const t = useTranslation();
     const { boot, update } = useIntercom()
     useMaintenanceRecovery()
 
@@ -27,14 +29,14 @@ function Comp() {
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-500 opacity-75" />
                             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary-500" />
                         </span>
-                        <span className="text-sm font-medium text-secondary-text">{"Maintenance in progress"}</span>
+                        <span className="text-sm font-medium text-secondary-text">{t("Maintenance in progress")}</span>
                     </div>
 
                     <h1 className="text-3xl font-bold text-primary-text tracking-tight">
-                        {"We'll be back soon!"}
+                        {t("We'll be back soon!")}
                     </h1>
                     <p className="text-secondary-text text-base leading-relaxed">
-                        {"We're upgrading our systems and infrastructure to give you the best experience yet."}
+                        {t("We're upgrading our systems and infrastructure to give you the best experience yet.")}
                     </p>
                 </div>
 
@@ -45,7 +47,7 @@ function Comp() {
                         isDisabled={false}
                         isSubmitting={false}
                     >
-                        {"Follow for updates"}
+                        {t("Follow for updates")}
                     </SubmitButton>
                 </div>
             </div>

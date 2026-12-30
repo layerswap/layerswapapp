@@ -29,7 +29,7 @@ function loadSource(path, imports = {}) {
     });
     const module = { exports: {} };
     new Function('require', 'module', 'exports', outputText)(name => {
-        if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+        if (name === 'react' || name === 'react/jsx-runtime' || name === '@layerswap/ui-kit/localization') return require(name);
         if (name === '../components/utils/resolveSwapFlow.js') return loadSource("components/utils/resolveSwapFlow.ts");
         if (name === '../../helpers/depositActions.js') return loadSource('helpers/depositActions.ts');
         if (name in imports) {

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import SubmitButton from '@/components/Buttons/submitButton';
 export function ManualDepositButtonView({
     copied = false,
@@ -8,9 +9,10 @@ export function ManualDepositButtonView({
     loading?: boolean;
     onCopy?: () => void;
 }) {
+    const t = useTranslation();
     return (
         <SubmitButton type="button" onClick={onCopy} isSubmitting={loading}>
-            {loading ? 'Preparing deposit address…' : copied ? 'Copied!' : 'Copy deposit address'}
+            {loading ? t("Preparing deposit address…") : copied ? t("Copied!") : t("Copy deposit address")}
         </SubmitButton>
     );
 }

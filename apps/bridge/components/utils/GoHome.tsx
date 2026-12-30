@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react";
 import type { JSX } from 'react';
 import { Paperclip } from 'lucide-react'
@@ -12,6 +13,7 @@ interface Props {
 }
 
 const GoHomeButton: FC<Props> = (({ className, children }) => {
+    const t = useTranslation();
     const goHome = useGoHome()
 
     return (
@@ -46,7 +48,7 @@ const GoHomeButton: FC<Props> = (({ className, children }) => {
                             <ContextMenuPrimitive.ContextMenuItem className="dialog-content">
                                 <a href="https://docs.layerswap.io/brand-assets" target='_blank' className='flex space-x-1 items-center px-4 py-2 rounded-b text-sm text-left w-full hover:bg-secondary-400 whitespace-nowrap'>
                                     <Paperclip width={16} />
-                                    <p>Brand Guidelines</p>
+                                    <p>{t("Brand Guidelines")}</p>
                                 </a>
                             </ContextMenuPrimitive.ContextMenuItem >
                         </ContextMenuPrimitive.Content>

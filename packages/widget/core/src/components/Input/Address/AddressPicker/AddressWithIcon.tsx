@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, ComponentProps, useMemo } from "react"
 import { AddressGroup, AddressItem } from ".";
 import { Pencil, Link2, WalletIcon } from "lucide-react";
@@ -20,6 +21,7 @@ type Props = {
 }
 
 const AddressWithIcon: FC<Props> = ({ addressItem, partner, network, balance, onRemove }) => {
+    const t = useTranslation()
 
     const maxWalletNameWidth = calculateMaxWidth(String(balance?.amount));
     const resolvedDisplayName = useAddressName(addressItem.address, network, addressItem.providerName)
@@ -27,18 +29,18 @@ const AddressWithIcon: FC<Props> = ({ addressItem, partner, network, balance, on
     const descriptions = [
         {
             group: AddressGroup.ManualAdded,
-            text: <p>Added Manually</p>,
+            text: <p>{t("Added Manually")}</p>,
             icon: Pencil
         },
         {
             group: AddressGroup.ConnectedWallet,
-            text: <p className={`${maxWalletNameWidth} text-ellipsis sm:max-w-full text-nowrap overflow-hidden text-[10px]`}>{addressItem.wallet?.displayName || 'Connected wallet'}</p>,
+            text: <p className={`${maxWalletNameWidth} text-ellipsis sm:max-w-full text-nowrap overflow-hidden text-[10px]`}>{addressItem.wallet?.displayName || t("Connected wallet")}</p>,
             icon: WalletIcon,
             walletIcon: addressItem.wallet?.icon,
         },
         {
             group: AddressGroup.FromQuery,
-            text: <p><span>Autofilled</span> <span>{partner ? `by ${partner.display_name}` : 'from URL'}</span></p>,
+            text: <p>{partner ? t("Autofilled by {partner}", { partner: partner.display_name }) : t("Autofilled from URL")}</p>,
             icon: Link2
         }
     ]
@@ -62,7 +64,7 @@ const AddressWithIcon: FC<Props> = ({ addressItem, partner, network, balance, on
                     <div className="flex bg-secondary-400 text-primary-text items-center justify-center rounded-md h-8 overflow-hidden w-8">
                         {partner?.logo && (
                             <ImageWithFallback
-                                alt="Partner logo"
+                                alt={t("Partner logo")}
                                 className="rounded-md object-contain"
                                 src={partner.logo}
                                 width="36"

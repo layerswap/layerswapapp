@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { FC } from 'react'
 import { RefreshCw } from 'lucide-react'
@@ -13,11 +14,12 @@ type SearchResultProps = {
 }
 
 const SearchResult: FC<SearchResultProps> = ({ isLoading, swap, wallets }) => {
+    const t = useTranslation();
     if (isLoading) {
         return (
             <div className="w-full flex items-center justify-center py-16 text-secondary-text">
                 <RefreshCw className="w-4 h-4 animate-spin mr-2" />
-                <span>Searching by transaction hash…</span>
+                <span>{t("Searching by transaction hash…")}</span>
             </div>
         )
     }
@@ -25,7 +27,7 @@ const SearchResult: FC<SearchResultProps> = ({ isLoading, swap, wallets }) => {
     if (!swap) {
         return (
             <div className="w-full flex flex-col items-center justify-center py-16 text-center">
-                <p className="text-secondary-text text-base">No swap found for this transaction hash</p>
+                <p className="text-secondary-text text-base">{t("No swap found for this transaction hash")}</p>
             </div>
         )
     }

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import { Selector, SelectorContent, SelectorTrigger } from "@/components/Select/Selector/Index";
@@ -15,6 +16,7 @@ type PayFromPickerProps = {
 }
 
 const PayFromPicker: FC<PayFromPickerProps> = ({ selectedSource, onSourceChange, destinationNetwork, destinationToken, hideDestinationPicker }) => {
+    const t = useTranslation();
     useHydrateSwapRouteHistory();
     const { availableRoutes } = useDepositAddressAvailableRoutes(destinationNetwork, destinationToken);
 
@@ -24,7 +26,7 @@ const PayFromPicker: FC<PayFromPickerProps> = ({ selectedSource, onSourceChange,
 
     return (
         <div className="flex items-center gap-2">
-            {!hideDestinationPicker && <span className="w-24 shrink-0 text-sm text-secondary-text tracking-wide">Send</span>}
+            {!hideDestinationPicker && <span className="w-24 shrink-0 text-sm text-secondary-text tracking-wide">{t("Send")}</span>}
             <div className="flex-1 min-w-0">
                 <Selector>
                     <SelectorTrigger disabled={!hasOptions || !hasMultipleOptions} className={payFromTriggerClassName(hideDestinationPicker)}>

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import type { ReactNode } from 'react';
 import type { Network, Token } from '@layerswap/widget-types';
 import type { SelectAccountProps } from '@layerswap/wallet-core/types';
@@ -18,11 +19,12 @@ type Props = {
 };
 
 export function SourceWalletDrawer({ network, token, show, setShow, onSelect, selectedDepositMethod, snapClassName, listClassName, children }: Props) {
+    const t = useTranslation()
     const { provider } = useWallet(network, 'withdrawal');
     const wallets = provider?.connectedWallets?.filter(wallet => !wallet.isNotAvailable) ?? [];
 
     return (
-        <VaulDrawer show={show} setShow={setShow} header="Send from" modalId="connectedWallets">
+        <VaulDrawer show={show} setShow={setShow} header={t("Send from")} modalId="connectedWallets">
             <VaulDrawer.Snap id="item-1" className={snapClassName}>
                 <div className={listClassName}>
                     <WalletsList

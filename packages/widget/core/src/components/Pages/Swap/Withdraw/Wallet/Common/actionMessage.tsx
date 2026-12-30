@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { isUserRejection } from './isUserRejection';
 import { useSwapDataState } from '@/context/swap';
 import { ErrorHandler } from '@/lib/ErrorHandler';
@@ -48,6 +49,7 @@ function useActionMessageProps({ error, isSignatureError, isLoading, selectedSou
     };
 }
 export function useActionMessage(props: Parameters<typeof useActionMessageProps>[0]) {
-    return getActionMessage(useActionMessageProps(props));
+    const t = useTranslation();
+    return getActionMessage(useActionMessageProps(props), t);
 }
 export const ActionMessage: FC<Parameters<typeof useActionMessageProps>[0]> = props => <ActionMessageView {...useActionMessageProps(props)} />;

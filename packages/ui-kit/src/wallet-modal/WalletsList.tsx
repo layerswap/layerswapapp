@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from "../lib/localization"
 import { type LayerswapNetwork, type LayerswapToken, type Wallet } from '@layerswap/widget-types';
 import { ChevronDown, Unplug } from "lucide-react";
 import { SelectAccountProps, WalletConnectionProvider, AccountIdentity } from "@layerswap/wallet-core/types";
@@ -91,6 +92,7 @@ type WalletItemProps = {
     onSaveRequest?: (request: SaveAddressRequest) => void;
 }
 export const WalletItem: FC<WalletItemProps> = ({ selectable, account: item, network, onWalletSelect, token, selectedAddress, isCompatible = true, onSaveRequest }) => {
+    const t = useTranslation()
     const adapters = useWalletListAdapters()
 
     const { formatted: walletBalanceAmount, isLoading: isBalanceLoading } = adapters.useWalletBalance({
@@ -163,7 +165,7 @@ export const WalletItem: FC<WalletItemProps> = ({ selectable, account: item, net
                                 hasNetworkIcon(item) && <div className="h-5 w-5 absolute -right-1 -bottom-1">
                                     <ImageWithFallback
                                         src={item?.networkIcon || ''}
-                                        alt="Wallet default network icon"
+                                        alt={t("Wallet default network icon")}
                                         height="20"
                                         width="20"
                                         loading="eager"
@@ -177,7 +179,7 @@ export const WalletItem: FC<WalletItemProps> = ({ selectable, account: item, net
                         isMulti ?
                             <div className="grow">
                                 <p className="text-sm font-medium text-start">
-                                    {item.addresses.length} accounts
+                                    {t("{count} accounts", { count: item.addresses.length })}
                                 </p>
                                 <p className="text-xs text-secondary-text text-start">
                                     {item.displayName}
@@ -225,7 +227,7 @@ export const WalletItem: FC<WalletItemProps> = ({ selectable, account: item, net
                             </button>
                         </TooltipTrigger>
                         <TooltipContent>
-                            <p>Disconnect</p>
+                            <p>{t("Disconnect")}</p>
                         </TooltipContent>
                     </Tooltip>
                 }

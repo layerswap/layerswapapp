@@ -1,4 +1,5 @@
 "use client"
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet, Network, Token } from '@layerswap/widget-types';
 import { FC, useState } from "react";
 import { SelectAccountProps, WalletConnectionProvider, AccountIdentity } from "@layerswap/wallet-core/types";
@@ -59,27 +60,30 @@ export const WalletItem: FC<WalletItemProps> = (props) => {
     )
 }
 
-const SaveAddressDrawer: FC<{ request: SaveAddressRequest | null, onClose: () => void }> = ({ request, onClose }) => (
-    <VaulDrawer
-        show={!!request}
-        setShow={() => onClose()}
-        header="Save address"
-        modalId="saveWalletToBook"
-        mode="fitHeight"
-    >
-        <VaulDrawer.Snap id="item-1" className="pb-0">
-            {request && (
-                <AddressBookEntryForm
-                    initial={{
-                        address: request.address,
-                        networkTypes: request.networkType ? [request.networkType] : undefined,
-                    }}
-                    availableNetworks={request.supportedNetworks.length ? request.supportedNetworks : undefined}
-                    onClose={onClose}
-                />
-            )}
-        </VaulDrawer.Snap>
-    </VaulDrawer>
-)
+const SaveAddressDrawer: FC<{ request: SaveAddressRequest | null, onClose: () => void }> = ({ request, onClose }) => {
+    const t = useTranslation()
+    return (
+        <VaulDrawer
+            show={!!request}
+            setShow={() => onClose()}
+            header={t("Save address")}
+            modalId="saveWalletToBook"
+            mode="fitHeight"
+        >
+            <VaulDrawer.Snap id="item-1" className="pb-0">
+                {request && (
+                    <AddressBookEntryForm
+                        initial={{
+                            address: request.address,
+                            networkTypes: request.networkType ? [request.networkType] : undefined,
+                        }}
+                        availableNetworks={request.supportedNetworks.length ? request.supportedNetworks : undefined}
+                        onClose={onClose}
+                    />
+                )}
+            </VaulDrawer.Snap>
+        </VaulDrawer>
+    )
+}
 
 export default WalletsList

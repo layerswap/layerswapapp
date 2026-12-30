@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react";
 import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 
@@ -26,6 +27,7 @@ const TokenChainBadge: FC<TokenChainBadgeProps> = ({
     size = 32,
     className,
 }) => {
+    const t = useTranslation();
     const badge = Math.max(12, Math.round(size * 0.5));
     const wrapper = size + Math.round(badge / 4);
     const offset = wrapper - badge;
@@ -40,7 +42,7 @@ const TokenChainBadge: FC<TokenChainBadgeProps> = ({
             >
                 <ImageWithFallback
                     src={tokenLogo!}
-                    alt={tokenSymbol ? `${tokenSymbol} logo` : "Token logo"}
+                    alt={tokenSymbol ? `${tokenSymbol} logo` : t("Token logo")}
                     height={size}
                     width={size}
                     loading="eager"
@@ -54,7 +56,7 @@ const TokenChainBadge: FC<TokenChainBadgeProps> = ({
             >
                 <ImageWithFallback
                     src={networkLogo!}
-                    alt={networkName ? `${networkName} logo` : "Network logo"}
+                    alt={networkName ? `${networkName} logo` : t("Network logo")}
                     height={badge - 2}
                     width={badge - 2}
                     loading="eager"

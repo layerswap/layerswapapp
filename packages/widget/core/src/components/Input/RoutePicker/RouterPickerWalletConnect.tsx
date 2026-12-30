@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useSettingsState } from '@/context/settings';
 import { type Wallet } from '@layerswap/widget-types';
 import { FC, useMemo, useState } from "react";
@@ -15,6 +16,7 @@ import { Address } from "@/lib/address/Address";
 import { useNamedAddress } from "@/stores/addressBookStore";
 
 const PickerWalletConnect: FC<{ direction: SwapDirection }> = ({ direction }) => {
+    const t = useTranslation();
     const [openModal, setOpenModal] = useState<boolean>(false)
 
     const {
@@ -53,7 +55,7 @@ const PickerWalletConnect: FC<{ direction: SwapDirection }> = ({ direction }) =>
         <VaulDrawer
             show={openModal}
             setShow={setOpenModal}
-            header='Select wallet'
+            header={t("Select wallet")}
             modalId="connectedWallets"
         >
             <VaulDrawer.Snap id="item-1" className="space-y-1 pb-4">

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import {
     Popover,
     PopoverContent,
@@ -24,13 +25,14 @@ export function ManualSourceSelectorView({
     setIsPopoverOpen?: (open: boolean) => void;
     onSelect?: (network: Network, token: Token) => void;
 }) {
+    const t = useTranslation()
     return (
         <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
             <PopoverTrigger asChild>
                 <button className="inline-flex items-center gap-1 px-1.5 bg-secondary-300 rounded-lg whitespace-nowrap">
                     <ImageWithFallback
                         src={network.logo}
-                        alt="Project Logo"
+                        alt={t("Project Logo")}
                         height="16"
                         width="16"
                         loading="eager"
@@ -73,7 +75,7 @@ export function ManualSourceSelectorView({
                                                 {item.network.logo && (
                                                     <ImageWithFallback
                                                         src={item.network.logo}
-                                                        alt="Project Logo"
+                                                        alt={t("Project Logo")}
                                                         height="24"
                                                         width="24"
                                                         loading="eager"

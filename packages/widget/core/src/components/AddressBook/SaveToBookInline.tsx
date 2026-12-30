@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useState } from 'react'
 import clsx from 'clsx'
 import { BookmarkPlus } from 'lucide-react'
@@ -7,6 +8,7 @@ import SecondaryButton from '../Buttons/secondaryButton'
 import { addressSelectionType, AddressSelectionMode } from '@layerswap/utils'
 
 export const SaveToBookNameForm: FC<{ address: string, network: { name?: string, type: string }, onDone: () => void, compact?: boolean }> = ({ address, network, onDone, compact }) => {
+    const t = useTranslation()
     const addAddress = useAddressBookStore(s => s.addAddress)
     const [name, setName] = useState('')
 
@@ -36,7 +38,7 @@ export const SaveToBookNameForm: FC<{ address: string, network: { name?: string,
                         if (e.key === 'Enter') { e.preventDefault(); confirm() }
                         if (e.key === 'Escape') onDone()
                     }}
-                    placeholder="Name this address"
+                    placeholder={t("Name this address")}
                     autoComplete="off"
                     className={clsx(
                         'pr-20 w-full text-base rounded-lg border truncate hover:overflow-x-scroll focus:border-primary focus:ring-0 focus:outline-hidden',
@@ -51,7 +53,7 @@ export const SaveToBookNameForm: FC<{ address: string, network: { name?: string,
                             {len} / {NAME_MAX}
                         </span>
                     )}
-                    <button type="button" onClick={onDone} aria-label="Cancel" className="text-secondary-text hover:text-primary-text transition">
+                    <button type="button" onClick={onDone} aria-label={t("Cancel")} className="text-secondary-text hover:text-primary-text transition">
                         <FilledX className={compact ? 'h-4 w-4' : 'h-5 w-5'} />
                     </button>
                 </div>
@@ -67,13 +69,14 @@ export const SaveToBookNameForm: FC<{ address: string, network: { name?: string,
                         : 'h-12 text-base font-semibold disabled:bg-secondary-500'
                 )}
             >
-                Save
+                {t("Save")}
             </button>
         </div>
     )
 }
 
 const SaveToBookInline: FC<{ address: string, network: { name?: string, type: string } }> = ({ address, network }) => {
+    const t = useTranslation()
     const [editing, setEditing] = useState(false)
 
     if (!editing) {
@@ -81,7 +84,7 @@ const SaveToBookInline: FC<{ address: string, network: { name?: string, type: st
             <SecondaryButton onClick={() => setEditing(true)} size="lg" className="mt-2 w-full">
                 <span className="flex items-center justify-center gap-2">
                     <BookmarkPlus className="h-4 w-4" />
-                    <span>Save to address book</span>
+                    <span>{t("Save to address book")}</span>
                 </span>
             </SecondaryButton>
         )

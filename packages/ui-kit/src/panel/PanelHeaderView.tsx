@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { FC } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import IconButton from '../buttons/IconButton';
@@ -17,6 +18,7 @@ export const PanelHeaderView: FC<PanelHeaderViewProps> = ({
     onBack,
     onClose,
 }) => {
+    const t = useTranslation();
     return (
         <div className="flex items-center justify-between w-full h-[32px]">
             <div className="flex items-center gap-1">
@@ -24,7 +26,7 @@ export const PanelHeaderView: FC<PanelHeaderViewProps> = ({
                     <IconButton
                         onClick={onBack}
                         icon={<ChevronLeft className="h-5 w-5" />}
-                        aria-label="Back"
+                        aria-label={t("Back")}
                     />
                 )}
                 <h2 className="text-primary-text text-lg font-semibold truncate">
@@ -35,7 +37,7 @@ export const PanelHeaderView: FC<PanelHeaderViewProps> = ({
                 <IconButton
                     onClick={onClose}
                     icon={<X className="h-5 w-5" />}
-                    aria-label="Close"
+                    aria-label={t("Close")}
                 />
             )}
         </div>

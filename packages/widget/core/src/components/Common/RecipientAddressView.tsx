@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { Address } from '@/lib/address/Address';
 import { shortenString } from '@layerswap/utils';
 import { ImageWithFallback } from '@layerswap/ui-kit/internal';
@@ -26,6 +27,7 @@ export function RecipientAddressView({
     variant?: 'quote' | 'manual';
     children?: ReactNode;
 }) {
+    const t = useTranslation();
     const instance = network ? new Address(address, network) : undefined;
     const short = instance?.toShortString() || shortenString(address);
     return (
@@ -43,7 +45,7 @@ export function RecipientAddressView({
                 />
             ) : partnerIcon ? (
                 <ImageWithFallback
-                    alt="Partner logo"
+                    alt={t("Partner logo")}
                     className="rounded-md object-contain h-4 w-4"
                     src={partnerIcon}
                     width="36"

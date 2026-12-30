@@ -1,4 +1,5 @@
 'use client';
+import { useTranslation } from "../lib/localization"
 import {
     type MouseEventHandler,
     type ReactNode,
@@ -76,6 +77,7 @@ export function AddressDetailsView({
     onDisconnect?: () => void;
     onRemove?: () => void;
 }) {
+    const t = useTranslation();
     const addr = useMemo(
         () => new Address(address, network ?? null, providerName!),
         [address, network, providerName],
@@ -90,7 +92,7 @@ export function AddressDetailsView({
     const getActionButtons = () => {
         const buttons: ActionButtonProps[] = [
             {
-                title: 'Copy',
+                title: t("Copy"),
                 Icon: isCopied ? Check : Copy,
                 onClick: (e: React.MouseEvent<HTMLDivElement>) => {
                     e.stopPropagation();
@@ -100,7 +102,7 @@ export function AddressDetailsView({
             ...(network && isAddressValid
                 ? [
                       {
-                          title: 'View',
+                          title: t("View"),
                           Icon: SquareArrowOutUpRight,
                           href: readOnly
                               ? undefined
@@ -114,7 +116,7 @@ export function AddressDetailsView({
             ...(canSave && !saving
                 ? [
                       {
-                          title: 'Save',
+                          title: t("Save"),
                           Icon: BookmarkPlus,
                           onClick: (e: React.MouseEvent<HTMLDivElement>) => {
                               e.stopPropagation();
@@ -126,7 +128,7 @@ export function AddressDetailsView({
             ...(onDisconnect
                 ? [
                       {
-                          title: 'Disconnect',
+                          title: t("Disconnect"),
                           Icon: Unplug,
                           iconClassNames: 'text-red-400',
                           onClick: (e: React.MouseEvent<HTMLDivElement>) => {
@@ -139,7 +141,7 @@ export function AddressDetailsView({
             ...(onRemove
                 ? [
                       {
-                          title: 'Remove',
+                          title: t("Remove"),
                           Icon: Trash2,
                           iconClassNames: 'text-red-400',
                           onClick: (e: React.MouseEvent<HTMLDivElement>) => {
@@ -194,8 +196,8 @@ export function AddressDetailsView({
                             >
                                 <p>
                                     {isForCurrency
-                                        ? 'View token details'
-                                        : 'View address details'}
+                                        ? t("View token details")
+                                        : t("View address details")}
                                 </p>
                             </TooltipContent>
                         </Tooltip>
@@ -221,7 +223,7 @@ export function AddressDetailsView({
                                 {Logo ? (
                                     <ImageWithFallback
                                         src={Logo}
-                                        alt={title || 'Token logo'}
+                                        alt={title || t("Token logo")}
                                         height="40"
                                         width="40"
                                         loading="eager"
@@ -250,7 +252,7 @@ export function AddressDetailsView({
                     {displayName && displayName !== title && (
                         <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-left">
                             <span className="text-xs text-secondary-text shrink-0">
-                                Saved as:
+                                {t("Saved as:")}
                             </span>
                             <span className="text-primary-text text-sm font-medium break-words min-w-0">
                                 {displayName}

@@ -1,31 +1,33 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { SwapStatus } from '@layerswap/widget-types';
 import CircleCheckIcon from "@/components/Icons/CircleCheckIcon";
 import { SwapItem, TransactionType } from "@/lib/apiClients/layerSwapApiClient"
 
 export default function StatusIcon({ swap, withBg, short }: { swap: SwapItem, withBg?: boolean, short?: boolean }) {
+  const t = useTranslation();
   const status = swap.status;
   switch (status) {
     case SwapStatus.Failed:
-      return <RedComponenet text="Failed" withBg={withBg} short={short} />
+      return <RedComponenet text={t("Failed")} withBg={withBg} short={short} />
     case SwapStatus.Completed:
-      return <GreenComponent text="Completed" withBg={withBg} short={short} />
+      return <GreenComponent text={t("Completed")} withBg={withBg} short={short} />
     case SwapStatus.Expired:
-      return <SecondaryComponent text="Expired" withBg={withBg} short={short} />
+      return <SecondaryComponent text={t("Expired")} withBg={withBg} short={short} />
     case SwapStatus.UserTransferPending:
       if (swap.transactions.find(t => t.type === TransactionType.Input)) {
-        return <PrimaryComponent text="In Progress" withBg={withBg} short={short} />
+        return <PrimaryComponent text={t("In Progress")} withBg={withBg} short={short} />
       }
       else {
-        return <YellowComponent text="Incomplete" withBg={withBg} short={short} />
+        return <YellowComponent text={t("Incomplete")} withBg={withBg} short={short} />
       }
     case SwapStatus.LsTransferPending:
-      return <PrimaryComponent text="In Progress" withBg={withBg} short={short} />
+      return <PrimaryComponent text={t("In Progress")} withBg={withBg} short={short} />
     case SwapStatus.Created:
-      return <YellowComponent text="Incomplete" withBg={withBg} short={short} />
+      return <YellowComponent text={t("Incomplete")} withBg={withBg} short={short} />
     case SwapStatus.PendingRefund:
-      return <YellowComponent text="Refund Pending" withBg={withBg} short={short} />
+      return <YellowComponent text={t("Refund Pending")} withBg={withBg} short={short} />
     case SwapStatus.Refunded:
-      return <GreenComponent text="Refund Completed" withBg={withBg} short={short} />
+      return <GreenComponent text={t("Refund Completed")} withBg={withBg} short={short} />
     default:
       return <></>
   }

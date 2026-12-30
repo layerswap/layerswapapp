@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { ComponentType, FC, SVGProps, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Coins, Send } from "lucide-react";
@@ -37,6 +38,7 @@ type Props = {
 };
 
 const EasyDepositBanner: FC<Props> = ({ variant = "inline", currentStepIndex }) => {
+    const t = useTranslation();
     const [showAllSteps, setShowAllSteps] = useState(false);
 
     const isModal = variant === "modal";
@@ -51,9 +53,9 @@ const EasyDepositBanner: FC<Props> = ({ variant = "inline", currentStepIndex }) 
                         <DepositTabIcon className="h-5 w-5 text-primary" />
                     </span>
                     <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-primary-text">Easy deposit in 3 steps</p>
+                        <p className="text-sm font-semibold text-primary-text">{t("Easy deposit in 3 steps")}</p>
                         <p className="text-xs text-secondary-text leading-snug mt-0.5">
-                            Send from anywhere and receive the asset you want.
+                            {t("Send from anywhere and receive the asset you want.")}
                         </p>
                     </div>
                 </div>
@@ -64,7 +66,7 @@ const EasyDepositBanner: FC<Props> = ({ variant = "inline", currentStepIndex }) 
                         aria-expanded={showAllSteps}
                         className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
                     >
-                        <span>{showAllSteps ? "Hide steps" : "See how it works"}</span>
+                        <span>{showAllSteps ? t("Hide steps") : t("See how it works")}</span>
                         <ChevronDown
                             className={clsx("h-3.5 w-3.5 transition-transform duration-200", showAllSteps && "rotate-180")}
                             aria-hidden="true"
@@ -108,9 +110,9 @@ const EasyDepositBanner: FC<Props> = ({ variant = "inline", currentStepIndex }) 
                                                     <step.Icon className="h-4 w-4 text-primary" strokeWidth={2} aria-hidden="true" />
                                                 </span>
                                                 <div className="min-w-0 flex-1 pt-1">
-                                                    <p className={clsx("text-sm font-medium", isCurrent ? "text-primary" : "text-primary-text")}>{step.title}</p>
+                                                    <p className={clsx("text-sm font-medium", isCurrent ? "text-primary" : "text-primary-text")}>{t(step.title)}</p>
                                                     <p className="text-xs text-secondary-text leading-snug mt-0.5">
-                                                        {step.description}
+                                                        {t(step.description)}
                                                     </p>
                                                 </div>
                                             </div>
@@ -139,7 +141,7 @@ const EasyDepositBanner: FC<Props> = ({ variant = "inline", currentStepIndex }) 
                                     aria-expanded={showAllSteps}
                                     className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
                                 >
-                                    <span>{showAllSteps ? "Show less" : "See all steps"}</span>
+                                    <span>{showAllSteps ? t("Show less") : t("See all steps")}</span>
                                     <ChevronDown
                                         className={clsx("h-3.5 w-3.5 transition-transform duration-200", showAllSteps && "rotate-180")}
                                         aria-hidden="true"

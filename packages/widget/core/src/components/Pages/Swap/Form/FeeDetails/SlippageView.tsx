@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { SwapQuote } from '@/lib/apiClients/layerSwapApiClient';
 
 import { Info, Pencil } from 'lucide-react';
@@ -34,6 +35,7 @@ export const SlippageView = ({
     setAutoSlippage = () => {},
     disableEditingBackground,
 }: SlippageProps) => {
+    const t = useTranslation();
     const [editingSlippage, setEditingSlippage] = useState(false);
     const { ref, isActive, activate } = useClickOutside<HTMLDivElement>();
     const inputRef = useRef<HTMLInputElement | null>(null);
@@ -84,11 +86,11 @@ export const SlippageView = ({
                     >
                         {editingSlippage
                             ? isHighSlippage
-                                ? 'High'
-                                : 'Slippage'
+                                ? t("High")
+                                : t("Slippage")
                             : isHighSlippage
-                              ? 'High slippage'
-                              : 'Slippage'}
+                              ? t("High slippage")
+                              : t("Slippage")}
                     </span>
                     <Tooltip openOnClick>
                         <TooltipTrigger asChild>
@@ -111,8 +113,8 @@ export const SlippageView = ({
                         >
                             <p>
                                 {isHighSlippage
-                                    ? 'High slippage increases the risk of receiving significantly less than the quoted amount.'
-                                    : 'Your transaction will be refunded if the price moves more than the slippage percentage.'}
+                                    ? t("High slippage increases the risk of receiving significantly less than the quoted amount.")
+                                    : t("Your transaction will be refunded if the price moves more than the slippage percentage.")}
                             </p>
                         </TooltipContent>
                     </Tooltip>
@@ -121,7 +123,7 @@ export const SlippageView = ({
             {!editingSlippage && (
                 <div className="text-right flex items-center gap-1">
                     {!slippage && (
-                        <div className="text-secondary-text">(Auto)</div>
+                        <div className="text-secondary-text">{t("(Auto)")}</div>
                     )}
                     <span
                         className={clsx(
@@ -207,7 +209,7 @@ export const SlippageView = ({
                                 : 'bg-secondary-500 border-transparent',
                         )}
                     >
-                        Auto
+                        {t("Auto")}
                     </div>
                 </div>
             )}
@@ -252,6 +254,7 @@ const SlippageInput = forwardRef<HTMLInputElement, SlippageInputProps>(
         { valueDecimal, onDebouncedChange, onEditing },
         ref,
     ) {
+        const t = useTranslation();
         const [localPercent, setLocalPercent] = useState<number | undefined>(
             valueDecimal !== undefined ? valueDecimal * 100 : undefined,
         );
@@ -365,7 +368,7 @@ const SlippageInput = forwardRef<HTMLInputElement, SlippageInputProps>(
                         align="center"
                         className="text-xs"
                     >
-                        Slippage can not be out of 0.1% - 5% range.
+                        {t("Slippage can not be out of 0.1% - 5% range.")}
                     </PopoverContent>
                 </Popover>
             </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { isAmountPreset } from '@/lib/amountPresets';
 import { Address } from '@/lib/address/Address';
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
@@ -166,6 +167,7 @@ const NetworkForm: FC<Props> = ({ partner }) => {
 };
 
 const ValueSwapperButton: FC<{ values: SwapFormValues, setValues: FormikHelpers<SwapFormValues>['setValues'], providers: WalletConnectionProvider[] }> = ({ values, setValues, providers }) => {
+    const t = useTranslation();
     const [animate, cycle] = useCycle(
         { rotateX: 0 },
         { rotateX: 180 }
@@ -231,7 +233,7 @@ const ValueSwapperButton: FC<{ values: SwapFormValues, setValues: FormikHelpers<
     return (
         <button
             type="button"
-            aria-label="Reverse the source and destination"
+            aria-label={t("Reverse the source and destination")}
             data-ls-action="reverse_direction"
             onClick={() => { cycle(); valuesSwapper(); }}
             className="navigation-focus-border-primary-md hover:text-primary-text text-secondary-text absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 rounded-lg duration-200 transition">

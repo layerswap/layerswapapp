@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react"
 import { ChevronLeft } from "lucide-react"
 import type { Wallet } from "@layerswap/widget-types"
@@ -45,10 +46,11 @@ export function ConnectPanelView({ frameId, header, onBack, showClose, onClose, 
     transitionKey: string
     children: ReactNode
 }) {
+    const t = useTranslation()
     return (
         <WidgetFrame fitHeight id={frameId}>
             <PanelLayoutView
-                header={<PanelHeaderView title={header.title} canGoBack={header.canGoBack} onBack={onBack} showClose={showClose} onClose={onClose} />}
+                header={<PanelHeaderView title={t(header.title)} canGoBack={header.canGoBack} onBack={onBack} showClose={showClose} onClose={onClose} />}
                 transitionKey={transitionKey}
             >
                 {children}
@@ -78,14 +80,15 @@ export function ConnectBodyView({ view, wallets, connectors, fill }: {
 
 /** The drawer header: back button and title, as in Layerswap's connect drawer. */
 export function ConnectDrawerHeaderView({ header, onBack }: { header: ConnectHeader, onBack?: () => void }) {
+    const t = useTranslation()
     return (
         <div className="flex items-center gap-1">
             {header.canGoBack ? (
                 <div className="sm:-ml-2 ml-0">
-                    <IconButton onClick={onBack} aria-label="Back" icon={<ChevronLeft className="h-6 w-6" />} />
+                    <IconButton onClick={onBack} aria-label={t("Back")} icon={<ChevronLeft className="h-6 w-6" />} />
                 </div>
             ) : null}
-            {header.title ? <p>{header.title}</p> : null}
+            {header.title ? <p>{t(header.title)}</p> : null}
         </div>
     )
 }

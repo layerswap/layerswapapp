@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { useFormikContext } from "formik";
 import { forwardRef, useEffect, useMemo, useRef } from "react";
@@ -21,6 +22,7 @@ interface AmountFieldProps {
 }
 
 const AmountField = forwardRef(function AmountField({ actionValue, actionValueUsd, fee, quoteTokenPrices, className, showToggle }: AmountFieldProps, ref: any) {
+    const t = useTranslation();
     const { values, setValues } = useFormikContext<SwapFormValues>();
     const { fromAsset: fromCurrency, amount, toAsset: toCurrency, fromExchange } = values || {};
     const { setFieldValue } = useFormikContext<SwapFormValues>();
@@ -96,7 +98,7 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
     }, [amount, requestedAmountInUsd, actionValue, isUsdMode]);
 
     const placeholder = '0'
-    const tokenAmountLabel = fromCurrency?.asset ? `Amount in ${fromCurrency.asset}` : 'Amount'
+    const tokenAmountLabel = fromCurrency?.asset ? t("Amount in {asset}", { asset: fromCurrency.asset }) : t("Amount")
     const step = 1 / Math.pow(10, fromCurrency?.precision || 1)
     const disabled = Boolean(fromExchange && !toCurrency)
     const canToggle = !!sourceCurrencyPriceInUsd;
@@ -131,7 +133,7 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
                         autoCorrect="off"
                         disabled={disabled}
                         placeholder="0"
-                        aria-label="Amount in USD"
+                        aria-label={t("Amount in USD")}
                         value={previewUsd ?? usdAmount}
                         onChange={handleUsdInputChange}
                         className={clsx(

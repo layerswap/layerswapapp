@@ -1,3 +1,4 @@
+import { useTranslation } from "../../lib/localization"
 import { DrawerSurfaceView, DrawerBodyView, DrawerHeadingGroup, DrawerTitleView, DrawerCloseButton, DrawerBackdropView } from "./DrawerPresentation";
 import { Dispatch, FC, ReactNode, SetStateAction, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -34,6 +35,7 @@ export type VaulDrawerProps = {
 }
 
 const Comp: FC<VaulDrawerProps> = ({ children, show, setShow, header, description, onClose, onAnimationEnd, className, modalId, mode = 'snapPoints', placement = 'default', dismissible = true, nonModal, modal, returnFocusRef }) => {
+    const t = useTranslation();
     const { getContainer, getBodyContainer, enablePortal = false } = usePortalContainers();
     const { isMobile: isMobileWithoutPortal } = useWindowDimensions();
     const isMobile = isMobileWithoutPortal && enablePortal;
@@ -233,7 +235,7 @@ const Comp: FC<VaulDrawerProps> = ({ children, show, setShow, header, descriptio
                                     style={{ top: `${Number(snapElement.height?.toString().replace('px', '')) - 88}px` }} className='w-full fixed left-0 z-50'>
                                     <button type='button' onClick={goToNextSnap} className="w-full px-4 pt-10 pb-4 justify-center from-secondary-700 bg-linear-to-t items-center gap-2 inline-flex text-secondary-text">
                                         <ChevronUp className="w-6 h-6 relative" />
-                                        <div className="text-sm font-medium">Expand</div>
+                                        <div className="text-sm font-medium">{t("Expand")}</div>
                                     </button>
                                 </motion.div>
                             }

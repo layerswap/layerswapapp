@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import AlertIcon from '@/components/Icons/AlertIcon';
 import type { FC } from 'react';
 export interface QuoteUpdatedProps {
@@ -9,6 +10,7 @@ export interface QuoteUpdatedProps {
 }
 
 export const QuoteUpdated: FC<QuoteUpdatedProps> = (props) => {
+    const t = useTranslation()
     return (
         <div>
             <div className="p-3 bg-secondary-500 rounded-lg mb-3 w-fit mx-auto">
@@ -17,27 +19,18 @@ export const QuoteUpdated: FC<QuoteUpdatedProps> = (props) => {
 
             {/* Header */}
             <h2 className="text-primary-text text-xl font-medium text-center mb-3">
-                <span>{props.isBelowMin ? 'Minimum' : 'Maximum'}</span>{' '}
-                <span>Amount Adjusted</span>
+                {props.isBelowMin ? t("Minimum Amount Adjusted") : t("Maximum Amount Adjusted")}
             </h2>
 
             {/* Description */}
             <p className="text-center text-secondary-text text-base mb-6">
-                <span>The </span>
-                <span>{props.isBelowMin ? 'minimum' : 'maximum'}</span>
-                <span> amount you can send using </span>
-                <span>{props.network}</span>
-                <span> is </span>
-                <span>
-                    {props.isBelowMin
-                        ? props?.minAllowedAmount
-                        : props?.maxAllowedAmount}
-                </span>
-                <span>
-                    {' '}
-                    {props.token}. We’ll adjust your transfer to this limit to
-                    proceed.
-                </span>
+                {t(props.isBelowMin
+                    ? "The minimum amount you can send using {network} is {amount} {token}. We’ll adjust your transfer to this limit to proceed."
+                    : "The maximum amount you can send using {network} is {amount} {token}. We’ll adjust your transfer to this limit to proceed.", {
+                    network: props.network,
+                    amount: props.isBelowMin ? props.minAllowedAmount : props.maxAllowedAmount,
+                    token: props.token,
+                })}
             </p>
         </div>
     );

@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC } from "react"
 import { StyledQRCode } from "@layerswap/ui-kit/internal";
 import { classNames } from "../utils/classNames";
@@ -14,6 +15,7 @@ type QRCodeModalProps = {
 }
 
 const QRCodeModal: FC<QRCodeModalProps> = ({ qrUrl, className, iconSize, iconClassName }) => {
+    const t = useTranslation()
     const qrCode = <StyledQRCode value={qrUrl} size={160} ecLevel="H" />
 
     return (
@@ -29,7 +31,7 @@ const QRCodeModal: FC<QRCodeModalProps> = ({ qrUrl, className, iconSize, iconCla
                             </div>
                         </TooltipTrigger>
                         <TooltipContent>
-                            <p>Show QR code</p>
+                            <p>{t("Show QR code")}</p>
                         </TooltipContent>
                     </Tooltip>
                 </PopoverTrigger>

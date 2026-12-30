@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { TitleElement } from "@/Models/Route";
 import SuggestionsHeader from "./SuggestionsHeader";
 import RouteTokenSwitch from "../RouteTokenSwitch";
@@ -8,6 +9,7 @@ type Props = {
     hideTokenSwitch?: boolean
 }
 const TitleRow = ({ item, hideTokenSwitch }: Props) => {
+    const t = useTranslation()
 
     if (item.text.toLowerCase().includes("suggestions")) {
         return <SuggestionsHeader />
@@ -17,7 +19,7 @@ const TitleRow = ({ item, hideTokenSwitch }: Props) => {
         <div className="text-primary-text-tertiary text-base font-normal leading-5 pl-1 sticky top-0 z-50 flex items-baseline" >
             <div className="flex items-center gap-1">
                 <p>
-                    {item.text}
+                    {t(item.text)}
                 </p>
                 {
                     item.text.toLowerCase().includes("all") &&

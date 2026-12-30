@@ -1,3 +1,4 @@
+import { useLocalization } from "@layerswap/ui-kit/localization"
 import { SwapStatus } from '@layerswap/widget-types';
 import { FC, useState } from 'react'
 import { SwapResponse, TransactionType } from '@/lib/apiClients/layerSwapApiClient';
@@ -24,6 +25,7 @@ type Props = {
 }
 
 const SwapDetails: FC<Props> = ({ swapResponse }) => {
+    const { t, locale } = useLocalization();
 
     const { swap } = swapResponse
     const { source_network, destination_network, source_exchange, requested_amount, destination_address, source_address, destination_exchange } = swap
@@ -97,15 +99,15 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
                             </CopyButton>
                         </div>
                         <div className="flex justify-between items-baseline">
-                            <span className="text-left text-secondary-text">Date & Time</span>
-                            <span className='text-primary-text'>{(new Date(swap.created_date)).toLocaleString()} <span className='text-primary-text-tertiary'>{getDateDifferenceString(new Date(swap.created_date))}</span></span>
+                            <span className="text-left text-secondary-text">{t("Date & Time")}</span>
+                            <span className='text-primary-text'>{(new Date(swap.created_date)).toLocaleString(locale)} <span className='text-primary-text-tertiary'>{getDateDifferenceString(new Date(swap.created_date), locale)}</span></span>
                         </div>
                         <div className="flex justify-between items-baseline">
-                            <span className="text-left text-secondary-text">Status</span>
+                            <span className="text-left text-secondary-text">{t("Status")}</span>
                             <StatusIcon swap={swap} />
                         </div>
                         <div className="flex justify-between items-center gap-2">
-                            <span className="text-left text-secondary-text shrink-0">From address</span>
+                            <span className="text-left text-secondary-text shrink-0">{t("From address")}</span>
                             {
                                 source_address && source_network ?
                                     <div className="group/addressItem flex items-center gap-2 min-w-0">
@@ -119,7 +121,7 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
                             }
                         </div>
                         <div className="flex justify-between items-center gap-2">
-                            <span className="text-left text-secondary-text shrink-0">To address</span>
+                            <span className="text-left text-secondary-text shrink-0">{t("To address")}</span>
                             {
                                 destination_address && destination_network ?
                                     <div className="group/addressItem flex items-center gap-2 min-w-0">
@@ -144,7 +146,7 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
                         <div className='py-3 bg-secondary-500 rounded-xl text-primary-text'>
                             <div className='text-sm flex flex-col gap-3'>
                                 <div className="flex justify-between items-baseline">
-                                    <p className="text-left text-secondary-text">Source transaction</p>
+                                    <p className="text-left text-secondary-text">{t("Source transaction")}</p>
                                     {
                                         swapInputTransaction?.transaction_hash ?
                                             <a
@@ -164,7 +166,7 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
                                     {
                                         swap.status == SwapStatus.Refunded ?
                                             <>
-                                                <p className="text-left text-secondary-text">Refund transaction</p>
+                                                <p className="text-left text-secondary-text">{t("Refund transaction")}</p>
                                                 {
                                                     refundTransaction?.transaction_hash ?
                                                         (
@@ -187,7 +189,7 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
                                             </>
                                             :
                                             <>
-                                                <p className="text-left text-secondary-text">Destination transaction</p>
+                                                <p className="text-left text-secondary-text">{t("Destination transaction")}</p>
                                                 {
                                                     swapOutputTransaction?.transaction_hash ?
                                                         (
@@ -214,7 +216,7 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
                                     refuelTransaction?.transaction_hash
                                         ? <div className="flex justify-between items-baseline">
                                             <>
-                                                <p className="text-left text-secondary-text">Refuel transaction</p>
+                                                <p className="text-left text-secondary-text">{t("Refuel transaction")}</p>
                                                 <a
                                                     target="_blank"
                                                     href={getExplorerUrl(output_tx_explorer_template, refuelTransaction.transaction_hash)}
@@ -241,7 +243,7 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
                             className='bg-secondary-100! rounded-xl'
                         >
                             <p className='text-primary-text'>
-                                {isRepeatLoading ? 'Creating Swap...' : 'Repeat Swap'}
+                                {isRepeatLoading ? t("Creating Swap...") : t("Repeat Swap")}
                             </p>
                         </SecondaryButton>
                     }
@@ -252,7 +254,7 @@ const SwapDetails: FC<Props> = ({ swapResponse }) => {
                             onClick={handleViewCompleteSwap}
                         >
                             <p>
-                                {swap.status == SwapStatus.LsTransferPending || swapInputTransaction ? "View Swap" : "Complete Swap"}
+                                {swap.status == SwapStatus.LsTransferPending || swapInputTransaction ? t("View Swap") : t("Complete Swap")}
                             </p>
                         </SubmitButton>
                     }

@@ -9,6 +9,7 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
 import { IntercomProvider } from 'react-use-intercom';
 import { TelemetryExperience } from '@layerswap/telemetry/react';
+import BridgeLocalization from '../components/BridgeLocalization'
 import { telemetry } from '../lib/telemetry';
 
 const INTERCOM_APP_ID = 'h5zisg78'
@@ -51,7 +52,7 @@ function AppLayout({ children }) {
         }}
       >
         <IntercomProvider appId={INTERCOM_APP_ID} initializeDelay={2500} shouldInitialize={intercomReady}>
-          {children}
+          <BridgeLocalization>{children}</BridgeLocalization>
         </IntercomProvider>
       </SWRConfig>
       <SpeedInsights />

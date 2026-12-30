@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useFormikContext } from "formik";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Selector, SelectorContent, SelectorTrigger, useSelectorState } from "../Select/Selector/Index";
@@ -13,6 +14,7 @@ import NavigatableList, { NavigatableItem } from "../NavigatableList";
 import clsx from "clsx";
 
 const CexPicker: FC = () => {
+    const t = useTranslation();
     const {
         values,
         setFieldValue,
@@ -52,15 +54,15 @@ const CexPicker: FC = () => {
         });
     }, [direction, values])
 
-    const triggerLabel = fromExchange ? `Source exchange: ${fromExchange.display_name}` : 'Source exchange: not selected'
+    const triggerLabel = fromExchange ? t("Source exchange: {exchange}", { exchange: fromExchange.display_name }) : t("Source exchange: not selected")
 
     return (
         <div className="flex w-full flex-col self-end relative ml-auto items-center">
             <Selector>
                 <SelectorTrigger data-attr="from-cex-picker" aria-label={triggerLabel} disabled={false} className="bg-secondary-500 !p-3">
-                    <SelectedExchangeDisplay exchange={fromExchange} placeholder="Select Exchange" />
+                    <SelectedExchangeDisplay exchange={fromExchange} placeholder={t("Select Exchange")} />
                 </SelectorTrigger>
-                <SelectorContent isLoading={isLoading} searchHint="Search">
+                <SelectorContent isLoading={isLoading} searchHint={t("Search")}>
                     {({ closeModal }) => (
                         <CexPickerContent
                             exchanges={filteredExchanges}
@@ -158,6 +160,7 @@ type SelectedNetworkDisplayProps = {
 }
 
 export const SelectedExchangeDisplay = (props: SelectedNetworkDisplayProps) => {
+    const t = useTranslation();
     const { exchange, placeholder } = props
 
     return (
@@ -167,7 +170,7 @@ export const SelectedExchangeDisplay = (props: SelectedNetworkDisplayProps) => {
                     <div className="inline-flex items-center relative shrink-0 h-7 w-7">
                         <ImageWithFallback
                             src={exchange.logo}
-                            alt="Token Logo"
+                            alt={t("Token Logo")}
                             height="28"
                             width="28"
                             loading="eager"

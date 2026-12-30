@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NetworkElement, RowElement } from "@/Models/Route";
 import { useVirtualizer } from "@/lib/virtual";
@@ -43,6 +44,7 @@ export const Content: FC<ContentProps> = (props) => {
 }
 
 const Items: FC<ContentProps & { isScrolling: boolean; setIsScrolling: (isScrolling: boolean) => void; isSearchPending: boolean; }> = ({ searchQuery, setSearchQuery, rowElements, selectedToken, selectedRoute, direction, onSelect, isScrolling, setIsScrolling, isSearchPending, hideTokenSwitch, hideBalances, hideConnectButton }) => {
+    const t = useTranslation();
     const parentRef = useRef<HTMLDivElement>(null)
     const [openValues, setOpenValues] = useState<string[]>(selectedRoute ? [selectedRoute] : [])
     const { wallets } = useWallet()
@@ -142,7 +144,7 @@ const Items: FC<ContentProps & { isScrolling: boolean; setIsScrolling: (isScroll
                 {
                     !hideConnectButton && wallets.length === 0 && direction === 'from' && !searchQuery &&
                     <ConnectWalletButton
-                        descriptionText="Connect your wallet to browse your assets and choose easier"
+                        descriptionText={t("Connect your wallet to browse your assets and choose easier")}
                         className="w-full my-2.5"
                         disabled={!isProvidersReady}
                     />

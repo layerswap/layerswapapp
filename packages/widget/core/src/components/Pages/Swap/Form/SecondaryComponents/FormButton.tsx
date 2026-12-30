@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FormSourceWalletButton } from "@/components/Input/SourceWalletPicker";
 import SubmitButton from "@/components/Buttons/submitButton";
 import { useInitialSettings } from "@/context/settings";
@@ -25,8 +26,9 @@ const FormButton = ({
     isQuoteLoading,
     partner,
 }: Props) => {
+    const t = useTranslation();
     const initialSettings = useInitialSettings();
-    const actionDisplayName = error || initialSettings?.actionButtonText || "Next";
+    const actionDisplayName = error || initialSettings?.actionButtonText || t("Next");
     const preSubmitDisabled = isSubmitting || isQuoteLoading;
 
     const button = (() => {
@@ -39,7 +41,7 @@ const FormButton = ({
                 <Address partner={partner}>
                     {() => (
                         <SubmitButton type="button" className="w-full" isDisabled={preSubmitDisabled}>
-                            <span className="grow text-center">Enter destination address</span>
+                            <span className="grow text-center">{t("Enter destination address")}</span>
                         </SubmitButton>
                     )}
                 </Address>

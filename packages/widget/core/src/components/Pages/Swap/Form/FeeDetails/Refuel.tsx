@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useFormikContext } from "formik";
 import { FC, useEffect, useRef } from "react";
 import { Info } from "lucide-react";
@@ -16,6 +17,7 @@ type RefuelProps = {
 }
 
 const RefuelToggle: FC<RefuelProps> = ({ onButtonClick, quote }) => {
+    const t = useTranslation();
 
     const {
         values,
@@ -62,23 +64,23 @@ const RefuelToggle: FC<RefuelProps> = ({ onButtonClick, quote }) => {
             <div className="flex justify-between w-full text-secondary-text ">
                 <button className="space-y-1 mt-1 mb-0.5 navigation-refuel-button" type="button" onClick={() => onButtonClick()}>
                     <div className="flex items-center text-base space-x-1">
-                        <p className="leading-4">Refuel</p>
+                        <p className="leading-4">{t("Refuel")}</p>
                         <div className="p-0.5 navigation-refuel-info-icon">
                             <Info className="h-3 w-3 text-secondary-text hover:text-primary-text" aria-hidden="true" strokeWidth={2.5} />
                         </div>
                     </div>
                     {
                         needRefuel && !refuel &&
-                        <p className="text-xs"><span>You need gas on</span> <span>{to.display_name}</span></p>
+                        <p className="text-xs"><span>{t("You need gas on")}</span> <span>{to.display_name}</span></p>
                     }
                     {
                         refuel && quote &&
-                        <p className="text-xs"><span>You&apos;ll get </span>{quote?.refuel ? <span>~${quote.refuel.amount_in_usd}</span> : <span className="w-5 h-3 rounded animate-pulse bg-secondary-200 text-transparent" >token</span>} <span>in</span> <span>{to?.display_name}</span> <span>for gas fees</span></p>
+                        <p className="text-xs"><span>{t("You'll get")} </span>{quote?.refuel ? <span>~${quote.refuel.amount_in_usd}</span> : <span className="w-5 h-3 rounded animate-pulse bg-secondary-200 text-transparent" >{t("token")}</span>} <span>{t("in")}</span> <span>{to?.display_name}</span> <span>{t("for gas fees")}</span></p>
                     }
                     {
                         refuel && !quote &&
                         <p className="text-xs">
-                            <span>You&apos;ll get</span> <span>{to?.refuel_asset}</span> <span>for gas fees</span>
+                            <span>{t("You'll get")}</span> <span>{to?.refuel_asset}</span> <span>{t("for gas fees")}</span>
                         </p>
                     }
                 </button>

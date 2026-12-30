@@ -1,4 +1,5 @@
 "use client"
+import { useTranslation } from "../lib/localization"
 
 import * as React from "react"
 import { XIcon } from "lucide-react"
@@ -53,6 +54,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const t = useTranslation()
   return (
     <DialogPortal>
       {/* Radix portals to document.body, outside the `.layerswap-styles` CSS
@@ -76,7 +78,7 @@ function DialogContent({
               className="absolute right-4 top-4 p-1.5 flex items-center justify-center rounded-full bg-secondary-500 ring-1 ring-secondary-400 text-secondary-text hover:text-primary-text hover:brightness-110 active:animate-press-down focus:outline-hidden transition"
             >
               <XIcon className="h-4 w-4" strokeWidth={2.5} />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{t("Close")}</span>
             </DialogPrimitive.Close>
           )}
         </DialogPrimitive.Content>

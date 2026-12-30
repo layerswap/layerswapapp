@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { Loader2, Pencil, RefreshCw } from 'lucide-react';
 
 const buttonClasses = 'inline-flex shrink-0 items-center justify-center font-medium text-primary-text disabled:text-secondary-text disabled:cursor-not-allowed bg-secondary-300 enabled:hover:bg-secondary-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-secondary-text focus-visible:ring-offset-2 focus-visible:ring-offset-secondary-400';
@@ -10,6 +11,7 @@ export function RefreshBalanceButtonView({
     showSpinner?: boolean;
     onRefresh?: () => void;
 }) {
+    const t = useTranslation();
     return (
         <button
             type="button"
@@ -21,7 +23,7 @@ export function RefreshBalanceButtonView({
                 aria-hidden="true"
                 className={`${showSpinner ? 'animate-spin' : ''} w-4 h-4 shrink-0`}
             />
-            <span>Refresh balance</span>
+            <span>{t("Refresh balance")}</span>
         </button>
     );
 }
@@ -35,6 +37,7 @@ export function AdjustAmountButtonView({
     onAdjust?: () => void;
     compact?: boolean;
 }) {
+    const t = useTranslation();
     const Icon = disabled ? Loader2 : Pencil;
     return (
         <button
@@ -44,7 +47,7 @@ export function AdjustAmountButtonView({
             className={`${buttonClasses} ${compact ? 'h-7 gap-1.5 px-2.5 rounded-lg text-xs' : defaultSizeClasses}`}
         >
             <Icon aria-hidden="true" className={`${compact ? 'w-3 h-3' : 'w-4 h-4'} shrink-0 ${disabled ? 'animate-spin' : ''}`} />
-            <span>Adjust amount</span>
+            <span>{t("Adjust amount")}</span>
         </button>
     );
 }

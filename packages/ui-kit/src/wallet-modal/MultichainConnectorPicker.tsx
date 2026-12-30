@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { type InternalConnector } from '@layerswap/widget-types';
 import { FC } from "react";
 import type { WalletConnectionProvider, WalletModalConnector } from "@layerswap/wallet-core/types";
@@ -16,6 +17,7 @@ type MultichainConnectorModalProps = {
 }
 
 export const MultichainConnectorPicker: FC<MultichainConnectorModalProps> = ({ selectedConnector, providers, connect, isLoadingMore }) => {
+    const t = useTranslation();
     const iconSrc = selectedConnector.icon
     const variants = selectedConnector.variants ?? []
     const showGrid = variants.length >= 4
@@ -38,7 +40,7 @@ export const MultichainConnectorPicker: FC<MultichainConnectorModalProps> = ({ s
                         )}
                     </div>
                     <p className="text-base text-center text-primary-text px-4">
-                        <span>{selectedConnector.name}</span> <span>supports multiple network types. Please select the one you&apos;d like to use.</span>
+                        <span>{selectedConnector.name}</span> <span>{t("supports multiple network types. Please select the one you'd like to use.")}</span>
                     </p>
                 </div>
             </div>
@@ -76,7 +78,7 @@ export const MultichainConnectorPicker: FC<MultichainConnectorModalProps> = ({ s
                 {isLoadingMore && (
                     <div className={`${showGrid ? "col-span-2" : ""} w-full flex items-center justify-center gap-2 p-3`}>
                         <CircularLoader className="w-5 h-5 animate-spin" />
-                        <p className="text-sm text-secondary-text">Checking for more networks...</p>
+                        <p className="text-sm text-secondary-text">{t("Checking for more networks...")}</p>
                     </div>
                 )}
             </div>

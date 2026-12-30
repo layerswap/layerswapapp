@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useMemo } from "react"
 import { ExternalLink } from "lucide-react"
 import { CopyButton } from "@layerswap/ui-kit/internal";
@@ -13,6 +14,7 @@ type Props = {
 }
 
 const UrlAddressNote: FC<Props> = ({ partner, values }) => {
+    const t = useTranslation()
 
     const {
         to: destination,
@@ -28,9 +30,11 @@ const UrlAddressNote: FC<Props> = ({ partner, values }) => {
                 <AddressIcon address={address} size={96} />
             </div>
             <div className="text-center max-w-xs space-y-1">
-                <p className="text-2xl">Address Confirmation</p>
+                <p className="text-2xl">{t("Address Confirmation")}</p>
                 <p className="text-secondary-text">
-                    <span>Destination address was autofilled from URL</span> {partner && <><span>by</span> <span>{partner.display_name}.</span></>} <span>Please double-check its correctness.</span>
+                    {partner
+                        ? t("Destination address was autofilled from URL by {partner}. Please double-check its correctness.", { partner: partner.display_name })
+                        : t("Destination address was autofilled from URL. Please double-check its correctness.")}
                 </p>
             </div>
 
@@ -38,7 +42,7 @@ const UrlAddressNote: FC<Props> = ({ partner, values }) => {
                 <div className="gap-4 flex relative items-center outline-hidden w-full text-primary-text">
                     <div className="flex items-center justify-between w-full">
                         <div className="text-secondary-text">
-                            <span>{destination?.display_name}</span> <span>address</span>
+                            {t("{network} address", { network: destination?.display_name })}
                         </div>
                         <div className="flex items-center gap-4 text-secondary-text">
                             <CopyButton toCopy={address} />

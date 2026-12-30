@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import ToggleButton from '@/components/Buttons/toggleButton';
 import {
     Tooltip,
@@ -25,6 +26,7 @@ export function GasFeeView({
     gaslessEnabled = false,
     setGaslessEnabled = () => {},
 }: GasFeePresentation & { setGaslessEnabled?: (value: boolean) => void }) {
+    const t = useTranslation();
     const isGaslessActive = isGaslessCapable && gaslessEnabled;
     const displayGasFeeInUsd =
         gasFeeInUsd != null
@@ -33,8 +35,8 @@ export function GasFeeView({
                 : `$${gasFeeInUsd.toFixed(2)}`
             : null;
     const gaslessToggleHint = gaslessEnabled
-        ? 'Turn off to send a standard transaction and pay the network fee yourself.'
-        : 'Turn on to skip the network fee — gas is covered for you.';
+        ? t("Turn off to send a standard transaction and pay the network fee yourself.")
+        : t("Turn on to skip the network fee — gas is covered for you.");
 
     // A fresh estimate clears the fee; keep the row visible with its loading bar.
     if (!isGasLoading && !isGaslessCapable && !gasFeeInUsd) {
@@ -42,7 +44,7 @@ export function GasFeeView({
     }
 
     return (
-        <RowWrapper title="Gas Fee">
+        <RowWrapper title={t("Gas Fee")}>
             <div className="flex items-center gap-2">
                 {isGasLoading ? (
                     <LoadingBar />
@@ -68,7 +70,7 @@ export function GasFeeView({
                                 <ToggleButton
                                     value={gaslessEnabled}
                                     onChange={setGaslessEnabled}
-                                    ariaLabel="Gasless transfer"
+                                    ariaLabel={t("Gasless transfer")}
                                 />
                             </div>
                         </TooltipTrigger>

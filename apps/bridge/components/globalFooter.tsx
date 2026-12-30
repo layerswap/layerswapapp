@@ -1,19 +1,13 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import Link from "next/link";
 import TwitterLogo from "./Icons/TwitterLogo";
 import GitHubLogo from "./Icons/GitHubLogo";
 import YoutubeLogo from "./Icons/YoutubeLogo";
 
 const GLobalFooter = () => {
+    const t = useTranslation();
 
     const footerNavigation = {
-        main: [
-            { name: 'Product', href: '/' },
-            { name: 'Company', href: '/company' },
-            { name: 'FAQ', href: '/faq' },
-            { name: 'Privacy Policy', href: 'https://docs.layerswap.io/legal/privacy-policy' },
-            { name: 'Terms of Services', href: 'https://docs.layerswap.io/legal/terms-of-service' },
-            { name: 'Docs', href: 'https://docs.layerswap.io/widget/quickstart' },
-        ],
         social: [
             {
                 name: 'X',
@@ -47,14 +41,14 @@ const GLobalFooter = () => {
                     <div className="px-6">
                         <div className="flex mt-3 md:mt-0 gap-6">
                             <Link target="_blank" href="https://docs.layerswap.io/legal/privacy-policy" className="text-xs leading-6 text-primary-text-tertiary underline hover:no-underline hover:text-primary-text-tertiary/70 duration-200 transition-all">
-                                Privacy Policy
+                                {t("Privacy Policy")}
                             </Link>
                             <Link target="_blank" href="https://docs.layerswap.io/legal/terms-of-service" className="text-xs leading-6 text-primary-text-tertiary underline hover:no-underline hover:text-primary-text-tertiary/70 duration-200 transition-all">
-                                Terms of Services
+                                {t("Terms of Services")}
                             </Link>
                         </div>
                         <p className="text-center text-xs text-primary-text-tertiary leading-6">
-                            &copy; {new Date().getFullYear()} Layerswap Labs, Inc. All rights reserved.
+                            &copy; {new Date().getFullYear()} {t("Layerswap Labs, Inc. All rights reserved.")}
                         </p>
                     </div>
                     <div className="flex space-x-6 px-6">

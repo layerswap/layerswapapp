@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { getDepositAddressError } from '@/lib/depositAddressError';
 import { DepositAddressErrorView } from './DepositAddressRecoveryView';
 import { TransferBlock } from '../../Withdraw/TransferBlock';
@@ -66,6 +67,7 @@ type Props = {
 };
 
 const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPicker, lockDestinationAddress, hideEasyDepositBanner, hidePoweredBy, destinationPicker }) => {
+    const t = useTranslation();
     const {
         values, isSubmitting, setFieldValue, submitForm
     } = useFormikContext<SwapFormValues>();
@@ -187,7 +189,7 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
 
         setSwapId(undefined);
         if (fieldKey && attemptedKeyRef.current === fieldKey) {
-            setSwapError?.('The deposit does not match your selection. Please try again.');
+            setSwapError?.("The deposit does not match your selection. Please try again.");
         }
     }, [swapId, swapBasicData, swapDetails, swapMatchesValues, fieldKey, setSwapId, setSwapError]);
 
@@ -270,7 +272,7 @@ const DepositAddressForm: FC<Props> = ({ disableAutoConnect, hideDestinationPick
                     {!disableAutoConnect && !providersReady && !hasWallet ? (
                         <div className="flex items-center justify-center gap-2 py-12 text-sm text-secondary-text">
                             <Loader2 className="h-4 w-4 animate-spin" />
-                            <span>Loading wallets…</span>
+                            <span>{t("Loading wallets…")}</span>
                         </div>
                     ) : (
                         <>

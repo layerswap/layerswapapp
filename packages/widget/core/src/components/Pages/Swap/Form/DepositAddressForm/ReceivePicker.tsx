@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { FC, useMemo } from "react";
 import { NetworkRoute, Token } from "@layerswap/widget-types";
 import useDepositAddressDestinations from "@/hooks/useDepositAddressDestinations";
@@ -31,6 +32,7 @@ const ReceivePicker: FC<ReceivePickerProps> = ({
     routes,
     hideWalletPicker,
 }) => {
+    const t = useTranslation();
     useHydrateSwapRouteHistory();
 
     // Skip the network fetch entirely when the caller supplies a fixed route set.
@@ -48,7 +50,7 @@ const ReceivePicker: FC<ReceivePickerProps> = ({
 
     return (
         <div className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-sm text-secondary-text tracking-wide">Receive</span>
+            <span className="w-24 shrink-0 text-sm text-secondary-text tracking-wide">{t("Receive")}</span>
             <div className="flex-1 min-w-0 flex items-center gap-2">
                 <div className="flex-1 min-w-0">
                     <Selector>
@@ -56,7 +58,7 @@ const ReceivePicker: FC<ReceivePickerProps> = ({
                             <SelectedRouteDisplay
                                 route={selectedDestination?.network}
                                 token={selectedDestination?.token}
-                                placeholder="Select destination"
+                                placeholder={t("Select destination")}
                             />
                         </SelectorTrigger>
                         <SelectorContent isLoading={false}>

@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { Gift } from "lucide-react";
 import { FC } from "react";
 import type { ApiResponse } from "@layerswap/widget-types";
@@ -9,6 +10,7 @@ import { Widget } from "@/components/Widget/Index";
 import { ImageWithFallback } from "@layerswap/ui-kit/internal";
 
 export const CampaignsComponent = ({ onCampaignSelect }: { onCampaignSelect: (campaign: Campaign) => void }) => {
+    const t = useTranslation()
 
     const apiClient = new LayerSwapApiClient()
     const { data: campaignsData, isLoading } = useSWR<ApiResponse<Campaign[]>>('/campaigns', apiClient.fetcher)
@@ -29,7 +31,7 @@ export const CampaignsComponent = ({ onCampaignSelect }: { onCampaignSelect: (ca
                 {!isLoading ?
                     <div className="space-y-5 h-full w-full text-primary-text sm:min-h-[350px]">
                         <div className="space-y-2">
-                            <p className="font-bold text-left leading-5">Campaigns</p>
+                            <p className="font-bold text-left leading-5">{t("Campaigns")}</p>
                             <div className="bg-secondary-500 divide-y divide-secondary-500 rounded-lg shadow-lg border border-secondary-500 hover:border-secondary-400 transition duration-200">
                                 <div className="p-3 space-y-4">
                                     {
@@ -43,7 +45,7 @@ export const CampaignsComponent = ({ onCampaignSelect }: { onCampaignSelect: (ca
                                             :
                                             <div className="flex flex-col items-center justify-center space-y-2 w-full">
                                                 <Gift className="h-10 w-10 text-primary" />
-                                                <p className="font-bold text-center">There are no active campaigns right now</p>
+                                                <p className="font-bold text-center">{t("There are no active campaigns right now")}</p>
                                             </div>
                                     }
                                 </div>
@@ -52,7 +54,7 @@ export const CampaignsComponent = ({ onCampaignSelect }: { onCampaignSelect: (ca
                         {
                             inactiveCampaigns.length > 0 &&
                             <div className="space-y-2">
-                                <p className="font-bold text-left leading-5">Old campaigns</p>
+                                <p className="font-bold text-left leading-5">{t("Old campaigns")}</p>
                                 <div className="bg-secondary-500 divide-y divide-secondary-500 rounded-lg shadow-lg border border-secondary-500 hover:border-secondary-400 transition duration-200">
                                     <div className="p-3 dpsv flex flex-col space-y-4">
                                         {inactiveCampaigns?.map(c =>
@@ -82,6 +84,7 @@ type CampaignProps = {
     onCampaignSelect: (campaign: Campaign) => void
 }
 const CampaignItem: FC<CampaignProps> = ({ campaign, onCampaignSelect }) => {
+    const t = useTranslation()
 
     const campaignDaysLeft = ((new Date(campaign.end_date).getTime() - new Date().getTime()) / 86400000).toFixed()
     const campaignIsActive = IsCampaignActive(campaign)
@@ -93,7 +96,7 @@ const CampaignItem: FC<CampaignProps> = ({ campaign, onCampaignSelect }) => {
             <span className="h-5 w-5 relative">
                 {(campaign.logo_url || campaign.network.logo) && <ImageWithFallback
                     src={(campaign.logo_url || campaign.network.logo) as string}
-                    alt="Project Logo"
+                    alt={t("Project Logo")}
                     height="40"
                     width="40"
                     loading="eager"
@@ -104,7 +107,7 @@ const CampaignItem: FC<CampaignProps> = ({ campaign, onCampaignSelect }) => {
         {
             campaignIsActive &&
             <span className="text-primary-text-tertiary text-right text-sm">
-                {campaignDaysLeft} days left
+                {campaignDaysLeft} {t("days left")}
             </span>
         }
     </div>

@@ -1,3 +1,4 @@
+import { useTranslation, english, type Translator } from "@layerswap/ui-kit/localization"
 import { TransferBlock } from '../TransferBlock';
 import SubmitButton, {
     type SubmitButtonProps,
@@ -30,11 +31,12 @@ import type { ActionData } from '../Wallet/Common/sharedTypes';
 import type { SwapStepTransactions } from '@/stores/swapTransactionStore';
 import type { ResolvedSwapFlow } from '@/components/utils/resolveSwapFlow';
 export const ChangeNetworkMessage: FC<{ data: ActionData, network: string }> = ({ data, network }) => {
+    const t = useTranslation();
     if (data.isPending) {
         return <WalletMessage
             status="pending"
-            header='Switch network'
-            details={`Confirm switching to ${network} in your wallet`}
+            header={t("Switch network")}
+            details={t("Confirm switching to {network} in your wallet", { network })}
         />
     }
     if (!data.isError) return null
@@ -42,8 +44,8 @@ export const ChangeNetworkMessage: FC<{ data: ActionData, network: string }> = (
     if (kind === 'pending') {
         return <WalletMessage
             status="pending"
-            header='Network switch still waiting'
-            details={`Your wallet is still asking to switch to ${network}. Confirm it there, then try again`}
+            header={t("Network switch still waiting")}
+            details={t("Your wallet is still asking to switch to {network}. Confirm it there, then try again", { network })}
         />
     }
     // Readiness lost the wallet; switching manually would not help.
@@ -53,17 +55,17 @@ export const ChangeNetworkMessage: FC<{ data: ActionData, network: string }> = (
     if (kind === 'timeout') {
         return <WalletMessage
             status="error"
-            header='Network switch timed out'
-            details={`Your wallet didn't respond. Try again or switch your wallet network manually to ${network}`}
+            header={t("Network switch timed out")}
+            details={t("Your wallet didn't respond. Try again or switch your wallet network manually to {network}", { network })}
         />
     }
     const reason = networkSwitchFailureReason(data.error)
     return <WalletMessage
         status="error"
-        header='Network switch failed'
+        header={t("Network switch failed")}
         details={reason
-            ? `${reason} Please try again or switch your wallet network manually to ${network}.`
-            : `Please try again or switch your wallet network manually to ${network}`}
+            ? t("{reason} Please try again or switch your wallet network manually to {network}.", { reason, network })
+            : t("Please try again or switch your wallet network manually to {network}", { network })}
     />
 }
 
@@ -94,12 +96,13 @@ export function ConnectWalletView({
     onConnect?: () => void;
     onDismiss?: () => void;
 }) {
+    const t = useTranslation();
     return (
         <div className="flex flex-col gap-2 w-full">
             {connectError ? (
                 <ErrorDisplay
                     icon={<FailIcon className="h-5 w-5" />}
-                    title="Couldn't connect wallet"
+                    title={t("Couldn't connect wallet")}
                     message={connectError}
                     action={
                         <ErrorDismissButton onClick={() => onDismiss?.()} />
@@ -121,7 +124,7 @@ export function ConnectWalletView({
                 isSubmitting={loading || props.isSubmitting}
                 {...props}
             >
-                {props.children ?? 'Send from wallet'}
+                {props.children ?? t("Send from wallet")}
             </ButtonWrapper>
         </div>
     );
@@ -204,13 +207,13 @@ export function getSendTransactionPresentation({
     switchToStandard,
     onCancelWithdrawal,
     ...props
-}: SendTransactionViewProps) {
+}: SendTransactionViewProps, t: Translator = english) {
     const observingSubmission = pendingSubmission && !loading;
     const needsGaslessRecovery = gaslessUnavailable && !submissionAccepted && !pendingSubmission;
     const submissionMessage = observingSubmission && submissionTimedOut ? <WalletMessage
         status="pending"
-        header="Transaction not confirmed"
-        details="We haven’t detected your transaction yet. Tracking continues automatically. This does not mean the transaction failed."
+        header={t("Transaction not confirmed")}
+        details={t("We haven’t detected your transaction yet. Tracking continues automatically. This does not mean the transaction failed.")}
     /> : undefined;
     const walletProgress = {
         flow, quote, depositActions, stepTransactions, loading,
@@ -226,14 +229,14 @@ export function getSendTransactionPresentation({
     const workflowCompleted = isDepositWorkflowComplete(depositActions ?? []);
     const actionableAction = getActionableDepositAction(depositActions);
     const draft = !swapId && flow?.resolution === 'pending';
-    const primaryActionText = draft ? actionButtonText || 'Confirm swap'
-        : flow?.resolution === 'unsupported' ? 'Refresh swap'
+    const primaryActionText = draft ? actionButtonText || t("Confirm swap")
+        : flow?.resolution === 'unsupported' ? t("Refresh swap")
         : props.isDisabled && actionButtonText ? actionButtonText : flow?.actionButtonText ?? (actionableAction
         ? getDepositActionLabel(actionableAction)
-        : actionButtonText || 'Swap now');
+        : actionButtonText || t("Swap now"));
     // The shared processing slot can render the card, but these controls must
     // still follow the same progress visibility when showProgress is false.
-    const progress = getWalletProgress(walletProgress);
+    const progress = getWalletProgress(walletProgress, t);
 
     const networkSwitchMessage = networkSwitch && (networkSwitch.isPending || networkSwitch.isError)
         ? <ChangeNetworkMessage data={networkSwitch} network={sourceNetworkName ?? ''} />
@@ -265,7 +268,7 @@ export function getSendTransactionPresentation({
                                 isSubmitting={!retryNetworkSwitch}
                                 isDisabled={!retryNetworkSwitch}
                             >
-                                {retryNetworkSwitch ? 'Try again' : actionStateText || 'Preparing…'}
+                                {retryNetworkSwitch ? t("Try again") : actionStateText ? t(actionStateText) : t("Preparing…")}
                             </ButtonWrapper>
                             {walletRequestRecovery}
                         </>
@@ -283,8 +286,8 @@ export function getSendTransactionPresentation({
                                         className={ICON_CLASSES_WARNING}
                                     />
                                 }
-                                title="Critical receiving amount"
-                                message={`By continuing, you agree to receive as low as ${quote.min_receive_amount} ${quote.destination_token?.asset} ($ ${priceImpactValues.minReceiveAmountUSD})`}
+                                title={t("Critical receiving amount")}
+                                message={t("By continuing, you agree to receive as low as {amount} {asset} ($ {usd})", { amount: quote.min_receive_amount, asset: quote.destination_token?.asset, usd: priceImpactValues.minReceiveAmountUSD })}
                             />
                         )}
                         <ButtonWrapper
@@ -296,7 +299,7 @@ export function getSendTransactionPresentation({
                             isSubmitting={false}
                             isDisabled={false}
                         >
-                            Continue anyway
+                            {t("Continue anyway")}
                         </ButtonWrapper>
                         <ButtonWrapper
                             icon={icon}
@@ -306,7 +309,7 @@ export function getSendTransactionPresentation({
                             isSubmitting={false}
                             isDisabled={false}
                         >
-                            Cancel & try another route
+                            {t("Cancel & try another route")}
                         </ButtonWrapper>
                     </TransferBlock>
                 ) };
@@ -324,8 +327,8 @@ export function getSendTransactionPresentation({
                 || quoteBlocksTransfer || (!pendingSubmission && workflowCompleted)}
         >
             {error || swapError || networkSwitch?.isError || workflowFailed
-                ? 'Try again'
-                : workflowCompleted ? 'Completed' : primaryActionText}
+                ? t("Try again")
+                : workflowCompleted ? t("Completed") : t(primaryActionText)}
         </ButtonWrapper>
     );
     return { walletProgress, controls: (
@@ -340,8 +343,8 @@ export function getSendTransactionPresentation({
                     ) && (
                         <ErrorDisplay
                             icon={<InfoIcon className={ICON_CLASSES_WARNING} />}
-                            title="Critical receiving amount"
-                            message={`The “receive at least” amount is affected by high price impact. You will receive at least ${quote.min_receive_amount} ${quote.destination_token.asset} ($ ${priceImpactValues.minReceiveAmountUSD})`}
+                            title={t("Critical receiving amount")}
+                            message={t("The “receive at least” amount is affected by high price impact. You will receive at least {amount} {asset} ($ {usd})", { amount: quote.min_receive_amount, asset: quote.destination_token.asset, usd: priceImpactValues.minReceiveAmountUSD })}
                         />
                     )}
                     {needsGaslessRecovery ? (
@@ -359,7 +362,7 @@ export function getSendTransactionPresentation({
                                         onClick={retryGasless}
                                         isDisabled={quoteIsLoading || !!quoteError}
                                     >
-                                        Try again
+                                        {t("Try again")}
                                     </ButtonWrapper>
                                 )}
                                 {canSwitchToStandard && (
@@ -379,7 +382,7 @@ export function getSendTransactionPresentation({
                                         onClick={switchToStandard}
                                         isDisabled={quoteIsLoading || !!quoteError}
                                     >
-                                        Switch to standard transfer
+                                        {t("Switch to standard transfer")}
                                     </ButtonWrapper>
                                 )}
                             </div>
@@ -397,8 +400,9 @@ export function getSendTransactionPresentation({
 
 /** Compatibility adapter; Page 2 consumes the nullable model directly. */
 export function SendTransactionView(props: SendTransactionViewProps) {
-    const { controls, walletProgress } = getSendTransactionPresentation(props);
-    const progress = props.showProgress === false ? null : getWalletProgress(walletProgress);
+    const t = useTranslation();
+    const { controls, walletProgress } = getSendTransactionPresentation(props, t);
+    const progress = props.showProgress === false ? null : getWalletProgress(walletProgress, t);
     return <WalletExecutionTransition
         workflow={progress ? <ProgressPanelView data={progress} /> : null}
         controls={controls}

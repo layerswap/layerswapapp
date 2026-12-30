@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { ISelectMenuItem } from '../Shared/Props/selectMenuItem'
 import {
     CommandEmpty,
@@ -39,6 +40,7 @@ export class SelectMenuItemGroup {
 }
 
 export default function CommandSelect({ values, setValue, show, setShow, searchHint, valueGrouper, isLoading, modalHeight = 'full', modalContent, header }: CommandSelectProps) {
+    const t = useTranslation()
     const { isDesktop, isMobile, windowSize } = useWindowDimensions();
 
     let groups: SelectMenuItemGroup[] = valueGrouper(values);
@@ -59,7 +61,7 @@ export default function CommandSelect({ values, setValue, show, setShow, searchH
             >
                 <CommandWrapper>
                     {searchHint &&
-                        <CommandInput autoFocus={isDesktop} placeholder="Search">
+                        <CommandInput autoFocus={isDesktop} placeholder={t("Search")}>
                             <div className="pl-2">
                                 <Search className="w-6 h-6 text-secondary-text" />
                             </div>
@@ -68,7 +70,7 @@ export default function CommandSelect({ values, setValue, show, setShow, searchH
                     {modalContent}
                     {!isLoading ?
                         <CommandList>
-                            <CommandEmpty>No results found.</CommandEmpty>
+                            <CommandEmpty>{t("No results found.")}</CommandEmpty>
                             {groups.filter(g => g.items?.length > 0).map((group) => {
                                 return (
                                     <Group group={group} key={group.name} />)

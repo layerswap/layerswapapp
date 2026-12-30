@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import React, { createContext, useContext, FC, ReactNode, useState, SVGProps } from 'react'
 import type { JSX } from 'react';
 import { motion } from 'framer-motion'
@@ -104,9 +105,10 @@ export const TabsContent: FC<TabsContentProps> = ({ value, children }) => {
 }
 
 export const NetworkExchangeTabs = () => {
+    const t = useTranslation()
     return <TabsList>
-        <TabsTrigger label="Swap" Icon={NetworkTabIcon} value="cross-chain" />
-        <TabsTrigger label="Deposit from CEX" Icon={ExchangeTabIcon} value="exchange" />
-        <TabsTrigger label="Easy deposit" Icon={DepositTabIcon} value="deposit-address" />
+        <TabsTrigger label={t("Swap")} Icon={NetworkTabIcon} value="cross-chain" />
+        <TabsTrigger label={t("Deposit from CEX")} Icon={ExchangeTabIcon} value="exchange" />
+        <TabsTrigger label={t("Easy deposit")} Icon={DepositTabIcon} value="deposit-address" />
     </TabsList>
 }

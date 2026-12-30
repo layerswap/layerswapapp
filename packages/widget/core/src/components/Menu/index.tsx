@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { WidgetMenuButton } from '../Widget/WidgetNavigationView';
 import { ChevronLeft } from "lucide-react";
 import { Suspense, lazy, useState } from "react";
@@ -26,6 +27,7 @@ const CampaignDetailsComponent = lazy(() =>
 )
 
 function MenuContent() {
+    const t = useTranslation();
     const { goBack, currentStepName } = useFormWizardState()
     const { goToStep } = useFormWizardaUpdate()
     const { onMenuNavigationChange } = useCallbacks()
@@ -67,10 +69,10 @@ function MenuContent() {
                         <div className="flex min-w-0 w-full items-center">
                             {goBack && (
                                 <div className="-ml-2 shrink-0">
-                                    <IconButton aria-label="Back" onClick={goBack} icon={<ChevronLeft strokeWidth={2} />} />
+                                    <IconButton aria-label={t("Back")} onClick={goBack} icon={<ChevronLeft strokeWidth={2} />} />
                                 </div>
                             )}
-                            <h2 className="truncate text-left text-lg font-semibold text-secondary-text">{currentStepName as string}</h2>
+                            <h2 className="truncate text-left text-lg font-semibold text-secondary-text">{t(currentStepName as string)}</h2>
                         </div>
                     }
                 >

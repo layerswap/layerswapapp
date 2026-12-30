@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { useEffect } from "react";
 import { useIntercom } from "react-use-intercom";
 import SubmitButton from "@/components/Buttons/submitButton";
@@ -6,6 +7,7 @@ import TwitterLogo from "@/components/Icons/TwitterLogo";
 import ThemeWrapper from "@/components/themeWrapper";
 
 function MaintananceContent(props) {
+    const t = useTranslation();
     const { boot, update } = useIntercom()
 
     useEffect(() => {
@@ -25,11 +27,11 @@ function MaintananceContent(props) {
                             <div className="flex flex-col justify-center space-y-12 p-10 text-primary-text md:min-h-fit min-h-[400px]">
                                 <h1 className="text-xl tracking-tight text-gray-200">
                                     <p className="mb-4 text-secondary-text">
-                                        We&apos;re upgrading our systems and infrastructure to give you the best experience yet.
+                                        {t("We're upgrading our systems and infrastructure to give you the best experience yet.")}
                                     </p>
-                                    <span className="block font-bold text-2xl xl:inline"><span>We&apos;ll be back at</span> <span>{new Date(1748448000000).toLocaleTimeString()}</span></span>
+                                    <span className="block font-bold text-2xl xl:inline"><span>{t("We'll be back at")}</span> <span>{new Date(1748448000000).toLocaleTimeString()}</span></span>
                                 </h1>
-                                <SubmitButton onClick={() => window.open('https://twitter.com/layerswap', '_blank')} icon={twitterLogo} isDisabled={false} isSubmitting={false}>Follow for updates</SubmitButton>
+                                <SubmitButton onClick={() => window.open('https://twitter.com/layerswap', '_blank')} icon={twitterLogo} isDisabled={false} isSubmitting={false}>{t("Follow for updates")}</SubmitButton>
                             </div>
                         </div>
                     </div>

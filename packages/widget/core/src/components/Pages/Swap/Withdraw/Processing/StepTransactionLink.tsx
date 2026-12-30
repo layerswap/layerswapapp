@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { Link2 } from 'lucide-react';
 import {
     Tooltip,
@@ -14,6 +15,7 @@ export function StepTransactionLink({
     stepName?: string;
     readOnly?: boolean;
 }) {
+    const t = useTranslation();
     return (
         <Tooltip>
             <TooltipTrigger asChild>
@@ -21,8 +23,8 @@ export function StepTransactionLink({
                     data-step-transaction
                     aria-label={
                         stepName
-                            ? `View transaction: ${stepName}`
-                            : 'View transaction'
+                            ? t("View transaction: {step}", { step: stepName })
+                            : t("View transaction")
                     }
                     aria-disabled={readOnly || undefined}
                     href={readOnly ? undefined : url}
@@ -40,7 +42,7 @@ export function StepTransactionLink({
                 className="rounded-full! border-0! bg-primary-text! text-secondary-800!"
                 arrowClasses="bg-primary-text! fill-primary-text!"
             >
-                View transaction
+                {t("View transaction")}
             </TooltipContent>
         </Tooltip>
     );

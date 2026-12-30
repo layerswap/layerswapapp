@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { THEME_COLORS } from "@layerswap/widget";
 import { KnownWalletIcon, LayerSwapLogoSmall } from "@layerswap/widget/internal";
 import { Link2Off } from "lucide-react";
@@ -9,6 +10,7 @@ import { createImmutablePassportProvider, imtblPassportLoginCallback } from "@la
 import WidgetWrapper from "../components/WidgetWrapper";
 
 const ImtblRedirectPage = () => {
+    const t = useTranslation();
     const [loaded, setLoaded] = useState(false)
     const [hasError, setHasError] = useState(false)
     const { basePath } = useRouter()
@@ -59,7 +61,7 @@ const ImtblRedirectPage = () => {
         ]
     }, [loaded, basePath])
 
-    if (!loaded) return <div>Loading...</div>
+    if (!loaded) return <div>{t("Loading...")}</div>
     const themeData = THEME_COLORS['default']
 
     return (
@@ -83,13 +85,13 @@ const ImtblRedirectPage = () => {
                 <div className="text-center max-w-xs">
                     {hasError ? (
                         <>
-                            <p className="text-base font-medium text-primary-text">Couldn&apos;t complete sign in</p>
-                            <p className="text-sm font-normal text-secondary-text mt-1">Please close this window and try connecting again.</p>
+                            <p className="text-base font-medium text-primary-text">{t("Couldn't complete sign in")}</p>
+                            <p className="text-sm font-normal text-secondary-text mt-1">{t("Please close this window and try connecting again.")}</p>
                         </>
                     ) : (
                         <>
-                            <p className="text-base font-medium text-primary-text">Completing sign in</p>
-                            <p className="text-sm font-normal text-secondary-text mt-1">Securely connecting your Immutable Passport. This window will close automatically.</p>
+                            <p className="text-base font-medium text-primary-text">{t("Completing sign in")}</p>
+                            <p className="text-sm font-normal text-secondary-text mt-1">{t("Securely connecting your Immutable Passport. This window will close automatically.")}</p>
                         </>
                     )}
                 </div>

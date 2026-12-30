@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { Tooltip, TooltipTrigger, TooltipContent } from "../shadcn/tooltip";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
@@ -27,6 +28,7 @@ export function CopyButtonView({
     container?: HTMLElement | null;
     handleCopyClick?: () => void;
 }) {
+    const t = useTranslation();
     return (
         <Tooltip
             open={isTooltipOpen}
@@ -66,7 +68,7 @@ export function CopyButtonView({
                 </div>
             </TooltipTrigger>
             <TooltipContent container={container}>
-                <p>{isCopied ? "Copied" : "Copy"}</p>
+                <p>{isCopied ? t("Copied") : t("Copy")}</p>
             </TooltipContent>
         </Tooltip>
     );

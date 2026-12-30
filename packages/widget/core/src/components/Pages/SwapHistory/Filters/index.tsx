@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { type Wallet } from '@layerswap/widget-types';
 import { FC } from 'react'
 import WalletsDropdown from './WalletsDropdown'
@@ -34,6 +35,7 @@ const Filters: FC<FiltersProps> = ({
     networks,
     onClearAll,
 }) => {
+    const t = useTranslation();
     const hasAny = walletSelectionCustomized || networkNames.length > 0
 
     return (
@@ -41,7 +43,7 @@ const Filters: FC<FiltersProps> = ({
             <SearchComponent
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
-                placeholder="Search by transaction hash"
+                placeholder={t("Search by transaction hash")}
                 containerClassName="mb-0"
             />
             <div className="flex flex-wrap items-center gap-2">

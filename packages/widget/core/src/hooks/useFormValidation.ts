@@ -1,3 +1,4 @@
+import { english, type Translator } from "@layerswap/ui-kit/localization"
 import { isAmountPreset } from '@/lib/amountPresets';
 import { SwapFormValues } from '@/components/Pages/Swap/Form/SwapFormValues';
 import { QuoteError } from './useFee';
@@ -33,59 +34,59 @@ export const FORM_VALIDATION_ERROR_CODES = {
 }
 
 
-export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isUsdMode, sourceAddress, sameAccountNetwork, quoteError, noExchangeWithdrawalRoute }: Params): { message: string; code?: string } {
+export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmount, minAllowedAmountInUsd, maxAllowedAmountInUsd, isUsdMode, sourceAddress, sameAccountNetwork, quoteError, noExchangeWithdrawalRoute }: Params, t: Translator = english): { message: string; code?: string } {
     let amount = values.amount ? Number(values.amount) : undefined;
 
     // Deposit address flow without exchange: no amount or exchange required
     const depositAddressFlow = isDepositAddressFlow(values.depositMethod, values.fromExchange);
 
     if (!depositAddressFlow && !values.from && !values.fromExchange) {
-        return { message: 'Select source' };
+        return { message: t("Select source") };
     }
     if (!values.to) {
-        return { message: 'Select destination' };
+        return { message: t("Select destination") };
     }
     if (noExchangeWithdrawalRoute) {
-        return { message: 'Route not found', code: FORM_VALIDATION_ERROR_CODES.ROUTE_NOT_FOUND };
+        return { message: t("Route not found"), code: FORM_VALIDATION_ERROR_CODES.ROUTE_NOT_FOUND };
     }
     if (!depositAddressFlow && !values.fromExchange && !values.fromAsset) {
-        return { message: 'Select source asset' };
+        return { message: t("Select source asset") };
     }
     if (!values.toAsset) {
-        return { message: 'Select destination asset' };
+        return { message: t("Select destination asset") };
     }
     if (!depositAddressFlow) {
-        if (isAmountPreset(values.amountMode) && values.amountPresetError) return { message: values.amountPresetError };
+        if (isAmountPreset(values.amountMode) && values.amountPresetError) return { message: t(values.amountPresetError) };
         if (amount === undefined || amount === 0 || isNaN(Number(amount))) {
-            return { message: 'Enter an amount' };
+            return { message: t("Enter an amount") };
         }
         if (amount < 0) {
-            return { message: "Can't be negative" };
+            return { message: t("Can't be negative") };
         }
         if (maxAllowedAmount != undefined && amount > maxAllowedAmount) {
             // In USD mode, floor the USD limit so the displayed max stays within the actual limit
             const displayAmount = isUsdMode && maxAllowedAmountInUsd != undefined ? `$${floorUsd(maxAllowedAmountInUsd)}` : maxAllowedAmount;
-            return { code: FORM_VALIDATION_ERROR_CODES.MAX_AMOUNT_ERROR, message: `Max amount is ${displayAmount}` };
+            return { code: FORM_VALIDATION_ERROR_CODES.MAX_AMOUNT_ERROR, message: t("Max amount is {amount}", { amount: displayAmount }) };
         }
         if (minAllowedAmount != undefined && amount < minAllowedAmount) {
-            return { code: FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR, message: minimumAmountMessage(minAllowedAmount, values.fromAsset, minAllowedAmountInUsd, isUsdMode) };
+            return { code: FORM_VALIDATION_ERROR_CODES.MIN_AMOUNT_ERROR, message: minimumAmountMessage(minAllowedAmount, values.fromAsset, minAllowedAmountInUsd, isUsdMode, t) };
         }
         if (!/^[0-9]*[.,]?[0-9]*$/i.test(values.amount ?? '')) {
-            return { message: 'Invalid amount', code: FORM_VALIDATION_ERROR_CODES.INVALID_AMOUNT };
+            return { message: t("Invalid amount"), code: FORM_VALIDATION_ERROR_CODES.INVALID_AMOUNT };
         }
     }
     if (depositAddressFlow) {
         if (!values.from || !values.fromAsset) {
-            return { message: 'No source route available', code: FORM_VALIDATION_ERROR_CODES.NO_SOURCE_ROUTE };
+            return { message: t("No source route available"), code: FORM_VALIDATION_ERROR_CODES.NO_SOURCE_ROUTE };
         }
         if (!values.destination_address) {
-            return { message: 'Enter destination address' };
+            return { message: t("Enter destination address") };
         }
     }
 
     if (values.to) {
         if (values.destination_address && !Address.isValid(values.destination_address, values.to)) {
-            return { message: `Enter a valid ${values.to?.display_name} address`, code: FORM_VALIDATION_ERROR_CODES.INVALID_DESTINATION_ADDRESS };
+            return { message: t("Enter a valid {network} address", { network: values.to?.display_name }), code: FORM_VALIDATION_ERROR_CODES.INVALID_DESTINATION_ADDRESS };
         }
     }
 
@@ -99,29 +100,29 @@ export function resolveFormValidation({ values, maxAllowedAmount, minAllowedAmou
                 values.destination_address &&
                 sourceAddress.toLowerCase() !== values.destination_address.toLowerCase()
             ) {
-                return { message: `Address update required`, code: FORM_VALIDATION_ERROR_CODES.ADDRESS_UPDATE_REQUIRED };
+                return { message: t("Address update required"), code: FORM_VALIDATION_ERROR_CODES.ADDRESS_UPDATE_REQUIRED };
             }
 
             if (values.depositMethod === "deposit_address") {
-                return { message: 'Manual Transfer is not supported', code: FORM_VALIDATION_ERROR_CODES.MANUAL_TRANSFER_UNSUPPORTED };
+                return { message: t("Manual Transfer is not supported"), code: FORM_VALIDATION_ERROR_CODES.MANUAL_TRANSFER_UNSUPPORTED };
             }
         }
     }
 
-    return resolveQuoteError(quoteError) ?? { message: '' };
+    return resolveQuoteError(quoteError, t) ?? { message: '' };
 }
 
-export function resolveQuoteError(quoteError?: QuoteError) {
+export function resolveQuoteError(quoteError?: QuoteError, t: Translator = english) {
     const quoteErrorCode = quoteError?.response?.data?.error?.code || quoteError?.code;
     const quoteErrorMessage = quoteError?.response?.data?.error?.message || quoteError?.message;
     if (quoteError && quoteErrorCode !== "QUOTE_REQUIRES_NO_DEPOSIT_ADDRESS") {
         if (quoteErrorCode === "PRICE_IMPACT_TOO_HIGH") {
-            return { message: 'Price impact too high', code: FORM_VALIDATION_ERROR_CODES.PRICE_IMPACT_TOO_HIGH };
+            return { message: t("Price impact too high"), code: FORM_VALIDATION_ERROR_CODES.PRICE_IMPACT_TOO_HIGH };
         }
         if (quoteErrorCode === "ROUTE_NOT_FOUND_ERROR" && quoteErrorMessage === "Rate not available") {
-            return { message: 'Rate not available', code: FORM_VALIDATION_ERROR_CODES.RATE_NOT_AVAILABLE };
+            return { message: t("Rate not available"), code: FORM_VALIDATION_ERROR_CODES.RATE_NOT_AVAILABLE };
         }
-        return { message: 'Route not found', code: FORM_VALIDATION_ERROR_CODES.ROUTE_NOT_FOUND };
+        return { message: t("Route not found"), code: FORM_VALIDATION_ERROR_CODES.ROUTE_NOT_FOUND };
     }
 
 }

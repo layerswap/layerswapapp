@@ -1,3 +1,4 @@
+import { useTranslation } from "../lib/localization"
 import { useEffect, useMemo } from "react";
 import type { Dispatch, RefObject, SetStateAction, } from "react";
 import clsx from "clsx";
@@ -57,6 +58,7 @@ export function ConnectorsBrowser({
     enablePortal,
     bleedScrollbar = true,
 }: ConnectorsBrowserProps) {
+    const t = useTranslation();
     const { isMobile } = useWindowDimensions()
     const { isScrolling, handleScroll } = useScrollActivity()
     const providerByName = useMemo(
@@ -80,7 +82,7 @@ export function ConnectorsBrowser({
                 <SearchComponent
                     searchQuery={searchValue || ""}
                     setSearchQuery={setSearchValue}
-                    placeholder="Search through 500+ wallets..."
+                    placeholder={t("Search through 500+ wallets...")}
                     containerClassName="w-full mb-0!"
                     className="bg-transparent!"
                 />
@@ -125,7 +127,7 @@ export function ConnectorsBrowser({
                         </div>
                         {!connectors.length && !showLoadingTail && !registryError && (
                             <p role="status" className="py-4 text-center text-sm text-secondary-text">
-                                {searchValue ? "No matching wallets" : "No other wallets available"}
+                                {searchValue ? t("No matching wallets") : t("No other wallets available")}
                             </p>
                         )}
                         {showLoadingTail && (
@@ -139,14 +141,14 @@ export function ConnectorsBrowser({
                         {registryError && !showSourcesLoadingTail && (
                             <div className="col-span-2 flex justify-center items-center gap-1.5 pt-2.5 pb-1">
                                 <p className="text-sm text-secondary-text">
-                                    Some wallets couldn&apos;t be loaded.
+                                    {t("Some wallets couldn't be loaded.")}
                                 </p>
                                 <button
                                     type="button"
                                     onClick={retryRegistry}
                                     className="text-sm text-primary-text underline hover:no-underline"
                                 >
-                                    Retry
+                                    {t("Retry")}
                                 </button>
                             </div>
                         )}

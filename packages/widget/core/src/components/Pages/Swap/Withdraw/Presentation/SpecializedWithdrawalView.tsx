@@ -1,3 +1,4 @@
+import { useTranslation } from "@layerswap/ui-kit/localization"
 import { WalletIcon } from '@layerswap/ui-kit/internal';
 import { TransferBlock } from '../TransferBlock';
 import type { Network } from '@layerswap/widget-types';
@@ -36,14 +37,15 @@ export function SpecializedWithdrawalView({
     connectButton,
     handleWithdraw,
 }: SpecializedWithdrawalViewProps) {
+    const t = useTranslation();
     // Once submitted, retain the existing progress UI across wallet changes.
     if (!submissionAccepted && !isConnected) {
         return (
             <div className="flex w-full flex-col gap-2">
                 <WalletMessage
                     status="pending"
-                    header={`Connect your ${provider} wallet`}
-                    details={`Connect the wallet that owns your ${provider} balance to withdraw.`}
+                    header={t("Connect your {provider} wallet", { provider })}
+                    details={t("Connect the wallet that owns your {provider} balance to withdraw.", { provider })}
                 />
                 {connectButton}
             </div>
@@ -85,8 +87,8 @@ export function SpecializedWithdrawalView({
                     icon={<WalletIcon className="stroke-2 w-6 h-6" />}
                 >
                     {error || rejected
-                        ? 'Try again'
-                        : `Withdraw from ${provider}`}
+                        ? t("Try again")
+                        : t("Withdraw from {provider}", { provider })}
                 </ButtonWrapper>
             )}
             {loading && (
@@ -96,8 +98,8 @@ export function SpecializedWithdrawalView({
                     icon={<Loader2 className="h-6 w-6 animate-spin" />}
                 >
                     {progress
-                        ? preparationLabel
-                        : 'Withdrawing'}
+                        ? t(preparationLabel)
+                        : t("Withdrawing")}
                 </ButtonWrapper>
             )}
         </div>
