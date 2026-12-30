@@ -4,13 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import bigInt from "big-integer"
 import { Api } from "telegram"
 import { FloodWaitError } from "telegram/errors"
+import { BinaryReader } from "telegram/extensions/BinaryReader"
 import createChat from "@/pages/api/telegram/create-chat"
 import webhook from "@/pages/api/telegram/webhook"
 
 const userbot = vi.hoisted(() => ({
     connect: vi.fn(async () => true), destroy: vi.fn(async (): Promise<void> => {}),
     getEntity: vi.fn(), getMe: vi.fn(), invoke: vi.fn(),
-    iterDialogs: vi.fn(), getInputEntity: vi.fn(),
+    iterDialogs: vi.fn(), getInputEntity: vi.fn(), getParticipants: vi.fn(),
 }))
 
 // Keep the real GramJS request classes, replacing just the network client and session.
@@ -42,6 +43,10 @@ const fetchMock = vi.fn()
 let existingInvite: string | undefined
 const lookupAdmins = vi.fn()
 const leaveChat = vi.fn()
+const supportRoles = new Map<string, "ChannelParticipant" | "ChannelParticipantAdmin">()
+const inviteSupport = vi.fn()
+const promoteSupport = vi.fn()
+const nextOwner = vi.fn()
 let canonicalInvite: string
 let allowedUpdates: string[]
 let webhookUrl: string
@@ -78,6 +83,10 @@ function join(user = visitor, oldStatus = "left", status = "member") {
     }
 }
 
+function message(fields: Record<string, unknown>) {
+    return { message: { chat: { id: chatId, type: "supergroup" }, from: visitor, ...fields } }
+}
+
 async function deliver(body: unknown, token: string | string[] = secret, method = "POST") {
     const res = response()
     await webhook({
@@ -96,16 +105,28 @@ beforeEach(() => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined)
     admins = [watcher]
     existingInvite = undefined
-    lookupAdmins.mockImplementation(() => Response.json({ ok: true, result: [
+    lookupAdmins.mockImplementation(({ chat_id }) => Response.json({ ok: true, result: chat_id === chatId && admins.length ? [
         { status: "creator", user: { id: 100, is_bot: false } },
         { status: "administrator", user: { id: 300, is_bot: true }, custom_title: "Support bot" },
-    ] }))
+    ] : [] }))
     leaveChat.mockImplementation(() => {
         admins = []
         return Response.json({ ok: true, result: true })
     })
     canonicalInvite = "+group"
-    allowedUpdates = ["chat_member"]
+    supportRoles.clear()
+    inviteSupport.mockImplementation((users: Api.InputPeerUser[]) => {
+        for (const user of users) {
+            supportRoles.set(user.userId.toString(), "ChannelParticipant")
+        }
+        return { missingInvitees: [] }
+    })
+    promoteSupport.mockImplementation((user: Api.InputPeerUser) => {
+        supportRoles.set(user.userId.toString(), "ChannelParticipantAdmin")
+        return {}
+    })
+    nextOwner.mockReturnValue(new Api.User({ id: bigInt(201) }))
+    allowedUpdates = ["chat_member", "message"]
     webhookUrl = "https://app.test/dashboard/api/telegram/webhook"
     vi.stubEnv("TG_USERBOT_API_ID", "1")
     vi.stubEnv("TG_USERBOT_USER_ID", "100")
@@ -133,6 +154,10 @@ beforeEach(() => {
         throw new Error("Unexpected request")
     })
     userbot.iterDialogs.mockReturnValue([{ entity: channel, inputEntity: { className: "InputPeerChannel" } }])
+    userbot.getParticipants.mockResolvedValue([
+        new Api.User({ id: bigInt(100) }), new Api.User({ id: bigInt(300), bot: true }),
+        new Api.User({ id: bigInt(201) }), new Api.User({ id: bigInt(202) }),
+    ])
     userbot.getMe.mockResolvedValue({ id: bigInt(100) })
     userbot.getEntity.mockResolvedValue(new Api.User({ id: bigInt(300), bot: true, accessHash: bigInt(11) }))
     userbot.getInputEntity.mockImplementation(async userId => new Api.InputPeerUser({ userId, accessHash: bigInt(12) }))
@@ -144,10 +169,20 @@ beforeEach(() => {
                 return { participants: admins }
             case "messages.ExportChatInvite":
                 return { link: "https://t.me/+group" }
-            case "channels.GetParticipant":
-                throw new Error("USER_NOT_PARTICIPANT")
+            case "channels.GetParticipant": {
+                const userId = request.participant.userId
+                const className = supportRoles.get(userId.toString())
+                if (!className) throw new Error("USER_NOT_PARTICIPANT")
+                return { participant: { className, userId } }
+            }
             case "channels.InviteToChannel":
-                return { missingInvitees: [] }
+                if (request.users[0].bot) return { missingInvitees: [] }
+                return inviteSupport(request.users)
+            case "channels.EditAdmin":
+                if (request.userId.bot) return {}
+                return promoteSupport(request.userId)
+            case "InvokeWithoutUpdates":
+                return nextOwner()
             default:
                 return {}
         }
@@ -236,6 +271,12 @@ it("does not create a group without a registered membership webhook", async () =
     expect(userbot.connect).not.toHaveBeenCalled()
 })
 
+it("keeps membership-only webhooks working while warning about missed-join recovery", async () => {
+    allowedUpdates = ["chat_member"]
+    expect((await create()).statusCode).toBe(200)
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("Re-register"))
+})
+
 it("does not publish an invite if the bot sends joins to another deployment", async () => {
     webhookUrl = "https://other.test/dashboard/api/telegram/webhook?private=hidden"
     const result = await create()
@@ -285,6 +326,13 @@ it("ignores unrelated events, role changes, bots, support, the userbot and unkno
         join(visitor, "member", "administrator"), join(visitor, "member", "left"),
         join(visitor, "left", "restricted"), join({ ...visitor, is_bot: true }),
         join({ ...visitor, id: 202 }), join({ ...visitor, id: 100 }),
+        message({ from: { id: 201, is_bot: false }, text: "support" }),
+        message({ from: { id: 100, is_bot: false }, text: "creator" }),
+        message({ from: { id: 300, is_bot: true }, text: "watcher" }),
+        message({ sender_chat: { id: chatId }, text: "anonymous" }),
+        message({ chat: { id: 400, type: "private" }, text: "private" }),
+        message({ left_chat_member: visitor }),
+        message({ new_chat_members: [{ id: 202, is_bot: false }, { id: 300, is_bot: true }] }),
         { chat_member: { ...join().chat_member, chat: { type: "supergroup", id: chatId - 1 } } },
         { chat_member: { ...restricted.chat_member, old_chat_member: { ...restricted.chat_member.old_chat_member, is_member: true } } },
     ]) {
@@ -294,18 +342,141 @@ it("ignores unrelated events, role changes, bots, support, the userbot and unkno
     expect(admins).toEqual([watcher])
 })
 
+it.each([
+    message({ from: { id: 100, is_bot: false }, new_chat_members: [{ id: 201, is_bot: false }, visitor] }),
+    message({ text: "Can you help with an integration?" }),
+    message({ caption: "Screenshot of the error" }),
+])("recovers a missed join from a partner's group activity only once", async body => {
+    expect(await deliver(body)).toBe(200)
+    expect(await deliver(join())).toBe(200)
+    expect(await deliver(message({ text: "Follow-up" }))).toBe(200)
+    expect(inviteSupport).toHaveBeenCalledTimes(1)
+    expect(promoteSupport).toHaveBeenCalledTimes(1)
+    expect(leaveChat).toHaveBeenCalledTimes(1)
+    expect(requests("channels.LeaveChannel")).toHaveLength(1)
+})
+
+it("retries a marked group while its owner, dialog or admin list is not yet visible", async () => {
+    lookupAdmins.mockReturnValueOnce(Response.json({ ok: true, result: [
+        { status: "administrator", user: { id: 300, is_bot: true }, custom_title: "Support bot" },
+    ] }))
+    expect(await deliver(join())).toBe(503)
+    expect(userbot.connect).not.toHaveBeenCalled()
+    userbot.iterDialogs.mockReturnValueOnce([]).mockReturnValueOnce([{ entity: { ...channel, accessHash: undefined } }])
+    expect(await deliver(join())).toBe(503)
+    expect(await deliver(join())).toBe(503)
+    userbot.invoke.mockResolvedValueOnce({ participants: [] })
+    expect(await deliver(join())).toBe(503)
+    expect(inviteSupport).not.toHaveBeenCalled()
+    expect(leaveChat).not.toHaveBeenCalled()
+    expect(await deliver(join())).toBe(200)
+    expect(inviteSupport).toHaveBeenCalledTimes(1)
+})
+
+it("waits for actual team membership even when Telegram accepts an invite", async () => {
+    inviteSupport.mockImplementationOnce(() => {
+        supportRoles.set("202", "ChannelParticipant")
+        return { missingInvitees: [] }
+    })
+    expect(await deliver(join())).toBe(503)
+    expect(promoteSupport).not.toHaveBeenCalled()
+    expect(nextOwner).not.toHaveBeenCalled()
+    expect(leaveChat).not.toHaveBeenCalled()
+    expect(requests("channels.LeaveChannel")).toHaveLength(0)
+
+    supportRoles.set("201", "ChannelParticipant")
+    expect(await deliver(join())).toBe(200)
+    expect(inviteSupport).toHaveBeenCalledTimes(1)
+    expect(promoteSupport.mock.calls[0][0].userId.toString()).toBe("201")
+    expect(leaveChat).toHaveBeenCalledTimes(1)
+})
+
+it("can finish on a late support join only when a partner is already in the group", async () => {
+    vi.stubEnv("TG_SUPPORT_TEAM_USER_IDS", "201")
+    const supportJoin = join({ id: 201, is_bot: false })
+    supportRoles.set("201", "ChannelParticipant")
+    userbot.getParticipants.mockResolvedValueOnce([
+        new Api.User({ id: bigInt(100) }), new Api.User({ id: bigInt(300), bot: true }),
+        new Api.User({ id: bigInt(201) }),
+    ])
+    expect(await deliver(supportJoin)).toBe(200)
+    expect(promoteSupport).not.toHaveBeenCalled()
+    expect(leaveChat).not.toHaveBeenCalled()
+
+    userbot.getParticipants.mockResolvedValueOnce([new Api.User({ id: bigInt(visitor.id) })])
+    expect(await deliver(supportJoin)).toBe(200)
+    expect(inviteSupport).not.toHaveBeenCalled()
+    expect(promoteSupport.mock.calls[0][0].userId.toString()).toBe("201")
+    expect(leaveChat).toHaveBeenCalledTimes(1)
+    expect(requests("channels.LeaveChannel")).toHaveLength(1)
+})
+
+it("keeps both accounts until the configured support admin is confirmed by ID", async () => {
+    promoteSupport.mockReturnValueOnce({})
+    expect(await deliver(join())).toBe(503)
+    expect(nextOwner).not.toHaveBeenCalled()
+    expect(leaveChat).not.toHaveBeenCalled()
+    expect(requests("channels.LeaveChannel")).toHaveLength(0)
+
+    userbot.invoke.mockResolvedValueOnce({ participants: admins }).mockResolvedValueOnce({
+        participant: { className: "ChannelParticipantAdmin", userId: bigInt(visitor.id) },
+    })
+    expect(await deliver(join())).toBe(503)
+    expect(leaveChat).not.toHaveBeenCalled()
+    expect(requests("channels.LeaveChannel")).toHaveLength(0)
+
+    supportRoles.set("201", "ChannelParticipantAdmin")
+    expect(await deliver(join())).toBe(200)
+    expect(inviteSupport).toHaveBeenCalledTimes(1)
+    expect(promoteSupport).toHaveBeenCalledTimes(1)
+    expect(leaveChat).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+    new Api.User({ id: bigInt(visitor.id) }),
+    new Api.User({ id: bigInt(202) }),
+    new Api.UserEmpty({ id: bigInt(201) }),
+    new Api.User({ id: bigInt(201), bot: true }),
+    undefined,
+])("stays in the group if Telegram does not select the primary support admin as owner", async owner => {
+    nextOwner.mockReturnValueOnce(owner)
+    expect(await deliver(join())).toBe(503)
+    expect(leaveChat).not.toHaveBeenCalled()
+    expect(requests("channels.LeaveChannel")).toHaveLength(0)
+    expect(await deliver(join())).toBe(200)
+    expect(inviteSupport).toHaveBeenCalledTimes(1)
+    expect(promoteSupport).toHaveBeenCalledTimes(1)
+    expect(nextOwner).toHaveBeenCalledTimes(2)
+    expect(leaveChat).toHaveBeenCalledTimes(1)
+    expect(requests("channels.LeaveChannel")).toHaveLength(1)
+})
+
+it("serializes the future owner check with the group's peer and reads a GramJS User", async () => {
+    expect(await deliver(join())).toBe(200)
+    const [request] = requests("InvokeWithoutUpdates")
+    const reader = new BinaryReader(request.getBytes())
+    expect(reader.readInt(false)).toBe(Api.InvokeWithoutUpdates.CONSTRUCTOR_ID)
+    expect(reader.readInt(false)).toBe(0x3b7d0ea6)
+    const peer = reader.tgReadObject()
+    expect(peer).toBeInstanceOf(Api.InputPeerChannel)
+    expect(peer.channelId).toEqual(channel.id)
+    expect(peer.accessHash).toEqual(channel.accessHash)
+    const owner = request.readResult(new BinaryReader(new Api.User({ id: bigInt(201) }).getBytes()))
+    expect(owner).toBeInstanceOf(Api.User)
+    expect(owner.id.toString()).toBe("201")
+    expect(nextOwner.mock.invocationCallOrder[0]).toBeLessThan(leaveChat.mock.invocationCallOrder[0])
+})
+
 it("retries partial invitations without re-adding team members or losing the pending group", async () => {
-    userbot.invoke.mockResolvedValueOnce({ participants: admins })
-        .mockResolvedValueOnce({ participant: { className: "ChannelParticipantLeft" } })
-        .mockResolvedValueOnce({ participant: { className: "ChannelParticipantLeft" } })
-        .mockResolvedValueOnce({ missingInvitees: [{ userId: bigInt(202) }] })
+    inviteSupport.mockImplementationOnce(() => {
+        supportRoles.set("201", "ChannelParticipant")
+        return { missingInvitees: [{ userId: bigInt(202) }] }
+    })
     expect(await deliver(join())).toBe(503)
     expect(admins).toEqual([watcher])
     expect(requests("channels.LeaveChannel")).toHaveLength(0)
     expect(requests("channels.EditAdmin")).toHaveLength(0)
 
-    userbot.invoke.mockResolvedValueOnce({ participants: admins })
-        .mockResolvedValueOnce({ participant: { className: "ChannelParticipant" } })
     expect(await deliver(join())).toBe(200)
     const retry = requests("channels.InviteToChannel")[1]
     expect(retry.users.map((u: Api.InputPeerUser) => u.userId.toString())).toEqual(["202"])
@@ -320,21 +491,37 @@ it("retries overlapping deliveries without double-inviting support", async () =>
 })
 
 it("finishes promotion after a timeout without sending another invite", async () => {
-    const member = { participant: { className: "ChannelParticipant" } }
-    userbot.invoke.mockResolvedValueOnce({ participants: admins })
-        .mockResolvedValueOnce(member).mockResolvedValueOnce(member)
-        .mockRejectedValueOnce(new Error("Timeout during promotion"))
+    supportRoles.set("201", "ChannelParticipant")
+    supportRoles.set("202", "ChannelParticipant")
+    promoteSupport.mockRejectedValueOnce(new Error("Timeout during promotion"))
     expect(await deliver(join())).toBe(503)
     expect(admins).toEqual([watcher])
     expect(requests("channels.LeaveChannel")).toHaveLength(0)
 
-    userbot.invoke.mockResolvedValueOnce({ participants: admins })
-        .mockResolvedValueOnce({ participant: { className: "ChannelParticipantAdmin" } })
-        .mockResolvedValueOnce(member).mockRejectedValueOnce(new Error("USER_CREATOR"))
+    supportRoles.set("201", "ChannelParticipantAdmin")
     expect(await deliver(join())).toBe(200)
     expect(requests("channels.InviteToChannel")).toHaveLength(0)
     expect(requests("channels.EditAdmin")).toHaveLength(1)
     expect(admins).toEqual([])
+})
+
+it("keeps the watcher through an owner lookup failure and stops inviting if the creator must stay", async () => {
+    nextOwner.mockRejectedValueOnce(new Error("Owner lookup failed"))
+    expect(await deliver(join())).toBe(503)
+    expect(leaveChat).not.toHaveBeenCalled()
+    expect(requests("channels.LeaveChannel")).toHaveLength(0)
+
+    const invoke = userbot.invoke.getMockImplementation()!
+    userbot.invoke.mockImplementation(async request => {
+        if (request.className === "channels.LeaveChannel") throw new Error("USER_CREATOR")
+        return invoke(request)
+    })
+    expect(await deliver(join())).toBe(200)
+    expect(console.warn).toHaveBeenCalledWith("[telegram] userbot could not leave", "42")
+    expect(await deliver(join())).toBe(200)
+    expect(leaveChat).toHaveBeenCalledTimes(1)
+    expect(inviteSupport).toHaveBeenCalledTimes(1)
+    expect(promoteSupport).toHaveBeenCalledTimes(1)
 })
 
 it("finds an older support conversation on a later page and preserves the admin order", async () => {
