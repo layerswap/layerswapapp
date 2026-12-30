@@ -52,6 +52,39 @@ for (const [network, chainId, contract] of [
     })
 }
 
+for (const [network, chainId, gas, contract, bridgedContract] of [
+    ['Avalanche', '43114', 'AVAX', '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E', '0xa7d7079b0fead91f3e65f86e8915cb59c1a4c664'],
+    ['Polygon', '137', 'POL', '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', '0x2791bca1f2de4661ed88a30c99a7a9449aa84174'],
+]) {
+    test(`${network} offers only the Solana bridge for native USDC and names the correct gas token`, () => {
+        const funding = { chainId, contract, hasEth: true, needsGas: false }
+        const bridge = `https://www.bitpont.com/bridge/solana/usdc/${network.toLowerCase()}/usdc/#bridgeTicket`
+        const view = warning({ network, funding })
+        assert.deepEqual(Array.from(view.querySelectorAll('a'), link => link.href), [bridge])
+        assert.doesNotMatch(view.textContent, /for gas/)
+
+        const noGas = warning({ network, funding: { ...funding, needsGas: true } })
+        assert.deepEqual(Array.from(noGas.querySelectorAll('a'), link => link.href), [bridge])
+        assert.ok(noGas.textContent.includes(`${gas} for gas on ${network}`))
+        const bridged = warning({ network, funding: { ...funding, contract: bridgedContract } })
+        assert.equal(bridged.querySelector('details'), null)
+    })
+}
+
+test('Unichain offers only an ETH swap and suppresses empty funding options', () => {
+    const network = 'Unichain'
+    const funding = { chainId: '130', contract: '0x078D782b760474a361dDA0AF3839290B0EF57AD6', hasEth: true, needsGas: false }
+    const view = warning({ network, funding })
+    assert.deepEqual(Array.from(view.querySelectorAll('a'), link => link.href), [
+        'https://www.bitpont.com/swap/unichain/eth/usdc/#swap-workspace',
+    ])
+    for (const props of [{ hasEth: false }, { needsGas: true }, { contract: base.contract }]) {
+        const blocked = warning({ network, funding: { ...funding, ...props } })
+        assert.equal(blocked.querySelector('details'), null)
+        assert.ok(blocked.querySelector('button'))
+    }
+})
+
 test('no links by default, while refreshing, or on an unsupported network or token', () => {
     for (const props of [
         {},

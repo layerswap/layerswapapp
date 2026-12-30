@@ -392,6 +392,25 @@ function setUsdcShortfall() {
   state.balances.push({ network: network.name, token: 'USDC', amount: 0, isNativeCurrency: false })
 }
 
+test('an Avalanche USDC shortfall with no AVAX keeps the bridge and flags the native gas shortage', async () => {
+  setUsdcShortfall()
+  const avax = { ...token, symbol: 'AVAX' }
+  const name = 'AVAX_MAINNET'
+  state.swap.source_network = { ...network, name, chain_id: '43114', display_name: 'Avalanche', token: avax }
+  state.swap.source_token.contract = '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'
+  state.balances = [
+    { network: name, token: 'AVAX', amount: 0, isNativeCurrency: true },
+    { network: name, token: 'USDC', amount: 0, isNativeCurrency: false },
+  ]
+  state.gasData = { gas: 0.01, token: avax }
+  await render()
+  assert.match(container.textContent, /AVAX for gas on Avalanche/)
+  assert.ok(container.querySelector('a[href*="/bridge/solana/usdc/avalanche/usdc/"]'))
+  assert.equal(container.querySelector('a[href*="/swap/"]'), null)
+  assert.equal(sendButton(), undefined)
+  assert.equal(state.submitted, undefined)
+})
+
 test('an ETH swap needs funds beyond the buffered deposit fee and reserve', async () => {
   setUsdcShortfall()
   state.gasData = { gas: 0.01, maxFee: 0.125, reserve: 0.125, token }
