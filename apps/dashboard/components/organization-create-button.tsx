@@ -23,7 +23,6 @@ export function OrganizationCreateButton({
       onSuccess: (response) => {
         if (!response?.data) return
         const organization = response.data
-        router.reload()
         onSubmit(organization)
         router.push({
           pathname: "/organizations/[organization]",
