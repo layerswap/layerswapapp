@@ -41,7 +41,7 @@ export default class LayerSwapApiClient {
     }
 
     async GetAnalyticsAsync(): Promise<ApiResponse<{ networks: { network: { name: string }, source_chains: { network: { name: string }, amount_in_usd: number }[] }[] }>> {
-        return await this.UnauthenticatedRequest("GET", `/explorer/analytics?version=mainnet&period=90d`)
+        return await this.UnauthenticatedRequest("GET", `/explorer/analytics?version=mainnet&period=30d`)
     }
 
     async GetNetworkBalances({ network, address, assets }: { network: string, address: string, assets: string[] }): Promise<ApiResponse<Balances>> {
