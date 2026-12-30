@@ -186,7 +186,7 @@ export default function CrossChainBridgeApi() {
             </section>
             <section className="border-t border-secondary-300 py-16 md:py-24" aria-labelledby="faq-heading">
                 <div className="mx-auto grid w-full max-w-356 gap-10 px-4 md:px-8 lg:grid-cols-3 lg:gap-24">
-                    <h2 id="faq-heading" className="text-balance text-4xl font-semibold tracking-tight">Questions</h2>
+                    <h2 id="faq-heading" className="text-balance text-4xl font-semibold tracking-tight">FAQ</h2>
                     <div className="lg:col-span-2"><FaqList faqs={faqs} /></div>
                 </div>
             </section>
