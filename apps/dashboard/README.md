@@ -38,6 +38,9 @@ member. The first human who joins, excluding the creator and support accounts,
 triggers the support invitations. Opening the link or requesting access does
 not trigger them. Anyone with the private link can join, so keep it private.
 New members can see earlier messages so support can read the first question.
+If a membership update is missed, a join service message, a text message or
+a caption can also trigger the invitation. The webhook neither stores nor
+logs the message content.
 
 ### Deployment
 
@@ -60,8 +63,10 @@ Confirmed invites remain on the organization.
    `(await client.getMe()).id.toString()` in the GramJS login process.
    Verify this ID whenever rotating a session. Use the same account for pending
    groups. Set `TG_SUPPORT_TEAM_USER_IDS` to comma-separated user IDs. The
-   first support account becomes an admin. Make sure the userbot can resolve
-   each account from contacts or a direct conversation and can add it to groups.
+   first support account becomes the admin and must be the intended future
+   owner. Use human accounts distinct from the creator. Make sure the userbot
+   can resolve each account from contacts or a direct conversation and can
+   add it to groups.
 2. Create a dedicated bot for this deployment with [BotFather](https://t.me/BotFather).
    Use `/newbot`, then enable group membership with `/setjoingroups`. Set the
    token as `TG_JOIN_BOT_TOKEN` and generate `TG_WEBHOOK_SECRET` with
@@ -77,8 +82,10 @@ Confirmed invites remain on the organization.
    ```
 
    This replaces the bot's [webhook](https://core.telegram.org/bots/api#setwebhook)
-   and requests one `chat_member` delivery at a time. Repeat when the URL, bot token or
-   secret changes. Keep the same bot and userbot identities for pending groups.
+   and requests `chat_member` and `message` updates, one delivery at a time.
+   **Re-register existing membership-only webhooks after deployment** to enable
+   message recovery. Repeat when the URL, bot token or secret changes.
+   Keep the same bot and userbot identities for pending groups.
    Both creation and recovery require the exact registered host and base path.
    Redirect aliases to the registered origin. Use a separate bot for previews.
    A mismatch returns 503 and logs only the two hosts on the server.
@@ -109,25 +116,35 @@ test support accounts. Keep the tunnel and server running through the join.
 Use a staging organization with no saved invite. Open its invite and verify
 support receives nothing. Join from a separate Telegram account, send a
 message immediately and check that support receives one invitation per person
-and can see that message. Reopening the link should reuse the same group.
+and can see that message. Verify that the first configured support account
+is an admin and that Telegram names it as the next owner when the creator
+leaves. Reopening the link should reuse the same group.
 
 DashboardAPI saves one permanent invite per organization. The webhook checks
 the Telegram secret and calls `getChatAdministrators` before queuing a userbot connection.
-It ignores groups without a listed owner and leaves confirmed foreign groups.
+It retries when a marked group has no listed owner and leaves confirmed foreign groups.
 If the owner conflicts with the configured ID but the bot has the support
 title, it logs the conflict and leaves the bot in place. Check the configured
-ID and arrange a fresh customer join after correcting it.
+ID and retry with a new message after correcting it.
 
 For a matching owner, GramJS verifies the signed-in account ID before looking
 up the group in its conversations. The userbot must own the group and have
-promoted the dedicated bot to the `Support bot` admin role. Failed invites
-return 503 so Telegram can retry. Each attempt skips team members already
-present. After success, the dedicated bot leaves, so subsequent joins no
-longer trigger invitations. Telegram may require the creator to stay.
-Monitor the userbot's group
-limit, including groups where nobody joined. If retries stop, check the bot's
-`getWebhookInfo`, server logs and team privacy settings. After correcting the
-problem, a fresh customer join in the pending group triggers another attempt.
+promoted the dedicated bot to the `Support bot` admin role. Each attempt
+invites only missing team members. It checks membership before promotion,
+reads back the primary support account's admin role, then asks Telegram
+[who would inherit the group](https://core.telegram.org/method/messages.getFutureChatCreatorAfterLeave).
+If any check fails or Telegram selects someone else, both accounts stay and
+the webhook returns 503 for retry. A late support join can resume the handoff
+if a customer is already present. Once verified, the dedicated bot leaves
+and the creator attempts to leave. Telegram may require the creator to stay.
+
+Monitor the userbot's group limit, including groups where nobody joined.
+If retries stop, check the bot's `getWebhookInfo`, server logs and team privacy
+settings. After correcting the problem, a new customer message or join in a
+pending group triggers another attempt. If the creator has already left and
+Telegram names the wrong future owner, have the creator rejoin during
+[Telegram's seven-day window](https://core.telegram.org/api/channel#leaving-groups-channels)
+and verify ownership before leaving again.
 
 ## Public fee claims
 

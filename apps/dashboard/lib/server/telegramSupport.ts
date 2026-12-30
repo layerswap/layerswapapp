@@ -21,7 +21,9 @@ export function telegramConfig() {
     }
     const teamIds = process.env.TG_SUPPORT_TEAM_USER_IDS?.split(",").map(id => id.trim()).filter(Boolean)
     const supportTeamIds = [...new Set(teamIds)]
-    const validTeam = supportTeamIds.length > 0 && supportTeamIds.every(id => /^[1-9]\d*$/.test(id))
+    const validTeam = supportTeamIds.length > 0 && supportTeamIds.every(id =>
+        /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) && id !== userbotId,
+    )
     if (!apiId || !apiHash || !session || !validTeam) {
         throw new Error("Telegram userbot or support team is not configured")
     }
@@ -214,32 +216,54 @@ async function resolveSupportUsers(client: TelegramClientType, ids: string[]) {
     })
 }
 
+async function supportRole(
+    client: TelegramClientType,
+    channel: ApiType.InputPeerChannel,
+    user: ApiType.InputPeerUser,
+): Promise<"absent" | "member" | "admin"> {
+    try {
+        const { participant } = await client.invoke(new Api.channels.GetParticipant({ channel, participant: user }))
+        if (participant.className === "ChannelParticipantLeft") return "absent"
+        if (participant.className === "ChannelParticipantBanned" && participant.left) return "absent"
+
+        if (participant.className !== "ChannelParticipantAdmin" && participant.className !== "ChannelParticipant") {
+            throw new Error("Unexpected Telegram support participant")
+        }
+        if (!participant.userId.equals(user.userId)) {
+            throw new Error("Telegram support participant ID mismatch")
+        }
+        return participant.className === "ChannelParticipantAdmin" ? "admin" : "member"
+    } catch (error) {
+        if (error instanceof Error && error.message.includes("USER_NOT_PARTICIPANT")) return "absent"
+        throw error
+    }
+}
+
 async function addSupport(
     client: TelegramClientType,
     channel: ApiType.InputPeerChannel,
     supportTeamIds: string[],
 ) {
     const users = await resolveSupportUsers(client, supportTeamIds)
-    const team = await Promise.all(users.map(async user => {
-        // A previous delivery may have invited some people before timing out.
-        try {
-            const { participant } = await client.invoke(new Api.channels.GetParticipant({ channel, participant: user }))
-            const left = participant.className === "ChannelParticipantLeft"
-                || (participant.className === "ChannelParticipantBanned" && participant.left)
-            return { user, present: !left, admin: participant.className === "ChannelParticipantAdmin" }
-        } catch (error) {
-            if (!(error instanceof Error && error.message.includes("USER_NOT_PARTICIPANT"))) throw error
-            return { user, present: false, admin: false }
+    // A previous delivery may have completed part of the handoff.
+    const readRoles = () => Promise.all(users.map(user => supportRole(client, channel, user)))
+    let roles = await readRoles()
+    const missing = users.filter((_, index) => roles[index] === "absent")
+    if (missing.length) {
+        await inviteUsers(client, channel, missing)
+        // A successful invite is not proof of membership. Keep both accounts in
+        // the group and let Telegram retry the webhook until support is visible.
+        roles = await readRoles()
+        if (roles.includes("absent")) {
+            throw new Error("Telegram has not confirmed support membership")
         }
-    }))
+    }
 
-    const missing = team.filter(member => !member.present).map(member => member.user)
-    if (missing.length) await inviteUsers(client, channel, missing)
-
-    if (!team[0].admin) {
+    const primary = users[0]
+    if (roles[0] !== "admin") {
         await client.invoke(new Api.channels.EditAdmin({
             channel,
-            userId: team[0].user,
+            userId: primary,
             adminRights: new Api.ChatAdminRights({
                 changeInfo: true,
                 deleteMessages: true,
@@ -250,6 +274,26 @@ async function addSupport(
             }),
             rank: "Support",
         }))
+        if (await supportRole(client, channel, primary) !== "admin") {
+            throw new Error("Telegram has not confirmed the support admin")
+        }
+    }
+}
+
+async function verifyNextOwner(client: TelegramClientType, channel: ApiType.InputPeerChannel, supportAdminId: string) {
+    // GramJS 2.26 predates messages.getFutureChatCreatorAfterLeave#3b7d0ea6 peer:InputPeer = User.
+    // Use its generic request wrapper and User decoder until the method is generated.
+    // https://core.telegram.org/method/messages.getFutureChatCreatorAfterLeave
+    const query = {
+        getBytes() {
+            const method = Buffer.alloc(4)
+            method.writeUInt32LE(0x3b7d0ea6)
+            return Buffer.concat([method, channel.getBytes()])
+        },
+    }
+    const nextOwner = await client.invoke(new Api.InvokeWithoutUpdates({ query }))
+    if (!(nextOwner instanceof Api.User) || nextOwner.bot || nextOwner.deleted || nextOwner.id.toString() !== supportAdminId) {
+        throw new Error("Telegram has not selected the support admin as the next owner")
     }
 }
 
@@ -266,9 +310,12 @@ async function ownedGroup(client: TelegramClientType, chatId: number) {
     if (channelId <= 0) return
     for await (const { entity } of client.iterDialogs({})) {
         if (entity?.className !== "Channel" || entity.id.toJSNumber() !== channelId) continue
-        if (!entity.creator || !entity.megagroup || entity.left || !entity.accessHash) return
+        if (!entity.creator || !entity.megagroup || entity.left) return
+        if (!entity.accessHash) break
         return new Api.InputPeerChannel({ channelId: entity.id, accessHash: entity.accessHash })
     }
+    // The Bot API may see the join before the new group appears in the owner's dialogs.
+    throw new Error("Telegram group is not yet available in the owner's dialogs")
 }
 
 // The dedicated bot is an admin only while support is pending. Check its
@@ -280,7 +327,10 @@ async function hasJoinBot(client: TelegramClientType, channel: ApiType.InputPeer
             channel, filter: new Api.ChannelParticipantsAdmins(), offset: 0, limit: 200, hash: bigInt.zero,
         })),
     ])
-    if (!("participants" in admins)) throw new Error("Could not check Telegram admins")
+    // An owned group has at least its creator. An empty list cannot confirm that the watcher left.
+    if (!("participants" in admins) || admins.participants.length === 0) {
+        throw new Error("Could not check Telegram admins")
+    }
     return admins.participants.some(admin =>
         admin.className === "ChannelParticipantAdmin"
         && admin.userId.toString() === String(bot.id)
@@ -291,9 +341,9 @@ async function hasJoinBot(client: TelegramClientType, channel: ApiType.InputPeer
 
 const handlingJoins = new Set<number>()
 
-export async function onCustomerJoin(chatId: number, userId: string): Promise<void> {
+export async function handleSupportChatActivity(chatId: number, userIds: string[]): Promise<void> {
     const config = telegramConfig()
-    if (userId === config.userbotId || config.supportTeamIds.includes(userId)) return
+    if (userIds.every(id => id === config.userbotId)) return
     if (!await shouldHandleJoin(chatId, config.userbotId)) return
 
     // Ask Telegram to retry a concurrent delivery if the first one fails.
@@ -304,7 +354,19 @@ export async function onCustomerJoin(chatId: number, userId: string): Promise<vo
             const channel = await ownedGroup(client, chatId)
             if (!channel || !await hasJoinBot(client, channel, config.userbotId)) return
 
+            // Support may join after retries of the original update have stopped.
+            // Only resume from their activity if a customer is already in the group.
+            const isCustomer = (id: string) => id !== config.userbotId && !config.supportTeamIds.includes(id)
+            if (!userIds.some(isCustomer)) {
+                const members = await client.getParticipants(channel, { limit: 200, showTotal: false })
+                const hasCustomer = members.some(user =>
+                    user.className === "User" && !user.bot && !user.deleted && isCustomer(user.id.toString()),
+                )
+                if (!hasCustomer) return
+            }
+
             await addSupport(client, channel, config.supportTeamIds)
+            await verifyNextOwner(client, channel, config.supportTeamIds[0])
             // Removing the watcher marks completion even if the creator cannot leave.
             await removeJoinBot(chatId)
             await leaveGroup(client, channel)
