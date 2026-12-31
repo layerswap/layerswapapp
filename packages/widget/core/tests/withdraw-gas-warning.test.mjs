@@ -328,7 +328,7 @@ test('only a current USDC shortfall offers funding and a recovered balance remov
 
   state.usdcFundingProvider = 'bitpont'
   await render()
-  assert.equal(links(), 2, 'zero USDC is a known shortfall')
+  assert.equal(links(), 3, 'zero USDC is a known shortfall')
   assert.equal(sendButton(), undefined)
   for (const [field, value] of [
     ['balanceLoading', true], ['balanceError', Error('offline')], ['quoteLoading', true],

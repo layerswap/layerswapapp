@@ -44,9 +44,14 @@ function UsdcFundingOptions({ chainId, contract, needsGas, hasEth }: FundingSour
                 </a>
             )}
             {network.solanaBridge && (
+                <>
                 <a className="block py-1 underline" href={`https://www.bitpont.com/bridge/solana/usdc/${slug}/usdc/#bridgeTicket`} target="_blank" rel="noopener noreferrer">
                     Bridge USDC from Solana to {network.name}
                 </a>
+                <a className="block py-1 underline" href={`https://www.bitpont.com/bridge/evm-56/usdc/${slug}/usdc/#bridgeTicket`} target="_blank" rel="noopener noreferrer">
+                    Bridge Binance-Peg USDC from BNB Smart Chain to {network.name}
+                </a>
+                </>
             )}
         </details>
     );
