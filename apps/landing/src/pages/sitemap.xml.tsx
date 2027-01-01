@@ -7,6 +7,7 @@ export const getServerSideProps: GetServerSideProps = async ({ res }) => {
     const paths = [
         '/',
         '/networks',
+        '/api',
         ...(networks ?? []).filter(network => network.canSend || network.canReceive).map(network => `/transfer/${network.slug}`),
         '/help',
     ]

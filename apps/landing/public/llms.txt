@@ -4,6 +4,7 @@
 
 ## Start here
 
+- [Cross-chain bridge API](https://layerswap.io/api): what the API offers, with a three-call example and common questions
 - [Docs index](https://docs.layerswap.io/llms.txt): every docs page; the full text is at [llms-full.txt](https://docs.layerswap.io/llms-full.txt), and every page has a `.md` version
 - [OpenAPI spec](https://api.layerswap.io/swagger/v2/swagger.json)
 - [Agent skill](https://docs.layerswap.io/skill.md)

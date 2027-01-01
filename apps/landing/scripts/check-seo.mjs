@@ -63,7 +63,7 @@ const sitemap = await sitemapResponse.text()
 assert.match(sitemap, /<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/)
 const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url)
 assert.equal(new Set(urls).size, urls.length, 'no duplicate sitemap URLs')
-for (const path of ['/', '/help', ...guideSlugs.map((slug) => `/transfer/${slug}`)]) {
+for (const path of ['/', '/api', '/help', ...guideSlugs.map((slug) => `/transfer/${slug}`)]) {
     assert.ok(urls.includes(`${origin}${path}`), `${path}: in sitemap`)
 }
 const titles = new Set()
@@ -151,11 +151,27 @@ for (const slug of ['dai', 'usdc', 'starknet_usdc', 'usdc-to-starknet']) {
     assert.equal(new URL(response.headers.get('location'), base).pathname, '/transfer/starknet', `/transfer/${slug}: redirects to Starknet`)
 }
 
+const apiHtml = withoutScripts(await (await get('/api')).text())
+const apiMain = apiHtml.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]
+assert.ok(apiMain, '/api: content is in initial HTML')
+assert.equal(textContent(apiMain.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? ''), 'Cross-chain bridge API', '/api: heading is in initial HTML')
+for (const text of ['60+ chains', 'No API key needed', 'Exchanges as a source', 'Deposit addresses', 'Gasless deposits', 'Do I need an API key?', 'What does a transfer cost?', 'curl -G https://api.layerswap.io/api/v2/quote', 'curl https://api.layerswap.io/api/v2/swaps']) {
+    assert.ok(textContent(apiMain).includes(text), `/api: "${text}" is in initial HTML`)
+}
+const apiLinks = tags(apiMain, 'a').map(({ href }) => href)
+for (const href of ['https://docs.layerswap.io/api/quickstart', 'https://docs.layerswap.io/api/overview', 'https://api.layerswap.io/swagger/v2/swagger.json', 'https://github.com/layerswap/layerswap-sdk', 'https://playground.layerswap.io/', 'https://layerswap.io/dashboard/chat', '/networks']) {
+    assert.ok(apiLinks.includes(href), `/api: links to ${href}`)
+}
+
+const internalApiPath = await get('/cross-chain-bridge-api')
+assert.equal(internalApiPath.status, 308, '/cross-chain-bridge-api: internal path permanently redirects')
+assert.equal(new URL(internalApiPath.headers.get('location'), base).pathname, '/api', '/cross-chain-bridge-api: redirects to /api')
+
 for (const query of ['', '?theme=gitbook', '?theme=light']) {
     const path = `/integration${query}`
     const response = await get(path)
     assert.equal(response.status, 308, `${path}: legacy configurator redirects permanently`)
-    assert.equal(response.headers.get('location'), `https://playground.layerswap.io/${query}`)
+    assert.equal(response.headers.get('location'), `/api${query}`)
 }
 
 assert.equal((await get('/bridge/not-a-real-network')).status, 404, 'unknown networks return a real 404')
