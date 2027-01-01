@@ -13,6 +13,9 @@ import { createTranslator, english } from '@layerswap/ui-kit/localization'
 import { preferredLocale, saveLocale } from '../i18n/preferences.ts'
 import { ru } from '../i18n/ru.ts'
 import { formatElapsedHms, formatVerboseHms } from '../../../../packages/widget/core/src/components/utils/formatTime.ts'
+import { formatUsdFee, localizeAmount } from '../../../../packages/widget/core/src/components/utils/localizeAmount.ts'
+import { getDepositActionDescription, getDepositActionLabel } from '../../../../packages/widget/core/src/helpers/depositActions.ts'
+import { gaslessFailureMessage } from '../../../../packages/widget/core/src/helpers/gaslessFailureMessage.ts'
 
 const russian = createTranslator(ru)
 
@@ -44,6 +47,44 @@ test('Russian translations retain the named placeholders of each English message
     for (const [source, translation] of Object.entries(ru)) {
         assert.ok(translation.trim(), source)
         assert.deepEqual(names(translation), names(source), source)
+    }
+})
+
+test('quote amounts keep their precision and currency markers when switching separators', () => {
+    assert.equal(localizeAmount('1,234,567.00000001', 'ru'), '1\u00a0234\u00a0567,00000001')
+    assert.equal(localizeAmount('-$1,222.50', 'ru'), '-$1\u00a0222,50')
+    assert.equal(formatUsdFee(0.001, 'ru'), '<$0,01')
+    assert.equal(formatUsdFee(0.01, 'en'), '$0.01')
+    assert.equal(formatUsdFee(undefined, 'ru'), null)
+    assert.equal(localizeAmount('2.50', 'ru'), '2,50')
+    assert.equal(localizeAmount('1,234.00', 'en'), '1,234.00')
+})
+
+test('wallet actions distinguish spending permission, signing and swap confirmation in Russian', () => {
+    for (const step of ['approve', 'approve_permit2']) {
+        const action = { step, token: { symbol: 'USDC' } }
+        assert.equal(russian(getDepositActionLabel(action)), 'Разрешить списание токенов')
+        assert.equal(getDepositActionDescription(action, russian), 'Разрешите списание USDC для этого обмена')
+    }
+    assert.equal(russian(getDepositActionLabel({ step: 'sign' })), 'Подписать разрешение на обмен')
+    assert.equal(russian(getDepositActionLabel({ step: 'publish' })), 'Подтвердить обмен')
+
+    const batch = { type: 'send_calls', calls: [{}, {}] }
+    const batchLabel = getDepositActionLabel(batch)
+    assert.equal(russian(batchLabel), 'Разрешить списание и обменять')
+    assert.equal(russian(`${batchLabel} in your wallet`), 'Разрешите списание и подтвердите обмен в кошельке')
+})
+
+test('dynamically generated transfer states and gasless failures have Russian translations', () => {
+    for (const subject of ['Transfer', 'Deposit']) {
+        for (const status of ['complete', 'failed', 'expired', 'in progress', 'on hold']) {
+            const message = `${subject} ${status}`
+            assert.ok(Object.hasOwn(ru, message), message)
+        }
+    }
+    for (const status of ['expired', 'insufficient', 'rejected']) {
+        const message = gaslessFailureMessage(status)
+        assert.ok(Object.hasOwn(ru, message), message)
     }
 })
 

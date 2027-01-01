@@ -1,4 +1,5 @@
-import { useTranslation } from "@layerswap/ui-kit/localization"
+import { useLocalization } from "@layerswap/ui-kit/localization"
+import { localizeAmount } from "@/components/utils/localizeAmount"
 import { widgetTelemetry } from '@/lib/widgetTelemetry';
 import { useFormikContext } from "formik";
 import { forwardRef, useEffect, useMemo, useRef } from "react";
@@ -22,7 +23,7 @@ interface AmountFieldProps {
 }
 
 const AmountField = forwardRef(function AmountField({ actionValue, actionValueUsd, fee, quoteTokenPrices, className, showToggle }: AmountFieldProps, ref: any) {
-    const t = useTranslation();
+    const { t, locale } = useLocalization();
     const { values, setValues } = useFormikContext<SwapFormValues>();
     const { fromAsset: fromCurrency, amount, toAsset: toCurrency, fromExchange } = values || {};
     const { setFieldValue } = useFormikContext<SwapFormValues>();
@@ -147,7 +148,7 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
                     {toggleButton}
                     <span className={clsx("flex items-center min-w-0 space-x-1", { "text-secondary-text/45": !!previewToken })}>
                         <span className="truncate min-w-0">
-                            {`${previewToken ?? formattedTokenAmount}`}
+                            {localizeAmount(previewToken ?? formattedTokenAmount, locale)}
                         </span>
                         <span className="shrink-0">
                             {` ${fromCurrency?.asset || ''}`}
@@ -187,7 +188,7 @@ const AmountField = forwardRef(function AmountField({ actionValue, actionValueUs
                 "group-hover:flex"
             )} ref={suffixRef}>
                 {toggleButton}
-                <span>{`${actionValueInUsd ?? requestedAmountInUsd ?? '$0'}`}</span>
+                <span>{localizeAmount(actionValueInUsd ?? requestedAmountInUsd ?? '$0', locale)}</span>
             </div>
         </div>
     </>)

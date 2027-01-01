@@ -271,12 +271,12 @@ function resolveGeneralStatus(args: {
         case SwapPhase.Refunded:
             return {
                 title: 'Refund complete',
-                subTitle: 'We couldn’t complete your transaction. The full amount has been returned to your wallet.',
+                subTitle: 'We couldn’t complete your transaction. We returned the funds to the refund address.',
             };
         case SwapPhase.PendingRefund:
             return {
                 title: 'Processing refund',
-                subTitle: 'Your transaction could not be processed. The full amount will be returned to your wallet.',
+                subTitle: 'We couldn’t complete your transaction. Your refund is being processed.',
             };
         case SwapPhase.Failed:
             return {

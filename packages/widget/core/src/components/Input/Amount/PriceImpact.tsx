@@ -1,4 +1,5 @@
-import { useTranslation } from "@layerswap/ui-kit/localization"
+import { useLocalization, type Locale } from "@layerswap/ui-kit/localization"
+import { localizeAmount } from "@/components/utils/localizeAmount"
 import { type Refuel } from '@layerswap/widget-types';
 import { FC, useMemo } from "react";
 import { Triangle } from "lucide-react";
@@ -19,10 +20,14 @@ export const PriceImpact: FC<PriceImpactProps> = ({
     refuel,
     className
 }) => {
-    const t = useTranslation();
+    const { t, locale } = useLocalization();
     const priceImpactValues = useMemo(() => quote ? resolvePriceImpactValues(quote, refuel) : undefined, [quote, refuel]);
 
     if (priceImpactValues === undefined) return null;
+
+    const percentage = priceImpactValues.priceImpactPercentage;
+    const formatExpense = (amount?: number) =>
+        amount == null ? "—" : formatCurrency(-Math.abs(amount), locale);
 
     return (<>
         <Tooltip openOnClick>
@@ -35,53 +40,48 @@ export const PriceImpact: FC<PriceImpactProps> = ({
                         <span className="relative -top-px">(</span>
                         <Triangle fill="currentColor" className={`w-3 h-3 stroke-1 fill-current transition-transform ${priceImpactValues.priceImpact !== undefined && priceImpactValues.priceImpact < 0 ? "rotate-180" : ""}`} />
                         <span>
-                            ${Math.abs(priceImpactValues.priceImpact || 0).toFixed(2)}
+                            ${localizeAmount(Math.abs(priceImpactValues.priceImpact || 0).toFixed(2), locale)}
                         </span>
                         <span className="relative -top-px">)</span>
                     </span>
                 </span>
             </TooltipTrigger>
-            <TooltipContent arrowClasses="!bg-secondary-500 !fill-secondary-500" side="top" align="center" className="bg-secondary-500! border-secondary-500! text-secondary-text! text-xs font-normal rounded-xl p-4! shadow-card">
-                <p className={clsx("text-primary-text font-medium text-sm flex items-baseline space-x-0.5 mb-1", { "text-warning-foreground": priceImpactValues.highMarketPriceImpact })}>
-                    {priceImpactValues.highMarketPriceImpact ? (priceImpactValues.criticalMarketPriceImpact ? <span>{t("Critical price impact:")}</span> : <span>{t("High price impact:")}</span>) : <span>{t("Price impact:")}</span>}
-                    <span>{formatCurrency(priceImpactValues.priceImpact)}</span>
-                    <span className={clsx("text-secondary-text text-xs font-normal", { "text-warning-foreground": priceImpactValues.highMarketPriceImpact })}>{priceImpactValues.priceImpactPercentage ? `(${priceImpactValues.priceImpactPercentage < 0 ? "-" : "+"}${Math.abs(priceImpactValues.priceImpactPercentage)}%)` : ""}</span>
+            <TooltipContent
+                side="top"
+                align="center"
+                collisionPadding={8}
+                className="w-80 max-w-[calc(100vw-1rem)] whitespace-normal bg-secondary-500! border-secondary-500! text-secondary-text! text-xs font-normal rounded-xl p-4! shadow-card"
+            >
+                <p className={clsx("text-primary-text font-medium text-sm flex flex-wrap items-baseline gap-x-1 mb-1", { "text-warning-foreground": priceImpactValues.highMarketPriceImpact })}>
+                    <span>{t("Difference in value")}</span>
+                    <span>{formatCurrency(priceImpactValues.priceImpact, locale)}</span>
+                    <span className={clsx("text-secondary-text text-xs font-normal", { "text-warning-foreground": priceImpactValues.highMarketPriceImpact })}>
+                        {percentage ? `(${percentage > 0 ? "+" : ""}${localizeAmount(percentage, locale)}%)` : ""}
+                    </span>
                 </p>
-                <p>{t("This is the difference in total USD value")}</p>
-                <p>{t("between the assets you send and the assets you receive.")}</p>
-                <ul className="mt-3 space-y-2 ">
+                <p>{t("The difference between the USD value you send and the USD value you receive.")}</p>
+                <ul className="mt-3 space-y-2 [&>li]:gap-2 [&>li>span:last-child]:whitespace-nowrap">
                     <li className="list-none flex justify-between">
-                        <span>{t("Market impact")}</span>
-                        <span className="text-primary-text">
-                            <span>{formatCurrency(priceImpactValues.marketImpact)}</span>
+                        <span className={clsx(priceImpactValues.highMarketPriceImpact && "text-warning-foreground font-medium")}>
+                            {priceImpactValues.criticalMarketPriceImpact
+                                ? t("Critical price impact:")
+                                : priceImpactValues.highMarketPriceImpact
+                                  ? t("High price impact:")
+                                  : t("Trade price impact")}
                         </span>
+                        <span className="text-primary-text">{formatCurrency(priceImpactValues.marketImpact, locale)}</span>
                     </li>
                     <li className="list-none flex justify-between">
                         <span>{t("Bridge expenses")}</span>
-                        <span className="text-primary-text">
-                            <span>
-                                {priceImpactValues.bridgeExpenses?.toFixed(2) !== (0).toFixed(2) ? "-$" : "$"}
-                            </span>
-                            <span>{Math.abs(Number(priceImpactValues.bridgeExpenses)).toFixed(2)}</span>
-                        </span>
+                        <span className="text-primary-text">{formatExpense(priceImpactValues.bridgeExpenses)}</span>
                     </li>
                     <li className="list-none flex justify-between">
                         <span>{t("Layerswap fees")}</span>
-                        <span className="text-primary-text">
-                            <span>
-                                {priceImpactValues.layerswapFees?.toFixed(2) !== (0).toFixed(2) ? "-$" : "$"}
-                            </span>
-                            <span>{Math.abs(Number(priceImpactValues.layerswapFees)).toFixed(2)}</span>
-                        </span>
+                        <span className="text-primary-text">{formatExpense(priceImpactValues.layerswapFees)}</span>
                     </li>
                     {refuel && <li className="list-none flex justify-between">
                         <span>{t("Refuel")}</span>
-                        <span className="text-primary-text">
-                            <span>
-                                {refuel?.amount_in_usd?.toFixed(2) !== (0).toFixed(2) ? "-$" : "$"}
-                            </span>
-                            <span>{Math.abs(Number(refuel?.amount_in_usd)).toFixed(2)}</span>
-                        </span>
+                        <span className="text-primary-text">{formatExpense(refuel.amount_in_usd)}</span>
                     </li>}
                 </ul>
                 <TooltipArrow className="bg-secondary-500! fill-secondary-500!" />
@@ -90,15 +90,10 @@ export const PriceImpact: FC<PriceImpactProps> = ({
     </>)
 }
 
-const formatCurrency = (value?: number, decimals: number = 2) => {
-    if (value === undefined || isNaN(value)) return "";
+const formatCurrency = (value: number | undefined, locale: Locale) => {
+    if (value === undefined || !Number.isFinite(value)) return "—";
 
-    const rounded = Number(value.toFixed(decimals));
-
-    const epsilon = Math.pow(10, -decimals);
-    if (Math.abs(rounded) < epsilon) {
-        return `$${(0).toFixed(decimals)}`;
-    }
-
-    return `${rounded < 0 ? "-$" : "+$"}${Math.abs(rounded).toFixed(decimals)}`;
+    const amount = Math.abs(value).toFixed(2);
+    const sign = amount === "0.00" ? "" : value < 0 ? "-" : "+";
+    return `${sign}$${localizeAmount(amount, locale)}`;
 };

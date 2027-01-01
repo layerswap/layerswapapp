@@ -20,6 +20,16 @@ export function BalanceWarningView({
     refreshButton: ReactNode;
 }) {
     const t = useTranslation();
+    const getBalanceHint = () => {
+        if (asset) {
+            return network
+                ? t("Add more {asset} on {network} to continue.", { asset, network })
+                : t("Add more {asset} to continue.", { asset });
+        }
+        return network
+            ? t("Add more funds on {network} to continue.", { network })
+            : t("Add more funds to continue.");
+    };
     return (
         <div role="status" className="rounded-2xl bg-secondary-400 p-4">
             <div className="flex items-center gap-2">
@@ -50,9 +60,7 @@ export function BalanceWarningView({
                     </dl>
                 )}
                 <p className="mt-3 text-xs leading-4.5 text-secondary-text">
-                    {network
-                        ? t("Add more {asset} on {network} to continue.", { asset: asset || t("funds"), network })
-                        : t("Add more {asset} to continue.", { asset: asset || t("funds") })}
+                    {getBalanceHint()}
                 </p>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2 [&>button]:flex-1">

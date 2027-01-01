@@ -1,4 +1,5 @@
-import { useTranslation } from "@layerswap/ui-kit/localization"
+import { useLocalization, useTranslation } from "@layerswap/ui-kit/localization"
+import { formatUsdFee, localizeAmount } from "@/components/utils/localizeAmount"
 import AverageCompletionTime from '@/components/Common/AverageCompletionTime';
 import {
     Tooltip,
@@ -37,7 +38,7 @@ export const Fees = ({
     quote: SwapQuote | undefined;
     values: SwapValues;
 }) => {
-    const t = useTranslation();
+    const { t, locale } = useLocalization();
     const feeDiscount = quote?.fee_discount;
     const hasDiscount = feeDiscount != null && feeDiscount > 0;
 
@@ -61,21 +62,9 @@ export const Fees = ({
             ? discountedFee * sourceTokenPriceInUsd
             : null;
 
-    const displayOriginalFeeInUsd =
-        originalFeeInUsd != null
-            ? originalFeeInUsd < 0.01
-                ? '<$0.01'
-                : `$${originalFeeInUsd.toFixed(2)}`
-            : null;
-
+    const displayOriginalFeeInUsd = formatUsdFee(originalFeeInUsd, locale);
     const isFree = discountedFee !== undefined && discountedFee === 0;
-    const displayLsFeeInUsd = isFree
-        ? t("Free")
-        : discountedFeeInUsd != null
-          ? discountedFeeInUsd < 0.01
-              ? '<$0.01'
-              : `$${discountedFeeInUsd.toFixed(2)}`
-          : null;
+    const displayLsFeeInUsd = isFree ? t("Free") : formatUsdFee(discountedFeeInUsd, locale);
 
     const currencyName = values.fromAsset?.asset || '';
     const displayLsFee =
@@ -107,7 +96,7 @@ export const Fees = ({
                     )}
                 </TooltipTrigger>
                 <TooltipContent className="bg-secondary-300! border-secondary-300! text-primart-text!">
-                    <span>{displayLsFee || '-'} </span>
+                    <span>{displayLsFee ? localizeAmount(displayLsFee, locale) : '-'} </span>
                     <span>{displayLsFee ? currencyName : ''}</span>
                 </TooltipContent>
             </Tooltip>
@@ -126,19 +115,19 @@ export const Estimates = ({ quote }: { quote: SwapQuote | undefined }) => {
 };
 
 export const Reward = ({ reward }: { reward: QuoteReward }) => {
-    const t = useTranslation();
+    const { t, locale } = useLocalization();
     return (
         <RowWrapper title={t("Reward")}>
             <Tooltip>
                 <TooltipTrigger asChild>
                     {reward?.amount_in_usd !== undefined && (
                         <span className="text-sm ml-1 font-small">
-                            ${reward.amount_in_usd.toFixed(2)}
+                            ${localizeAmount(reward.amount_in_usd.toFixed(2), locale)}
                         </span>
                     )}
                 </TooltipTrigger>
                 <TooltipContent className="bg-secondary-300! border-secondary-300! text-primart-text!">
-                    <span>{reward?.amount || '-'} </span>
+                    <span>{reward?.amount ? localizeAmount(reward.amount, locale) : '-'} </span>
                     <span>{reward?.amount ? reward.token.asset : ''}</span>
                 </TooltipContent>
             </Tooltip>

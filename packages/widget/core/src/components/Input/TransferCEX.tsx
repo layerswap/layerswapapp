@@ -26,10 +26,9 @@ const TransferCEX: FC<Props> = ({ direction }) => {
         <div className="w-full px-2.5 space-y-2">
             <div className="flex items-center mb-">
                 <p className="text-primary-text-tertiary text-base leading-5">
-                    <span>{t("Please select an intermediary network available on")} </span>
-                    <span>{fromExchange ? fromExchange.display_name : toExchange?.display_name}&nbsp;</span>
-                    <span>{t("to be used for")} </span>
-                    <span>{fromExchange ? 'withdrawal' : 'deposit'}</span><span>.</span>
+                    {fromExchange
+                        ? t("Select an intermediary network for withdrawals from {exchange}.", { exchange: fromExchange.display_name })
+                        : t("Select an intermediary network for deposits to {exchange}.", { exchange: toExchange?.display_name })}
                     <a target='_blank' href={learnMoreUrl} className='text-primary-text-tertiary underline hover:no-underline decoration-primary-text-tertiary ml-1 cursor-pointer'>{t("Learn more")}</a>
                 </p>
             </div>

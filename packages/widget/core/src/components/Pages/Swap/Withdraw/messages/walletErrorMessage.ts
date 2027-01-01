@@ -22,14 +22,23 @@ export function walletErrorMessage(
                 header: t("Wallet permission needed"),
                 details: t("Reconnect your wallet with the selected account on {network}, then try again.", { network: networkName }),
             };
-        case 'network_error':
+        case 'network_error': {
+            const header = t("Network connection failed");
+            if (network.type !== NetworkType.EVM) {
+                return {
+                    status: 'error',
+                    header,
+                    details: t("The wallet request on {network} failed because of a connection error. Check your internet connection and try again.", { network: networkName }),
+                };
+            }
             return {
                 status: 'error',
-                header: t("Network connection failed"),
-                details: network.type === NetworkType.EVM
-                    ? t("Your wallet couldn’t reach its {network} RPC. In your wallet’s {network} network settings, select a working RPC URL and remove any others, then try again.", { network: networkName })
-                    : t("The wallet request on {network} failed because of a connection error. Check your internet connection and try again.", { network: networkName }),
+                header,
+                details: network.display_name
+                    ? t("Your wallet couldn’t reach the RPC endpoint for {network}. In your wallet’s {network} network settings, select a working RPC URL and remove any others, then try again.", { network: networkName })
+                    : t("Your wallet couldn’t reach the RPC endpoint. In your wallet’s network settings, select a working RPC URL and remove any others, then try again."),
             };
+        }
         case 'internal_rpc_error':
             return {
                 status: 'error',

@@ -183,7 +183,7 @@ export function getProcessingProgress({
             },
             failed: {
                 name: t("The transfer failed"),
-                description: inputFailureMessage || (
+                description: inputFailureMessage ? t(inputFailureMessage) : (
                     <div className="flex space-x-1">
                         <div className="space-x-1 text-primary-text">
                             {fail_reason ==
@@ -244,8 +244,9 @@ export function getProcessingProgress({
                 description: (
                     <div className="flex space-x-1">
                         <div className="space-x-1 text-secondary-text">
-                            {swapDetails.status === SwapStatus.PendingRefund ||
-                            swapDetails.status === SwapStatus.Refunded ? (
+                            {swapDetails.status === SwapStatus.Refunded ? (
+                                t("We couldn’t complete the transfer. The funds have been returned.")
+                            ) : swapDetails.status === SwapStatus.PendingRefund ? (
                                 t("There was an issue completing the transfer. We're refunding your deposit.")
                             ) : fail_reason ==
                               SwapFailReasons.RECEIVED_MORE_THAN_VALID_RANGE ? (
@@ -290,7 +291,7 @@ export function getProcessingProgress({
                 description: null,
             },
             delayed: {
-                name: t("This transfers is being delayed"),
+                name: t("This transfer is delayed"),
                 description: null,
             },
         },
@@ -310,7 +311,7 @@ export function getProcessingProgress({
             complete: {
                 name: t("Refund sent"),
                 description:
-                    t("The full deposit amount has been sent back to your wallet."),
+                    t("Funds were sent to the refund address."),
             },
             failed: {
                 name: t("Refund Failed"),

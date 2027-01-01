@@ -20,7 +20,7 @@ const GaslessBadge: FC<{ className?: string }> = ({ className }) => {
                 </div>
             </TooltipTrigger>
             <TooltipContent className="bg-secondary-300! border-secondary-300! text-primary-text! max-w-52">
-                <span>{t("You don’t need to have the network’s native token to pay for gas, it’s covered for you")}</span>
+                <span>{t("You don’t need the network’s native token for gas. The quote includes the gas cost.")}</span>
             </TooltipContent>
         </Tooltip>
     )

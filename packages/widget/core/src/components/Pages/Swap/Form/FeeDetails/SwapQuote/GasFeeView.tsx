@@ -1,4 +1,5 @@
-import { useTranslation } from "@layerswap/ui-kit/localization"
+import { useLocalization } from "@layerswap/ui-kit/localization"
+import { formatUsdFee, localizeAmount } from "@/components/utils/localizeAmount"
 import ToggleButton from '@/components/Buttons/toggleButton';
 import {
     Tooltip,
@@ -26,17 +27,12 @@ export function GasFeeView({
     gaslessEnabled = false,
     setGaslessEnabled = () => {},
 }: GasFeePresentation & { setGaslessEnabled?: (value: boolean) => void }) {
-    const t = useTranslation();
+    const { t, locale } = useLocalization();
     const isGaslessActive = isGaslessCapable && gaslessEnabled;
-    const displayGasFeeInUsd =
-        gasFeeInUsd != null
-            ? gasFeeInUsd < 0.01
-                ? '<$0.01'
-                : `$${gasFeeInUsd.toFixed(2)}`
-            : null;
+    const displayGasFeeInUsd = formatUsdFee(gasFeeInUsd, locale);
     const gaslessToggleHint = gaslessEnabled
         ? t("Turn off to send a standard transaction and pay the network fee yourself.")
-        : t("Turn on to skip the network fee — gas is covered for you.");
+        : t("Turn on to include gas in the quote. You won’t pay for gas separately.");
 
     // A fresh estimate clears the fee; keep the row visible with its loading bar.
     if (!isGasLoading && !isGaslessCapable && !gasFeeInUsd) {
@@ -58,7 +54,7 @@ export function GasFeeView({
                             </div>
                         </TooltipTrigger>
                         <TooltipContent className="bg-secondary-300! border-secondary-300! text-primary-text! max-w-52">
-                            <span>{gas || '-'} </span>
+                            <span>{gas ? localizeAmount(gas, locale) : '-'} </span>
                             <span>{gas ? gasCurrencyName : ''}</span>
                         </TooltipContent>
                     </Tooltip>

@@ -1,4 +1,5 @@
-import { useTranslation } from "@layerswap/ui-kit/localization"
+import { useLocalization } from "@layerswap/ui-kit/localization"
+import { localizeAmount } from "@/components/utils/localizeAmount"
 import { useFormikContext } from "formik";
 import { FC, useEffect, useRef } from "react";
 import { Info } from "lucide-react";
@@ -17,7 +18,7 @@ type RefuelProps = {
 }
 
 const RefuelToggle: FC<RefuelProps> = ({ onButtonClick, quote }) => {
-    const t = useTranslation();
+    const { t, locale } = useLocalization();
 
     const {
         values,
@@ -27,7 +28,8 @@ const RefuelToggle: FC<RefuelProps> = ({ onButtonClick, quote }) => {
     const { balances } = useBalance(destination_address, to)
 
     const destinationNativeBalance = destination_address && balances?.find(b => (b.token === to?.token?.symbol) && (b.network === to.name))
-    const needRefuel = toCurrency && to && to.token && to.refuel_asset && toCurrency.symbol !== to.refuel_asset
+    const refuelAsset = to?.refuel_asset
+    const needRefuel = toCurrency && to && to.token && refuelAsset && toCurrency.symbol !== refuelAsset
         && destination_address && Address.isValid(destination_address, to)
         && destinationNativeBalance && destinationNativeBalance?.amount == 0
     const previouslySelectedDestination = useRef(to)
@@ -71,16 +73,20 @@ const RefuelToggle: FC<RefuelProps> = ({ onButtonClick, quote }) => {
                     </div>
                     {
                         needRefuel && !refuel &&
-                        <p className="text-xs"><span>{t("You need gas on")}</span> <span>{to.display_name}</span></p>
+                        <p className="text-xs">{t("You need gas on {network}", { network: to.display_name })}</p>
                     }
                     {
-                        refuel && quote &&
-                        <p className="text-xs"><span>{t("You'll get")} </span>{quote?.refuel ? <span>~${quote.refuel.amount_in_usd}</span> : <span className="w-5 h-3 rounded animate-pulse bg-secondary-200 text-transparent" >{t("token")}</span>} <span>{t("in")}</span> <span>{to?.display_name}</span> <span>{t("for gas fees")}</span></p>
-                    }
-                    {
-                        refuel && !quote &&
+                        refuel &&
                         <p className="text-xs">
-                            <span>{t("You'll get")}</span> <span>{to?.refuel_asset}</span> <span>{t("for gas fees")}</span>
+                            {quote?.refuel
+                                ? t("You'll get about ${amount} for gas on {network}", {
+                                    amount: localizeAmount(quote.refuel.amount_in_usd, locale),
+                                    network: to.display_name,
+                                })
+                                : t("You'll get {asset} for gas", { asset: refuelAsset })}
+                            {quote && !quote.refuel && (
+                                <span aria-hidden="true" className="ml-1 inline-block w-5 h-3 rounded animate-pulse bg-secondary-200" />
+                            )}
                         </p>
                     }
                 </button>

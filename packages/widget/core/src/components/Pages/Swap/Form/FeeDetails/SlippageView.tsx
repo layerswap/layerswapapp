@@ -1,4 +1,5 @@
-import { useTranslation } from "@layerswap/ui-kit/localization"
+import { useLocalization, useTranslation } from "@layerswap/ui-kit/localization"
+import { localizeAmount } from "@/components/utils/localizeAmount"
 import { SwapQuote } from '@/lib/apiClients/layerSwapApiClient';
 
 import { Info, Pencil } from 'lucide-react';
@@ -35,13 +36,14 @@ export const SlippageView = ({
     setAutoSlippage = () => {},
     disableEditingBackground,
 }: SlippageProps) => {
-    const t = useTranslation();
+    const { t, locale } = useLocalization();
     const [editingSlippage, setEditingSlippage] = useState(false);
     const { ref, isActive, activate } = useClickOutside<HTMLDivElement>();
     const inputRef = useRef<HTMLInputElement | null>(null);
     const [editingCustomSlippage, setEditingCustomSlippage] = useState(false);
 
     const currentSlippagePercent = (slippage ?? quoteData?.slippage ?? 0) * 100;
+    const displayPercent = localizeAmount(currentSlippagePercent.toFixed(2), locale);
     const isHighSlippage =
         currentSlippagePercent > HIGH_SLIPPAGE_THRESHOLD_PERCENT;
 
@@ -89,8 +91,8 @@ export const SlippageView = ({
                                 ? t("High")
                                 : t("Slippage")
                             : isHighSlippage
-                              ? t("High slippage")
-                              : t("Slippage")}
+                              ? t("High slippage tolerance")
+                              : t("Slippage tolerance")}
                     </span>
                     <Tooltip openOnClick>
                         <TooltipTrigger asChild>
@@ -113,8 +115,8 @@ export const SlippageView = ({
                         >
                             <p>
                                 {isHighSlippage
-                                    ? t("High slippage increases the risk of receiving significantly less than the quoted amount.")
-                                    : t("Your transaction will be refunded if the price moves more than the slippage percentage.")}
+                                    ? t("A high slippage tolerance means you could receive much less than the quoted amount.")
+                                    : t("The swap won’t go through if the amount you would receive falls below the minimum.")}
                             </p>
                         </TooltipContent>
                     </Tooltip>
@@ -132,7 +134,7 @@ export const SlippageView = ({
                                 : 'text-primary-text',
                         )}
                     >
-                        {currentSlippagePercent.toFixed(2)}%
+                        {displayPercent}%
                     </span>
                     <div
                         data-attr="edit-slippage"
@@ -185,7 +187,7 @@ export const SlippageView = ({
                                         : 'text-primary-text',
                                 )}
                             >
-                                {currentSlippagePercent.toFixed(2)}
+                                {displayPercent}
                             </span>
                             <span className="text-secondary-text">%</span>
                         </div>
@@ -222,6 +224,7 @@ type QuickActionProps = {
     setSlippage: (value: number | undefined) => void;
 };
 const QuickAction = ({ value, setSlippage }: QuickActionProps) => {
+    const { locale } = useLocalization();
     const [flash, setFlash] = useState(false);
 
     return (
@@ -237,7 +240,7 @@ const QuickAction = ({ value, setSlippage }: QuickActionProps) => {
                 flash ? 'bg-secondary-300' : 'bg-secondary-500',
             )}
         >
-            <span>{value.toFixed(2)}</span>
+            <span>{localizeAmount(value.toFixed(2), locale)}</span>
             <span>%</span>
         </button>
     );
@@ -368,7 +371,7 @@ const SlippageInput = forwardRef<HTMLInputElement, SlippageInputProps>(
                         align="center"
                         className="text-xs"
                     >
-                        {t("Slippage can not be out of 0.1% - 5% range.")}
+                        {t("Set the slippage tolerance between 0.1% and 5%.")}
                     </PopoverContent>
                 </Popover>
             </div>
