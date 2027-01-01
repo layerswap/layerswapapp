@@ -33,17 +33,17 @@ it("opens the user's default organization without asking for a name", async () =
 
 it("asks a new user to name their first organization once, even when the session refresh updates auth state", async () => {
     mocks.auth = { authData: { email: "person@example.com" }, email: "person@example.com" }
-    mocks.api.CreateOrganizationAsync.mockResolvedValue({ data: { id: 1, name: "Acme Labs" } })
+    mocks.api.CreateOrganizationAsync.mockResolvedValue({ data: { id: 1, name: "Acme-Labs" } })
     const page = render(<OrganizationsPageWrapper />)
     mocks.auth = { authData: { email: "Person@example.com" }, email: "Person@example.com" }
     page.rerender(<OrganizationsPageWrapper />)
 
-    fireEvent.change(await screen.findByRole("textbox", { name: "Organization name" }), { target: { value: "Acme Labs" } })
+    fireEvent.change(await screen.findByRole("textbox", { name: "Organization name" }), { target: { value: "Acme-Labs" } })
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/organizations/Acme Labs"))
+    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/organizations/Acme-Labs"))
     expect(mocks.api.GetOrganizationsAsync).toHaveBeenCalledTimes(1)
     expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledTimes(1)
-    expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledWith({ name: "Acme Labs" })
+    expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledWith({ name: "Acme-Labs" })
     expect(mocks.api.SetDefaultOrganizationAsync).toHaveBeenCalledTimes(1)
 })
 

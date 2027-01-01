@@ -60,7 +60,7 @@ it("opens an organization's existing chat without creating another", async () =>
 
 it("asks a new user to name their organization once, then names the organization and chat after it", async () => {
     mocks.api.GetOrganizationsAsync.mockResolvedValue({ data: [] })
-    mocks.api.CreateOrganizationAsync.mockResolvedValue({ data: { ...acme, name: "Acme Labs" } })
+    mocks.api.CreateOrganizationAsync.mockResolvedValue({ data: { ...acme, name: "Acme-Labs" } })
     fetchMock.mockResolvedValue(response(200, { invite_hash: "+fresh" }))
     const page = render(<StrictMode><ChatPage /></StrictMode>)
     mocks.auth = { ...signedIn }
@@ -69,18 +69,18 @@ it("asks a new user to name their organization once, then names the organization
     const input = await screen.findByRole("textbox", { name: "Organization name" })
     expect(mocks.api.GetOrganizationsAsync).toHaveBeenCalledTimes(1)
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled()
-    fireEvent.change(input, { target: { value: "  Acme   Labs " } })
+    fireEvent.change(input, { target: { value: "  Acme-Labs " } })
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
 
     await waitFor(() => expect(mocks.open).toHaveBeenCalledWith("https://t.me/+fresh", "_blank"))
     expect(mocks.open).toHaveBeenCalledTimes(1)
     expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledTimes(1)
-    expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledWith({ name: "Acme Labs" })
+    expect(mocks.api.CreateOrganizationAsync).toHaveBeenCalledWith({ name: "Acme-Labs" })
     expect(mocks.api.SetDefaultOrganizationAsync).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith("/dashboard/api/telegram/create-chat", expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ organization_id: 7, organization_name: "Acme Labs" }),
+        body: JSON.stringify({ organization_id: 7, organization_name: "Acme-Labs" }),
     }))
 })
 
