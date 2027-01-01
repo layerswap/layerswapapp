@@ -7,6 +7,7 @@ import {
 } from "@layerswap/wallet-evm/polymarket-protocol";
 import { isPolymarketEnabled } from "../../../flags";
 import { validateRelaySubmitRequest } from "../../../lib/polymarket/validateRelaySubmit";
+import { pausePolymarketRelayer, quotaPauseSeconds } from "../../../lib/polymarket/relayerQuota";
 
 /**
  * Server-side proxy for the Polymarket relayer.
@@ -104,6 +105,15 @@ function builderHeaders(method: string, path: string, body?: string): Record<str
 async function forward(res: NextApiResponse, url: string, init: RequestInit) {
     const upstream = await fetch(url, init);
     const text = await upstream.text();
+    const pauseSeconds = upstream.ok ? undefined : quotaPauseSeconds(text);
+    if (pauseSeconds) {
+        // Quota exhausted: hide the routes until it resets, and give this user the
+        // "temporarily unavailable" copy instead of the relayer's raw text.
+        console.error("[polymarket/relay] builder quota exhausted", { status: upstream.status, pauseSeconds });
+        await pausePolymarketRelayer(pauseSeconds);
+        res.setHeader("Retry-After", `${pauseSeconds}`);
+        return res.status(503).json({ error: PROVIDER_DISABLED_CODE });
+    }
     res.status(upstream.status);
     res.setHeader("Content-Type", upstream.headers.get("content-type") || "application/json");
     res.send(text);
@@ -124,8 +134,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         // Gate the relay behind the same kill switch as the Polymarket source routes —
-        // when the provider is off (dashboard flag) or its builder creds are missing,
-        // this credential-holding proxy must refuse traffic. The body is machine-readable
+        // when the provider is off (dashboard flag), its builder creds are missing or its
+        // relayer quota is exhausted, this credential-holding proxy must refuse traffic. The body is machine-readable
         // ("provider_disabled") so clients that still reach here — a stale cached bundle,
         // or a flag flipped mid-session — can show "temporarily unavailable" copy instead
         // of a generic failure (see the wallet package's polymarket relayerClient).

@@ -2,6 +2,7 @@ import { flag } from 'flags/next'
 import { vercelAdapter } from '@flags-sdk/vercel'
 import type { GetServerSidePropsContext } from 'next'
 import type { ExtendedRouteFlags } from '@layerswap/widget-types'
+import { polymarketRelayerPauseRemaining } from './lib/polymarket/relayerQuota'
 
 // Kill switches for the client-synthesized extended source routes, backed by Vercel
 // Flags (hosted). Create these two flags in the Vercel dashboard's Flags section and
@@ -42,13 +43,14 @@ export const hasPolymarketBuilderCreds = () =>
     !!process.env.POLYMARKET_BUILDER_PASSPHRASE
 
 // Effective Polymarket enablement = (dashboard flag OR explicit env opt-in) AND builder
-// creds present. Shared by the source-route resolver, the public flags endpoint, and the
-// relayer proxy so all three gate identically. The env override exists because the flag
+// creds present AND the relayer quota not exhausted. Shared by the source-route resolver,
+// the public flags endpoint, and the relayer proxy so all three gate identically. The env override exists because the flag
 // fails closed — it lets local dev / non-Vercel environments turn the route on with
 // intent, but never bypasses the credentials prerequisite.
 export async function isPolymarketEnabled(req: GetServerSidePropsContext['req']): Promise<boolean> {
     const flagOn = (await polymarketRoutesFlag(req)) || process.env.POLYMARKET_ROUTES_OVERRIDE === 'true'
-    return flagOn && hasPolymarketBuilderCreds()
+    if (!flagOn || !hasPolymarketBuilderCreds()) return false
+    return (await polymarketRelayerPauseRemaining()) === 0
 }
 
 // Resolve every extended-route flag for a request — call from getServerSideProps with
