@@ -44,7 +44,7 @@ export default function Footer() {
                 </nav>)}
             </div>
             <div className="flex justify-between gap-3.75 border-t border-secondary-300 pb-7.5 pt-6.25 text-xs leading-[1.8] text-secondary-text max-md:flex-col md:items-center md:gap-6">
-                <p>© {new Date().getFullYear()} Layerswap Labs, Inc. All rights reserved.</p>
+                <p suppressHydrationWarning>© {new Date().getFullYear()} Layerswap Labs, Inc. All rights reserved.</p>
                 <div className="flex flex-wrap gap-6 *:hover:text-primary-text">
                     <a href="https://docs.layerswap.io/legal/privacy-policy">Privacy Policy</a>
                     <a href="https://docs.layerswap.io/legal/terms-of-service">Terms of Service</a>

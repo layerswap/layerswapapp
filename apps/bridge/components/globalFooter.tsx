@@ -53,7 +53,7 @@ const GLobalFooter = () => {
                                 Terms of Services
                             </Link>
                         </div>
-                        <p className="text-center text-xs text-primary-text-tertiary leading-6">
+                        <p suppressHydrationWarning className="text-center text-xs text-primary-text-tertiary leading-6">
                             &copy; {new Date().getFullYear()} Layerswap Labs, Inc. All rights reserved.
                         </p>
                     </div>
