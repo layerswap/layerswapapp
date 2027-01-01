@@ -35,6 +35,8 @@ registerWidgetErrorLogger();
  * compile.
  */
 export type LayerswapWidgetConfig = WidgetConfig<ReactNode> & {
+    /** Offer external funding links for supported native USDC shortfalls. Off by default. */
+    usdcFundingProvider?: 'bitpont';
     settings?: LayerSwapSettings;
     initialValues?: InitialSettings,
     /** Skeleton shown while settings are being fetched (i.e. when `settings`
@@ -164,10 +166,11 @@ const LayerswapProviderComponent: FC<LayerswapContextProps> = ({ children, callb
         return providers
     }, [walletProviders])
 
+    const usdcFundingProvider = version === 'mainnet' ? config?.usdcFundingProvider : undefined
     const appSettings = useMemo(() => {
         if (!settings) return null
-        return new LayerSwapAppSettings(settings)
-    }, [settings, extendedRouteProviders])
+        return new LayerSwapAppSettings(settings, usdcFundingProvider)
+    }, [settings, extendedRouteProviders, usdcFundingProvider])
 
     if (duplicateMount) {
         return (

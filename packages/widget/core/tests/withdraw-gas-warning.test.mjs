@@ -22,9 +22,9 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const state = {}
   export const useSwapDataState = () => ({ swapBasicData: state.swap, amountPresetLocked: state.locked, swapId: state.swapId, swapDetails: state.swapDetails, inputTransactionStatus: state.inputTransactionStatus, depositActionsResponse: state.actions, quoteIsLoading: state.quoteLoading })
   export const useSwapDataUpdate = () => ({ setSubmitedFormValues(values) { state.submitted = values }, startFreshSwapAttempt() { state.freshAttempts++ }, canAdjustAmount: () => !state.locked })
-  export const useSettingsState = () => ({ networks: [state.swap.source_network], sourceRoutes: [{ ...state.swap.source_network, tokens: [state.swap.source_token] }], destinationRoutes: [{ ...state.swap.destination_network, tokens: [state.swap.destination_token] }] })
+  export const useSettingsState = () => ({ usdcFundingProvider: state.usdcFundingProvider, networks: [state.swap.source_network], sourceRoutes: [{ ...state.swap.source_network, tokens: [state.swap.source_token] }], destinationRoutes: [{ ...state.swap.destination_network, tokens: [state.swap.destination_token] }] })
   export const useSelectedAccount = () => ({ id: state.walletId, address: state.walletAddress ?? 'source' })
-  export const useBalance = () => ({ balances: state.balances, mutate() {}, isLoading: false })
+  export const useBalance = () => ({ balances: state.balances, mutate() {}, isLoading: state.balanceLoading, error: state.balanceError })
   export const useOptionalCallbacks = () => ({})
   export const useCallbacks = () => ({ onSwapLifecycle: event => state.events.push(event) })
   export class LayerswapApiClient {
@@ -57,7 +57,10 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
 `)}`
 const gasUrl = `data:text/javascript,${encodeURIComponent(`
   import { state } from ${JSON.stringify(mockUrl)}
-  export default (...args) => { state.gasRequests.push(args); return { gasData: state.gasData } }
+  export default (...args) => {
+    state.gasRequests.push(args)
+    return { gasData: state.gasData, gasError: state.gasError, isGasLoading: state.isGasLoading }
+  }
 `)}`
 const walletUrl = `data:text/javascript,${encodeURIComponent(`
   import { state } from ${JSON.stringify(mockUrl)}
@@ -114,11 +117,12 @@ beforeEach(() => {
   useGaslessPreferenceStore.getState().resetGaslessPreference()
   Object.assign(state, {
     swapId: undefined, swapDetails: undefined, inputTransactionStatus: undefined,
+    usdcFundingProvider: undefined, balanceLoading: false, balanceError: undefined,
     walletId: undefined, wallets: [], alternateGasFees: undefined,
     actions: undefined, gasRequests: [], events: [], walletAddress: undefined, locked: false, freshAttempts: 0, submitted: undefined, formValues: undefined, quoteLoading: false,
     swap: { source_network: network, source_token: token, destination_network: { name: 'BASE_MAINNET' }, destination_token: token, requested_amount: '0.95', use_deposit_address: false },
     balances: [{ network: network.name, token: token.symbol, amount: 1, isNativeCurrency: true }],
-    gasData: { gas: 0.1, token },
+    gasData: { gas: 0.1, token }, gasError: undefined, isGasLoading: false,
     minAllowedAmount: 0.001, maxAllowedAmount: 10, receiveAmount: 0.9, requests: [],
   })
 })
@@ -308,6 +312,165 @@ test('the route maximum cutoff includes the native reserve', async () => {
   assert.match(container.textContent, /Insufficient balance for gas/)
   assert.equal(sendButton().disabled, false)
   assert.deepEqual(blocks(), [])
+})
+
+test('only a current USDC shortfall offers funding and a recovered balance removes it', async () => {
+  state.swap.source_network = { ...network, chain_id: '1', display_name: 'Ethereum' }
+  state.swap.source_token = {
+    symbol: 'USDC', asset: 'USDC', decimals: 6, precision: 6,
+    contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  }
+  const usdc = { network: network.name, token: 'USDC', amount: 0, isNativeCurrency: false }
+  const links = () => container.querySelectorAll('a[href^="https://www.bitpont.com/"]').length
+  state.balances.push(usdc)
+  await render()
+  assert.equal(links(), 0, 'disabled by default')
+
+  state.usdcFundingProvider = 'bitpont'
+  await render()
+  assert.equal(links(), 3, 'zero USDC is a known shortfall')
+  assert.equal(sendButton(), undefined)
+  for (const [field, value] of [
+    ['balanceLoading', true], ['balanceError', Error('offline')], ['quoteLoading', true],
+  ]) {
+    state[field] = value
+    await render()
+    assert.equal(links(), 0, field)
+    state[field] = undefined
+  }
+
+  state.balances.pop()
+  await render()
+  assert.equal(links(), 0, 'unknown USDC balance')
+  state.balances.push({ ...usdc, amount: Number(state.swap.requested_amount) })
+  await render()
+  assert.equal(links(), 0, 'exactly covered')
+  assert.ok(sendButton())
+  assert.equal(state.submitted, undefined)
+})
+
+test('gasless USDC deposits still require an available ETH balance for the separate ETH swap', async () => {
+  setGaslessTokenDeposit()
+  state.usdcFundingProvider = 'bitpont'
+  state.swap.source_network = { ...network, chain_id: '1', display_name: 'Ethereum' }
+  Object.assign(state.swap.source_token, {
+    asset: 'USDC', contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  })
+  state.balances[0].amount = 0
+  const [usdc, eth] = state.balances
+  for (const balance of [
+    undefined,
+    eth,
+    { ...eth, token: 'WETH', amount: 1 },
+    { ...eth, network: 'OTHER_NETWORK', amount: 1 },
+    { ...eth, isNativeCurrency: false, amount: 1 },
+    { ...eth, amount: 1, error: { message: 'offline' } },
+    { ...eth, amount: undefined },
+    { ...eth, amount: NaN },
+  ]) {
+    state.balances = balance ? [usdc, balance] : [usdc]
+    await render()
+    assert.equal(container.querySelectorAll('a[href*="/swap/"]').length, 0)
+    assert.ok(container.querySelector('a[href*="/bridge/"]'))
+    assert.doesNotMatch(container.textContent, /ETH for gas/)
+    assert.equal(sendButton(), undefined)
+  }
+
+  state.balances[1] = { ...eth, amount: 1 }
+  await render()
+  assert.ok(container.querySelector('a[href*="/swap/"]'))
+  assert.equal(state.submitted, undefined)
+})
+
+function setUsdcShortfall() {
+  state.usdcFundingProvider = 'bitpont'
+  state.swap.source_network = { ...network, chain_id: '1', display_name: 'Ethereum' }
+  state.swap.source_token = {
+    symbol: 'USDC', asset: 'USDC', decimals: 6, precision: 6,
+    contract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  }
+  state.balances.push({ network: network.name, token: 'USDC', amount: 0, isNativeCurrency: false })
+}
+
+test('an Avalanche USDC shortfall with no AVAX keeps the bridge and flags the native gas shortage', async () => {
+  setUsdcShortfall()
+  const avax = { ...token, symbol: 'AVAX' }
+  const name = 'AVAX_MAINNET'
+  state.swap.source_network = { ...network, name, chain_id: '43114', display_name: 'Avalanche', token: avax }
+  state.swap.source_token.contract = '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'
+  state.balances = [
+    { network: name, token: 'AVAX', amount: 0, isNativeCurrency: true },
+    { network: name, token: 'USDC', amount: 0, isNativeCurrency: false },
+  ]
+  state.gasData = { gas: 0.01, token: avax }
+  await render()
+  assert.match(container.textContent, /AVAX for gas on Avalanche/)
+  assert.ok(container.querySelector('a[href*="/bridge/solana/usdc/avalanche/usdc/"]'))
+  assert.equal(container.querySelector('a[href*="/swap/"]'), null)
+  assert.equal(sendButton(), undefined)
+  assert.equal(state.submitted, undefined)
+})
+
+test('an ETH swap needs funds beyond the buffered deposit fee and reserve', async () => {
+  setUsdcShortfall()
+  state.gasData = { gas: 0.01, maxFee: 0.125, reserve: 0.125, token }
+  for (const amount of [0.125, 0.25, 0.2525]) {
+    state.balances[0].amount = amount
+    await render()
+    assert.equal(container.querySelectorAll('a[href*="/swap/"]').length, 0, String(amount))
+    assert.ok(container.querySelector('a[href*="/bridge/"]'))
+    assert.equal(sendButton(), undefined)
+  }
+
+  state.balances[0].amount = 0.252501
+  await render()
+  assert.ok(container.querySelector('a[href*="/swap/"]'))
+  assert.equal(state.submitted, undefined)
+})
+
+test('an unavailable deposit fee keeps the bridge without offering an ETH swap', async () => {
+  setUsdcShortfall()
+  for (const [field, value] of [
+    ['isGasLoading', true], ['gasError', Error('offline')], ['gasData', undefined],
+  ]) {
+    state[field] = value
+    await render()
+    assert.equal(container.querySelectorAll('a[href*="/swap/"]').length, 0, field)
+    assert.ok(container.querySelector('a[href*="/bridge/"]'))
+    assert.equal(sendButton(), undefined)
+    state[field] = undefined
+  }
+  assert.equal(state.submitted, undefined)
+})
+
+test('a deposit fee paid in USDC does not count against the ETH balance', async () => {
+  setUsdcShortfall()
+  state.gasData = { gas: 0.2, token: state.swap.source_token }
+  state.balances[0].amount = 0.1
+  await render()
+  assert.ok(container.querySelector('a[href*="/swap/"]'))
+  assert.equal(sendButton(), undefined)
+  assert.equal(state.submitted, undefined)
+})
+
+test('a concurrent ETH gas shortage keeps the bridge but removes the ETH swap', async () => {
+  setUsdcShortfall()
+  state.gasData = { gas: 0.00001, maxFee: 0.00006, token }
+  for (const amount of [0, 0.00002]) {
+    state.balances[0].amount = amount
+    await render()
+    assert.equal(container.querySelectorAll('a[href*="/swap/"]').length, 0)
+    assert.ok(container.querySelector('a[href*="/bridge/"]'))
+    assert.match(container.textContent, /ETH for gas/)
+    assert.match(container.textContent, /Refresh balance/)
+    assert.equal(sendButton(), undefined)
+  }
+
+  state.balances[0].amount = 1
+  await render()
+  assert.ok(container.querySelector('a[href*="/swap/"]'))
+  assert.doesNotMatch(container.textContent, /ETH for gas/)
+  assert.equal(state.submitted, undefined)
 })
 
 test('insufficient balance still replaces Send and reports a real block once', async () => {

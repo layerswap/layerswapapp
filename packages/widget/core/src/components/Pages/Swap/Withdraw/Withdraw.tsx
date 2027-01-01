@@ -7,6 +7,7 @@ import { useSelectedAccount } from '@/context/swapAccounts';
 import { isDepositAddressSwap } from '@/helpers/swapFlow';
 import { transformSwapDataToQuoteArgs, useQuoteData } from '@/hooks/useFee';
 import { useBalance } from '@/lib/balances/useBalance';
+import { resolveGasBalanceBudget } from '@/lib/gases/resolveGasBalanceBudget';
 import useOutOfGas from '@/lib/gases/useOutOfGas';
 import useSWRGas from '@/lib/gases/useSWRGas';
 import { resolveMaxAllowedAmount } from '@/components/Input/Amount/helpers';
@@ -51,7 +52,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     // Created swaps follow their execution plan even if the draft preference changed.
     const isGaslessExecution = isGaslessDepositWorkflow(depositActionsResponse) ?? draftGasless;
 
-    const { networks, sourceRoutes, destinationRoutes } = useSettingsState();
+    const { networks, sourceRoutes, destinationRoutes, usdcFundingProvider } = useSettingsState();
     const source_network =
         swapBasicData?.source_network &&
         networks.find((n) => n.name === swapBasicData?.source_network?.name);
@@ -60,7 +61,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
         source_network?.name,
     );
 
-    const { balances, mutate, isLoading } = useBalance(
+    const { balances, mutate, isLoading, error: balanceError } = useBalance(
         active ? selectedSourceAccount?.address : undefined,
         source_network,
         { refreshInterval: 20000, dedupeInterval: 20000 },
@@ -84,7 +85,7 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
     const livePreset = !swapId && !amountPresetLocked && isAmountPreset(swapBasicData?.amountMode)
         && swapBasicData?.amountPresetSource === currentPresetSource;
     const sourceWallet = useSelectedSourceWallet(source_network || undefined);
-    const { gasData: estimatedGas } = useSWRGas(
+    const { gasData: estimatedGas, isGasLoading, gasError } = useSWRGas(
         active ? selectedSourceAccount?.address : undefined,
         source_network,
         swapBasicData?.source_token,
@@ -220,6 +221,16 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                   )
                 : undefined;
         const showSpinner = isLoading;
+        const offerFunding = usdcFundingProvider === 'bitpont'
+            && active && !!selectedSourceAccount?.address && !quoteIsLoading
+            && !balanceError && !!walletBalance && !walletBalance.error
+            && Number.isFinite(walletBalanceAmount) && Number(walletBalanceAmount) >= 0
+            && source_network?.type === 'evm'
+            && swapBasicData.source_token?.symbol === 'USDC';
+        // Keep the deposit's fee and reserve out of the ETH available for a separate swap.
+        const currentGas = livePreset || (!isGasLoading && !gasError) ? gasData : undefined;
+        const depositBudget = currentGas?.token?.symbol === 'ETH' ? resolveGasBalanceBudget(currentGas) : undefined;
+        const requiredEth = isGaslessExecution || currentGas?.token?.symbol === 'USDC' ? 0 : depositBudget;
         actionKey = 'insufficient';
         blocked = true;
         warning = (
@@ -236,6 +247,16 @@ export function useWithdrawBalance(active = true, adjustFormAmount?: (updates: S
                     requiredAmount={swapBasicData.requested_amount}
                     network={swapBasicData.source_network.display_name}
                     asset={swapBasicData?.source_token?.asset}
+                    funding={offerFunding ? {
+                        chainId: source_network.chain_id,
+                        contract: swapBasicData.source_token.contract,
+                        needsGas: !isGaslessExecution && !!shownGasShortage,
+                        hasEth: requiredEth !== undefined && requiredEth >= 0 && !!balances?.some(balance =>
+                            balance.network === source_network.name && balance.isNativeCurrency
+                            && balance.token === 'ETH' && !balance.error
+                            && Number.isFinite(balance.amount) && Number(balance.amount) > requiredEth
+                        ),
+                    } : undefined}
                     refreshing={showSpinner}
                     refreshButton={
                         <>
