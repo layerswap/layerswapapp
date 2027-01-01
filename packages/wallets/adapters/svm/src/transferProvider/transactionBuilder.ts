@@ -2,9 +2,12 @@ import { TransactionExpiredBlockheightExceededError } from "@solana/web3.js";
 import type {
     BlockhashWithExpiryBlockHeight,
     Connection,
-    VersionedTransactionResponse,
+    SignatureStatus,
+    TransactionError,
 } from "@solana/web3.js";
-import { retry, sleep } from "@layerswap/utils";
+import { sleep } from "@layerswap/utils";
+import { ActionMessageType } from "@layerswap/widget-types";
+import { walletActionError } from "@layerswap/wallet-core/errors";
 
 type TransactionSenderAndConfirmationWaiterArgs = {
     connection: Connection;
@@ -16,12 +19,21 @@ const SEND_OPTIONS = {
     skipPreflight: true,
 };
 
+const isConfirmed = (status: SignatureStatus | null): status is SignatureStatus =>
+    status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized";
+
 export async function transactionSenderAndConfirmationWaiter({
     connection,
     serializedTransaction,
     blockhashWithExpiryBlockHeight,
-}: TransactionSenderAndConfirmationWaiterArgs): Promise<VersionedTransactionResponse | null> {
-    const txid = await connection.sendRawTransaction(
+}: TransactionSenderAndConfirmationWaiterArgs): Promise<string> {
+    // The widget re-prompts on TransactionExpired, so only use it while nothing has been sent.
+    const blockHeight = await connection.getBlockHeight("confirmed").catch(() => undefined);
+    if (blockHeight !== undefined && blockHeight > blockhashWithExpiryBlockHeight.lastValidBlockHeight) {
+        throw walletActionError(ActionMessageType.TransactionExpired, { message: "Transaction expired before it was approved" });
+    }
+
+    const signature = await connection.sendRawTransaction(
         serializedTransaction,
         SEND_OPTIONS
     );
@@ -44,59 +56,45 @@ export async function transactionSenderAndConfirmationWaiter({
         }
     };
 
+    // in case ws socket died
+    const pollStatus = async (): Promise<TransactionError | null> => {
+        while (!abortSignal.aborted) {
+            await sleep(2000);
+            try {
+                const { value } = await connection.getSignatureStatus(signature);
+                if (isConfirmed(value)) return value.err;
+            } catch (e) {
+                console.warn(`Failed to read transaction status: ${e}`);
+            }
+        }
+        return new Promise<never>(() => { });
+    };
+
+    let transactionError: TransactionError | null;
     try {
         abortableResender();
-        const lastValidBlockHeight =
-            blockhashWithExpiryBlockHeight.lastValidBlockHeight;
-
-        // this would throw TransactionExpiredBlockheightExceededError
-        await Promise.race([
+        transactionError = await Promise.race([
             connection.confirmTransaction(
-                {
-                    ...blockhashWithExpiryBlockHeight,
-                    lastValidBlockHeight,
-                    signature: txid,
-                },
+                { ...blockhashWithExpiryBlockHeight, signature },
                 "confirmed"
-            ),
-            new Promise(async (resolve) => {
-                // in case ws socket died
-                while (!abortSignal.aborted) {
-                    await sleep(2000);
-                    const tx = await connection.getSignatureStatus(txid, {
-                        searchTransactionHistory: false,
-                    });
-                    if (tx?.value?.confirmationStatus === "confirmed") {
-                        resolve(tx);
-                    }
-                }
-            }),
+            ).then(({ value }) => value.err),
+            pollStatus(),
         ]);
     } catch (e) {
-        if (e instanceof TransactionExpiredBlockheightExceededError) {
-            // we consume this error and getTransaction would return null
-            return null;
-        } else {
-            // invalid state from web3.js
-            throw e;
-        }
+        if (!(e instanceof TransactionExpiredBlockheightExceededError)) throw e;
+        // the confirmation can miss a transaction that landed, so check history before failing
+        const { value } = await connection.getSignatureStatus(signature, {
+            searchTransactionHistory: true,
+        });
+        if (!isConfirmed(value)) throw e;
+        transactionError = value.err;
     } finally {
         controller.abort();
     }
 
-    // in case rpc is not synced yet, we add some retries
-    const response = retry(
-        async () => {
-            const response = await connection.getTransaction(txid, {
-                commitment: "confirmed",
-                maxSupportedTransactionVersion: 1,
-            });
-            if (!response) {
-                throw new Error("Transaction not found");
-            }
-            return response;
-        }
-    );
+    if (transactionError) {
+        throw new Error(`Transaction ${signature} failed: ${JSON.stringify(transactionError)}`);
+    }
 
-    return response;
+    return signature;
 }
