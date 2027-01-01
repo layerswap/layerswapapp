@@ -69,7 +69,7 @@ const Footer = () => {
                 </Link>
             </div>
             <div className="mt-3 order-1 md:mt-0 md:place-self-start">
-                <p className="text-center text-xs text-primary-text-tertiary leading-6">
+                <p suppressHydrationWarning className="text-center text-xs text-primary-text-tertiary leading-6">
                     &copy; {new Date().getFullYear()} Layerswap Labs, Inc. All rights reserved.
                 </p>
             </div>
