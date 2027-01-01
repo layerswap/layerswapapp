@@ -89,13 +89,14 @@ test('a settings outage serves an uncacheable 503 maintenance page', async () =>
         '@layerswap/widget': { getSettings: async () => settings, encodeSettingsForSSR: value => value && 'encoded' },
         '@layerswap/widget/internal': { LayerswapApiClient: class {} },
         '../lib/apiConfig': apiConfig,
+        '../lib/monitorParams': load('lib/monitorParams.ts', {}),
         './querryHelper': { resolvePersistantQueryParams: () => ({}) },
         '../flags': { resolveExtendedRouteFlags: async () => ({}) },
         './settingsResponse': load('helpers/settingsResponse.ts', {}),
     })
     const render = async () => {
         const res = response()
-        const { props } = await getServerSideProps({ res, req: {}, query: {} })
+        const { props } = await getServerSideProps({ res, req: {}, query: {}, resolvedUrl: '/' })
         return { res, props }
     }
 

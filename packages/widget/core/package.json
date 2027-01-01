@@ -73,6 +73,7 @@
     "@headlessui/react": "^2.1.1",
     "@number-flow/react": "^0.5.10",
     "@radix-ui/react-context-menu": "^1.0.0",
+    "@radix-ui/react-slot": "^1.0.2",
     "@tanstack/react-virtual": "^3.10.8",
     "@tanstack/virtual-core": "^3.13.12",
     "@uidotdev/usehooks": "^2.4.1",
