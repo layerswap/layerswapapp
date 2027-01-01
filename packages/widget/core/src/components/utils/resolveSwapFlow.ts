@@ -1,7 +1,14 @@
 import type { DepositAction, GaslessAuthorizationResult, SwapBasicData, SwapQuote } from '@/lib/apiClients/layerSwapApiClient';
 import type { GaslessAuthorization, SwapStepTransactions, SwapTransaction, SwapExecutionKind } from '@/stores/swapTransactionStore';
 import type { ResolvedSwapStatus } from './resolveSwapPhase';
-import { getActionableDepositAction, getDepositActionLabel, hasAtomicApprovalPlan, isApprovalAction } from '../../helpers/depositActions.js';
+import {
+    DEPOSIT_ACTION_BUTTON_TEXT,
+    getActionableDepositAction,
+    getAtomicApprovalCopy,
+    getDepositActionLabel,
+    hasAtomicApprovalPlan,
+    isApprovalAction,
+} from '../../helpers/depositActions.js';
 
 export type SwapFlowKind =
     | 'manual-deposit'
@@ -24,7 +31,7 @@ export type ResolveSwapFlowInput = {
     depositActions?: DepositAction[];
     transaction?: Pick<SwapTransaction, 'kind'>;
     stepTransactions?: SwapStepTransactions;
-    quote?: Pick<SwapQuote, 'destination_token' | 'path'>;
+    quote?: Pick<SwapQuote, 'source_network' | 'destination_network' | 'destination_token' | 'path'>;
     isDraft?: boolean;
     atomicBatchAvailable?: boolean;
     gaslessEnabled?: boolean;
@@ -45,6 +52,7 @@ export type ResolvedSwapFlow = {
     evidence: SwapFlowEvidence;
     route: 'same-network' | 'cross-network' | 'unknown';
     actionButtonText?: string;
+    swapCopy: boolean;
     showSwapProgress: boolean;
     sourceProvider?: string;
     walletProgress: 'controls' | 'workflow';
@@ -65,12 +73,16 @@ export function isFrontendSwapQuote(quote: Pick<SwapQuote, 'path'> | undefined):
  * backend plan and recorded execution take precedence over draft preferences. */
 export function resolveSwapFlow(input: ResolveSwapFlowInput): ResolvedSwapFlow {
     const { swapData, depositActions: actions, stepTransactions, quote } = input;
+    const route = swapData ?? quote;
+    const source = route?.source_network?.name;
+    const destination = route?.destination_network?.name;
+    const sameNetwork = !!source && source === destination;
     const sourceType = swapData?.source_network?.type;
     const sourceProvider = input.sourceProvider;
     const sourceCannotBatch = (!!sourceType && sourceType !== 'evm')
         || (!!swapData?.source_token?.symbol && !swapData.source_token.contract);
     const draft = input.isDraft === true && actions === undefined && !input.transaction && !input.gaslessAuthorization;
-    const frontendQuote = draft && isFrontendSwapQuote(quote);
+    const frontendQuote = draft && sameNetwork && isFrontendSwapQuote(quote);
     const hasFrontendSettlement = frontendQuote
         || (Number.isInteger(swapData?.quote_revision) && (swapData?.quote_revision ?? 0) > 0);
     const hasPublish = !!actions?.some(action => action.step === 'publish');
@@ -122,6 +134,8 @@ export function resolveSwapFlow(input: ResolveSwapFlowInput): ResolvedSwapFlow {
 
     const manual = kind === 'manual-deposit' || kind === 'exchange-deposit';
     const walletSwap = kind === 'frontend-swap' || kind === 'atomic-batch';
+    const swapCopy = sameNetwork && walletSwap && !input.isDepositFlow;
+    const showSwapProgress = sameNetwork && walletSwap && !input.isDepositFlow;
     const submittedWalletSwap = walletSwap && !!input.transactionHash;
     const submittedWalletTransfer = !manual && kind !== 'specialized-wallet' && !!input.transactionHash;
     const walletProgress = !manual && kind !== 'specialized-wallet' && (
@@ -133,26 +147,26 @@ export function resolveSwapFlow(input: ResolveSwapFlowInput): ResolvedSwapFlow {
     const continuousWorkflow = walletSwap && walletProgress === 'workflow' && !input.isDepositFlow;
     const workflowStarted = continuousWorkflow && (!!input.walletExecutionStarted || submittedWalletSwap);
     const showWithdrawScreen = input.resolved?.showWithdrawScreen ?? true;
-    const processingProgress = walletSwap && hasPublish && !input.hasRefuel && !input.isDepositFlow
+    const processingProgress = showSwapProgress && hasPublish && !input.hasRefuel
         && ['input_pending', 'output_pending', 'settling_output', 'completed'].includes(input.resolved?.phase ?? '')
         ? 'workflow' : 'transfers';
-    const source = swapData?.source_network?.name;
-    const destination = swapData?.destination_network?.name;
-    const sameNetwork = !!source && source === destination;
     const sharesExecutionTransaction = !manual && !input.isDepositFlow && sameNetwork
         && (input.outputTransactionHash
             ? input.outputTransactionHash === input.transactionHash
             : walletSwap || (kind === 'gasless-deposit' && hasFrontendSettlement));
-    const tokenSwap = !manual && !input.isDepositFlow
+    const tokenSwap = sameNetwork && !manual && !input.isDepositFlow
         && (walletSwap || (kind === 'gasless-deposit' && hasFrontendSettlement) || sharesExecutionTransaction);
     const resolution = kind !== 'unresolved' ? 'resolved'
         : evidence === 'unknown-actions' ? 'unsupported' : 'pending';
     const currentAction = getActionableDepositAction(actions);
-    let actionButtonText = resolution === 'resolved' && currentAction
-        ? getDepositActionLabel(currentAction) : undefined;
-    if (draft && resolution === 'resolved') {
+    const depositButton = input.isDepositFlow && (walletSwap || kind === 'wallet-transfer')
+        && (draft || currentAction?.step === 'publish' || currentAction?.step === 'deposit');
+    let actionButtonText: string | undefined;
+    if (depositButton) {
+        actionButtonText = DEPOSIT_ACTION_BUTTON_TEXT;
+    } else if (draft && resolution === 'resolved') {
         if (kind === 'atomic-batch') {
-            actionButtonText = 'Approve and swap';
+            actionButtonText = getAtomicApprovalCopy(swapCopy).label;
         } else if (kind === 'gasless-deposit') {
             actionButtonText = 'Sign to swap';
         } else if (kind === 'frontend-swap') {
@@ -160,13 +174,16 @@ export function resolveSwapFlow(input: ResolveSwapFlowInput): ResolvedSwapFlow {
         } else if (kind === 'wallet-transfer') {
             actionButtonText = 'Send from wallet';
         }
+    } else if (resolution === 'resolved' && currentAction) {
+        actionButtonText = getDepositActionLabel(currentAction, swapCopy);
     }
 
     return {
         kind, resolution, evidence, sourceProvider,
-        route: !source || !destination ? 'unknown' : source === destination ? 'same-network' : 'cross-network',
+        route: !source || !destination ? 'unknown' : sameNetwork ? 'same-network' : 'cross-network',
         actionButtonText,
-        showSwapProgress: walletSwap && !input.isDepositFlow,
+        swapCopy,
+        showSwapProgress,
         walletProgress,
         processingProgress,
         processingTitle: input.isDepositFlow ? 'deposit' : tokenSwap ? 'swap' : 'transfer',

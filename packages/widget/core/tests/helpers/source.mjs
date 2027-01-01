@@ -3,12 +3,22 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { resolveDepositExecution } from '../../dist/esm/components/utils/resolveSwapFlow.js'
 const require = createRequire(import.meta.url)
+
+// Reuse compiled code, but evaluate it with fresh exports and mocks for each test.
+const compiledModules = new Map()
+
 export function loadSource(path, imports = {}) {
-    const { outputText } = ts.transpileModule(readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8'), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-    })
+    let evaluate = compiledModules.get(path)
+    if (!evaluate) {
+        const source = readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8')
+        const { outputText } = ts.transpileModule(source, {
+            compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+        })
+        evaluate = new Function('require', 'module', 'exports', outputText)
+        compiledModules.set(path, evaluate)
+    }
     const module = { exports: {} }
-    new Function('require', 'module', 'exports', outputText)(name => {
+    evaluate(name => {
         if (name in imports) return imports[name]
         if (name === '@/lib/extendedRoutes/registry') return { getExtendedProviderForNetwork: () => undefined }
         if (name === '@/lib/lifecycleObservationScope') return loadSource('lib/lifecycleObservationScope.ts')

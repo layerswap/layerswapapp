@@ -295,7 +295,7 @@ export function useSendTransactionController({
     const displayedQuote = activeCriticalConfirmation?.quote ?? quote
     const displayedRefuel = activeCriticalConfirmation ? activeCriticalConfirmation.refuel : refuelData
     const depositActions = polledDepositActions ?? activeWorkflowState?.actions ?? depositActionsResponse
-    const { actionButtonText } = useDepositSettings()
+    const { actionButtonText, isDepositFlow } = useDepositSettings()
 
     const hasProgress = useMemo(() => hasSwapExecutionProgress({
         swapDetails,
@@ -513,6 +513,7 @@ export function useSendTransactionController({
                 const currentAction = getActionableDepositAction(activeDepositActions)
                 const executionFlow = resolveSwapFlow({
                     swapData: swapBasicData, depositActions: activeDepositActions,
+                    isDepositFlow,
                     transaction: useSwapTransactionStore.getState().swapTransactions[swapData.id],
                 })
                 if (currentAction && executionFlow.resolution === 'unsupported') {
@@ -586,6 +587,7 @@ export function useSendTransactionController({
                 const executionContext: DepositExecutionContext = {
                     swapData,
                     depositActions: activeDepositActions,
+                    swapCopy: executionFlow.swapCopy,
                     swapBasicData,
                     selectedWallet,
                     sourceAddress: selectedSourceAccount.address,

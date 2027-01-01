@@ -1,60 +1,37 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import ts from 'typescript'
 import React, { act, createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
-import { JSDOM } from 'jsdom'
-import { amountPresets } from './helpers/source.mjs'
+import atomicFixtures from './fixtures/atomic-batch.json' with { type: 'json' }
 import { createSwapContext } from './helpers/swap-context.mjs'
+import { createTestDom } from './helpers/dom.mjs'
+import { amountPresets, loadSource, rounding, swapProgress } from './helpers/source.mjs'
+import { resolveSwapFlow } from '../dist/esm/components/utils/resolveSwapFlow.js'
+import * as depositActions from '../dist/esm/helpers/depositActions.js'
+import * as gasless from '../dist/esm/helpers/gasless.js'
+import { resolveAtomicDepositActions } from '../dist/esm/lib/atomicBatchActions.js'
 
 const require = createRequire(import.meta.url)
-const walletPath = '../src/components/Pages/Swap/Withdraw/Wallet/Common/'
-
-function loadSource(path, imports = {}) {
-    const { outputText } = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-    })
-    const module = { exports: {} }
-    new Function('require', 'module', 'exports', outputText)(name => {
-        if (name === '@/lib/lifecycleObservationScope') return loadSource('../src/lib/lifecycleObservationScope.ts')
-        if (name === 'react/jsx-runtime') return require(name)
-        if (name === '../components/utils/resolveSwapFlow.js' || name === '@/components/utils/resolveSwapFlow') return loadSource("../src/components/utils/resolveSwapFlow.ts");
-        if (name === '../../helpers/depositActions.js') return loadSource('../src/helpers/depositActions.ts');
-        if (name in imports) return imports[name]
-        if (name === '@/lib/swapExecution') return { recordSwapExecution: () => {} }
-        throw new Error(`Unexpected dependency: ${name}`)
-    }, module, module.exports)
-    return module.exports
-}
+const withdrawPath = 'components/Pages/Swap/Withdraw/'
+const walletPath = `${withdrawPath}Wallet/Common/`
 
 const walletTypes = { ...loadSource('../../types/src/actionMessage.ts'), ...loadSource('../../types/src/network.ts'), ...loadSource('../../types/src/resolvers/transfer.ts') }
 const walletErrors = loadSource('../../../wallets/core/src/lib/walletErrors.ts', { '@layerswap/widget-types': walletTypes })
 const rejection = loadSource(`${walletPath}isUserRejection.ts`, { '@layerswap/wallet-core/errors': walletErrors })
-const gasless = loadSource('../src/helpers/gasless.ts')
-const depositActions = loadSource('../src/helpers/depositActions.ts')
-const atomicActions = loadSource('../src/lib/atomicBatchActions.ts')
-const atomicFixtures = JSON.parse(readFileSync(new URL('./fixtures/atomic-batch.json', import.meta.url)))
-const swapProgress = loadSource('../src/helpers/swapProgress.ts', {
-    './gasless': gasless,
-    '@layerswap/widget-types': loadSource('../../types/src/SwapStatus.ts'),
-    '@/lib/apiClients/layerSwapApiClient': {
-        BackendTransactionStatus: { Failed: 'failed' }, TransactionType: { Input: 'input' },
-    },
-})
-const progressTypes = loadSource('../src/components/Pages/Swap/Withdraw/Processing/types.ts')
-const phases = loadSource('../src/components/utils/resolveSwapPhase.ts', {
+const progressTypes = loadSource(`${withdrawPath}Processing/types.ts`)
+const phases = loadSource('components/utils/resolveSwapPhase.ts', {
     '@layerswap/widget-types': loadSource('../../types/src/SwapStatus.ts'),
     '../../lib/apiClients/layerSwapApiClient': {
         BackendTransactionStatus: { Completed: 'completed', Failed: 'failed', Pending: 'pending', Initiated: 'initiated' },
         TransactionStatus: { Completed: 'completed', Failed: 'failed', Pending: 'pending' },
         TransactionType: { Input: 'input', Output: 'output', Refuel: 'refuel', Refund: 'refund' },
     },
-    '../../Models/RangeError': loadSource('../src/Models/RangeError.ts'),
+    '../../Models/RangeError': loadSource('Models/RangeError.ts'),
     '../Pages/Swap/Withdraw/Processing/types': progressTypes,
-    './formatTime': loadSource('../src/components/utils/formatTime.ts'),
-    './swapPhase': loadSource('../src/components/utils/swapPhase.ts'),
+    './formatTime': loadSource('components/utils/formatTime.ts'),
+    './swapPhase': loadSource('components/utils/swapPhase.ts'),
 })
 const noop = () => {}
 const sourceAddress = '0x123'
@@ -64,6 +41,19 @@ const actionsFor = nonce => [
     { type: 'sign', step: 'sign', status: 'action_required', typed_data: { message: { nonce } } },
     { type: 'transfer', step: 'publish', status: 'waiting', amount: '1', to_address: '0x456' },
 ]
+
+function createTestRoot(t, ...windowProperties) {
+    const dom = createTestDom(...windowProperties)
+    const root = createRoot(dom.container)
+    t.after(async () => {
+        try {
+            await act(() => root.unmount())
+        } finally {
+            dom.cleanup()
+        }
+    })
+    return root
+}
 
 function createWorkflow({
     mounted = false,
@@ -105,7 +95,7 @@ function createWorkflow({
         useGaslessAuthorizationStore: store({
             authorizations: {},
             setGaslessAuthorization(id, validBefore) { this.authorizations[id] = { kind: 'gasless', validBefore }; calls.authorizations.push([id, validBefore]) },
-                        removeGaslessAuthorization(id) { delete this.authorizations[id] },
+            removeGaslessAuthorization(id) { delete this.authorizations[id] },
         }),
         useSwapTransactionStore: store({
             pendingSubmissions: {},
@@ -175,7 +165,7 @@ function createWorkflow({
             }) },
         } : {},
     }) : undefined
-    const realPollingHook = realPolling ? loadSource('../src/hooks/useDepositActionPolling.ts', {
+    const realPollingHook = realPolling ? loadSource('hooks/useDepositActionPolling.ts', {
         react: React,
         swr: require('swr'),
         '@/lib/apiClients/layerSwapApiClient': apiModule,
@@ -183,6 +173,7 @@ function createWorkflow({
         '@/helpers/gasless': gasless,
         '@/stores/swapTransactionStore': stores,
         '@/context/swap': swapContext,
+        '@/lib/swapExecution': { recordSwapExecution: noop },
         './useClientLayoutEffect': { useClientLayoutEffect: React.useLayoutEffect },
     }) : undefined
     const SwapView = ({ children }) => {
@@ -235,7 +226,7 @@ function createWorkflow({
     const SubmitButton = walletController || mounted
         ? ({ children, onClick, isDisabled }) => createElement('button', { onClick, disabled: isDisabled }, children)
         : noop
-    const progressPanel = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/ProgressPanelView.tsx', {
+    const progressPanel = loadSource(`${withdrawPath}Presentation/ProgressPanelView.tsx`, {
         './WalletExecutionTransition': { WalletExecutionTransition: ({ workflow }) => workflow },
         'framer-motion': { AnimatePresence: ({ children }) => children },
         '../Processing/StepsComponent': {
@@ -244,21 +235,22 @@ function createWorkflow({
         },
         './TransferStatusHeader': { TransferStatusHeader: noop },
     })
-    const workflowView = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/DepositWorkflowView.tsx', {
+    const workflowView = loadSource(`${withdrawPath}Presentation/DepositWorkflowView.tsx`, {
         '@/helpers/depositActions': depositActions,
         '@layerswap/utils': { truncateDecimals: value => value },
         './ProgressPanelView': progressPanel,
         '../Processing/types': progressTypes,
     })
-    const walletProgress = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/walletProgress.tsx', {
+    const walletProgress = loadSource(`${withdrawPath}Presentation/walletProgress.tsx`, {
         '@/helpers/depositActions': depositActions,
-        '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+        '@layerswap/utils': rounding,
         '../Processing/types': progressTypes,
         './DepositWorkflowView': workflowView,
+        '@/components/utils/resolveSwapFlow': { resolveSwapFlow },
         '../messages/Message': { WalletMessageDetails: ({ children }) => children },
     })
     const ErrorDisplay = () => null
-    const walletViews = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/WalletActionsView.tsx', {
+    const walletViews = loadSource(`${withdrawPath}Presentation/WalletActionsView.tsx`, {
         '../TransferBlock': { TransferBlock: props => mounted
             ? createElement(blockBoundary.TransferBlock, props)
             : createElement(Fragment, null, props.children) },
@@ -278,7 +270,7 @@ function createWorkflow({
         '../../Form/SecondaryComponents/validationError/ErrorDismissButton': { default: noop },
         '../../Form/SecondaryComponents/validationError/ErrorDisplay': { ErrorDisplay },
         '../messages/Message': { default: ({ header, details }) => createElement('div', null, header, details) },
-        '../messages/walletErrorMessage': loadSource('../src/components/Pages/Swap/Withdraw/messages/walletErrorMessage.ts', {
+        '../messages/walletErrorMessage': loadSource(`${withdrawPath}messages/walletErrorMessage.ts`, {
             '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
         }),
         '../Wallet/Common/ensureSourceChain': sourceChain,
@@ -306,10 +298,12 @@ function createWorkflow({
         '@/helpers/depositActions': depositActions,
         '@/context/callbackProvider': { useCallbacks: () => ({ onSwapLifecycle: event => calls.lifecycle.push(event) }) },
         '@/lib/swapLifecycle': lifecycle,
-        '@/lib/swapExecution': loadSource('../src/lib/swapExecution.ts', {
+        '@/components/utils/resolveSwapFlow': { resolveSwapFlow },
+        '@/lib/swapExecution': loadSource('lib/swapExecution.ts', {
+            '@/components/utils/resolveSwapFlow': { resolveSwapFlow },
             '@/stores/swapTransactionStore': stores,
             '@/lib/apiClients/layerSwapApiClient': apiModule,
-            '@/helpers/atomicBatch': loadSource('../src/helpers/atomicBatch.ts'),
+            '@/helpers/atomicBatch': loadSource('helpers/atomicBatch.ts'),
         }),
         '@/hooks/useTransferBlocked': { useTransferBlocked: reason => { if (reason) calls.blocked.push(reason) } },
         '@/hooks/useClientLayoutEffect': { useClientLayoutEffect: mounted ? React.useLayoutEffect : useFakeLayoutEffect },
@@ -352,10 +346,20 @@ function createWorkflow({
         '@/hooks/useWallet': { default: () => ({ wallets: state.disconnected ? [] : [wallet], provider: state.provider }) },
         '@/hooks/useWithdrawalProvider': { useWithdrawalProvider: () => undefined },
         '@/context/swap': {
-            useSwapDataState: () => renderResolvedScreen ? { ...state, ...swapContext.useSwapDataState() }
-                : state.resolveCurrentFlow ? { ...state, flow: loadSource('../src/components/utils/resolveSwapFlow.ts').resolveSwapFlow({
-                    swapData: state.swapBasicData, depositActions: state.depositActionsResponse,
-                }) } : state,
+            useSwapDataState: () => {
+                if (renderResolvedScreen) {
+                    return { ...state, ...swapContext.useSwapDataState() }
+                }
+                if (!state.resolveCurrentFlow) {
+                    return state
+                }
+                const flow = resolveSwapFlow({
+                    swapData: state.swapBasicData,
+                    depositActions: state.depositActionsResponse,
+                    isDepositFlow: state.depositSettings?.isDepositFlow,
+                })
+                return { ...state, flow }
+            },
             useSwapDataUpdate: () => ({
                 reportWalletActionFeedback,
                 ...(realPolling ? swapContext.useSwapDataUpdate() : {
@@ -393,11 +397,11 @@ function createWorkflow({
         '@/context/withdrawalContext': { useWalletWithdrawalState: () => ({ onWalletWithdrawalSuccess: () => calls.success++ }) },
         '@/context/swapAccounts': { useSelectedAccount: () => ({ id: wallet.id, address: wallet.address, provider: { switchChain: state.switchChain, ensureChain: state.ensureChain } }), useSelectSwapAccount: () => account => calls.selectedAccounts.push(account) },
         '@/lib/ErrorHandler': { ErrorHandler: error => calls.errors.push(error) },
-        '@/lib/fees': loadSource('../src/lib/fees.ts'),
+        '@/lib/fees': loadSource('lib/fees.ts'),
         '@/components/Icons/InfoIcon': { default: noop },
         '@/components/Pages/Swap/Form/SecondaryComponents/validationError/constants': {},
         '@/lib/balances/useBalance': { useBalance: address => { calls.balanceAddress = address; return {}; } },
-        '@/lib/gases/depositTransfer': loadSource('../src/lib/gases/depositTransfer.ts', { '@/helpers/depositActions': depositActions }),
+        '@/lib/gases/depositTransfer': loadSource('lib/gases/depositTransfer.ts', { '@/helpers/depositActions': depositActions }),
         '@/lib/gases/useSWRGas': { default: () => ({ gasData: state.gasData }) },
         '@/context/depositSettings': { useDepositSettings: () => state.depositSettings ?? {} },
         './depositExecution': execution,
@@ -419,7 +423,7 @@ function createWorkflow({
         '@/lib/atomicBatchExecution': { executeAtomicBatch: async (ctx, action) => {
             if (!atomic) assert.fail('legacy workflow cannot execute a batch')
             calls.batches.push(action)
-            ctx.setActionStateText(`${depositActions.getDepositActionLabel(action)} in your wallet`)
+            ctx.setActionStateText(depositActions.getAtomicApprovalCopy(ctx.swapCopy).walletPrompt)
             await state.onWalletPrompt?.('approve_and_swap')
             if (state.batchError) throw state.batchError
         } },
@@ -441,22 +445,22 @@ function createWorkflow({
             } }),
         },
     }
-    const withdrawalHelpers = loadSource('../src/components/Pages/Swap/Withdraw/withdrawalHelpers.ts', buttonImports)
-    const withdrawalExecution = loadSource('../src/components/Pages/Swap/Withdraw/useWithdrawalExecution.ts', buttonImports)
+    const withdrawalHelpers = loadSource(`${withdrawPath}withdrawalHelpers.ts`, buttonImports)
+    const withdrawalExecution = loadSource(`${withdrawPath}useWithdrawalExecution.ts`, buttonImports)
     buttonImports['../../withdrawalHelpers'] = withdrawalHelpers
     buttonImports['../../useWithdrawalExecution'] = withdrawalExecution
-    buttonImports['../../reportWithdrawalError'] = loadSource('../src/components/Pages/Swap/Withdraw/reportWithdrawalError.ts', buttonImports)
+    buttonImports['../../reportWithdrawalError'] = loadSource(`${withdrawPath}reportWithdrawalError.ts`, buttonImports)
     const { SendTransactionButton, ButtonWrapper, useSendTransactionController, useConnectWalletController, useReconnectWalletController } = loadSource(`${walletPath}buttons.tsx`, buttonImports)
-    buttonImports['@/hooks/useHasSubmittedTransfer'] = loadSource('../src/hooks/useHasSubmittedTransfer.ts', {
+    buttonImports['@/hooks/useHasSubmittedTransfer'] = loadSource('hooks/useHasSubmittedTransfer.ts', {
         '@/context/swap': buttonImports['@/context/swap'],
         '@/helpers/swapProgress': swapProgress,
         '@/stores/swapTransactionStore': stores,
     })
-    const blockBoundary = loadSource('../src/components/Pages/Swap/Withdraw/TransferBlock.tsx', {
+    const blockBoundary = loadSource(`${withdrawPath}TransferBlock.tsx`, {
         '@/context/callbackProvider': { useOptionalCallbacks: () => state.observeBlocks === false ? undefined : {} },
         '@/context/swap': buttonImports['@/context/swap'],
         '@/lib/swapLifecycle': lifecycle,
-        '@/hooks/useTransferBlocked': loadSource('../src/hooks/useTransferBlocked.ts', {
+        '@/hooks/useTransferBlocked': loadSource('hooks/useTransferBlocked.ts', {
             react: React,
             '@layerswap/widget-types': require('@layerswap/widget-types'),
             '@/hooks/useClientLayoutEffect': { useClientLayoutEffect: React.useLayoutEffect },
@@ -470,17 +474,17 @@ function createWorkflow({
     let WalletWithdrawal
     let Page2Controller
     if (walletController) {
-        const messages = loadSource('../src/components/Pages/Swap/Withdraw/messages/TransactionMessages.tsx', {
+        const messages = loadSource(`${withdrawPath}messages/TransactionMessages.tsx`, {
             './Message': { default: ({ header, details }) => createElement('div', null, header, details), WalletUnknownError: noop },
             '@/lib/address/Address': {},
         })
-        const actionView = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/ActionMessageView.tsx', {
+        const actionView = loadSource(`${withdrawPath}Presentation/ActionMessageView.tsx`, {
             '../Wallet/Common/isUserRejection': rejection,
             '@layerswap/wallet-core/errors': walletErrors,
             '@layerswap/widget-types': walletTypes,
             '../messages/Message': { default: ({ header, details }) => createElement('div', null, header, details), WalletUnknownError: noop },
             '../messages/TransactionMessages': messages,
-            '../messages/walletErrorMessage': loadSource('../src/components/Pages/Swap/Withdraw/messages/walletErrorMessage.ts', {
+            '../messages/walletErrorMessage': loadSource(`${withdrawPath}messages/walletErrorMessage.ts`, {
                 '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
             }),
         })
@@ -493,7 +497,7 @@ function createWorkflow({
             '../../Presentation/ActionMessageView': actionView,
             react: React,
         })
-        const walletComponents = loadSource('../src/components/Pages/Swap/Withdraw/Wallet/index.tsx', {
+        const walletComponents = loadSource(`${withdrawPath}Wallet/index.tsx`, {
             ...buttonImports,
             '../withdrawalHelpers': withdrawalHelpers,
             '../useWithdrawalExecution': withdrawalExecution,
@@ -518,16 +522,16 @@ function createWorkflow({
         })
         WalletWithdrawal = walletComponents.WalletWithdrawal
         if (page2Host) {
-            const balanceController = realBalance ? loadSource('../src/components/Pages/Swap/Withdraw/Withdraw.tsx', {
+            const balanceController = realBalance ? loadSource(`${withdrawPath}Withdraw.tsx`, {
                 ...buttonImports,
                 '@layerswap/widget-types': { NetworkType: { EVM: 'evm' } },
                 '@/lib/widgetTelemetry': { widgetTelemetry: { recordAmountInput: noop } },
-                '@layerswap/utils': loadSource('../../../utils/src/truncateDecimals.ts'),
+                '@layerswap/utils': rounding,
                 '@/components/Input/Amount/helpers': {},
                 '@/lib/amountPresets': amountPresets,
                 '@/components/Widget/Index': {},
                 '@/helpers/swapFlow': { isDepositAddressSwap: () => false },
-                '@/hooks/useIsGaslessActive': loadSource('../src/hooks/useIsGaslessActive.ts', {
+                '@/hooks/useIsGaslessActive': loadSource('hooks/useIsGaslessActive.ts', {
                     ...buttonImports,
                     './useWallet': buttonImports['@/hooks/useWallet'],
                 }),
@@ -548,7 +552,7 @@ function createWorkflow({
                 './Presentation/WalletActionTransition': {},
                 '@/hooks/useLifecycleObservation': { useLifecycleObservation: noop },
             }) : { useWithdrawBalance: active => { calls.balanceActive = active; return { blocked: false, warning: null, actionKey: 'transfer' }; } }
-            Page2Controller = loadSource('../src/components/Pages/Swap/Withdraw/Page2Controller.tsx', {
+            Page2Controller = loadSource(`${withdrawPath}Page2Controller.tsx`, {
                 react: React,
                 '@/lib/address/Address': {},
                 '@/lib/extendedRoutes/registry': { isExtendedSourceNetwork: () => false },
@@ -627,6 +631,10 @@ function createWorkflow({
                 ? createElement(WalletWithdrawal, { swapBasicData: props().swapData, swapId: state.swapId, refuel: false })
                 : createElement(SendTransactionButton, props()),
         get view() { return view },
+        setDepositActions(actions) {
+            state.apiActions = actions
+            state.depositActionsResponse = actions
+        },
         poll: async () => {
             assert.ok(pollingKey, 'Polling remains enabled after rejection')
             cache.set(pollingKey, await api.fetcher(pollingKey))
@@ -634,38 +642,69 @@ function createWorkflow({
     }
 }
 
-for (const allowance of ['zero_allowance', 'sufficient_allowance']) {
-    test(`a reopened ${allowance} atomic swap keeps its backend mode with gasless enabled by default`, async () => {
+for (const { allowance, prompt, batches, transfers } of [
+    { allowance: 'zero_allowance', prompt: 'Confirm token approval and transfer in your wallet', batches: 1, transfers: 0 },
+    { allowance: 'sufficient_allowance', prompt: 'Confirm in your wallet', batches: 0, transfers: 1 },
+]) {
+    test(`a reopened bridge with ${allowance} keeps its wallet request when gasless is enabled by default`, async () => {
         const flow = createWorkflow({ atomic: true })
         flow.preferences.gaslessEnabled = true
+        flow.state.swapBasicData = { destination_network: { name: 'STARKNET_MAINNET' } }
+        flow.state.quote = { destination_token: { asset: 'USDT', decimals: 6 }, receive_amount: 1 }
         flow.state.sourceToken = { ...atomicFixtures.token, supports_gasless_deposit: true, gasless_standard: 'eip3009' }
-        flow.state.apiActions = await atomicActions.resolveAtomicDepositActions(
-            atomicFixtures.deposit_actions[allowance])
-        flow.state.depositActionsResponse = flow.state.apiActions
+        flow.setDepositActions(resolveAtomicDepositActions(atomicFixtures.deposit_actions[allowance]))
         flow.render()
         await flow.poll()
 
+        const prompts = []
+        flow.state.onWalletPrompt = () => prompts.push(flow.render().steps[0].description)
         await flow.render().viewProps.handleClick()
 
+        assert.deepEqual(prompts, [prompt])
         assert.equal(flow.state.swapId, swapId, 'reopening must retain the existing swap')
         assert.equal(flow.calls.refresh.length, 1)
-        assert.equal(flow.calls.batches.length, allowance === 'sufficient_allowance' ? 0 : 1)
+        assert.equal(flow.calls.batches.length, batches)
+        assert.equal(flow.calls.transfer.length, transfers)
         assert.equal(flow.preferences.gaslessEnabled, true)
         assert.deepEqual(flow.calls.errors, [])
         assert.deepEqual(flow.calls.sign, [])
-        assert.equal(flow.calls.transfer.length, allowance === 'sufficient_allowance' ? 1 : 0)
     })
 }
 
+test('the deposit button respects the integration label and keeps retry and wallet prompts distinct', async () => {
+    const flow = createWorkflow({ atomic: true })
+    flow.state.resolveCurrentFlow = true
+    flow.state.swapBasicData = atomicFixtures.swap
+    flow.state.depositSettings = { isDepositFlow: true, actionButtonText: 'Fund account' }
+    assert.equal(flow.render().button.props.children, 'Sign to swap')
+
+    flow.setDepositActions([{ type: 'transfer', step: 'approve', status: 'action_required' }])
+    await flow.poll()
+    assert.equal(flow.render().button.props.children, 'Approve token')
+
+    flow.setDepositActions([atomicFixtures.actions.zero_allowance])
+    await flow.poll()
+    assert.equal(flow.render().button.props.children, 'Fund account')
+    flow.state.depositSettings.actionButtonText = 'Deposit'
+    assert.equal(flow.render().button.props.children, 'Deposit')
+
+    const prompts = []
+    flow.state.onWalletPrompt = () => prompts.push(flow.render().viewProps.actionStateText)
+    await flow.render().button.props.onClick()
+    assert.deepEqual(prompts, ['Confirm token approval and transfer in your wallet'])
+    assert.equal(flow.calls.batches.length, 1)
+    assert.deepEqual(flow.calls.errors, [])
+
+    flow.state.rejected = true
+    assert.equal(flow.render().button.props.children, 'Try again')
+})
+
 for (const rejectedError of [walletErrors.userRejectedError(), { code: 4001 }]) {
-    test(`atomic rejection reaches the wallet message, retry button and shared feedback: ${rejectedError instanceof Error ? 'adapter error' : 'raw code'}`, async () => {
-        const dom = new JSDOM('<div id="root"></div>')
-        globalThis.window = dom.window
-        globalThis.document = dom.window.document
-        globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    test(`atomic rejection reaches the wallet message, retry button and shared feedback: ${rejectedError instanceof Error ? 'adapter error' : 'raw code'}`, async t => {
+        const root = createTestRoot(t)
         const container = document.getElementById('root')
-        const root = createRoot(container)
         const flow = createWorkflow({ mounted: true, atomic: true, walletController: true })
+        flow.state.resolveCurrentFlow = true
         flow.state.swapBasicData = {
             source_network: { ...flow.network, type: 'evm' },
             destination_network: flow.network,
@@ -674,49 +713,40 @@ for (const rejectedError of [walletErrors.userRejectedError(), { code: 4001 }]) 
             destination_address: '0xdestination',
             use_deposit_address: false,
         }
-        flow.state.apiActions = [atomicFixtures.actions.zero_allowance]
-        flow.state.depositActionsResponse = flow.state.apiActions
+        flow.setDepositActions([atomicFixtures.actions.zero_allowance])
         flow.state.quote = { receive_amount: 1, destination_token: atomicFixtures.swap.destination_token }
         flow.state.batchError = rejectedError
-        try {
-            await act(() => root.render(createElement(flow.Component)))
-            await act(async () => {
-                await flow.poll()
-                root.render(createElement(flow.Component))
-            })
-            assert.equal(container.querySelector('button').textContent, 'Approve and swap')
-            await act(async () => flow.view.handleClick())
-            assert.equal(container.querySelector('button').textContent, 'Try again')
-            assert.match(container.textContent, /Transaction rejected/)
-            assert.doesNotMatch(container.textContent, /Signing rejected/)
-            assert.equal(flow.state.feedback.failed, true)
-            assert.equal(flow.state.feedback.isSignatureError, false)
-            assert.equal(rejection.isUserRejection(flow.state.feedback.error), true)
-            assert.equal(flow.state.swapId, swapId)
-            assert.equal(flow.calls.batches.length, 1)
-            assert.deepEqual(flow.calls.errors, [], 'wallet rejection is not reported as an unexpected error')
-            assert.deepEqual(flow.calls.transfer, [])
-            assert.deepEqual(flow.calls.sign, [])
-            assert.deepEqual(flow.calls.storedTransactions, [])
+        await act(() => root.render(createElement(flow.Component)))
+        await act(async () => {
+            await flow.poll()
+            root.render(createElement(flow.Component))
+        })
+        assert.equal(container.querySelector('button').textContent, 'Approve and swap')
+        await act(async () => flow.view.handleClick())
+        assert.equal(container.querySelector('button').textContent, 'Try again')
+        assert.match(container.textContent, /Transaction rejected/)
+        assert.doesNotMatch(container.textContent, /Signing rejected/)
+        assert.equal(flow.state.feedback.failed, true)
+        assert.equal(flow.state.feedback.isSignatureError, false)
+        assert.equal(rejection.isUserRejection(flow.state.feedback.error), true)
+        assert.equal(flow.state.swapId, swapId)
+        assert.equal(flow.calls.batches.length, 1)
+        assert.deepEqual(flow.calls.errors, [], 'wallet rejection is not reported as an unexpected error')
+        assert.deepEqual(flow.calls.transfer, [])
+        assert.deepEqual(flow.calls.sign, [])
+        assert.deepEqual(flow.calls.storedTransactions, [])
 
-            const retry = Promise.withResolvers()
-            flow.state.batchError = undefined
-            flow.state.onWalletPrompt = () => retry.promise
-            let pending
-            await act(async () => { pending = flow.view.handleClick() })
-            assert.doesNotMatch(container.textContent, /Transaction rejected/)
-            assert.equal(flow.state.feedback.failed, false)
-            assert.equal(flow.state.feedback.error, undefined)
-            await act(async () => { retry.resolve(); await pending })
-            assert.equal(flow.calls.batches.length, 2, 'retry reuses the existing swap')
-            assert.equal(flow.state.swapId, swapId)
-        } finally {
-            await act(() => root.unmount())
-            dom.window.close()
-            delete globalThis.window
-            delete globalThis.document
-            delete globalThis.IS_REACT_ACT_ENVIRONMENT
-        }
+        const retry = Promise.withResolvers()
+        flow.state.batchError = undefined
+        flow.state.onWalletPrompt = () => retry.promise
+        let pending
+        await act(async () => { pending = flow.view.handleClick() })
+        assert.doesNotMatch(container.textContent, /Transaction rejected/)
+        assert.equal(flow.state.feedback.failed, false)
+        assert.equal(flow.state.feedback.error, undefined)
+        await act(async () => { retry.resolve(); await pending })
+        assert.equal(flow.calls.batches.length, 2, 'retry reuses the existing swap')
+        assert.equal(flow.state.swapId, swapId)
     })
 }
 
@@ -726,8 +756,7 @@ for (const submission of ['uncertain', 'accepted']) {
         flow.preferences.gaslessEnabled = true
         flow.state.sourceToken = { ...atomicFixtures.token, supports_gasless_deposit: true, gasless_standard: 'eip3009' }
         flow.state.createSwap = () => assert.fail('A submitted atomic swap cannot be replaced after changing gasless preference')
-        flow.state.apiActions = [atomicFixtures.actions.zero_allowance]
-        flow.state.depositActionsResponse = flow.state.apiActions
+        flow.setDepositActions([atomicFixtures.actions.zero_allowance])
         const store = flow.stores.useSwapTransactionStore.getState()
         if (submission === 'uncertain') {
             store.pendingSubmissions[swapId] = true
@@ -754,35 +783,24 @@ for (const submission of ['uncertain', 'accepted']) {
 }
 
 test('an accepted batch automatically becomes unconfirmed after the detection timeout and stays locked', async t => {
-    const dom = new JSDOM('<div id="root"></div>')
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+    const root = createTestRoot(t)
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
     const flow = createWorkflow({ mounted: true, atomic: true })
     flow.state.renderControls = true
     const store = flow.stores.useSwapTransactionStore.getState()
     store.setAtomicBatchSubmission(swapId, { id: 'opaque-id', account: atomicFixtures.account,
         chainId: 8453, walletId: 'original', providerName: 'EVM' })
-    const root = createRoot(document.getElementById('root'))
-    try {
-        await act(async () => root.render(createElement(flow.Component)))
-        assert.equal(document.querySelector('button'), null)
-        await act(async () => t.mock.timers.tick(150_000))
-        assert.equal(flow.view.submissionTimedOut, true)
-        assert.match(document.body.textContent, /Transaction not confirmed/)
-        assert.match(document.body.textContent, /Tracking continues automatically/)
-        assert.equal(document.querySelector('button'), null)
-        assert.equal(store.swapTransactions[swapId].providerSubmissionAccepted, true)
-        assert.deepEqual(flow.calls.batchStatus, [])
-        assert.deepEqual(flow.calls.statusChecks, [])
-        assert.deepEqual(flow.calls.batches, [])
-    } finally {
-        await act(async () => root.unmount())
-        dom.window.close()
-        for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
-        }
-    }
+    await act(async () => root.render(createElement(flow.Component)))
+    assert.equal(document.querySelector('button'), null)
+    await act(async () => t.mock.timers.tick(150_000))
+    assert.equal(flow.view.submissionTimedOut, true)
+    assert.match(document.body.textContent, /Transaction not confirmed/)
+    assert.match(document.body.textContent, /Tracking continues automatically/)
+    assert.equal(document.querySelector('button'), null)
+    assert.equal(store.swapTransactions[swapId].providerSubmissionAccepted, true)
+    assert.deepEqual(flow.calls.batchStatus, [])
+    assert.deepEqual(flow.calls.statusChecks, [])
+    assert.deepEqual(flow.calls.batches, [])
 })
 
 for (const [name, actions] of [
@@ -793,9 +811,7 @@ for (const [name, actions] of [
     ['gasless deposit', [{ ...actionsFor('gasless')[0], signing_standard: 'eip3009' }]],
 ]) {
     test(`opening and editing ${name} creates nothing until confirmation`, async t => {
-        const dom = new JSDOM('<div id="root"></div>')
-        const previous = Object.getOwnPropertyDescriptors(globalThis)
-        Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+        const root = createTestRoot(t)
         const flow = createWorkflow({ mounted: true, atomic: name.includes('batch') })
         flow.network.chain_id = '8453'
         flow.wallet.chainId = 8453
@@ -808,21 +824,13 @@ for (const [name, actions] of [
         flow.state.swapBasicData = { ...atomicFixtures.swap, source_network: flow.network,
             destination_network: name === 'bridge' ? { name: 'ARBITRUM_MAINNET' } : flow.network }
         const resolvedActions = name === 'funded swap'
-            ? await atomicActions.resolveAtomicDepositActions(actions)
+            ? resolveAtomicDepositActions(actions)
             : actions
         const preparedActions = resolvedActions.map(action => ({ ...structuredClone(action), network: flow.network }))
         flow.state.apiActions = preparedActions
         const prepared = Promise.withResolvers()
         let creations = 0
         flow.state.createSwap = () => { creations++; return prepared.promise }
-        const root = createRoot(document.getElementById('root'))
-        t.after(async () => {
-            await act(async () => root.unmount())
-            dom.window.close()
-            for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-                if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
-            }
-        })
         const render = () => act(async () => root.render(createElement(React.StrictMode, null, createElement(flow.Component))))
         await render()
         await render()
@@ -876,22 +884,11 @@ for (const [name, actions] of [
 }
 
 test('an action-loading failure replaces preparation with an error and retries the same swap', async t => {
-    const dom = new JSDOM('<div id="root"></div>')
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+    const root = createTestRoot(t)
     const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
     flow.state.resolveCurrentFlow = true
     flow.state.swapBasicData = { ...atomicFixtures.swap, source_network: { ...flow.network, type: 'evm' } }
-    flow.state.apiActions = undefined
-    flow.state.depositActionsResponse = undefined
-    const root = createRoot(document.getElementById('root'))
-    t.after(async () => {
-        await act(() => root.unmount())
-        dom.window.close()
-        for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
-        }
-    })
+    flow.setDepositActions(undefined)
     const render = () => act(async () => root.render(createElement(flow.Component)))
     await render()
     await flow.poll()
@@ -907,7 +904,7 @@ test('an action-loading failure replaces preparation with an error and retries t
     assert.match(document.body.textContent, /Please try again/)
     assert.deepEqual(flow.calls.transfer, [])
 
-    const actions = atomicActions.resolveAtomicDepositActions(atomicFixtures.deposit_actions.sufficient_allowance)
+    const actions = resolveAtomicDepositActions(atomicFixtures.deposit_actions.sufficient_allowance)
     flow.state.apiActions = actions
     const transfers = []
     flow.state.executeTransfer = async props => { transfers.push(props); return '0xpublication' }
@@ -940,6 +937,7 @@ for (const atomic of [true, false]) test(`a changed creation quote ${atomic ? 'e
     flow.state.swapId = undefined
     flow.state.swapDetails = undefined
     flow.state.quoteChanged = true
+    flow.state.swapBasicData = atomicFixtures.swap
     flow.state.quote = { receive_amount: 100 }
     flow.state.apiActions = atomic ? [atomicFixtures.actions.zero_allowance]
         : [{ type: 'transfer', step: 'publish', status: 'action_required', amount: '1', to_address: '0x456' }]
@@ -954,8 +952,8 @@ for (const atomic of [true, false]) test(`a changed creation quote ${atomic ? 'e
     }
 
     const execution = flow.render().button.props.onClick()
-    for (let index = 0; index < 30; index++) await Promise.resolve()
     if (!atomic) {
+        await nextTurn()
         assert.deepEqual(flow.calls.executionStarts, [])
         assert.equal(flow.render().viewProps.actionStateText, 'Updating quote…')
         t.mock.timers.tick(3499)
@@ -979,8 +977,7 @@ function createIndependentWalletWorkflows(firstOptions = {}) {
     for (const [flow, id] of [[first, 'first-swap'], [second, 'second-swap']]) {
         flow.state.swapId = id
         flow.state.swapDetails.id = id
-        flow.state.apiActions = [publish]
-        flow.state.depositActionsResponse = [publish]
+        flow.setDepositActions([publish])
     }
     return { first, second }
 }
@@ -995,11 +992,10 @@ for (const waitingFor of ['wallet prompt', 'approval confirmation']) {
             return waiting.promise
         }
         if (waitingFor === 'approval confirmation') {
-            first.state.apiActions = [
+            first.setDepositActions([
                 { type: 'transfer', step: 'approve_permit2', status: 'action_required', amount: 0, to_address: '0x456' },
                 { ...first.state.apiActions[0], status: 'waiting' },
-            ]
-            first.state.depositActionsResponse = first.state.apiActions
+            ])
             first.state.onTransition = holdExecution
         } else {
             first.state.onWalletPrompt = holdExecution
@@ -1023,10 +1019,8 @@ for (const waitingFor of ['wallet prompt', 'approval confirmation']) {
     })
 }
 
-test('closing a swap with a pending wallet request does not block another swap', async () => {
-    const dom = new JSDOM('<div id="root"></div>')
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+test('closing a swap with a pending wallet request does not block another swap', async t => {
+    const root = createTestRoot(t)
     const { first, second } = createIndependentWalletWorkflows({ mounted: true })
     const walletResponse = Promise.withResolvers()
     const catchup = Promise.withResolvers()
@@ -1036,14 +1030,11 @@ test('closing a swap with a pending wallet request does not block another swap',
         enteredCatchup.resolve()
         return catchup.promise
     }
-    const root = createRoot(document.getElementById('root'))
     let execution
-    let unmounted = false
     try {
         await act(async () => root.render(createElement(first.Component)))
         await act(async () => { execution = first.view.handleClick() })
         await act(async () => root.unmount())
-        unmounted = true
         await second.render().button.props.onClick()
         assert.equal(second.calls.transfer.length, 1, 'the reopened modal can start an independent swap')
         assert.deepEqual(second.calls.storedTransactions, [['second-swap', '0xtransaction']])
@@ -1060,17 +1051,6 @@ test('closing a swap with a pending wallet request does not block another swap',
         walletResponse.resolve()
         catchup.resolve()
         await execution
-        if (!unmounted) {
-            await act(async () => root.unmount())
-        }
-        dom.window.close()
-        for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) {
-                Object.defineProperty(globalThis, key, previous[key])
-            } else {
-                delete globalThis[key]
-            }
-        }
     }
 })
 
@@ -1084,7 +1064,7 @@ test('a fresh sequential reset keeps approvals separate and retries publication 
     const flow = createWorkflow()
     const [reset, approval, publication] = atomicFixtures.deposit_actions.allowance_reset
     flow.state.sourceToken = { ...atomicFixtures.token, supports_gasless_deposit: true, gasless_standard: 'permit2' }
-    flow.state.apiActions = await atomicActions.resolveAtomicDepositActions(
+    flow.state.apiActions = resolveAtomicDepositActions(
         [reset, { step: 'publish', status: 'pending' }])
     flow.state.swapId = undefined
     flow.state.swapDetails = undefined
@@ -1113,7 +1093,7 @@ test('a fresh sequential reset keeps approvals separate and retries publication 
         const next = ++confirmations === 1
             ? [{ step: 'approve', status: 'completed' }, approval, { step: 'publish', status: 'pending' }]
             : [{ step: 'approve', status: 'completed' }, publication]
-        return atomicActions.resolveAtomicDepositActions(next)
+        return resolveAtomicDepositActions(next)
     }
     await flow.render().button.props.onClick()
     const receipt = flow.stores.useSwapTransactionStore.getState().stepTransactions[swapId].approve
@@ -1407,10 +1387,8 @@ test('a failed or empty refresh never falls back to signing an expired cached ac
 
 
 for (const stop of ['unmount', 'reopen', 'account change', 'chain change']) {
-    test(`approval confirmation cannot continue after ${stop}`, async () => {
-        const dom = new JSDOM('<div id="root"></div>')
-        const previous = Object.getOwnPropertyDescriptors(globalThis)
-        Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+    test(`approval confirmation cannot continue after ${stop}`, async t => {
+        const root = createTestRoot(t)
         const flow = createWorkflow({ mounted: true })
         flow.wallet.chainId = 1
         flow.state.apiActions = [
@@ -1420,9 +1398,7 @@ for (const stop of ['unmount', 'reopen', 'account change', 'chain change']) {
         flow.state.rejectSigning = false
         const confirmation = Promise.withResolvers()
         flow.state.onTransition = () => confirmation.promise
-        const root = createRoot(document.getElementById('root'))
         let pending
-        let unmounted = false
         try {
             await act(async () => root.render(createElement(flow.Component)))
             await act(async () => { pending = flow.view.handleClick() })
@@ -1430,7 +1406,6 @@ for (const stop of ['unmount', 'reopen', 'account change', 'chain change']) {
             assert.deepEqual(flow.calls.sign, [])
             if (stop === 'unmount') {
                 await act(async () => root.unmount())
-                unmounted = true
             } else if (stop === 'reopen') {
                 await act(async () => root.render(null))
                 await act(async () => root.render(createElement(flow.Component)))
@@ -1447,7 +1422,9 @@ for (const stop of ['unmount', 'reopen', 'account change', 'chain change']) {
             assert.deepEqual(flow.calls.authorize, [])
             assert.deepEqual(flow.calls.storedTransactions, [])
             assert.deepEqual(flow.calls.errors, [])
-            if (!unmounted) assert.equal(flow.view.loading, false, 'the active controller can retry')
+            if (stop !== 'unmount') {
+                assert.equal(flow.view.loading, false, 'the active controller can retry')
+            }
             if (stop === 'reopen') {
                 await act(async () => flow.view.handleClick())
                 assert.equal(flow.calls.sign.length, 1, 'only the reopened controller requests a signature')
@@ -1457,26 +1434,17 @@ for (const stop of ['unmount', 'reopen', 'account change', 'chain change']) {
         } finally {
             confirmation.resolve()
             if (pending) await act(async () => pending)
-            if (!unmounted) await act(async () => root.unmount())
-            dom.window.close()
-            for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-                if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-                else delete globalThis[key]
-            }
         }
     })
 }
 
 for (const step of ['publish', 'approve_permit2']) {
-test(`closing while ${step} is in flight retains its transaction without a stale UI callback`, async () => {
-    const dom = new JSDOM('<div id="root"></div>')
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+test(`closing while ${step} is in flight retains its transaction without a stale UI callback`, async t => {
+    const root = createTestRoot(t)
     const flow = createWorkflow({ mounted: true })
     flow.state.apiActions = [{ type: 'transfer', step, status: 'action_required', amount: '1', to_address: '0x456' }]
     const publication = Promise.withResolvers()
     flow.state.onWalletPrompt = () => publication.promise
-    const root = createRoot(document.getElementById('root'))
     let pending
     try {
         await act(async () => root.render(createElement(flow.Component)))
@@ -1494,11 +1462,6 @@ test(`closing while ${step} is in flight retains its transaction without a stale
     } finally {
         publication.resolve()
         if (pending) await pending
-        dom.window.close()
-        for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-            else delete globalThis[key]
-        }
     }
 })
 }
@@ -1619,7 +1582,7 @@ test('a failed gasless re-sign keeps the live swap resumable without offering a 
         return [{ ...sign, status: 'completed' }]
     }
     unavailable.buttonByText('Try again').props.onClick()
-    await new Promise(resolve => setImmediate(resolve))
+    await nextTurn()
     assert.equal(flow.state.swapId, swapId)
     assert.equal(flow.calls.success, 1, 'the existing authorization can still be resumed')
     assert.deepEqual(flow.calls.storedTransactions, [[swapId, '0xrelayed']])
@@ -1853,9 +1816,7 @@ test('enabling gasless after rejecting self-paid signing creates a new swap with
 })
 
 test('the mounted controller and real polling resume a mined partial approval with identical calldata', async t => {
-    const dom = new JSDOM('<div id="root"></div>', { url: 'https://widget.test' })
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
+    const root = createTestRoot(t, 'localStorage')
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10000 })
     const flow = createWorkflow({ mounted: true, realPolling: true })
     const { SWRConfig } = require('swr')
@@ -1876,7 +1837,6 @@ test('the mounted controller and real polling resume a mined partial approval wi
             }))
         }
     }
-    const root = createRoot(document.getElementById('root'))
     let execution
     try {
         await act(async () => root.render(createElement(SWRConfig, { value: {
@@ -1916,18 +1876,11 @@ test('the mounted controller and real polling resume a mined partial approval wi
         firstApproval.resolve()
         secondApproval.resolve()
         await execution
-        dom.window.close()
-        for (const key of ['window', 'document', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-            else delete globalThis[key]
-        }
     }
 })
 
-test('submission success shows fetched progress while optional catchup is still pending', async () => {
-    const dom = new JSDOM('<div id="root"></div>', { url: 'https://widget.test' })
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
+test('submission success shows fetched progress while optional catchup is still pending', async t => {
+    const root = createTestRoot(t, 'localStorage')
     const flow = createWorkflow({ mounted: true, realPolling: true, renderResolvedScreen: true })
     const { SWRConfig } = require('swr')
     const walletResponse = Promise.withResolvers()
@@ -1946,7 +1899,6 @@ test('submission success shows fetched progress while optional catchup is still 
         catchupPending = false
     }
     const config = { provider: () => new Map(), revalidateOnFocus: false, revalidateOnReconnect: false }
-    const root = createRoot(document.getElementById('root'))
     const render = () => root.render(createElement(SWRConfig, { value: config }, createElement(flow.Component)))
     let execution
     try {
@@ -1986,12 +1938,7 @@ test('submission success shows fetched progress while optional catchup is still 
     } finally {
         walletResponse.resolve()
         catchup.resolve()
-        await act(async () => { await execution; root.unmount() })
-        dom.window.close()
-        for (const key of ['window', 'document', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-            else delete globalThis[key]
-        }
+        await act(async () => execution)
     }
 })
 
@@ -2070,23 +2017,11 @@ test('readiness failure between signature and publication prevents the transacti
 })
 
 test('a 4100 from the source-chain check reports the wallet permission error', async t => {
-    const dom = new JSDOM('<div id="root"></div>')
-    globalThis.window = dom.window
-    globalThis.document = dom.window.document
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    const root = createRoot(document.getElementById('root'))
-    t.after(async () => {
-        await act(() => root.unmount())
-        dom.window.close()
-        delete globalThis.window
-        delete globalThis.document
-        delete globalThis.IS_REACT_ACT_ENVIRONMENT
-    })
+    const root = createTestRoot(t)
     const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
     flow.network.chain_id = '10'
     flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
-    flow.state.depositActionsResponse = flow.state.apiActions
+    flow.setDepositActions([{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }])
     flow.state.ensureChain = async () => { throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
     let transfers = 0
     flow.state.executeTransfer = async () => { transfers++; return '0xtransaction' }
@@ -2099,25 +2034,13 @@ test('a 4100 from the source-chain check reports the wallet permission error', a
 
 for (const canDisconnect of [true, false]) {
     test(`a 4100 ${canDisconnect ? 'offers reconnect without resending' : 'keeps Try again for a wallet that cannot disconnect'}`, async t => {
-        const dom = new JSDOM('<div id="root"></div>')
-        globalThis.window = dom.window
-        globalThis.document = dom.window.document
-        globalThis.IS_REACT_ACT_ENVIRONMENT = true
-        const root = createRoot(document.getElementById('root'))
+        const root = createTestRoot(t)
         const connection = Promise.withResolvers()
-        t.after(async () => {
-            connection.resolve(undefined)
-            await act(() => root.unmount())
-            dom.window.close()
-            delete globalThis.window
-            delete globalThis.document
-            delete globalThis.IS_REACT_ACT_ENVIRONMENT
-        })
+        t.after(() => connection.resolve())
         const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
         const events = []
         flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'ETH' }, destination_token: { symbol: 'USDC' } }
-        flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
-        flow.state.depositActionsResponse = flow.state.apiActions
+        flow.setDepositActions([{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }])
         flow.state.provider = { name: 'EVM' }
         flow.state.executeTransfer = async () => { events.push('send'); throw Object.assign(new Error('Unauthorized'), { code: 4100 }) }
         if (canDisconnect) flow.wallet.disconnect = async () => { events.push('disconnect'); flow.state.disconnected = true }
@@ -2131,7 +2054,7 @@ for (const canDisconnect of [true, false]) {
             return
         }
         assert.equal(button.textContent, 'Reconnect wallet')
-        await act(() => button.click())
+        await act(async () => button.click())
         assert.deepEqual(events, ['send', 'disconnect', 'connect'])
         flow.state.disconnected = false
         await act(async () => connection.resolve(flow.wallet))
@@ -2169,7 +2092,7 @@ test('deposit actions refresh before switching, then signing follows without ano
         wallet.chainId = 10
     }
     const execution = flow.render().button.props.onClick()
-    for (let i = 0; i < 20; i++) await Promise.resolve()
+    await nextTurn()
     assert.deepEqual(flow.calls.refresh, [[swapId, sourceAddress]])
     assert.deepEqual(flow.calls.sign, [])
     assert.equal(flow.render().viewProps.networkSwitch.isPending, false)
@@ -2205,10 +2128,8 @@ test('a rejected network switch preserves the workflow and retries before signin
 
 
 for (const atomic of [true, false]) for (const fresh of [false, true]) {
-    test(`a mounted ${fresh ? 'fresh' : 'existing'} ${atomic ? 'atomic' : 'legacy'} workflow continues after switching to the source chain`, async () => {
-        const dom = new JSDOM('<div id="root"></div>')
-        const previous = Object.getOwnPropertyDescriptors(globalThis)
-        Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+    test(`a mounted ${fresh ? 'fresh' : 'existing'} ${atomic ? 'atomic' : 'legacy'} workflow continues after switching to the source chain`, async t => {
+        const root = createTestRoot(t)
         const flow = createWorkflow({ mounted: true, atomic })
         flow.network.chain_id = atomic ? '42161' : '10'
         flow.wallet.chainId = 1
@@ -2223,7 +2144,6 @@ for (const atomic of [true, false]) for (const fresh of [false, true]) {
         }
         const switched = Promise.withResolvers()
         flow.state.switchChain = () => switched.promise
-        const root = createRoot(document.getElementById('root'))
         let pending
         try {
             await act(async () => root.render(createElement(flow.Component)))
@@ -2242,33 +2162,22 @@ for (const atomic of [true, false]) for (const fresh of [false, true]) {
         } finally {
             switched.resolve()
             if (pending) await act(async () => pending)
-            await act(async () => root.unmount())
-            dom.window.close()
-            for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-                if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-                else delete globalThis[key]
-            }
         }
     })
 }
 
-test('a network switch completing after unmount cannot start a deposit', async () => {
-    const dom = new JSDOM('<div id="root"></div>')
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+test('a network switch completing after unmount cannot start a deposit', async t => {
+    const root = createTestRoot(t)
     const flow = createWorkflow({ mounted: true })
     flow.network.chain_id = '10'
     flow.wallet.chainId = 1
     const switched = Promise.withResolvers()
     flow.state.switchChain = () => switched.promise
-    const root = createRoot(document.getElementById('root'))
     let pending
-    let unmounted = false
     try {
         await act(async () => root.render(createElement(flow.Component)))
         await act(async () => { pending = flow.view.handleClick() })
         await act(async () => root.unmount())
-        unmounted = true
         await act(async () => { switched.resolve(); await pending })
         assert.deepEqual(flow.calls.refresh, [[swapId, sourceAddress]])
         assert.deepEqual(flow.calls.sign, [])
@@ -2278,22 +2187,13 @@ test('a network switch completing after unmount cannot start a deposit', async (
     } finally {
         switched.resolve()
         if (pending) await act(async () => pending)
-        if (!unmounted) await act(async () => root.unmount())
-        dom.window.close()
-        for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-            else delete globalThis[key]
-        }
     }
 })
 
 // Keep the actual swap provider and polling hook mounted while the real send
 // button disappears, as it does when a balance warning replaces the footer.
 async function mountWalletLockWorkflow(t) {
-    const dom = new JSDOM('<div id="root"></div>', { url: 'https://widget.test' })
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document,
-        localStorage: dom.window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
+    const root = createTestRoot(t, 'localStorage')
     const flow = createWorkflow({ mounted: true, realPolling: true })
     flow.state.apiActions = [{ type: 'transfer', step: 'publish', status: 'action_required', amount: '1', to_address: '0x456' }]
     const requests = [], executions = []
@@ -2304,21 +2204,14 @@ async function mountWalletLockWorkflow(t) {
     }
     const { SWRConfig } = require('swr')
     const config = { provider: () => new Map(), revalidateOnFocus: false, revalidateOnReconnect: false }
-    const root = createRoot(document.getElementById('root'))
     const render = () => act(async () => root.render(createElement(React.StrictMode, null,
         createElement(SWRConfig, { value: config }, createElement(flow.Component)))))
     const start = () => act(async () => { executions.push(flow.view.handleClick()) })
     t.after(async () => {
         await act(async () => {
-            root.unmount()
             requests.forEach(request => request.reject({ code: 4001 }))
             await Promise.all(executions)
         })
-        dom.window.close()
-        for (const key of ['window', 'document', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-            else delete globalThis[key]
-        }
     })
     await render()
     return { flow, render, start, requests, executions }
@@ -2408,67 +2301,49 @@ test('an ordinary wallet retry cannot release the original unmounted request loc
 })
 
 
-test('Page 2 keeps its controller through creation, gasless changes, processing and retry, and gates inactive work', async () => {
-    const dom = new JSDOM('<div id="root"></div>')
-    globalThis.window = dom.window
-    globalThis.document = dom.window.document
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    const root = createRoot(document.getElementById('root'))
+test('Page 2 keeps its controller through creation, gasless changes, processing and retry, and gates inactive work', async t => {
+    const root = createTestRoot(t)
     const flow = createWorkflow({ mounted: true, atomic: true, walletController: true, page2Host: true })
-    flow.state.apiActions = [atomicFixtures.actions.zero_allowance]
-    flow.state.depositActionsResponse = flow.state.apiActions
+    flow.setDepositActions([atomicFixtures.actions.zero_allowance])
     flow.state.swapId = undefined
     flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'USDC', contract: '0xtoken' }, destination_token: { symbol: 'ETH' }, use_deposit_address: false }
     const render = () => act(() => root.render(createElement(flow.Component)))
-    try {
-        await render()
-        assert.equal(flow.calls.mounts, 1)
-        const firstHandler = flow.view.handleClick
-        flow.state.swapId = 'created-swap'
-        flow.state.swapDetails = { id: 'created-swap' }
-        flow.preferences.gaslessEnabled = true
-        await render()
-        assert.equal(flow.calls.mounts, 1, 'creation and preference changes preserve controller state')
-        flow.state.batchError = walletErrors.userRejectedError()
-        await act(async () => flow.view.handleClick())
-        assert.match(document.body.textContent ?? document.getElementById('root').textContent, /Transaction rejected/)
-        flow.state.active = false
-        await render()
-        assert.equal(flow.calls.mounts, 1)
-        assert.equal(flow.calls.unmounts ?? 0, 0)
-        assert.equal(flow.calls.rpcEnabled, false)
-        assert.equal(flow.calls.balanceActive, false)
-        assert.equal(flow.calls.balanceAddress, undefined)
-        assert.equal(document.querySelector('button'), null)
-        assert.equal(flow.state.feedback, undefined, 'Page 2 does not register presentation feedback')
-        flow.state.active = true
-        await render()
-        assert.equal(flow.calls.mounts, 1, 'retry resumes the same controller')
-        assert.equal(flow.calls.rpcEnabled, true)
-        assert.equal(flow.calls.balanceActive, true)
-        assert.ok(document.querySelector('button'))
-        assert.doesNotMatch(document.getElementById('root').textContent, /Transaction rejected/)
-        assert.equal(typeof firstHandler, 'function')
-    } finally {
-        await act(() => root.unmount())
-        dom.window.close()
-        delete globalThis.window
-        delete globalThis.document
-        delete globalThis.IS_REACT_ACT_ENVIRONMENT
-    }
+    await render()
+    assert.equal(flow.calls.mounts, 1)
+    const firstHandler = flow.view.handleClick
+    flow.state.swapId = 'created-swap'
+    flow.state.swapDetails = { id: 'created-swap' }
+    flow.preferences.gaslessEnabled = true
+    await render()
+    assert.equal(flow.calls.mounts, 1, 'creation and preference changes preserve controller state')
+    flow.state.batchError = walletErrors.userRejectedError()
+    await act(async () => flow.view.handleClick())
+    assert.match(document.body.textContent ?? document.getElementById('root').textContent, /Transaction rejected/)
+    flow.state.active = false
+    await render()
+    assert.equal(flow.calls.mounts, 1)
+    assert.equal(flow.calls.unmounts ?? 0, 0)
+    assert.equal(flow.calls.rpcEnabled, false)
+    assert.equal(flow.calls.balanceActive, false)
+    assert.equal(flow.calls.balanceAddress, undefined)
+    assert.equal(document.querySelector('button'), null)
+    assert.equal(flow.state.feedback, undefined, 'Page 2 does not register presentation feedback')
+    flow.state.active = true
+    await render()
+    assert.equal(flow.calls.mounts, 1, 'retry resumes the same controller')
+    assert.equal(flow.calls.rpcEnabled, true)
+    assert.equal(flow.calls.balanceActive, true)
+    assert.ok(document.querySelector('button'))
+    assert.doesNotMatch(document.getElementById('root').textContent, /Transaction rejected/)
+    assert.equal(typeof firstHandler, 'function')
 })
 
 
-for (const succeeds of [true, false]) test(`Page 2 ${succeeds ? 'records a receipt' : 'ignores stale presentation errors'} after the source changes during a wallet request`, async () => {
-    const dom = new JSDOM('<div id="root"></div>')
-    globalThis.window = dom.window
-    globalThis.document = dom.window.document
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    const root = createRoot(document.getElementById('root'))
+for (const succeeds of [true, false]) test(`Page 2 ${succeeds ? 'records a receipt' : 'ignores stale presentation errors'} after the source changes during a wallet request`, async t => {
+    const root = createTestRoot(t)
     const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true })
     flow.state.swapBasicData = { source_network: flow.network, destination_network: flow.network, source_token: { symbol: 'USDC', contract: '0xtoken' }, destination_token: { symbol: 'ETH' }, use_deposit_address: false }
-    flow.state.apiActions = [{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }]
-    flow.state.depositActionsResponse = flow.state.apiActions
+    flow.setDepositActions([{ type: 'transfer', step: 'deposit', status: 'action_required', amount: 1, to_address: '0xdeposit' }])
     const transfer = Promise.withResolvers()
     flow.state.executeTransfer = () => transfer.promise
     let pending
@@ -2491,64 +2366,37 @@ for (const succeeds of [true, false]) test(`Page 2 ${succeeds ? 'records a recei
     } finally {
         transfer.resolve('late-source-receipt')
         await pending
-        await act(() => root.unmount())
-        dom.window.close()
-        delete globalThis.window
-        delete globalThis.document
-        delete globalThis.IS_REACT_ACT_ENVIRONMENT
     }
 })
 
 for (const condition of ['unhealthy RPC', 'spent balance', 'disconnected wallet']) {
-    test(`accepted batch observation never offers another wallet action with ${condition}`, async () => {
-        const dom = new JSDOM('<div id="root"></div>')
-        const previous = Object.getOwnPropertyDescriptors(globalThis)
-        Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
+    test(`accepted batch observation never offers another wallet action with ${condition}`, async t => {
+        const root = createTestRoot(t)
         const flow = createWorkflow({ atomic: true, mounted: true, walletController: true, page2Host: true, realBalance: true })
         flow.wallet.providerName = 'EVM'
         flow.state.swapBasicData = { ...atomicFixtures.swap,
             source_network: { ...flow.network, type: 'evm', chain_id: '8453' }, destination_network: flow.network }
         flow.stores.useSwapTransactionStore.getState().setAtomicBatchSubmission(swapId, { id: 'opaque-id' })
-        flow.state.apiActions = [atomicFixtures.actions.zero_allowance]
-        flow.state.depositActionsResponse = flow.state.apiActions
+        flow.setDepositActions([atomicFixtures.actions.zero_allowance])
         flow.state.rpcUnhealthy = condition === 'unhealthy RPC'
         if (condition === 'spent balance') {
             flow.state.balances = [{ network: flow.network.name, token: atomicFixtures.token.symbol, amount: 0 }]
             flow.state.outOfGas = true
         }
         if (condition === 'disconnected wallet') flow.wallet.withdrawalSupportedNetworks = []
-        const root = createRoot(document.getElementById('root'))
-        try {
-            await act(async () => root.render(createElement(flow.Component)))
-            assert.equal(document.querySelector('button'), null)
-            assert.doesNotMatch(document.body.textContent, /RPC unhealthy|Insufficient balance|Insufficient gas|Send from wallet|Check status/)
-            assert.equal(flow.view.pendingSubmission, true)
-            assert.equal(flow.calls.rpcEnabled, false)
-            assert.deepEqual(flow.calls.statusChecks, [])
-            assert.deepEqual(flow.calls.batchStatus, [])
-            assert.deepEqual(flow.calls.batches, [])
-        } finally {
-            await act(async () => root.unmount())
-            dom.window.close()
-            for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-                if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
-            }
-        }
+        await act(async () => root.render(createElement(flow.Component)))
+        assert.equal(document.querySelector('button'), null)
+        assert.doesNotMatch(document.body.textContent, /RPC unhealthy|Insufficient balance|Insufficient gas|Send from wallet|Check status/)
+        assert.equal(flow.view.pendingSubmission, true)
+        assert.equal(flow.calls.rpcEnabled, false)
+        assert.deepEqual(flow.calls.statusChecks, [])
+        assert.deepEqual(flow.calls.batchStatus, [])
+        assert.deepEqual(flow.calls.batches, [])
     })
 }
 
 test('an unfunded unsupported source keeps wallet recovery ahead of the balance gate', async t => {
-    const dom = new JSDOM('<div id="root"></div>')
-    const previous = Object.getOwnPropertyDescriptors(globalThis)
-    Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
-    const root = createRoot(document.getElementById('root'))
-    t.after(async () => {
-        await act(() => root.unmount())
-        dom.window.close()
-        for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-            if (previous[key]) Object.defineProperty(globalThis, key, previous[key]); else delete globalThis[key]
-        }
-    })
+    const root = createTestRoot(t)
     const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true, realBalance: true })
     flow.state.swapBasicData = { ...atomicFixtures.swap,
         source_network: { ...flow.network, type: 'evm' }, destination_network: flow.network }
@@ -2589,18 +2437,7 @@ for (const scenario of [
     { name: 'submission with stale gasless failure', props: { pendingSubmission: true, gaslessUnavailable: true }, text: /^$/ },
 ]) {
     test(`rendered ${scenario.name} controls and block tracing agree`, async t => {
-        const dom = new JSDOM('<div id="root"></div>')
-        const previous = Object.getOwnPropertyDescriptors(globalThis)
-        Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
-        const root = createRoot(document.getElementById('root'))
-        t.after(async () => {
-            await act(() => root.unmount())
-            dom.window.close()
-            for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-                if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-                else delete globalThis[key]
-            }
-        })
+        const root = createTestRoot(t)
         const flow = createWorkflow({ mounted: true })
         flow.state.observeBlocks = scenario.observeBlocks
         let visible = false
@@ -2628,20 +2465,9 @@ for (const scenario of [
     { name: 'submitted provider transfer after disconnect', isConnected: false, accountMismatch: true, submissionAccepted: true, loading: true, progress: { title: 'Provider progress' }, text: /Provider progress/ },
 ]) {
     test(`${scenario.name} traces only a rendered transfer interruption`, async t => {
-        const dom = new JSDOM('<div id="root"></div>')
-        const previous = Object.getOwnPropertyDescriptors(globalThis)
-        Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
-        const root = createRoot(document.getElementById('root'))
-        t.after(async () => {
-            await act(() => root.unmount())
-            dom.window.close()
-            for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-                if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-                else delete globalThis[key]
-            }
-        })
+        const root = createTestRoot(t)
         const flow = createWorkflow({ mounted: true })
-        const { SpecializedWithdrawalView } = loadSource('../src/components/Pages/Swap/Withdraw/Presentation/SpecializedWithdrawalView.tsx', {
+        const { SpecializedWithdrawalView } = loadSource(`${withdrawPath}Presentation/SpecializedWithdrawalView.tsx`, {
             '../TransferBlock': flow.blockBoundary,
             '@layerswap/ui-kit/internal': { WalletIcon: () => null },
             'lucide-react': { Loader2: () => null },
@@ -2665,27 +2491,15 @@ for (const scenario of [
 for (const signatureState of ['completed sign-only action', 'saved signature before action history']) {
     for (const readiness of ['disconnected wallet', 'unhealthy RPC']) {
         test(`${signatureState} preserves ${readiness} recovery before a funding submission`, async t => {
-            const dom = new JSDOM('<div id="root"></div>')
-            const previous = Object.getOwnPropertyDescriptors(globalThis)
-            Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
-            const root = createRoot(document.getElementById('root'))
-            t.after(async () => {
-                await act(() => root.unmount())
-                dom.window.close()
-                for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) {
-                    if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
-                    else delete globalThis[key]
-                }
-            })
+            const root = createTestRoot(t)
             // Keep the real Page 2 balance controller, wallet controller and send
             // presenter: a mocked send model would hide the Preparing… regression.
             const flow = createWorkflow({ mounted: true, walletController: true, page2Host: true, realBalance: true })
             flow.state.swapBasicData = { ...atomicFixtures.swap,
                 source_network: { ...flow.network, type: 'evm' }, destination_network: flow.network }
             flow.state.resolveCurrentFlow = true
-            flow.state.apiActions = signatureState === 'completed sign-only action'
-                ? [{ type: 'sign', step: 'sign', status: 'completed' }] : undefined
-            flow.state.depositActionsResponse = flow.state.apiActions
+            flow.setDepositActions(signatureState === 'completed sign-only action'
+                ? [{ type: 'sign', step: 'sign', status: 'completed' }] : undefined)
             if (signatureState === 'saved signature before action history') {
                 flow.stores.useDepositSignatureStore.getState().setDepositSignature(swapId, Date.now() / 1000 + 600)
             }

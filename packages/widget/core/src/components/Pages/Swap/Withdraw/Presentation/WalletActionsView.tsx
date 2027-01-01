@@ -11,7 +11,9 @@ import type {
 import {
     getActionableDepositAction,
     getDepositActionLabel,
+    isApprovalAction,
     isDepositWorkflowComplete,
+    isSignAction,
 } from '@/helpers/depositActions';
 import { ProgressPanelView } from './ProgressPanelView';
 import { getWalletProgress, getWalletWorkflowState } from './walletProgress';
@@ -221,16 +223,25 @@ export function getSendTransactionPresentation({
         errorMessage: submissionMessage ?? errorMessage, actionStateText,
         showSwapProgress, readOnly,
     };
-    const { hasError, workflowFailed, confirmingSubmission, showStepError } =
+    const { flow: walletFlow, hasError, workflowFailed, confirmingSubmission, showStepError } =
         getWalletWorkflowState(walletProgress);
     const workflowCompleted = isDepositWorkflowComplete(depositActions ?? []);
     const actionableAction = getActionableDepositAction(depositActions);
     const draft = !swapId && flow?.resolution === 'pending';
-    const primaryActionText = draft ? actionButtonText || 'Confirm swap'
-        : flow?.resolution === 'unsupported' ? 'Refresh swap'
-        : props.isDisabled && actionButtonText ? actionButtonText : flow?.actionButtonText ?? (actionableAction
-        ? getDepositActionLabel(actionableAction)
-        : actionButtonText || 'Swap now');
+    const resolvedActionText = flow?.actionButtonText ?? (actionableAction
+        ? getDepositActionLabel(actionableAction, walletFlow.swapCopy)
+        : undefined);
+    // Deposit integrations own the primary label. Keep explicit wallet prerequisites visible.
+    const walletPrerequisite = flow?.kind === 'gasless-deposit'
+        || (actionableAction && (isSignAction(actionableAction) || isApprovalAction(actionableAction)));
+    let primaryActionText = actionButtonText || resolvedActionText || 'Swap now';
+    if (draft) {
+        primaryActionText = actionButtonText || 'Confirm swap';
+    } else if (flow?.resolution === 'unsupported') {
+        primaryActionText = 'Refresh swap';
+    } else if (!props.isDisabled && walletPrerequisite && resolvedActionText) {
+        primaryActionText = resolvedActionText;
+    }
     // The shared processing slot can render the card, but these controls must
     // still follow the same progress visibility when showProgress is false.
     const progress = getWalletProgress(walletProgress);
